@@ -1066,10 +1066,16 @@
                       "value": "0",
                       "disabled": true,
                       "description": ""
+                    },
+                    {
+                      "key": "view",
+                      "value": "full",
+                      "disabled": true,
+                      "description": ""
                     }
                   ]
                 },
-                "description": "List Documents"
+                "description": "`view=summary` omits `content` and adds `size_chars` and `excerpt` (the first\ncharacters, or fragments around the match when `q` is given)."
               }
             },
             {
@@ -1144,10 +1150,16 @@
                       "value": "0",
                       "disabled": true,
                       "description": ""
+                    },
+                    {
+                      "key": "view",
+                      "value": "full",
+                      "disabled": true,
+                      "description": ""
                     }
                   ]
                 },
-                "description": "Dedicated listing of archived documents (never mixed with\n`GET /documents`) - see luisjdev-pendientes/ecosistema-cerebro, \"Archiving\"."
+                "description": "Dedicated listing of archived documents (never mixed with\n`GET /documents`) - see luisjdev-pendientes/ecosistema-cerebro, \"Archiving\".\n`view=summary` behaves as in `GET /documents`."
               }
             },
             {
@@ -1704,10 +1716,16 @@
                       "value": "0",
                       "disabled": true,
                       "description": ""
+                    },
+                    {
+                      "key": "view",
+                      "value": "full",
+                      "disabled": true,
+                      "description": ""
                     }
                   ]
                 },
-                "description": "List Flows"
+                "description": "`view=summary` omits `yaml_content` and adds its length as `size_chars`."
               }
             },
             {

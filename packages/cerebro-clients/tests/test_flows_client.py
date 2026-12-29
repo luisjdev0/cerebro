@@ -73,6 +73,11 @@ class TestFlowDefinitions:
         make_client(transport).list_flows()
         assert transport.last["params"] == {"limit": "20", "offset": "0"}
 
+    def test_list_flows_summary_view(self):
+        transport = RecordingTransport(response_json=[])
+        make_client(transport).list_flows(view="summary")
+        assert transport.last["params"]["view"] == "summary"
+
     def test_update_flow(self):
         transport = RecordingTransport()
         make_client(transport).update_flow("INC-22", "metadata: {}")

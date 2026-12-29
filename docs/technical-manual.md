@@ -531,6 +531,12 @@ Notable behavior beyond a pure pass-through:
   /disambiguations/{id}/resolve` — no separate tool call needed from the model
   — which in turn grows `context_preferences` so similar queries resolve
   faster next time.
+- **Listings and writes answer with summaries.** `docs_list`, `docs_search`,
+  `docs_list_archived` and `flow_list` request `view=summary`; `docs_save`,
+  `docs_update`, `docs_patch_section`, `docs_archive`, `docs_unarchive`,
+  `flow_save` and `flow_update` drop `content`/`yaml_content` from the API's
+  answer and report `size_chars`. Only `docs_get`, `flow_get` (and
+  `docs_history`) carry full bodies.
 - **`docs_get` surfaces stale-route warnings.** If a document is only found via
   `slug_redirects` (not a direct hit), the tool's response carries an alert
   telling the model to stop using the old route and correct it wherever it was
@@ -666,8 +672,8 @@ the route; `admin` does **not** imply `read`/`write`.
 | POST | `/documents` | write | create a document (`title`, `content`, `category`, `slug?`); 409 on slug collision in that category |
 | GET | `/documents/{id}/versions` | read | full version history, most recent first, read-only (registered before the `{category}/{slug}` route to avoid ambiguity) |
 | GET | `/documents/{category}/{slug}` | read | read by exact route; falls back to `slug_redirects` if no direct match |
-| GET | `/documents` | read | list `status=active`, `updated_at desc`; `category?`, `q?` (full-text), `limit?` (1–100, default 20), `offset?` |
-| GET | `/documents/archived` | read | same shape, `status=archived`, dedicated listing |
+| GET | `/documents` | read | list `status=active`, `updated_at desc`; `category?`, `q?` (full-text), `limit?` (1–100, default 20), `offset?`, `view?` (`full`, default, or `summary`: no `content`; `size_chars` and `excerpt`, via `ts_headline` on the returned page when `q` is given) |
+| GET | `/documents/archived` | read | same shape (`view?` included), `status=archived`, dedicated listing |
 | PATCH | `/documents/{id}` | write | full replace (can move category); snapshots the old version first |
 | PATCH | `/documents/{id}/section` | write | partial patch by heading (`operation`: replace/append/insert_after/insert_before/delete) |
 | POST | `/documents/{id}/archive` | write | soft-delete (reversible) |
@@ -696,7 +702,7 @@ the route; `admin` does **not** imply `read`/`write`.
 | GET | `/flows/{code}/versions` | read | portal-only: every saved version, newest first |
 | GET | `/runs` | read | portal-only: runs with live position (`current_step_id`, `awaiting_approval`, `expired`); `status`, `awaiting`, `flow`, `category` filters |
 | GET | `/runs/{run_id}/events` | read | portal-only: the run's audit trail |
-| GET | `/flows` | read | list definitions (`category?`, `limit?`, `offset?`) |
+| GET | `/flows` | read | list definitions (`category?`, `limit?`, `offset?`, `view?`: `summary` omits `yaml_content`, adds `size_chars`) |
 | PATCH | `/flows/{code}` | write | replace the YAML — creates a new version; in-progress runs keep the version they started with |
 | DELETE | `/flows/{code}` | write | delete (cascades versions + runs) |
 | POST | `/flows/{code}/start` | write | start a run → `{run_id, status, step}` |

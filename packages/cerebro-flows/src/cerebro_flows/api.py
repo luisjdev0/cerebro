@@ -145,6 +145,22 @@ class StatsOut(BaseModel):
     flows_by_category: list[CategoryCount] = []
 
 
+class FlowListSummary(BaseModel):
+    """A `view=summary` row of `GET /flows`: no `yaml_content`, only its length in characters."""
+
+    id: UUID
+    code: str
+    category: str
+    name: str
+    description: str | None
+    status: str
+    current_version: int
+    size_chars: int
+    created_by: str | None
+    created_at: datetime
+    updated_at: datetime
+
+
 class FlowSummary(BaseModel):
     id: UUID
     code: str
@@ -913,14 +929,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         )
         return [dict(r) for r in rows]
 
-    @app.get("/flows", response_model=list[FlowOut])
+    @app.get("/flows", response_model=list[FlowOut] | list[FlowListSummary])
     async def list_flows(
         pool: Annotated[asyncpg.Pool, Depends(get_pool)],
         principal: Annotated[Principal, Depends(require_scope("read"))],
         category: str | None = None,
         limit: Annotated[int, Query(ge=1, le=100)] = 20,
         offset: Annotated[int, Query(ge=0)] = 0,
+        view: Literal["full", "summary"] = "full",
     ):
+        """`view=summary` omits `yaml_content` and adds its length as `size_chars`."""
         if category is not None:
             require_category_allowed(principal, category)
 
@@ -948,10 +966,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         params.append(offset)
         offset_param = len(params)
 
+        body_column = "char_length(v.yaml_content) AS size_chars" if view == "summary" else "v.yaml_content"
         rows = await pool.fetch(
             f"""
             SELECT f.id, f.code, c.slug AS category, f.name, f.description, f.status, f.current_version,
-                   f.created_by, f.created_at, f.updated_at, v.yaml_content
+                   f.created_by, f.created_at, f.updated_at, {body_column}
             FROM flow_definitions f
             JOIN flow_categories c ON c.id = f.category_id
             JOIN flow_definition_versions v ON v.definition_id = f.id AND v.version_number = f.current_version

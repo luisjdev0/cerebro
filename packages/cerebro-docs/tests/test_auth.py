@@ -660,6 +660,11 @@ class TestOwnershipFilter:
         assert doc_mate["id"] in ids
         assert doc_outsider["id"] not in ids
 
+        summary = client.get(
+            "/documents", params={"category": cat, "limit": 100, "view": "summary"}, headers=owner_headers
+        )
+        assert {d["id"] for d in summary.json()} == ids
+
     def test_admin_and_root_see_everything_regardless_of_owner(self, client, root_headers):
         settings = get_settings()
         cat = _make_category(client, root_headers)

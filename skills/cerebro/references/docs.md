@@ -9,10 +9,10 @@ summarize or trim the content.
 
 | Tool | Use it to |
 |---|---|
-| `docs_search` | Search documents by text (title + content) for a fuzzy reference ("the deployment guide"). Never includes archived ones. |
+| `docs_search` | Search documents by text (title + content) for a fuzzy reference ("the deployment guide"). Returns summaries with an `excerpt` around the match. Never includes archived ones. |
 | `docs_get` | Read a complete document when you already know its exact path `/{category}/{slug}`. Works the same for archived documents and hidden categories. |
-| `docs_list` | Explore which documents exist, in one category or across the whole repository. Never includes archived ones. |
-| `docs_list_archived` | List archived documents (to unarchive them or decide whether to delete them for good). |
+| `docs_list` | Explore which documents exist, in one category or across the whole repository. Returns summaries. Never includes archived ones. |
+| `docs_list_archived` | List archived documents as summaries (to unarchive them or decide whether to delete them for good). |
 | `docs_categories` | See the existing categories and their descriptions. Call it before `docs_save` if you don't know which one to use. Never includes hidden categories. |
 | `docs_create_category` | Create a new category ONLY if no existing one fits. Accepts `hidden`/`locked` (see below). |
 | `docs_save` | Save a **new** Markdown document, complete, undistilled. Fails if the slug already exists in that category — it never overwrites silently. |
@@ -21,6 +21,19 @@ summarize or trim the content.
 | `docs_archive` / `docs_unarchive` | Take a document out of circulation without losing it (reversible soft-delete) / revert it. Prefer this over `docs_delete` almost always. |
 | `docs_history` | Read a document's version history (full content per version). Read-only, no automatic restore — if you need to recover an old version, copy its content and save it with `docs_update`. |
 | `docs_delete` | Deletes a document and its whole version history. **Irreversible** — confirm with the user if in doubt, and consider `docs_archive` instead if the real intent is "get it out of the way", not lose it forever. |
+
+## Listings return summaries
+
+`docs_search`, `docs_list` and `docs_list_archived` do **not** return `content`:
+each item has `size_chars` (length of the document) and an `excerpt` (the first
+characters, or fragments around the match in `docs_search`). An excerpt is not
+the document: read it with `docs_get(category, slug)` before quoting or
+summarizing it. The write tools (`docs_save`, `docs_update`,
+`docs_patch_section`, `docs_archive`, `docs_unarchive`) also answer with
+`size_chars` instead of `content`.
+
+`docs_update` needs the **full** new content, so read the document with
+`docs_get` first — never rebuild it from an excerpt.
 
 ## Saving and editing: `docs_save` / `docs_update` / `docs_patch_section`
 
@@ -79,4 +92,4 @@ finishing the task — do not leave that work to the user.
 Same criterion as the rest of cerebro (see `SKILL.md`): an `error` is
 reported as is with the suggested action; a connection error never authorizes
 you to answer "from memory"; never invent the content of a document that does
-not come from `docs_get`/`docs_search`/`docs_list`.
+not come from `docs_get` (a listing's `excerpt` is only a fragment).

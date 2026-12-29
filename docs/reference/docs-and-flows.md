@@ -17,8 +17,8 @@ to patch a specific section without resending the entire document.
 | `DELETE` | `/categories/{slug}` | admin | 409 if it has documents, unless `?force=true` (cascades to documents and their version history) |
 | `POST` | `/documents` | write | creates a document (`title`, `content`, `category`, `slug?`); 409 if the slug already exists in that category |
 | `GET` | `/documents/{category}/{slug}` | read | reads a document by its exact path (works for archived and `hidden` categories alike). If there's no direct match, it tries `slug_redirects`; if found, responds with the current document and `redirected_from: {category, slug}` |
-| `GET` | `/documents` | read | lists documents with `status=active`, `updated_at desc`; filters `category?`, `q?` (simple full-text), `limit?=20`, `offset?=0`. Without an explicit `category`, it also excludes `hidden` categories |
-| `GET` | `/documents/archived` | read | same as above but `status=archived` -- a dedicated listing, never mixed with the normal one |
+| `GET` | `/documents` | read | lists documents with `status=active`, `updated_at desc`; filters `category?`, `q?` (simple full-text), `limit?=20`, `offset?=0`, `view?=full\|summary`. Without an explicit `category`, it also excludes `hidden` categories. `view=summary` omits `content` and adds `size_chars` and `excerpt` (first 240 characters, or plain-text fragments around the match when `q` is given) |
+| `GET` | `/documents/archived` | read | same as above but `status=archived` -- a dedicated listing, never mixed with the normal one; `view?` as above |
 | `GET` | `/documents/{id}/versions` | read | full `document_versions` history (most recent first, with the full `content`) -- read only, no automatic restore |
 | `PATCH` | `/documents/{id}` | write | full replacement (including moving between categories); snapshots the previous version in `document_versions` before writing. If `slug`/`category` change, it registers a redirect |
 | `PATCH` | `/documents/{id}/section` | write | partial patch by heading: `operation` one of `replace`\|`append`\|`insert_after`\|`insert_before`\|`delete`; snapshots the same way as a full replacement |
@@ -93,7 +93,7 @@ Postgres at every step, never fully cached.
 | `POST` | `/flows` | write | creates a definition (`category`, `yaml_content`, `code?`); `code` auto-generated if omitted |
 | `GET` | `/flows/{code}` | read | full definition (YAML of the current version) |
 | `GET` | `/flows/{code}/diagram` | read | Mermaid flowchart of the complete definition (`format=mermaid`, `version?`) -- for people; execution still reveals one step at a time |
-| `GET` | `/flows` | read | lists definitions (`category?`) |
+| `GET` | `/flows` | read | lists definitions (`category?`, `view?=full\|summary`; `summary` omits `yaml_content` and adds `size_chars`) |
 | `PATCH` | `/flows/{code}` | write | replaces the YAML (new version, snapshots the previous one) -- a run in progress keeps following the version it started with |
 | `DELETE` | `/flows/{code}` | write | deletes (cascading to versions and runs) |
 | `POST` | `/flows/{code}/start` | write | starts a run -- `{run_id, status, step}` |

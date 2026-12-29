@@ -101,12 +101,16 @@ class DocsClient(BaseClient):
         q: str | None = None,
         limit: int = 20,
         offset: int = 0,
+        view: str = "full",
     ) -> list[dict[str, Any]]:
+        """`view="summary"` returns `size_chars` and `excerpt` instead of `content`."""
         params: dict[str, Any] = {"limit": limit, "offset": offset}
         if category is not None:
             params["category"] = category
         if q is not None:
             params["q"] = q
+        if view != "full":
+            params["view"] = view
         return self._request("GET", "/documents", params=params).json()
 
     def update_document(
@@ -140,11 +144,13 @@ class DocsClient(BaseClient):
         return self._request("DELETE", f"/documents/{document_id}").json()
 
     def list_archived_documents(
-        self, *, category: str | None = None, limit: int = 20, offset: int = 0
+        self, *, category: str | None = None, limit: int = 20, offset: int = 0, view: str = "full"
     ) -> list[dict[str, Any]]:
         params: dict[str, Any] = {"limit": limit, "offset": offset}
         if category is not None:
             params["category"] = category
+        if view != "full":
+            params["view"] = view
         return self._request("GET", "/documents/archived", params=params).json()
 
     def archive_document(self, document_id: str) -> dict[str, Any]:

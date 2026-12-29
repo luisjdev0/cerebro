@@ -36,6 +36,10 @@ from cerebro_docs.slugs import slugify
 
 logger = logging.getLogger("cerebro_docs.api")
 
+EXCERPT_CHARS = 240
+# ts_headline options for the `view=summary` excerpt of a search: two short plain-text fragments.
+HEADLINE_OPTIONS = 'StartSel="", StopSel="", MaxFragments=2, MaxWords=25, MinWords=10, FragmentDelimiter=" ... "'
+
 
 # --------------------------------------------------------------------------- models
 
@@ -123,6 +127,24 @@ class DocumentOut(BaseModel):
     # (the requested route is no longer the current one) -- see docs_get in cerebro-mcp/server.py,
     # which uses this to alert the model to stop referencing the old route.
     redirected_from: dict[str, str] | None = None
+
+
+class DocumentListSummary(BaseModel):
+    """A `view=summary` row of `GET /documents` and `/documents/archived`: no `content`,
+    but its length in characters and an excerpt (around the match when searching)."""
+
+    id: UUID
+    category: str
+    slug: str
+    title: str
+    excerpt: str
+    size_chars: int
+    status: str
+    created_by: str | None
+    owner_user_id: UUID | None = None
+    created_at: datetime
+    updated_at: datetime
+    score: float | None = None
 
 
 class DocumentSummary(BaseModel):
@@ -688,6 +710,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         q: str | None,
         limit: int,
         offset: int,
+        view: str,
     ) -> list[dict[str, Any]]:
         """Shared between `GET /documents` (`doc_status='active'`) and
         `GET /documents/archived` (`doc_status='archived'`). Without `q`: listed by
@@ -701,7 +724,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
         `principal.owner_filter`, when set, is applied as an ADDITIONAL filter on
         top of the category one above -- a separate "who owns this" gate, never a
-        substitute for it."""
+        substitute for it.
+
+        `view='summary'` swaps `content` for `size_chars` and `excerpt`; the excerpt
+        is computed after paging, only for the returned rows."""
         filters: list[str] = ["d.status = $1"]
         params: list[Any] = [doc_status]
 
@@ -742,10 +768,23 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             {order_clause}
             LIMIT ${limit_param} OFFSET ${offset_param}
         """
+        if view == "summary":
+            if q:
+                excerpt_expr = (
+                    f"ts_headline('simple', content, websearch_to_tsquery('simple', ${q_param}), '{HEADLINE_OPTIONS}')"
+                )
+            else:
+                excerpt_expr = f"left(content, {EXCERPT_CHARS})"
+            sql = f"""
+                SELECT id, slug, title, status, created_by, owner_user_id, created_at, updated_at, category, score,
+                       char_length(content) AS size_chars, {excerpt_expr} AS excerpt
+                FROM ({sql}) AS page
+                {order_clause.replace("d.", "")}
+            """
         rows = await pool.fetch(sql, *params)
         return [row_to_document_out(r) for r in rows]
 
-    @app.get("/documents", response_model=list[DocumentOut])
+    @app.get("/documents", response_model=list[DocumentOut] | list[DocumentListSummary])
     async def list_documents(
         pool: Annotated[asyncpg.Pool, Depends(get_pool)],
         principal: Annotated[Principal, Depends(require_scope("read"))],
@@ -753,11 +792,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         q: str | None = None,
         limit: Annotated[int, Query(ge=1, le=100)] = 20,
         offset: Annotated[int, Query(ge=0)] = 0,
+        view: Literal["full", "summary"] = "full",
     ):
+        """`view=summary` omits `content` and adds `size_chars` and `excerpt` (the first
+        characters, or fragments around the match when `q` is given)."""
         if category is not None:
             require_category_allowed(principal, category)
         return await _query_documents(
-            pool, principal, doc_status="active", category=category, q=q, limit=limit, offset=offset
+            pool, principal, doc_status="active", category=category, q=q, limit=limit, offset=offset, view=view
         )
 
     @app.get("/documents/browse", response_model=DocumentBrowseResponse)
@@ -814,7 +856,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         offset_param = len(params)
         rows = await pool.fetch(
             f"""
-            SELECT d.id, d.slug, d.title, left(d.content, 240) AS excerpt, d.status, d.created_by, d.owner_user_id,
+            SELECT d.id, d.slug, d.title, left(d.content, {EXCERPT_CHARS}) AS excerpt, d.status, d.created_by, d.owner_user_id,
                    d.created_at, d.updated_at, c.slug AS category, {select_score}
             FROM documents d JOIN categories c ON c.id = d.category_id
             {where_clause}
@@ -825,20 +867,22 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         )
         return {"items": [dict(r) for r in rows], "total": total}
 
-    @app.get("/documents/archived", response_model=list[DocumentOut])
+    @app.get("/documents/archived", response_model=list[DocumentOut] | list[DocumentListSummary])
     async def list_archived_documents(
         pool: Annotated[asyncpg.Pool, Depends(get_pool)],
         principal: Annotated[Principal, Depends(require_scope("read"))],
         category: str | None = None,
         limit: Annotated[int, Query(ge=1, le=100)] = 20,
         offset: Annotated[int, Query(ge=0)] = 0,
+        view: Literal["full", "summary"] = "full",
     ):
         """Dedicated listing of archived documents (never mixed with
-        `GET /documents`) - see luisjdev-pendientes/ecosistema-cerebro, "Archiving"."""
+        `GET /documents`) - see luisjdev-pendientes/ecosistema-cerebro, "Archiving".
+        `view=summary` behaves as in `GET /documents`."""
         if category is not None:
             require_category_allowed(principal, category)
         return await _query_documents(
-            pool, principal, doc_status="archived", category=category, q=None, limit=limit, offset=offset
+            pool, principal, doc_status="archived", category=category, q=None, limit=limit, offset=offset, view=view
         )
 
     # ---------------------------------------------------------------- documents: write (versioned)

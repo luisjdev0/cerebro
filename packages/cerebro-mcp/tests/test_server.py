@@ -332,7 +332,7 @@ def test_docs_search_routes_to_list_documents_with_q(fake_clients):
     _, fake_docs, _, _ = fake_clients
     fake_docs.list_documents.return_value = [{"id": "d1"}]
     out = server.docs_search("busqueda", category="eco", limit=5, offset=1)
-    fake_docs.list_documents.assert_called_once_with(category="eco", q="busqueda", limit=5, offset=1)
+    fake_docs.list_documents.assert_called_once_with(category="eco", q="busqueda", limit=5, offset=1, view="summary")
     assert out == {"documents": [{"id": "d1"}]}
 
 
@@ -340,7 +340,7 @@ def test_docs_list_routes_to_list_documents_without_q(fake_clients):
     _, fake_docs, _, _ = fake_clients
     fake_docs.list_documents.return_value = [{"id": "d1"}]
     out = server.docs_list(category="eco")
-    fake_docs.list_documents.assert_called_once_with(category="eco", limit=20, offset=0)
+    fake_docs.list_documents.assert_called_once_with(category="eco", limit=20, offset=0, view="summary")
     assert out == {"documents": [{"id": "d1"}]}
 
 
@@ -485,7 +485,7 @@ def test_flow_list_routes_to_client(fake_clients):
     _, _, fake_flows, _ = fake_clients
     fake_flows.list_flows.return_value = [{"code": "INC-1"}]
     out = server.flow_list(category="incident", limit=5, offset=1)
-    fake_flows.list_flows.assert_called_once_with(category="incident", limit=5, offset=1)
+    fake_flows.list_flows.assert_called_once_with(category="incident", limit=5, offset=1, view="summary")
     assert out == {"flows": [{"code": "INC-1"}]}
 
 
@@ -585,7 +585,7 @@ def test_docs_list_archived_routes_to_client(fake_clients):
     _, fake_docs, _, _ = fake_clients
     fake_docs.list_archived_documents.return_value = [{"id": "d1"}]
     out = server.docs_list_archived(category="eco", limit=5, offset=1)
-    fake_docs.list_archived_documents.assert_called_once_with(category="eco", limit=5, offset=1)
+    fake_docs.list_archived_documents.assert_called_once_with(category="eco", limit=5, offset=1, view="summary")
     assert out == {"documents": [{"id": "d1"}]}
 
 
@@ -599,6 +599,46 @@ def test_docs_history_routes_to_client(fake_clients):
     fake_docs.get_document_versions.side_effect = _api_error(404)
     out = server.docs_history("missing")
     assert "error" in out
+
+
+# =============================================================================== response sizes
+
+
+@pytest.mark.parametrize(
+    "method, call",
+    [
+        ("create_document", lambda: server.docs_save("T", "cuerpo", "eco")),
+        ("update_document", lambda: server.docs_update("d1", "T", "cuerpo", "eco")),
+        ("patch_section", lambda: server.docs_patch_section("d1", "Intro", "append", body="x")),
+        ("archive_document", lambda: server.docs_archive("d1")),
+        ("unarchive_document", lambda: server.docs_unarchive("d1")),
+    ],
+)
+def test_document_writes_return_size_instead_of_content(fake_clients, method, call):
+    _, fake_docs, _, _ = fake_clients
+    getattr(fake_docs, method).return_value = {"id": "d1", "content": "cuerpo"}
+    assert call() == {"document": {"id": "d1", "size_chars": 6}}
+
+
+@pytest.mark.parametrize(
+    "method, call",
+    [
+        ("create_flow", lambda: server.flow_save("incident", "metadata: {}")),
+        ("update_flow", lambda: server.flow_update("INC-1", "metadata: {}")),
+    ],
+)
+def test_flow_writes_return_size_instead_of_yaml(fake_clients, method, call):
+    _, _, fake_flows, _ = fake_clients
+    getattr(fake_flows, method).return_value = {"code": "INC-1", "yaml_content": "metadata: {}"}
+    assert call() == {"flow": {"code": "INC-1", "size_chars": 12}}
+
+
+def test_get_tools_keep_the_full_body(fake_clients):
+    _, fake_docs, fake_flows, _ = fake_clients
+    fake_docs.get_document.return_value = {"id": "d1", "content": "cuerpo"}
+    fake_flows.get_flow.return_value = {"code": "INC-1", "yaml_content": "metadata: {}"}
+    assert server.docs_get("eco", "d")["document"]["content"] == "cuerpo"
+    assert server.flow_get("INC-1")["flow"]["yaml_content"] == "metadata: {}"
 
 
 # =============================================================================== auth_*
