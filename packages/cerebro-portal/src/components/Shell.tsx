@@ -1,129 +1,169 @@
-import { Brain, ChevronsUpDown, FileText, KeyRound, LayoutDashboard, Moon, ScrollText, DatabaseBackup, Sun, Users, Workflow } from 'lucide-react';
-import { Link, Outlet, useLocation } from 'react-router-dom';
-import {
-  Avatar, AvatarFallback, Button, Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent,
-  SidebarGroupLabel, SidebarHeader, SidebarInset, SidebarMenu, SidebarMenuButton, SidebarMenuItem,
-  SidebarProvider, SidebarRail, SidebarTrigger,
-} from '@alquimias/ixchel';
-import { useAuth } from '../lib/auth';
-import { setThemePreference, useTheme } from '../lib/preferences';
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, type ComponentType } from 'react';
+import { flushSync } from 'react-dom';
+import { Brain, DatabaseBackup, FileText, KeyRound, Library, ScrollText, ShieldCheck, Users, Workflow, type LucideIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { AppShell, TabdeckProvider, useShell, type NavCategory, type ShellState } from 'tabdeck-ui';
+import { useAuth } from '../lib/auth';
+import { useLocale } from '../lib/i18n';
+import { getPaintedTheme, subscribePaint } from '../lib/preferences';
+import { allowedPanels, cardId, categoryOf, fromShellState, panelFromPath, parseShell, shellStorageKey, toShellState, urlFor, visit, type CategoryId, type PanelId } from '../lib/shell';
+import { Access } from '../pages/Access';
+import { ApiTokens } from '../pages/ApiTokens';
+import { Backup } from '../pages/Backup';
+import { Dashboard } from '../pages/Dashboard';
+import { Documents } from '../pages/Documents';
+import { Logs } from '../pages/Logs';
+import { Memories } from '../pages/Memories';
+import { Workflows } from '../pages/Workflows';
 import { Credits } from './Credits';
-import { LanguageSwitcher } from './LanguageSwitcher';
+import { TopBarControls } from './TopBarControls';
 
+const PANEL_UI: Record<PanelId, { label: string; icon: LucideIcon; page: ComponentType }> = {
+  memory: { label: 'nav.memory', icon: Brain, page: Memories },
+  documents: { label: 'nav.documents', icon: FileText, page: Documents },
+  workflows: { label: 'nav.workflows', icon: Workflow, page: Workflows },
+  users: { label: 'nav.admin', icon: Users, page: Access },
+  tokens: { label: 'nav.tokens', icon: KeyRound, page: ApiTokens },
+  logs: { label: 'nav.logs', icon: ScrollText, page: Logs },
+  backup: { label: 'nav.backup', icon: DatabaseBackup, page: Backup },
+};
+const CATEGORY_UI: Record<CategoryId, { label: string; icon: LucideIcon }> = {
+  knowledge: { label: 'nav.knowledge', icon: Library },
+  admin: { label: 'nav.administration', icon: ShieldCheck },
+};
+
+// Page backgrounds and text of Ixchel, so the pages blend into the shell.
+const THEME = {
+  // The series are shades of the brand blue, ending on slate.
+  light: { background: '#f8fafc', text: '#0f172a', accent: '#2563eb', series1: '#2563eb', series2: '#60a5fa', series3: '#1e3a8a', series4: '#93c5fd', series5: '#94a3b8' },
+  dark: { background: '#0f172a', text: '#cdd6e2', accent: '#60a5fa', series1: '#3b82f6', series2: '#93c5fd', series3: '#1d4ed8', series4: '#dbeafe', series5: '#64748b' },
+};
+const icon = (Icon: LucideIcon) => <Icon size={17} strokeWidth={1.8} />;
+
+const read = (key: string): string | null => {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+};
+
+/** The content of a tab. Only the active one is mounted: the pages read their state from the URL. */
+function TabContent({ tabId, page: Page }: { tabId: string | null; page: ComponentType }) {
+  const { state } = useShell();
+  if (state.activeTabId !== tabId) return null;
+  return (
+    <div className="flex flex-1 flex-col gap-4">
+      <div className="flex-1 space-y-6 md:p-2">
+        <Page />
+      </div>
+      <Credits />
+    </div>
+  );
+}
+
+// Changes in the same frame as the theme class on <html>, so the cross-fade covers the shell too.
+const subscribeTheme = (notify: () => void) => subscribePaint(() => flushSync(notify));
+
+/** The signed-in portal. Keyed by user in App, so nothing of one user's tabs reaches another. */
 export function Shell() {
   const { t } = useTranslation();
+  const { lang } = useLocale();
+  const theme = useSyncExternalStore(subscribeTheme, getPaintedTheme);
   const { session, logout, canSee, isAdmin } = useAuth();
-  const { pathname } = useLocation();
-  // Toggling is an explicit choice; until then a 'system' preference is left alone.
-  const dark = useTheme() === 'dark';
-  const toggle = () => setThemePreference(dark ? 'light' : 'dark');
+  const location = useLocation();
+  const navigate = useNavigate();
+  const panel = panelFromPath(location.pathname);
+  const allowed = allowedPanels(canSee, isAdmin);
+  const denied = panel !== null && !allowed.includes(panel);
+  const key = shellStorageKey(session?.name ?? '');
+  const route = location.pathname + location.search;
 
-  const items = [
-    { to: '/', label: t('nav.overview'), icon: LayoutDashboard, show: true },
-    { to: '/memories', label: t('nav.memory'), icon: Brain, show: canSee('memory') },
-    { to: '/documents', label: t('nav.documents'), icon: FileText, show: canSee('docs') },
-    { to: '/workflows', label: t('nav.workflows'), icon: Workflow, show: canSee('flows') },
-  ].filter((i) => i.show);
-  const active = (to: string) => (to === '/' ? pathname === '/' : pathname.startsWith(to));
-  const initials = (session?.name ?? '?').slice(0, 2).toUpperCase();
+  const [stored, setStored] = useState(() => ({
+    shell: visit(parseShell(read(key)), denied ? null : panel, location.search, true),
+    route,
+    pathname: location.pathname,
+  }));
+  // Followed during render (not in an effect), so the tabs never lag one frame behind the URL.
+  if (stored.route !== route) {
+    const shell = visit(stored.shell, denied ? null : panel, location.search, stored.pathname !== location.pathname);
+    setStored({ shell, route, pathname: location.pathname });
+  }
+  const { shell } = stored;
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(key, JSON.stringify(shell));
+    } catch {
+      /* storage unavailable: the tabs last until the next reload */
+    }
+  }, [key, shell]);
+
+  // The shell's search would open behind a sheet or dialog of a page: leave Ctrl+K / Cmd+K alone then.
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 'k') return;
+      const dialogs = [...document.querySelectorAll('[role="dialog"], [role="alertdialog"]')];
+      if (dialogs.some((dialog) => !dialog.closest('.td-shell'))) event.preventDefault();
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, []);
+
+  const navigation = useMemo<NavCategory[]>(
+    () =>
+      (['knowledge', 'admin'] as CategoryId[])
+        .map((category) => ({
+          id: category,
+          label: t(CATEGORY_UI[category].label),
+          icon: icon(CATEGORY_UI[category].icon),
+          panels: allowed
+            .filter((id) => categoryOf(id) === category)
+            .map((id) => ({
+              id,
+              label: t(PANEL_UI[id].label),
+              icon: icon(PANEL_UI[id].icon),
+              cards: [{ id: cardId(id), label: t(PANEL_UI[id].label), icon: icon(PANEL_UI[id].icon), hideHeader: true }],
+            })),
+        }))
+        .filter((category) => category.panels.length),
+    // `allowed` is rebuilt on every render; its content is what matters.
+    [t, lang, allowed.join()], // eslint-disable-line react-hooks/exhaustive-deps
+  );
+
+  if (denied) return <Navigate to="/" replace />;
+
+  const onStateChange = (next: ShellState) => {
+    const change = fromShellState(shell, next);
+    setStored((current) => ({ ...current, shell: change.shell }));
+    // The router is not using transitions (main.tsx): the tabs and the URL change in one render.
+    if (change.active !== panel) navigate(urlFor(change.shell, change.active));
+  };
 
   return (
-    <SidebarProvider persist={false} className="min-h-svh">
-      <Sidebar variant="inset" collapsible="icon" className="!top-0 h-svh">
-        <SidebarHeader>
-          <SidebarMenu>
-            <SidebarMenuItem>
-              <SidebarMenuButton size="lg" tooltip={t('appName')} className="cursor-default hover:bg-transparent">
-                <img src="/logo.svg" alt="" className="size-9 shrink-0" />
-                <div className="grid flex-1 text-left leading-tight">
-                  <span className="truncate font-display text-[15px] font-bold tracking-tight">{t('appName')}</span>
-                  <span className="truncate text-[11px] font-semibold tracking-wide text-brand-soft uppercase">{t('portal')}</span>
-                </div>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-          </SidebarMenu>
-        </SidebarHeader>
-        <SidebarContent>
-          <SidebarGroup>
-            <SidebarGroupLabel>{t('nav.modules')}</SidebarGroupLabel>
-            <SidebarGroupContent>
-              <SidebarMenu>
-                {items.map((i) => (
-                  <SidebarMenuItem key={i.to}>
-                    <SidebarMenuButton icon={i.icon} tooltip={i.label} isActive={active(i.to)} render={<Link to={i.to} />}>
-                      {i.label}
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                ))}
-              </SidebarMenu>
-            </SidebarGroupContent>
-          </SidebarGroup>
-          {isAdmin && (
-            <SidebarGroup>
-              <SidebarGroupLabel>{t('nav.administration')}</SidebarGroupLabel>
-              <SidebarGroupContent>
-                <SidebarMenu>
-                  <SidebarMenuItem>
-                    <SidebarMenuButton icon={Users} tooltip={t('nav.admin')} isActive={pathname === '/admin'} render={<Link to="/admin" />}>
-                      {t('nav.admin')}
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                  <SidebarMenuItem>
-                    <SidebarMenuButton icon={KeyRound} tooltip={t('nav.tokens')} isActive={active('/admin/tokens')} render={<Link to="/admin/tokens" />}>
-                      {t('nav.tokens')}
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                  <SidebarMenuItem>
-                    <SidebarMenuButton icon={ScrollText} tooltip={t('nav.logs')} isActive={active('/admin/logs')} render={<Link to="/admin/logs" />}>
-                      {t('nav.logs')}
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                  <SidebarMenuItem>
-                    <SidebarMenuButton icon={DatabaseBackup} tooltip={t('nav.backup')} isActive={active('/admin/backup')} render={<Link to="/admin/backup" />}>
-                      {t('nav.backup')}
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                </SidebarMenu>
-              </SidebarGroupContent>
-            </SidebarGroup>
-          )}
-        </SidebarContent>
-        <SidebarFooter>
-          <SidebarMenu>
-            <SidebarMenuItem>
-              <SidebarMenuButton size="lg" tooltip={t('shell.signOut')} onClick={() => void logout()}>
-                <Avatar className="h-8 w-8 rounded-lg">
-                  <AvatarFallback className="rounded-lg">{initials}</AvatarFallback>
-                </Avatar>
-                <div className="grid flex-1 text-left text-sm leading-tight">
-                  <span className="truncate font-semibold">{session?.name}</span>
-                  <span className="truncate text-xs">{session?.access_level} · {t('shell.signOutLine')}</span>
-                </div>
-                <ChevronsUpDown className="ml-auto size-4" />
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-          </SidebarMenu>
-        </SidebarFooter>
-        <SidebarRail />
-      </Sidebar>
-      <SidebarInset>
-        <div className="flex items-center gap-2 p-4 pb-0">
-          <SidebarTrigger />
-          <div className="ml-auto flex items-center gap-2">
-            <LanguageSwitcher />
-            <Button variant="ghost" size="sm" onClick={toggle} aria-label={t('shell.toggleTheme')}>
-              {dark ? <Sun className="size-4" /> : <Moon className="size-4" />}
-            </Button>
-          </div>
-        </div>
-        <div className="flex min-h-[calc(100svh-4.5rem)] flex-col">
-          <main className="flex-1 space-y-6 p-4 md:p-6">
-            <Outlet />
-          </main>
-          <Credits className="px-4 pb-4" />
-        </div>
-      </SidebarInset>
-    </SidebarProvider>
+    <TabdeckProvider mode={theme} locale={lang} theme={THEME}>
+      <AppShell
+        navigation={navigation}
+        state={toShellState(shell, panel)}
+        onStateChange={onStateChange}
+        renderView={({ tabId, panel: view }) => <TabContent tabId={tabId} page={PANEL_UI[view.id as PanelId].page} />}
+        home={<TabContent tabId={null} page={Dashboard} />}
+        brand={
+          <span className="flex items-center gap-2 text-[15px]">
+            <img src="/logo.svg" alt="" className="size-6" />
+            {t('appName')}
+          </span>
+        }
+        actions={<TopBarControls />}
+        session={
+          session && {
+            name: session.name,
+            detail: t(`admin.level.${session.access_level}`, { defaultValue: session.access_level }),
+            onSignOut: () => void logout(),
+          }
+        }
+      />
+    </TabdeckProvider>
   );
 }

@@ -119,6 +119,21 @@ describe('preference store', () => {
     expect(b.isDark()).toBe(false);
   });
 
+  it('reports the theme once it is on screen, for what React draws', async () => {
+    const b = fakeBrowser();
+    const swaps: (() => void)[] = [];
+    b.doc.startViewTransition = (swap) => (swaps.push(swap), { ready: Promise.resolve() });
+    const p = await import('./preferences');
+    const painted = vi.fn(() => p.getPaintedTheme());
+    p.subscribePaint(painted);
+    p.startPreferences();
+    painted.mockClear();
+    p.setThemePreference('dark');
+    expect([painted.mock.calls.length, p.getPaintedTheme()]).toEqual([0, 'light']);
+    swaps.forEach((swap) => swap());
+    expect(painted.mock.results.map((r) => r.value)).toEqual(['dark']);
+  });
+
   it('falls back to a CSS fade, and swaps at once under reduced motion', async () => {
     const b = fakeBrowser();
     const p = await import('./preferences');

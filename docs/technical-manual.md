@@ -1183,11 +1183,23 @@ The portal (`cerebro-portal`) has no database: its checks run in the `portal` jo
 (`pnpm test` includes the en/es translation parity test). The job rewrites the Ixchel ssh
 URL in the lockfile to anonymous https, like the portal's Dockerfile.
 
+The signed-in portal is Tabdeck UI's `AppShell` (`src/components/Shell.tsx`). The URL is the
+source of truth for the active tab (`/` is Home); `src/lib/shell.ts` maps routes to panels as pure
+functions and keeps what a URL cannot carry (open tabs, the last query string of each, the selected
+category, sidebar sizes) in `localStorage` under `cerebro.shell.<user>`. Each panel has one card
+without header holding its page, and a panel picked in the sidebar or the search is rewritten to
+that card. Only the active tab's page is mounted, because pages read their state from the query
+string; the router runs with `useTransitions={false}` so tabs and URL change in the same render. A
+new screen needs its path and panel in `lib/shell.ts`, and its entry in `PANEL_UI`. Routes of modules the session cannot see, and administration routes for
+non-admins, redirect to `/`. The Home (`src/pages/Dashboard.tsx`) draws its charts with
+`tabdeck-ui/charts`.
+
 Theme and language preferences have one owner, `src/lib/preferences.ts`: `localStorage`
 `cerebro.themePreference` (`light`, `dark`, `system`) and `cerebro.langPreference` (`en`, `es`,
 `system`), where a missing value means `system`. The older `cerebro.theme` and `cerebro.lang` held
 auto-detected values, so they are removed on load and never read. It toggles the `dark` class, follows `prefers-color-scheme`, the
-browser language and other tabs, and i18next takes its language from it. The inline script in
+browser language and other tabs, and i18next takes its language from it; `TabdeckProvider` takes
+the painted theme (`subscribePaint`, so the shell changes inside the cross-fade) and that language. The inline script in
 `index.html` applies the theme before the bundle loads; `preferences.test.ts` keeps both rules equal.
 Later theme changes cross-fade with a view transition, or with the `.theme-fade` transitions of
 `index.css` where the browser lacks it, and swap at once under `prefers-reduced-motion`.
@@ -1199,14 +1211,15 @@ short-window spacing.
 
 The version shown on the sign-in screen is `version` in the portal's `package.json`, injected by
 Vite (its Docker build context is only that folder); `version.test.ts` fails when it differs from the
-newest release heading in `CHANGELOG.md`. The sign-in screen's fonts (IBM Plex) come from the
+newest release heading in `CHANGELOG.md`. The portal's fonts (IBM Plex) come from the
 `@fontsource` packages, so they are part of the build.
 
-Tabdeck UI (the React library the portal is moving to; not used by any screen yet) is not
+Tabdeck UI (the React library of the portal's shell and Home; the other screens still use
+Ixchel) is not
 published to npm, so its built package is committed as
 `packages/cerebro-portal/vendor/tabdeck-ui-<version>.tgz` and referenced with a `file:`
 dependency; the Dockerfile copies `vendor/` before installing. To update it, replace the tarball
-and run `pnpm add ./vendor/tabdeck-ui-<version>.tgz`, which records the new checksum in the
+(built without source maps) and run `pnpm add ./vendor/tabdeck-ui-<version>.tgz`, which records the new checksum in the
 lockfile (required even when the version number does not change). Once the library is on npm,
 the dependency becomes a normal version range and `vendor/` goes away.
 

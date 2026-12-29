@@ -46,12 +46,12 @@ monolith split into two processes that coordinate at runtime.
 ## Web portal (`cerebro-portal`)
 
 A browser UI over the same APIs and session tokens (React + Vite + TypeScript + Tailwind with
-the Ixchel components, English/Spanish, light/dark). It is a static SPA built into an nginx
+Tabdeck UI for the shell and Home and Ixchel components in the other screens, English/Spanish, light/dark). It is a static SPA built into an nginx
 image and served by the gateway at its root, so everything is same-origin (`/memory`, `/docs`,
 `/flows`, `/auth`) and there is nothing extra to expose. With the `full` profile it comes up
 with the rest: open `http://localhost:8080/`.
 
-- **Everyone**: Overview (counters and activity), Memory, Documents, Flows (definitions, diagrams,
+- **Everyone**: a tabbed shell with the Overview as its Home (counters, activity and charts), Memory, Documents, Flows (definitions, diagrams,
   runs), limited to the modules and contexts/categories the account may see.
 - **Admins**: Users & access, API tokens (create / switch on-off / revoke), Logs (raw lines per
   module that records them) and Backup (`POST /auth/backup` as a download).
