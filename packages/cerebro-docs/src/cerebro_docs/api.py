@@ -656,16 +656,19 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def list_categories(
         pool: Annotated[asyncpg.Pool, Depends(get_pool)],
         principal: Annotated[Principal, Depends(require_scope("read"))],
+        include_hidden: bool = False,
     ):
-        """`hidden=true` never shows up here (no parameter to turn it off -- see
-        luisjdev-pendientes/ecosistema-cerebro): a hidden category is only
-        reachable by knowing its exact slug in advance (create_document/get_document
-        don't filter by `hidden`, only this listing does)."""
+        """`hidden` categories are left out unless `include_hidden=true`, which the
+        portal uses to manage them (locked ones included, though they can never be
+        revealed). Without it a hidden category is only reachable by knowing its
+        exact slug in advance (create_document/get_document don't filter by
+        `hidden`, only listings do). The category scope applies either way."""
         rows = await pool.fetch(
             """
             SELECT id, slug, name, description, hidden, locked, created_at, updated_at
-            FROM categories WHERE hidden = false ORDER BY created_at
-            """
+            FROM categories WHERE hidden = false OR $1 ORDER BY created_at
+            """,
+            include_hidden,
         )
         return [dict(r) for r in rows if principal.category_allowed(r["slug"])]
 

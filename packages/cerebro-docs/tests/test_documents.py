@@ -842,6 +842,26 @@ class TestHiddenCategories:
         assert resp.status_code == 200, resp.text
 
 
+    def test_include_hidden_lists_hidden_and_locked_categories_only_when_asked(self, client, auth_headers):
+        visible = _make_category(client, auth_headers)
+        hidden = _make_category(client, auth_headers, hidden=True)
+        locked = _make_category(client, auth_headers, hidden=True, locked=True)
+
+        def listed(**params):
+            resp = client.get("/categories", params=params, headers=auth_headers)
+            assert resp.status_code == 200, resp.text
+            return {c["slug"]: c for c in resp.json()}
+
+        for params in ({}, {"include_hidden": "false"}):
+            found = listed(**params)
+            assert visible in found
+            assert hidden not in found and locked not in found
+
+        found = listed(include_hidden="true")
+        assert {visible, hidden, locked} <= set(found)
+        assert found[hidden]["hidden"] is True and found[locked]["locked"] is True
+
+
 # --------------------------------------------------------------------------- document_versions reader
 
 

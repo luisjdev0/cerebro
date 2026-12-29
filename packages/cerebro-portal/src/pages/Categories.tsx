@@ -23,7 +23,7 @@ const VISIBILITY: Visibility[] = ['', 'visible', 'hidden'];
 
 /** The categories with how many documents each holds and when one of them last changed. */
 async function loadRows(): Promise<CategoryRow[]> {
-  const categories = await listCategories();
+  const categories = await listCategories({ includeHidden: true });
   return Promise.all(
     categories.map(async (category) => {
       const page = await browseDocuments({ category: category.slug, status: 'all', sort: 'updated_at', order: 'desc', limit: 1, offset: 0 });
@@ -80,10 +80,10 @@ export function Categories() {
     ? t('docs.cat.loadError')
     : rows === null
       ? '…'
-      : visibility === 'hidden'
-        ? t('docs.cat.hiddenUnlisted')
-        : rows.length === 0
-          ? t('docs.cat.none')
+      : rows.length === 0
+        ? t('docs.cat.none')
+        : visibility === 'hidden' && !rows.some((c) => c.hidden)
+          ? t('docs.cat.noneHidden')
           : t('docs.cat.noMatch');
 
   const panel =
@@ -108,7 +108,8 @@ export function Categories() {
                   navigate('/documents');
                 } else {
                   void reload();
-                  if (saved.hidden) focusHeading();
+                  // The filter in use may no longer show it.
+                  if (visibility && saved.hidden !== (visibility === 'hidden')) focusHeading();
                 }
               }}
               onDeleted={() => {

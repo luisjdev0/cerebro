@@ -69,6 +69,17 @@ def test_category_is_modified_only_by_its_creator_or_an_admin(client, root_heade
     assert client.delete(f"/categories/{moved}?force=true", headers=creator).status_code == 403
 
 
+def test_include_hidden_keeps_the_category_scope(client, root_headers):
+    allowed = _create(client, root_headers, hidden=True)
+    other = _create(client, root_headers, hidden=True)
+    scoped = _person(categories=[allowed])
+
+    resp = client.get("/categories", params={"include_hidden": "true"}, headers=scoped)
+    assert resp.status_code == 200, resp.text
+    slugs = {c["slug"] for c in resp.json()}
+    assert allowed in slugs and other not in slugs
+
+
 def test_category_without_a_creator_is_admin_only(client, root_headers):
     slug = _make_category(client, root_headers)
     assert client.patch(f"/categories/{slug}", json={"name": "x"}, headers=_person()).status_code == 403

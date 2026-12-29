@@ -1,6 +1,6 @@
 // A document in a tab of its own: what it says in a readable column and, at its side, its table of
 // contents, details and history. It is edited in the same place.
-import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { Archive, ArchiveRestore, Pencil, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Button } from 'tabdeck-ui';
@@ -29,6 +29,7 @@ import { Markdown } from './Markdown';
 import { MarkdownEditor } from './MarkdownEditor';
 import { CopyDownload } from './MarkdownView';
 import { Badge, Confirm, Facts, useDraft } from './parts';
+import { useSidePanel } from './SplitView';
 
 type Problem = 'missing' | 'forbidden' | 'load';
 
@@ -110,6 +111,13 @@ export function DocumentTab({ docKey, active, tabId }: { docKey: string; active:
   const bar = useRef<HTMLDivElement>(null);
   const column = useRef<HTMLDivElement>(null);
   const side = useRef<HTMLElement>(null);
+  const contents = useRef<HTMLElement>(null);
+  const [root, setRoot] = useState<HTMLDivElement | null>(null);
+  const attach = useCallback((node: HTMLDivElement | null) => {
+    scroller.current = node;
+    setRoot(node);
+  }, []);
+  const { overlay, width, resizer } = useSidePanel(root);
   const position = useRef(0);
   // A section picked in the table of contents stays marked until the person scrolls again.
   const picked = useRef(false);
@@ -168,12 +176,12 @@ export function DocumentTab({ docKey, active, tabId }: { docKey: string; active:
   useEffect(spy, [headings, mode, editing]); // eslint-disable-line react-hooks/exhaustive-deps
   // Keeps the marked entry in sight in a long table of contents.
   useEffect(() => {
-    const box = side.current;
+    const box = contents.current;
     const entry = box?.querySelector<HTMLElement>('[aria-current="location"]');
     if (!box || !entry || box.scrollHeight <= box.clientHeight) return;
     const above = entry.offsetTop - box.scrollTop;
     if (above < 0 || above > box.clientHeight - entry.offsetHeight) box.scrollTop = entry.offsetTop - box.clientHeight / 3;
-  }, [current]);
+  }, [current, active, overlay, toc.length]);
 
   const jump = (index: number) => {
     const target = column.current?.querySelector<HTMLElement>(`[id="${CSS.escape(toc[index]!.id)}"]`);
@@ -258,8 +266,9 @@ export function DocumentTab({ docKey, active, tabId }: { docKey: string; active:
 
   return (
     <div
-      ref={scroller}
+      ref={attach}
       className="cb-split cb-reader"
+      data-overlay={overlay || undefined}
       onScroll={onScroll}
       onWheel={release}
       onTouchStart={release}
@@ -334,63 +343,66 @@ export function DocumentTab({ docKey, active, tabId }: { docKey: string; active:
           <Credits className="cb-credits" />
         </article>
 
-        <aside ref={side} className="cb-docside" aria-label={t('docs.detail.about')}>
-          {toc.length > 0 && (
+        <aside ref={side} className="cb-docside" aria-label={t('docs.detail.about')} style={overlay ? undefined : { width }}>
+          {resizer}
+          <div className="cb-docside__scroll">
+            {toc.length > 0 && (
+              <section>
+                <h3>{t('docs.detail.contents')}</h3>
+                <nav ref={contents} className="cb-toc" aria-label={t('docs.detail.contents')}>
+                  {toc.map((h, i) => (
+                    <button
+                      key={h.id}
+                      type="button"
+                      aria-current={i === current ? 'location' : undefined}
+                      style={{ paddingInlineStart: 8 + 12 * (h.level - Math.min(...toc.map((x) => x.level))) }}
+                      onClick={() => jump(i)}
+                    >
+                      {h.text}
+                    </button>
+                  ))}
+                </nav>
+              </section>
+            )}
             <section>
-              <h3>{t('docs.detail.contents')}</h3>
-              <nav className="cb-toc" aria-label={t('docs.detail.contents')}>
-                {toc.map((h, i) => (
-                  <button
-                    key={h.id}
-                    type="button"
-                    aria-current={i === current ? 'location' : undefined}
-                    style={{ paddingInlineStart: 8 + 12 * (h.level - Math.min(...toc.map((x) => x.level))) }}
-                    onClick={() => jump(i)}
-                  >
-                    {h.text}
-                  </button>
-                ))}
-              </nav>
+              <h3>{t('docs.detail.details')}</h3>
+              <Facts
+                rows={[
+                  [t('docs.category'), categoryName],
+                  [t('docs.detail.slug'), <code>{doc.slug}</code>],
+                  [t('docs.createdBy'), doc.created_by ?? '—'],
+                  [t('docs.created'), when(doc.created_at)],
+                  [t('docs.updated'), when(doc.updated_at)],
+                ]}
+              />
             </section>
-          )}
-          <section>
-            <h3>{t('docs.detail.details')}</h3>
-            <Facts
-              rows={[
-                [t('docs.category'), categoryName],
-                [t('docs.detail.slug'), <code>{doc.slug}</code>],
-                [t('docs.createdBy'), doc.created_by ?? '—'],
-                [t('docs.created'), when(doc.created_at)],
-                [t('docs.updated'), when(doc.updated_at)],
-              ]}
-            />
-          </section>
-          {!editing && (
-            <>
-              <section>
-                <h3>{t('docs.detail.versions')}</h3>
-                {versions.length === 0 ? (
-                  <p className="cb-muted">{t('docs.detail.noVersions')}</p>
-                ) : (
-                  <ul className="cb-versions">
-                    {versions.map((v) => (
-                      <li key={v.version_number}>
-                        <button type="button" aria-pressed={shown === v.version_number} onClick={() => setShown(shown === v.version_number ? null : v.version_number)}>
-                          <span>{t('docs.detail.version', { n: v.version_number })} · {when(v.created_at)}</span>
-                          <small>{v.title} · {v.category}</small>
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </section>
-              <section>
-                <button type="button" className="cb-outline cb-outline--danger" disabled={busy} onClick={() => setConfirm('delete')}>
-                  <Trash2 size={15} aria-hidden /> {t('docs.actions.delete')}
-                </button>
-              </section>
-            </>
-          )}
+            {!editing && (
+              <>
+                <section>
+                  <h3>{t('docs.detail.versions')}</h3>
+                  {versions.length === 0 ? (
+                    <p className="cb-muted">{t('docs.detail.noVersions')}</p>
+                  ) : (
+                    <ul className="cb-versions">
+                      {versions.map((v) => (
+                        <li key={v.version_number}>
+                          <button type="button" aria-pressed={shown === v.version_number} onClick={() => setShown(shown === v.version_number ? null : v.version_number)}>
+                            <span>{t('docs.detail.version', { n: v.version_number })} · {when(v.created_at)}</span>
+                            <small>{v.title} · {v.category}</small>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </section>
+                <section>
+                  <button type="button" className="cb-outline cb-outline--danger" disabled={busy} onClick={() => setConfirm('delete')}>
+                    <Trash2 size={15} aria-hidden /> {t('docs.actions.delete')}
+                  </button>
+                </section>
+              </>
+            )}
+          </div>
         </aside>
       </div>
 

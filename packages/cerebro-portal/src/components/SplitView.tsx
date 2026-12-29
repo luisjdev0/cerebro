@@ -1,6 +1,6 @@
 // The layout of the Memory and Documents screens: the page and, docked at its side, the panel of what is selected.
 // Where there is no room to dock it, the same panel is drawn over the page.
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent as RPointerEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore, type KeyboardEvent, type PointerEvent as RPointerEvent, type ReactNode } from 'react';
 import { X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Credits } from './Credits';
@@ -8,7 +8,7 @@ import { Credits } from './Credits';
 const WIDTH_KEY = 'cerebro.sidePanelWidth';
 const MIN_W = 320;
 const DEFAULT_W = 380;
-/** Below this width of the whole screen, docking the panel would squeeze the page. */
+/** Below this width of the whole screen, docking a panel would squeeze the page. */
 const DOCK_FROM = 860;
 
 function loadWidth(): number {
@@ -18,6 +18,82 @@ function loadWidth(): number {
   } catch {
     return DEFAULT_W;
   }
+}
+
+// One width for every docked panel, also for those of tabs that stay mounted out of sight.
+let sharedWidth: number | null = null;
+const listeners = new Set<() => void>();
+const readWidth = () => (sharedWidth ??= loadWidth());
+const subscribeWidth = (listener: () => void) => {
+  listeners.add(listener);
+  return () => void listeners.delete(listener);
+};
+function storeWidth(w: number) {
+  sharedWidth = w;
+  listeners.forEach((listener) => listener());
+  try {
+    localStorage.setItem(WIDTH_KEY, String(w));
+  } catch {
+    /* the width just will not be remembered */
+  }
+}
+
+/**
+ * What every panel docked at the end of a screen shares: its width (remembered), its limits, the handle
+ * that changes it and when the screen is too narrow to dock (`overlay`, no handle then).
+ * `root` is the element that holds the screen and the panel.
+ */
+export function useSidePanel(root: HTMLElement | null) {
+  const { t } = useTranslation();
+  const [total, setTotal] = useState(() => window.innerWidth);
+  const stored = useSyncExternalStore(subscribeWidth, readWidth);
+  const drag = useRef<{ x: number; w: number; dir: number } | null>(null);
+  const overlay = total < DOCK_FROM;
+  const max = Math.max(MIN_W, Math.min(720, total - 440));
+  const width = Math.min(stored, max);
+
+  useEffect(() => {
+    if (!root) return;
+    // A tab out of sight measures nothing: it keeps the layout it had.
+    const observer = new ResizeObserver(() => root.clientWidth && setTotal(root.clientWidth));
+    observer.observe(root);
+    return () => observer.disconnect();
+  }, [root]);
+
+  const save = useCallback((w: number) => storeWidth(Math.max(MIN_W, Math.min(max, w))), [max]);
+  const rtl = () => getComputedStyle(root!).direction === 'rtl';
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    e.preventDefault();
+    save(width + ((e.key === 'ArrowLeft') !== rtl() ? 24 : -24));
+  };
+  const onPointerDown = (e: RPointerEvent<HTMLDivElement>) => {
+    drag.current = { x: e.clientX, w: width, dir: rtl() ? -1 : 1 };
+    e.currentTarget.setPointerCapture(e.pointerId);
+  };
+  const onPointerMove = (e: RPointerEvent<HTMLDivElement>) => {
+    const d = drag.current;
+    if (d) save(d.w + (d.x - e.clientX) * d.dir);
+  };
+
+  const resizer = overlay ? null : (
+    <div
+      role="separator"
+      aria-orientation="vertical"
+      aria-label={t('ui.resizePanel')}
+      aria-valuenow={width}
+      aria-valuemin={MIN_W}
+      aria-valuemax={max}
+      tabIndex={0}
+      className="cb-resizer"
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={() => (drag.current = null)}
+      onPointerCancel={() => (drag.current = null)}
+      onKeyDown={onKeyDown}
+    />
+  );
+  return { overlay, width, resizer };
 }
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex="0"]';
@@ -33,25 +109,12 @@ export type Panel = {
 };
 
 export function SplitView({ panel, onClose, children }: { panel: Panel | null; onClose: () => void; children: ReactNode }) {
-  const { t } = useTranslation();
-  const rootRef = useRef<HTMLDivElement>(null);
+  const [root, setRoot] = useState<HTMLDivElement | null>(null);
   const mainRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLElement>(null);
   const opener = useRef<HTMLElement | null>(null);
-  const [total, setTotal] = useState(() => window.innerWidth);
-  const [width, setWidth] = useState(loadWidth);
-  const drag = useRef<{ x: number; w: number; dir: number } | null>(null);
-  const overlay = total < DOCK_FROM;
-  const max = Math.max(MIN_W, Math.min(720, total - 440));
-  const shown = Math.min(width, max);
+  const { overlay, width, resizer } = useSidePanel(root);
   const key = panel?.key;
-
-  useEffect(() => {
-    const el = rootRef.current!;
-    const observer = new ResizeObserver(() => setTotal(el.clientWidth));
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
 
   // Focus goes into the panel when it opens and back to what opened it when it closes.
   const wasOpen = useRef(false);
@@ -67,30 +130,6 @@ export function SplitView({ panel, onClose, children }: { panel: Panel | null; o
     const el = panelRef.current;
     if (el && !el.querySelector('[data-autofocus]:focus')) (el.querySelector<HTMLElement>('[data-autofocus]') ?? el).focus();
   }, [key]);
-
-  const save = (w: number) => {
-    const next = Math.max(MIN_W, Math.min(max, w));
-    setWidth(next);
-    try {
-      localStorage.setItem(WIDTH_KEY, String(next));
-    } catch {
-      /* the width just will not be remembered */
-    }
-  };
-  const rtl = () => getComputedStyle(rootRef.current!).direction === 'rtl';
-  const onSeparatorKey = (e: KeyboardEvent) => {
-    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
-    e.preventDefault();
-    save(shown + ((e.key === 'ArrowLeft') !== rtl() ? 24 : -24));
-  };
-  const onPointerDown = (e: RPointerEvent<HTMLDivElement>) => {
-    drag.current = { x: e.clientX, w: shown, dir: rtl() ? -1 : 1 };
-    e.currentTarget.setPointerCapture(e.pointerId);
-  };
-  const onPointerMove = (e: RPointerEvent<HTMLDivElement>) => {
-    const d = drag.current;
-    if (d) save(d.w + (d.x - e.clientX) * d.dir);
-  };
 
   const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {
     const target = e.target as HTMLElement;
@@ -112,7 +151,7 @@ export function SplitView({ panel, onClose, children }: { panel: Panel | null; o
   };
 
   return (
-    <div ref={rootRef} className="cb-split" data-overlay={overlay || undefined}>
+    <div ref={setRoot} className="cb-split" data-overlay={overlay || undefined}>
       <div
         ref={mainRef}
         className="cb-main"
@@ -133,26 +172,10 @@ export function SplitView({ panel, onClose, children }: { panel: Panel | null; o
           role={overlay ? 'dialog' : undefined}
           aria-modal={overlay || undefined}
           tabIndex={-1}
-          style={overlay ? undefined : { width: shown }}
+          style={overlay ? undefined : { width }}
           onKeyDown={onKeyDown}
         >
-          {!overlay && (
-            <div
-              role="separator"
-              aria-orientation="vertical"
-              aria-label={t('ui.resizePanel')}
-              aria-valuenow={shown}
-              aria-valuemin={MIN_W}
-              aria-valuemax={max}
-              tabIndex={0}
-              className="cb-resizer"
-              onPointerDown={onPointerDown}
-              onPointerMove={onPointerMove}
-              onPointerUp={() => (drag.current = null)}
-              onPointerCancel={() => (drag.current = null)}
-              onKeyDown={onSeparatorKey}
-            />
-          )}
+          {resizer}
           {panel.content}
         </aside>
       )}

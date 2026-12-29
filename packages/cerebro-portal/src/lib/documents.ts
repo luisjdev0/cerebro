@@ -49,7 +49,8 @@ export const archiveDocument = (id: string) => api<Doc>(`/docs/documents/${id}/a
 export const unarchiveDocument = (id: string) => api<Doc>(`/docs/documents/${id}/unarchive`, { method: 'POST' });
 export const deleteDocument = (id: string) => api<unknown>(`/docs/documents/${id}`, { method: 'DELETE' });
 
-export const listCategories = () => api<Category[]>('/docs/categories');
+/** Hidden categories are left out, as in every picker, unless asked for. */
+export const listCategories = ({ includeHidden = false } = {}) => api<Category[]>(`/docs/categories${includeHidden ? '?include_hidden=true' : ''}`);
 export const createCategory = (c: { slug: string; name: string; description?: string; hidden?: boolean }) =>
   api<Category>('/docs/categories', { method: 'POST', json: c });
 export const updateCategory = (slug: string, c: { name?: string; description?: string; hidden?: boolean }) =>
