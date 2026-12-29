@@ -774,6 +774,38 @@
           ]
         },
         {
+          "name": "size",
+          "item": [
+            {
+              "name": "Get Size",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/memory/size",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "memory",
+                    "size"
+                  ],
+                  "query": [
+                    {
+                      "key": "context",
+                      "value": "string",
+                      "disabled": true,
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Size in characters of the stored memory content, per context (largest first) and in\ntotal. Same visibility as `GET /memories`: a `context` outside the token's scope is a\n403, and the ownership gate applies. Contexts with nothing visible are left out."
+              }
+            }
+          ]
+        },
+        {
           "name": "stats",
           "item": [
             {
@@ -1503,6 +1535,44 @@
                   ]
                 },
                 "description": "Health"
+              }
+            }
+          ]
+        },
+        {
+          "name": "size",
+          "item": [
+            {
+              "name": "Get Size",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/docs/size",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "docs",
+                    "size"
+                  ],
+                  "query": [
+                    {
+                      "key": "category",
+                      "value": "string",
+                      "disabled": true,
+                      "description": ""
+                    },
+                    {
+                      "key": "top",
+                      "value": "10",
+                      "disabled": true,
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Size in characters of the stored documents, per category (largest first) and in\ntotal, plus the `top` largest active documents. Same visibility as `GET /documents`:\nan explicit `category` is taken as-is (403 outside the token's scope), otherwise\n`hidden` categories are left out and `allowed_categories` applies; the ownership gate\nstacks on top, version history included."
               }
             }
           ]
@@ -2462,6 +2532,44 @@
                     }
                   }
                 }
+              }
+            }
+          ]
+        },
+        {
+          "name": "size",
+          "item": [
+            {
+              "name": "Get Size",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/flows/size",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "flows",
+                    "size"
+                  ],
+                  "query": [
+                    {
+                      "key": "category",
+                      "value": "string",
+                      "disabled": true,
+                      "description": ""
+                    },
+                    {
+                      "key": "top",
+                      "value": "10",
+                      "disabled": true,
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Size in characters of the stored flow YAML, per category (largest first) and in\ntotal, plus the `top` largest flows. Same visibility as `GET /flows`: a `category`\noutside the token's scope is a 403, and the ownership gate applies."
               }
             }
           ]

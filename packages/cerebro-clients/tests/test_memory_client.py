@@ -227,3 +227,12 @@ class TestErrorPropagation:
         client = make_client(RaisingTransport())
         with pytest.raises(CerebroConnectionError):
             client.health()
+
+
+def test_size_routes_to_endpoint():
+    transport = RecordingTransport(response_json={})
+    client = MemoryClient(base_url="http://test-memory", token="t", agent="a", transport=transport)
+    client.size()
+    assert (transport.last["method"], transport.last["path"], transport.last["params"]) == ("GET", "/size", {})
+    client.size(context="c1")
+    assert transport.last["params"] == {"context": "c1"}

@@ -373,6 +373,17 @@ Actually *running* a flow step by step is done by a model via MCP
 (`flow_start`/`flow_next`/etc.), not from the CLI — the CLI is for authoring
 and managing definitions.
 
+### How big is what I have stored
+
+| Command | What it does |
+|---|---|
+| `cerebro size [--module memory\|docs\|flows] [--scope SLUG] [--top N]` | Tables with the size in characters of your content: per context (memory) or category (docs, flows), with totals and the largest documents and flows (`--top`, default 10, max 50). `--scope` is a context or category and needs `--module`. |
+
+It counts only what you can see in the listings; hidden document categories are left out unless
+named with `--scope`. A module your token cannot access is reported and the others still print.
+An assistant has the same figures through the `content_size` tool, so it can judge the cost of
+reading something before loading it, or suggest what to compact.
+
 ### Interactive mode
 
 You don't have to remember any command:

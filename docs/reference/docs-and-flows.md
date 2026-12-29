@@ -29,6 +29,7 @@ to patch a specific section without resending the entire document.
 | `GET` | `/tokens` | admin | lists tokens |
 | `DELETE` | `/tokens/{name}` | admin | revokes a token by name |
 | `GET` | `/stats` | read | counts of categories/documents/versions (minimal mirror of cerebro-memory's `/stats`, without disambiguations or preferences) |
+| `GET` | `/size` | read | characters per category (`documents`, `chars`, `archived_documents`, `archived_chars`, `history_chars`), `totals` and the `top` largest active documents; `category?`, `top?=10` (max 50). Same visibility as `GET /documents`, ownership gate on history too |
 | `GET` | `/health` | none | no auth; checks the database connection |
 
 **Hidden and locked categories** (`hidden`/`locked`): `hidden=true` removes the
@@ -108,6 +109,7 @@ Postgres at every step, never fully cached.
 | `GET` | `/flows/{code}` | read | full definition (YAML of the current version) |
 | `GET` | `/flows/{code}/diagram` | read | Mermaid flowchart of the complete definition (`format=mermaid`, `version?`) -- for people; execution still reveals one step at a time |
 | `GET` | `/flows` | read | lists definitions (`category?`, `view?=full\|summary`; `summary` omits `yaml_content` and adds `size_chars`) |
+| `GET` | `/size` | read | characters of flow YAML per category (`flows`, `chars` of current versions, `history_chars` of older ones), `totals` and the `top` largest flows; `category?`, `top?=10` (max 50). Same visibility as `GET /flows` |
 | `PATCH` | `/flows/{code}` | write | replaces the YAML (new version, snapshots the previous one) -- a run in progress keeps following the version it started with |
 | `DELETE` | `/flows/{code}` | write | deletes (cascading to versions and runs) |
 | `POST` | `/flows/{code}/start` | write | starts a run -- `{run_id, status, step}` |

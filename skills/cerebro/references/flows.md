@@ -11,6 +11,10 @@ to hand you the full definition at once.
 This reference covers two separate things: **running** an existing flow (most
 of the time) and **creating/editing** a new definition.
 
+To see how much the flow definitions weigh without reading them, use
+`content_size(module="flows")` (`scope=<category>`): characters per category (current
+and older versions) and the `top` largest flows.
+
 ## Running a flow (step-by-step protocol)
 
 **Never read a full definition (`flow_get`) in order to "follow" it by hand.**

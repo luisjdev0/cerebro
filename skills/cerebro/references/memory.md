@@ -21,6 +21,7 @@ reconstruct the full conversation.
 | `memory_related` | See a memory's 1-hop neighbors (relations + versions). |
 | `memory_timeline` | "What happened in X lately?" — events and decisions by date. |
 | `memory_stats` | The user wants to see the system's state/learning. |
+| `content_size` | How many characters the memories of each context take (`module="memory"`, `scope=<context>`), e.g. to decide what to compact. |
 
 ## Searching: `memory_search`
 

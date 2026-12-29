@@ -258,6 +258,36 @@ class StatsOut(BaseModel):
 # --------------------------------------------------------------------------- app wiring
 
 
+class CategorySize(BaseModel):
+    category: str
+    documents: int  # active ones
+    chars: int
+    archived_documents: int
+    archived_chars: int
+    history_chars: int  # previous versions, of active and archived documents
+
+
+class DocsSizeTotals(BaseModel):
+    documents: int
+    chars: int
+    archived_documents: int
+    archived_chars: int
+    history_chars: int
+
+
+class LargestDocument(BaseModel):
+    category: str
+    slug: str
+    title: str
+    size_chars: int
+
+
+class DocsSizeOut(BaseModel):
+    categories: list[CategorySize]
+    totals: DocsSizeTotals
+    top: list[LargestDocument]
+
+
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
 
@@ -386,6 +416,72 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             documents=documents,
             versions=versions,
             documents_by_category=[CategoryCount(**dict(r)) for r in rows],
+        )
+
+    # ---------------------------------------------------------------- size
+
+    @app.get("/size", response_model=DocsSizeOut)
+    async def get_size(
+        pool: Annotated[asyncpg.Pool, Depends(get_pool)],
+        principal: Annotated[Principal, Depends(require_scope("read"))],
+        category: str | None = None,
+        top: Annotated[int, Query(ge=1, le=50)] = 10,
+    ):
+        """Size in characters of the stored documents, per category (largest first) and in
+        total, plus the `top` largest active documents. Same visibility as `GET /documents`:
+        an explicit `category` is taken as-is (403 outside the token's scope), otherwise
+        `hidden` categories are left out and `allowed_categories` applies; the ownership gate
+        stacks on top, version history included."""
+        filters: list[str] = []
+        params: list[Any] = []
+        if category is not None:
+            require_category_allowed(principal, category)
+            params.append(category)
+            filters.append(f"c.slug = ${len(params)}")
+        else:
+            filters.append("c.hidden = false")
+            if principal.allowed_categories is not None:
+                params.append(list(principal.allowed_categories))
+                filters.append(f"c.slug = ANY(${len(params)}::text[])")
+        apply_owner_filter(filters, params, principal.owner_filter)
+        where = f"WHERE {' AND '.join(filters)}"
+
+        rows = await pool.fetch(
+            f"""
+            SELECT c.slug AS category,
+                   count(*) FILTER (WHERE d.status = 'active') AS documents,
+                   coalesce(sum(char_length(d.content)) FILTER (WHERE d.status = 'active'), 0) AS chars,
+                   count(*) FILTER (WHERE d.status = 'archived') AS archived_documents,
+                   coalesce(sum(char_length(d.content)) FILTER (WHERE d.status = 'archived'), 0) AS archived_chars,
+                   coalesce(sum(h.chars), 0)::bigint AS history_chars
+            FROM documents d
+            JOIN categories c ON c.id = d.category_id
+            LEFT JOIN LATERAL (
+                SELECT sum(char_length(v.content)) AS chars FROM document_versions v WHERE v.document_id = d.id
+            ) h ON true
+            {where}
+            GROUP BY c.slug
+            ORDER BY chars DESC, c.slug
+            """,
+            *params,
+        )
+        largest = await pool.fetch(
+            f"""
+            SELECT c.slug AS category, d.slug, d.title, char_length(d.content) AS size_chars
+            FROM documents d JOIN categories c ON c.id = d.category_id
+            {where} AND d.status = 'active'
+            ORDER BY size_chars DESC, c.slug, d.slug
+            LIMIT ${len(params) + 1}
+            """,
+            *params,
+            top,
+        )
+        categories = [CategorySize(**dict(r)) for r in rows]
+        totals = {field: sum(getattr(c, field) for c in categories) for field in DocsSizeTotals.model_fields}
+        return DocsSizeOut(
+            categories=categories,
+            totals=DocsSizeTotals(**totals),
+            top=[LargestDocument(**dict(r)) for r in largest],
         )
 
     # ---------------------------------------------------------------- activity

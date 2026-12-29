@@ -518,8 +518,14 @@ The full tool list:
 | `memory_*` | `memory_search`, `memory_remember`, `memory_update`, `memory_forget`, `memory_contexts`, `memory_create_context`, `memory_update_context`, `memory_delete_context`, `memory_stats`, `memory_link`, `memory_related`, `memory_timeline` |
 | `docs_*` | `docs_create_category`, `docs_categories`, `docs_save`, `docs_get`, `docs_search`, `docs_list`, `docs_update`, `docs_patch_section`, `docs_delete`, `docs_archive`, `docs_unarchive`, `docs_list_archived`, `docs_history` |
 | `flow_*` | `flow_create_category`, `flow_categories`, `flow_validate`, `flow_save`, `flow_get`, `flow_diagram`, `flow_list`, `flow_update`, `flow_delete`, `flow_start`, `flow_next`, `flow_approve_checkpoint`, `flow_reject_checkpoint`, `flow_abort` |
+| (cross-module) | `content_size` |
 
 Notable behavior beyond a pure pass-through:
+
+- **`content_size` is the only tool spanning modules.** `content_size(module?, scope?, top=10)`
+  calls `GET /size` of one module or of all three; `scope` (a context or a category) requires
+  `module`. A module the token cannot access is answered as `{"error": "No access: ..."}` in its
+  own key without failing the others, and zero-valued and empty fields are dropped.
 
 - **Every tool converts exceptions to `{"error": "..."}`.** Three helper
   functions (`_connection_error_message`, `_auth_error_message`,
@@ -595,7 +601,7 @@ MCP server — no parallel implementation of any API call.
   `export-disambiguations`/`import-markdown`/`token {create,list,revoke}`;
   `docs` → `category {create,list,rename,delete}`/`save`/`get`/`list`/
   `search`/`update`/`patch-section`/`delete`/`archive`/`unarchive`/`history`/
-  `import-markdown`/`stats`; `flow` → `category {create,list}`/`validate`/
+  `import-markdown`/`stats`; `size` (`--module`, `--scope`, `--top`; tables, one `GET /size` per module); `flow` → `category {create,list}`/`validate`/
   `save`/`get`/`list`/`update`/`delete`/`stats` (note: **running** a flow is
   not a CLI concern — only a model does that, via `flow_*` MCP tools; the CLI
   only manages flow *definitions*). Shared, module-less subcommands: `backup`,
@@ -673,6 +679,7 @@ the route; `admin` does **not** imply `read`/`write`.
 | POST | `/disambiguations/{id}/resolve` | write | resolve a pending Context Engine disambiguation, grows `context_preferences` |
 | GET | `/disambiguations/export` | admin | raw disambiguation dataset (`resolved_only?`) for local-classifier training data |
 | GET | `/stats` | read | memories by context/status, disambiguation counts, learned preferences |
+| GET | `/size` | read | characters per context (active count and chars, archived/superseded chars) and totals; `context?`. Visibility as in `GET /memories` |
 
 ### 3.2 `cerebro-docs`
 
@@ -680,6 +687,7 @@ the route; `admin` does **not** imply `read`/`write`.
 |---|---|---|---|
 | GET | `/health` | none | DB connectivity check, no auth |
 | GET | `/stats` | read | counts of categories/documents/versions |
+| GET | `/size` | read | characters per category (active and archived documents, version history), totals and the `top` largest active documents; `category?`, `top?` (1-50, default 10). Visibility as in `GET /documents`, ownership gate on version history too |
 | POST | `/tokens` | admin | create a named token (`allowed_categories?` instead of contexts) |
 | GET | `/tokens` | admin | list tokens |
 | DELETE | `/tokens/{name}` | admin | revoke a token |
@@ -704,6 +712,7 @@ the route; `admin` does **not** imply `read`/`write`.
 |---|---|---|---|
 | GET | `/health` | none | DB **and** Redis connectivity check, no auth |
 | GET | `/stats` | read | counts of categories/flows/runs |
+| GET | `/size` | read | characters of flow YAML per category (current and older versions), totals and the `top` largest flows; `category?`, `top?` (1-50, default 10). Visibility as in `GET /flows` |
 | POST | `/tokens` | admin | create a named token (`allowed_categories?` over flow categories) |
 | GET | `/tokens` | admin | list tokens |
 | DELETE | `/tokens/{name}` | admin | revoke a token |

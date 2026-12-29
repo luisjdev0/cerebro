@@ -179,6 +179,14 @@ class DocsClient(BaseClient):
             params["version"] = version
         return self._request("GET", f"/documents/{document_id}/versions", params=params or None).json()
 
+    # --------------------------------------------------------------------- size
+
+    def size(self, *, category: str | None = None, top: int = 10) -> dict[str, Any]:
+        params: dict[str, Any] = {"top": top}
+        if category is not None:
+            params["category"] = category
+        return self._request("GET", "/size", params=params).json()
+
     # --------------------------------------------------------------------- stats
 
     def get_stats(self) -> dict[str, Any]:

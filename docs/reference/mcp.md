@@ -9,7 +9,7 @@ each tool calls the corresponding HTTP API via `cerebro_clients` (`MemoryClient`
 `DocsClient` / `FlowsClient`), with no business logic of its own -- all of it lives in the APIs,
 so `cerebro-cli` shares exactly the same path.
 
-46 tools available:
+48 tools available:
 
 - **`memory_*`** (12, talk to `cerebro-memory`): `memory_search`,
   `memory_remember`, `memory_update`, `memory_forget`, `memory_contexts`,
@@ -19,11 +19,16 @@ so `cerebro-cli` shares exactly the same path.
   `docs_categories`, `docs_save`, `docs_get`, `docs_search`, `docs_list`,
   `docs_update`, `docs_patch_section`, `docs_delete`, `docs_archive`,
   `docs_unarchive`, `docs_list_archived`, `docs_history`.
-- **`flow_*`** (13, talk to `cerebro-flows`): `flow_create_category`,
+- **`flow_*`** (14, talk to `cerebro-flows`): `flow_create_category`,
   `flow_categories`, `flow_validate`, `flow_save`, `flow_get`, `flow_diagram`, `flow_list`,
   `flow_update`, `flow_delete` (authoring/CRUD) + `flow_start`, `flow_next`,
   `flow_approve_checkpoint`, `flow_reject_checkpoint`, `flow_abort` (execution
   engine -- see "`cerebro-flows`" above for the step-by-step protocol).
+- **`auth_*`** (8, talk to `cerebro-auth`): users, groups and tokens.
+- **`content_size(module?, scope?, top=10)`** (1, talks to the three content services): size in
+  characters of stored content; `module` is `memory`, `docs` or `flows` (all if omitted), `scope` a
+  context/category and requires `module`. A module the token cannot access is reported under its own
+  key; zero fields are omitted.
 
 **Answers are kept small for the model; the APIs, clients, CLI and portal are unaffected.**
 Tools answer with text content only (no `structuredContent` or `outputSchema`), their

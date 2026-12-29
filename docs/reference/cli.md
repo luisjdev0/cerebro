@@ -156,6 +156,10 @@ cerebro flow stats
 ### Cross-cutting commands (no prefix)
 
 ```bash
+# size of stored content, in characters (GET /size of each module)
+cerebro size
+cerebro size --module docs --scope infraestructura --top 20
+
 # backup / restore (pg_dump / psql via docker compose) - covers BOTH schemas
 cerebro backup --output backups/
 cerebro restore backups/cerebro-20260812-030000.sql   # asks for confirmation (DESTRUCTIVE)

@@ -212,6 +212,24 @@ class StatsOut(BaseModel):
     preferences_learned: list[PreferenceOut]
 
 
+class ContextSize(BaseModel):
+    context: str
+    active_memories: int
+    active_chars: int
+    inactive_chars: int  # archived and superseded memories
+
+
+class MemorySizeTotals(BaseModel):
+    active_memories: int
+    active_chars: int
+    inactive_chars: int
+
+
+class MemorySizeOut(BaseModel):
+    contexts: list[ContextSize]
+    totals: MemorySizeTotals
+
+
 class ContextDeleteOut(BaseModel):
     slug: str
     status: str
@@ -991,6 +1009,57 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 if principal.context_allowed(r["context"])
             ],
         )
+
+    @app.get("/size", response_model=MemorySizeOut)
+    async def get_size(
+        pool: Annotated[asyncpg.Pool, Depends(get_pool)],
+        principal: Annotated[Principal, Depends(require_scope("read"))],
+        context: str | None = None,
+    ):
+        """Size in characters of the stored memory content, per context (largest first) and in
+        total. Same visibility as `GET /memories`: a `context` outside the token's scope is a
+        403, and the ownership gate applies. Contexts with nothing visible are left out."""
+        if context is not None and not principal.context_allowed(context):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=f"token '{principal.name}' is not allowed to see context '{context}'",
+            )
+        params: list[Any] = []
+        filters: list[str] = []
+        if context is not None:
+            params.append(context)
+            filters.append(f"c.slug = ${len(params)}")
+        elif principal.allowed_contexts is not None:
+            params.append(list(principal.allowed_contexts))
+            filters.append(f"c.slug = ANY(${len(params)}::text[])")
+        if principal.owner_filter is not None:
+            if "user_id" in principal.owner_filter:
+                params.append(principal.owner_filter["user_id"])
+                filters.append(f"m.owner_user_id = ${len(params)}")
+            elif "user_id_in" in principal.owner_filter:
+                params.append(list(principal.owner_filter["user_id_in"]))
+                filters.append(f"m.owner_user_id = ANY(${len(params)}::uuid[])")
+        where = f"WHERE {' AND '.join(filters)}" if filters else ""
+        rows = await pool.fetch(
+            f"""
+            SELECT c.slug AS context,
+                   count(*) FILTER (WHERE m.status = 'active') AS active_memories,
+                   coalesce(sum(char_length(m.content)) FILTER (WHERE m.status = 'active'), 0) AS active_chars,
+                   coalesce(sum(char_length(m.content)) FILTER (WHERE m.status IS DISTINCT FROM 'active'), 0)
+                       AS inactive_chars
+            FROM memories m JOIN contexts c ON c.id = m.context_id
+            {where}
+            GROUP BY c.slug
+            ORDER BY active_chars DESC, c.slug
+            """,
+            *params,
+        )
+        contexts = [ContextSize(**dict(r)) for r in rows]
+        totals = {
+            field: sum(getattr(c, field) for c in contexts)
+            for field in ("active_memories", "active_chars", "inactive_chars")
+        }
+        return MemorySizeOut(contexts=contexts, totals=MemorySizeTotals(**totals))
 
     @app.get(
         "/disambiguations/export",
