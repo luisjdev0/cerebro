@@ -17,7 +17,7 @@ to patch a specific section without resending the entire document.
 | `DELETE` | `/categories/{slug}` | admin | 409 if it has documents, unless `?force=true` (cascades to documents and their version history) |
 | `POST` | `/documents` | write | creates a document (`title`, `content`, `category`, `slug?`); 409 if the slug already exists in that category |
 | `GET` | `/documents/{category}/{slug}` | read | reads a document by its exact path (works for archived and `hidden` categories alike). If there's no direct match, it tries `slug_redirects`; if found, responds with the current document and `redirected_from: {category, slug}`. Optional (see "Reading by parts"): `view=outline`, `section=<heading>` |
-| `GET` | `/documents` | read | lists documents with `status=active`, `updated_at desc`; filters `category?`, `q?` (simple full-text), `limit?=20`, `offset?=0`, `view?=full\|summary`. Without an explicit `category`, it also excludes `hidden` categories. `view=summary` omits `content` and adds `size_chars` and `excerpt` (first 240 characters, or plain-text fragments around the match when `q` is given) |
+| `GET` | `/documents` | read | lists documents with `status=active`, `updated_at desc`; filters `category?`, `q?` (full-text, see below), `limit?=20`, `offset?=0`, `view?=full\|summary`. Without an explicit `category`, it also excludes `hidden` categories. `view=summary` omits `content` and adds `size_chars` and `excerpt` (first 240 characters, or plain-text fragments around the match when `q` is given) |
 | `GET` | `/documents/archived` | read | same as above but `status=archived` -- a dedicated listing, never mixed with the normal one; `view?` as above |
 | `GET` | `/documents/{id}/versions` | read | full `document_versions` history (most recent first, with the full `content`) -- read only, no automatic restore. `view=summary` omits `content` and adds `size_chars`; `version=N` returns only that version (404 if there is none) |
 | `PATCH` | `/documents/{id}` | write | full replacement (including moving between categories); snapshots the previous version in `document_versions` before writing. If `slug`/`category` change, it registers a redirect |
@@ -79,9 +79,17 @@ curl -s -X PATCH localhost:8010/documents/$DOC_ID/section \
 `cerebro-docs` **does not filter credentials** in content (unlike
 `POST /memories` in cerebro-memory) and **rejects unknown fields** in any
 request body (`422`, see "Strict input validation" above). It has no
-semantic retrieval or Context Engine -- search (`GET /documents?q=...`) is
-simple full-text (`websearch_to_tsquery('simple', ...)` + `ts_rank`), always
-parameterized.
+semantic retrieval or Context Engine -- search (`GET /documents?q=...`, and the portal's
+`/documents/browse`) is Postgres full-text (`websearch_to_tsquery` + `ts_rank`), always
+parameterized:
+
+- Accents are ignored and Spanish words are stemmed (`cerebro_docs.search` configuration:
+  `unaccent` + `spanish_stem`), so plurals and verb endings match.
+- Every word must match. When no document the caller can see does, those matching at least half
+  of the words (Spanish and English stopwords aside) are returned instead.
+- `"a phrase"`, `-word` and `or` behave as in a web search; a query using them is never relaxed.
+
+It was chosen by measurement: see [the search evaluation](../../packages/cerebro-docs/evals/README.md).
 
 ## `cerebro-flows`: traffic-light-style flow engine
 

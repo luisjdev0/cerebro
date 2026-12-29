@@ -51,7 +51,7 @@ $env:APP_PORT=8010; $env:API_TOKEN="change-me-dev-token-docs"; python -m cerebro
 The first time `cerebro-memory` starts, it downloads the embeddings model
 (`sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` via `fastembed`, ~9s,
 then it stays cached locally by `fastembed`/`huggingface_hub`). `cerebro-docs` does
-not use embeddings (simple full-text), it starts instantly.
+not use embeddings (Postgres full-text), it starts instantly.
 
 ### B. Everything in Docker (production / testing the real deploy)
 

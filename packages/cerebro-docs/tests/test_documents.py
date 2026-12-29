@@ -452,7 +452,16 @@ class TestSearch:
         cat = _make_category(client, auth_headers)
         _make_document(client, auth_headers, cat, title="Documento normal", content="contenido normal")
 
-        for hostile in ["'; DROP TABLE documents--", "\" OR 1=1 --", "%; SELECT * FROM api_tokens; --"]:
+        for hostile in [
+            "'; DROP TABLE documents--",
+            "\" OR 1=1 --",
+            "%; SELECT * FROM api_tokens; --",
+            # characters that mean something inside a tsquery, which the fallback builds as text
+            "C:\\temp\\x qqq www",
+            "o'brien qqq www",
+            "http://host.example/a?b=1&c=2 qqq www",
+            "& | ! ( ) :* <->",
+        ]:
             resp = client.get("/documents", params={"q": hostile, "category": cat}, headers=auth_headers)
             assert resp.status_code == 200, resp.text
             assert resp.json() == []
@@ -652,6 +661,73 @@ class TestSummaryView:
 
     def test_unknown_view_is_422(self, client, auth_headers):
         assert client.get("/documents", params={"view": "tiny"}, headers=auth_headers).status_code == 422
+
+
+class TestSearchMatching:
+    def _corpus(self, client, auth_headers, *contents: str) -> tuple[str, list[str]]:
+        cat = _make_category(client, auth_headers)
+        docs = [
+            _make_document(client, auth_headers, cat, title=f"Doc {i}", content=c, slug=f"doc-{i}")
+            for i, c in enumerate(contents)
+        ]
+        return cat, [d["id"] for d in docs]
+
+    def _ids(self, client, auth_headers, cat: str, q: str, **params) -> list[str]:
+        resp = client.get("/documents", params={"category": cat, "q": q, **params}, headers=auth_headers)
+        assert resp.status_code == 200, resp.text
+        return [d["id"] for d in resp.json()]
+
+    def test_ignores_accents_and_plurals(self, client, auth_headers):
+        cat, [doc] = self._corpus(client, auth_headers, "La restauración de los respaldos nocturnos")
+        for q in ("restauracion", "restauración", "respaldo nocturno", "RESPALDOS"):
+            assert self._ids(client, auth_headers, cat, q) == [doc], q
+
+    def test_falls_back_to_at_least_half_of_the_words(self, client, auth_headers):
+        cat, [backup, other] = self._corpus(
+            client, auth_headers, "Respaldo nocturno de la base de datos", "Receta de pan con harina"
+        )
+        # A question in natural language: not every word is in the document.
+        assert self._ids(client, auth_headers, cat, "¿cómo restauro la base de datos desde un respaldo?") == [backup]
+        assert self._ids(client, auth_headers, cat, "how is the respaldo nocturno done") == [backup]
+        # One word out of three is not enough, and stopwords never count.
+        assert self._ids(client, auth_headers, cat, "respaldo kubernetes helm") == []
+        assert self._ids(client, auth_headers, cat, "what is the de la con") == []
+
+    def test_every_word_wins_over_the_fallback(self, client, auth_headers):
+        cat, [both, _one] = self._corpus(client, auth_headers, "zanahoria morada", "zanahoria blanca")
+        assert self._ids(client, auth_headers, cat, "zanahoria morada") == [both]
+
+    def test_operators_are_never_relaxed(self, client, auth_headers):
+        cat, [doc, _] = self._corpus(client, auth_headers, "alfa beta gamma-delta", "epsilon zeta")
+        assert self._ids(client, auth_headers, cat, '"alfa beta"') == [doc]
+        assert self._ids(client, auth_headers, cat, '"beta alfa"') == []
+        assert self._ids(client, auth_headers, cat, "alfa -beta") == []
+        assert self._ids(client, auth_headers, cat, "alfa omega -zeta") == []
+        assert len(self._ids(client, auth_headers, cat, "alfa or epsilon")) == 2
+        # A hyphen inside a word is not an operator, so the fallback still applies.
+        assert self._ids(client, auth_headers, cat, "gamma-delta omega") == [doc]
+
+    def test_fallback_pages_excerpts_and_browse_agree(self, client, auth_headers):
+        cat, [weak, strong] = self._corpus(client, auth_headers, "pepino rábano", "pepino rábano pepino rábano")
+        q = "pepino rábano inexistente"
+        assert self._ids(client, auth_headers, cat, q) == [strong, weak]
+        assert self._ids(client, auth_headers, cat, q, limit=1, offset=1) == [weak]
+        assert self._ids(client, auth_headers, cat, q, offset=2) == []
+
+        [first, _] = client.get(
+            "/documents", params={"category": cat, "q": q, "view": "summary"}, headers=auth_headers
+        ).json()
+        assert "pepino" in first["excerpt"] and first["score"] > 0
+
+        browse = client.get(
+            "/documents/browse", params={"category": cat, "q": q, "limit": 1}, headers=auth_headers
+        ).json()
+        assert browse["total"] == 2
+        assert [d["id"] for d in browse["items"]] == [strong]
+
+    def test_paging_past_the_strict_matches_does_not_switch_to_the_fallback(self, client, auth_headers):
+        cat, [_, _other] = self._corpus(client, auth_headers, "nabo puerro", "nabo")
+        assert self._ids(client, auth_headers, cat, "nabo puerro", offset=1) == []
 
 
 # --------------------------------------------------------------------------- archiving

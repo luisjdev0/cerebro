@@ -1,0 +1,263 @@
+# Invented corpus for the search evaluation: a fictitious small software shop. No real
+# people, companies, hosts or credentials. Spanish on purpose (it is the data under test),
+# with some English documents. Slugs are the ids used by queries.yaml.
+documents:
+  - slug: respaldo-base-de-datos
+    category: infra
+    title: Respaldo de la base de datos
+    content: |
+      # Respaldo nocturno
+      El respaldo de PostgreSQL corre cada noche a las 02:30 con `pg_dump` en formato personalizado.
+      Los archivos se copian a un almacenamiento de objetos y se conservan durante 30 días.
+
+      ## Restauración
+      Para restaurar, detén la API, ejecuta `pg_restore --clean` sobre la base vacía y vuelve a arrancar.
+      Prueba la restauración una vez al mes en el servidor de pruebas.
+
+  - slug: despliegue-produccion
+    category: infra
+    title: Despliegue a producción
+    content: |
+      # Pasos del despliegue
+      1. Fusiona la rama en `main` y espera a que la integración continua esté en verde.
+      2. Entra al servidor y ejecuta `docker compose pull` seguido de `docker compose up -d`.
+      3. Revisa el endpoint de salud.
+
+      ## Reversión
+      Si algo falla, vuelve a la etiqueta anterior de la imagen y repite el paso 2.
+
+  - slug: certificados-tls
+    category: infra
+    title: Certificados TLS y dominios
+    content: |
+      El proxy inverso Caddy emite y renueva los certificados automáticamente con Let's Encrypt.
+      Cada dominio nuevo necesita un registro DNS de tipo A que apunte a la IP del servidor.
+      Si la renovación falla, revisa que los puertos 80 y 443 estén abiertos en el cortafuegos.
+
+  - slug: variables-de-entorno
+    category: infra
+    title: Variables de entorno del servicio de pedidos
+    content: |
+      | Variable | Uso |
+      |---|---|
+      | `ORDERS_DB_URL` | cadena de conexión a la base de datos |
+      | `ORDERS_SMTP_HOST` | servidor de correo saliente |
+      | `ORDERS_MAX_UPLOAD_MB` | tamaño máximo de los archivos adjuntos |
+
+      Los secretos nunca se guardan en el repositorio: viven en el archivo `.env` del servidor.
+
+  - slug: monitoreo-alertas
+    category: infra
+    title: Monitoreo y alertas
+    content: |
+      Cada servicio expone `/health`. Una tarea externa lo consulta cada minuto y envía una alerta
+      por correo tras tres fallos seguidos. El disco al 85% de uso también genera una alerta.
+      Los registros se consultan con `docker compose logs -f <servicio>`.
+
+  - slug: incidente-disco-lleno
+    category: infra
+    title: "Informe de incidente: disco lleno"
+    content: |
+      La API dejó de responder porque los registros de los contenedores llenaron el disco.
+      Causa: no había rotación de logs. Corrección: se configuró `max-size` y `max-file` en Docker.
+      Acción pendiente: añadir una alerta anticipada de espacio libre.
+
+  - slug: guia-estilo-codigo
+    category: desarrollo
+    title: Guía de estilo de código
+    content: |
+      Python se formatea con ruff y líneas de 120 caracteres. Los nombres de variables y funciones
+      van en inglés. Cada función pública lleva una descripción breve. No se aceptan comentarios
+      que repitan lo que el código ya dice.
+
+  - slug: convenciones-git
+    category: desarrollo
+    title: Convenciones de Git
+    content: |
+      Las ramas se nombran `feature/<tema>` o `fix/<tema>`. Los mensajes de commit van en imperativo.
+      Toda petición de cambios necesita una revisión antes de fusionarse. No se hace `push --force`
+      sobre ramas compartidas.
+
+  - slug: pruebas-automatizadas
+    category: desarrollo
+    title: Pruebas automatizadas
+    content: |
+      Las pruebas de integración usan una base de datos efímera que se crea y destruye en cada ejecución.
+      Ejecuta `pytest -q` dentro del paquete. Una prueba inestable se corrige o se elimina, nunca se
+      reintenta a ciegas.
+
+  - slug: migraciones-esquema
+    category: desarrollo
+    title: Migraciones del esquema
+    content: |
+      Cada cambio de esquema es un archivo SQL numerado. Las migraciones se aplican al arrancar y no se
+      editan una vez publicadas. Una columna nueva debe tener un valor por defecto para no romper filas
+      existentes.
+
+  - slug: api-pedidos
+    category: desarrollo
+    title: API de pedidos
+    content: |
+      `POST /orders` crea un pedido; `GET /orders/{id}` lo consulta. La autenticación usa un token
+      en la cabecera `Authorization`. El error `ERR_STOCK_409` indica que no hay existencias suficientes
+      de algún producto del pedido.
+
+  - slug: codigos-de-error
+    category: desarrollo
+    title: Códigos de error de facturación
+    content: |
+      - `INV-2041`: el número fiscal del cliente no es válido.
+      - `INV-2077`: la factura ya fue emitida.
+      - `PAY-503`: la pasarela de pago no responde; se reintenta a los cinco minutos.
+
+  - slug: integracion-pasarela-pago
+    category: desarrollo
+    title: Integración con la pasarela de pago
+    content: |
+      La pasarela notifica cada cobro mediante un webhook firmado. Verifica la firma con
+      `PAYMENT_WEBHOOK_SECRET` antes de marcar el pedido como pagado. Las devoluciones se inician
+      desde el panel de administración.
+
+  - slug: onboarding-desarrolladores
+    category: equipo
+    title: Incorporación de nuevos desarrolladores
+    content: |
+      El primer día se crean las cuentas de correo y repositorio, y se entrega el portátil.
+      Durante la primera semana la persona nueva despliega un cambio pequeño acompañada de un mentor.
+      Lee la guía de estilo y las convenciones de Git.
+
+  - slug: politica-vacaciones
+    category: equipo
+    title: Política de vacaciones y ausencias
+    content: |
+      Cada persona tiene 22 días hábiles al año. Las vacaciones se piden con dos semanas de antelación
+      en el calendario compartido. Las bajas por enfermedad se avisan el mismo día por la mañana.
+
+  - slug: trabajo-remoto
+    category: equipo
+    title: Trabajo remoto y horarios
+    content: |
+      El horario es flexible con un bloque común de 10:00 a 14:00. Las reuniones se graban solo con
+      permiso. Los viernes no hay reuniones. El equipo compensa los gastos de internet cada mes.
+
+  - slug: reunion-planificacion
+    category: equipo
+    title: Acta de la reunión de planificación
+    content: |
+      Se acordó priorizar la exportación de informes en PDF y aplazar la aplicación móvil.
+      El presupuesto de infraestructura se revisa el próximo trimestre. Responsable de los informes:
+      el equipo de producto.
+
+  - slug: gastos-y-reembolsos
+    category: finanzas
+    title: Gastos y reembolsos
+    content: |
+      Guarda el comprobante de cada gasto y súbelo antes del día 25. Los reembolsos se pagan con la
+      nómina del mes siguiente. Las compras de más de 300 euros necesitan aprobación previa.
+
+  - slug: facturacion-clientes
+    category: finanzas
+    title: Facturación a clientes
+    content: |
+      Las facturas se emiten el último día del mes. El plazo de pago es de 30 días. A los 45 días sin
+      cobrar se envía un recordatorio y a los 60 se suspende el servicio.
+
+  - slug: presupuesto-anual
+    category: finanzas
+    title: Presupuesto anual
+    content: |
+      Partidas principales: salarios, infraestructura en la nube, licencias de software y formación.
+      La formación tiene un tope de 800 euros por persona. Se revisa en enero y julio.
+
+  - slug: receta-pan-masa-madre
+    category: cocina
+    title: Pan de masa madre
+    content: |
+      Mezcla 500 g de harina, 350 g de agua, 100 g de masa madre activa y 10 g de sal.
+      Deja fermentar ocho horas, da forma, y hornea a 240 grados con vapor durante 40 minutos.
+
+  - slug: plan-entrenamiento
+    category: personal
+    title: Plan de entrenamiento para correr 10 km
+    content: |
+      Tres sesiones por semana: rodaje suave, series cortas y una tirada larga. Aumenta la distancia
+      semanal como máximo un 10%. Descansa dos días y estira al terminar.
+
+  - slug: viaje-conferencia
+    category: personal
+    title: Itinerario del viaje a la conferencia
+    content: |
+      Vuelo de ida el lunes a primera hora. El hotel está a diez minutos a pie del recinto.
+      Lleva el adaptador de corriente, la acreditación impresa y las tarjetas de presentación.
+
+  - slug: seguridad-contrasenas
+    category: seguridad
+    title: Gestión de contraseñas y accesos
+    content: |
+      Usa el gestor de contraseñas del equipo y activa la verificación en dos pasos.
+      Los accesos de una persona que se va se revocan el mismo día. Los tokens de servicio rotan cada
+      90 días.
+
+  - slug: respuesta-incidentes-seguridad
+    category: seguridad
+    title: Respuesta ante incidentes de seguridad
+    content: |
+      Si sospechas una filtración: revoca las credenciales afectadas, aísla la máquina, conserva los
+      registros y avisa al responsable de seguridad. Los clientes afectados se notifican en 72 horas.
+
+  - slug: proteccion-datos
+    category: seguridad
+    title: Protección de datos personales
+    content: |
+      Solo se recogen los datos necesarios. Cualquier usuario puede pedir una copia o el borrado de su
+      información. Las copias de seguridad que contienen datos personales van cifradas.
+
+  - slug: runbook-queue-worker
+    category: infra
+    title: Queue worker runbook
+    content: |
+      The `invoice-worker` consumes jobs from the Redis queue and renders PDF invoices.
+      If jobs pile up, check the worker logs, then restart it. Failed jobs land in the
+      `invoices:dead` list and can be replayed with `make replay-dead`.
+
+  - slug: caching-strategy
+    category: desarrollo
+    title: Caching strategy
+    content: |
+      Product listings are cached in Redis for five minutes. Cache keys include the tenant id.
+      Invalidate keys on writes instead of shortening the TTL. Never cache authorization decisions.
+
+  - slug: feature-flags
+    category: desarrollo
+    title: Feature flags
+    content: |
+      New features ship behind a flag, off by default. A flag older than two releases is removed.
+      `FEATURE_PDF_EXPORT` controls the report export button.
+
+  - slug: api-rate-limits
+    category: desarrollo
+    title: API rate limits
+    content: |
+      Each client token may send 120 requests per minute. Above that the API answers 429 with a
+      `Retry-After` header. Batch endpoints count as one request per item.
+
+  - slug: accessibility-checklist
+    category: desarrollo
+    title: Accessibility checklist
+    content: |
+      Every form field has a label, color is never the only signal, contrast is at least 4.5:1 and
+      all actions are reachable with the keyboard. Run an automated audit before each release.
+
+  - slug: customer-support-playbook
+    category: equipo
+    title: Customer support playbook
+    content: |
+      Answer within one business day. Reproduce the problem before escalating. Refunds under 50 euros
+      can be approved by support; larger ones need finance.
+
+  - slug: vendor-contracts
+    category: finanzas
+    title: Vendor contracts and renewals
+    content: |
+      Keep every contract in the shared drive with its renewal date. Cancel unused subscriptions
+      thirty days before they renew. Annual plans need two quotes.

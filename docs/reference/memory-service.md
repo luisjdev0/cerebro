@@ -202,8 +202,8 @@ curl -s "localhost:8000/timeline?context=infraestructura&from=2026-07-01T00:00:0
 (`packages/cerebro-memory/evals/`, see `packages/cerebro-memory/evals/README.md` for
 the full detail on metrics and corpus) measures precision@k, recall@k, and cross-context
 contamination rate, with a synthetic corpus of ~40 memories across 6 contexts
-and 30 test cases in Spanish. `cerebro-docs` has no equivalent evaluation
-suite (it does no semantic retrieval or scoping, just simple full-text).
+and 30 test cases in Spanish. `cerebro-docs` has a smaller one for its full-text
+search (`packages/cerebro-docs/evals/`).
 
 ```bash
 cd packages/cerebro-memory

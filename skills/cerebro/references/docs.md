@@ -40,6 +40,21 @@ and no `content`.
 
 A section is not the whole document: never pass it to `docs_update`.
 
+## How `docs_search` matches
+
+It searches words, not meaning (no embeddings): a synonym or a translation of a
+word does not match.
+
+- Accents are ignored, and so are Spanish plurals and verb endings.
+- Documents with every word of the query are returned. Only when there are
+  none, those with at least half of the meaningful words are (stopwords do not
+  count), best first, so read the excerpts before trusting a result.
+- `"exact phrase"`, `-word` and `or` work, and a query that uses them is never
+  relaxed.
+- A few distinctive words work better than a long question. If nothing comes
+  back, try other words (or the other language) before concluding that the
+  document does not exist.
+
 ## Listings return summaries
 
 `docs_search`, `docs_list` and `docs_list_archived` do **not** return `content`:
