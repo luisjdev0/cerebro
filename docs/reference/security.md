@@ -66,6 +66,9 @@ returns `403` on writes or direct reads (`GET
   nor appear as an "ambiguous" candidate: the token isn't even told they exist.
 - **Writes**: creating/updating/deleting a memory, edge, or disambiguation in a
   context outside the list is `403`.
+- **Ownership** (user tokens): a memory, document, flow or run that the caller does not
+  own answers `404`, the same as one that does not exist, in every module and on every
+  by-id route. `GET /stats` counts only what the caller owns (or their groups', for `owner`).
 - **`GET /stats` / `GET /timeline`**: rows for disallowed contexts are omitted rather
   than listed; an explicit `context` outside the list in `/timeline` is `403`.
 
