@@ -829,7 +829,8 @@ are built on these and on the existing `/users`, `/groups`, `/tokens` endpoints.
 - **`POST /login/password`** `{name, password}` → `{name, access_level,
   allowed_modules, token, expires_at}`. The `token` is a **session token**: an
   ordinary `api_tokens` row named `session:<user>:<hex>` that inherits the user's
-  access level and scopes and has `expires_at` (`SESSION_TTL_HOURS`, default 12).
+  access level and scopes and has `expires_at` (`SESSION_TTL_HOURS`, default 12; with `remember: true` it has **no expiry**,
+  see below).
   Because it is a normal row, memory/docs/flows accept it with no new code path;
   the only change in them is `AND (expires_at IS NULL OR expires_at > now())`
   in their token lookup (expired = invalid, like revoked).
@@ -843,6 +844,14 @@ are built on these and on the existing `/users`, `/groups`, `/tokens` endpoints.
 - **`POST /users/{name}/password`**: admin sets anyone's; any other user may only
   change their own and must send `current_password` (verified with the same
   lockout). A change clears the lockout and revokes all the user's sessions.
+- **Sessions without expiry.** `POST /login/password` accepts `remember: true` (the CLI sends it; the portal does
+  not). The session is minted with `expires_at = NULL`. Logout, a password change, revoking or disabling the token
+  and disabling the user end it at once. OAuth refresh tokens have no expiry either (migration
+  `006_non_expiring_sessions.sql`); the cleanup of old sessions keeps any row a refresh token still points to, so
+  a later password change still reaches that connection. A saved login or refresh token that leaks stays valid
+  until revoked. For the master user, changing `ADMIN_PASSWORD` does **not** end existing sessions or connections:
+  revoke their `session:<user>:*` tokens, or rename or remove `ADMIN_USER`.
+
 - **`POST /logout`**: revokes the calling token if (and only if) it is a session;
   the root token and ordinary named tokens cannot be logged out.
 - **Bootstrap**: existing users have no password; an admin (or the root token)
@@ -1041,7 +1050,7 @@ server (authorization code + PKCE S256, public clients), reached through the gat
 | Discovery (RFC 9728 / 8414) | `/.well-known/oauth-protected-resource[/mcp]` and `/.well-known/oauth-authorization-server` (Caddy `handle /.well-known/oauth-*` -> `cerebro-auth`) |
 | Registration (RFC 7591) | `POST /api/auth/oauth/register`, open to any client (standard OAuth, so every MCP provider connects); redirect must be https, loopback http or an app scheme (`cursor://`); `javascript:`/`data:`/`file:`/plain http are refused, and `OAUTH_REDIRECT_ALLOWLIST` can narrow it to given prefixes |
 | Sign-in | `GET/POST /api/auth/oauth/authorize`: centred card in the portal's palette; a script reads the portal session from `localStorage` (same origin) and, when it is live, shows the user with **Confirm connection**, which posts that session token; otherwise username + password (same lockout as `/login/password`) |
-| Tokens | `POST /api/auth/oauth/token` (form-encoded): `authorization_code` (60 s, single use, PKCE) and `refresh_token` (90 days, rotated: the old one is deleted by the exchange) |
+| Tokens | `POST /api/auth/oauth/token` (form-encoded): `authorization_code` (60 s, single use, PKCE) and `refresh_token` (no expiry, rotated: the old one is deleted by the exchange) |
 
 The access token **is an ordinary session token** (`session:<user>:<hex>`, 12 h), so memory, docs,
 flows and auth validate it with no change and revoking/disabling it works as for any session.

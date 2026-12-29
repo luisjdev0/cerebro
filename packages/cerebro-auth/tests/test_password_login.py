@@ -276,3 +276,27 @@ class TestLogout:
         assert client.post("/logout", headers=headers).status_code == 400
         # and it still works afterwards
         assert client.post("/logout", headers=headers).status_code == 400
+
+
+# --------------------------------------------------------------------------- sessions without expiry
+
+
+def _remembered(client, name: str) -> dict:
+    r = client.post("/login/password", json={"name": name, "password": GOOD_PASSWORD, "remember": True})
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+class TestRememberedSessions:
+    def test_remember_mints_a_session_with_no_expiry_and_default_still_expires(self, client, root_headers):
+        name = _create_user(client, root_headers, access_level="admin")
+        assert _login(client, name).json()["expires_at"] is not None
+        body = _remembered(client, name)
+        assert body["expires_at"] is None
+        assert client.get("/users", headers={"Authorization": f"Bearer {body['token']}"}).status_code == 200
+
+    def test_logout_still_ends_it(self, client, root_headers):
+        name = _create_user(client, root_headers, access_level="admin")
+        headers = {"Authorization": f"Bearer {_remembered(client, name)['token']}"}
+        assert client.post("/logout", headers=headers).status_code == 200
+        assert client.get("/users", headers=headers).status_code == 401

@@ -10,11 +10,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ### Added
 - **Portal: export a flow diagram as Mermaid source.** The diagram's Export menu gains "Mermaid source (.mmd)" next to PNG, SVG and PDF, so the flow can be opened in mermaid.live, GitHub or Notion, or edited by hand.
 
+### Changed
+- **The README is now a short introduction.** What it is, what is in the box, how to run it and where to read more. The detailed sections moved verbatim to `docs/reference/` (getting started, architecture, memory service, docs and flows, security, MCP, CLI, testing), indexed in `docs/README.md`. The `flow_diagram` guidance in the skill is expanded.
+- **The skill documents every MCP tool, and `CLAUDE.md` now requires it.** `skills/cerebro` gains `memory_update_context` and `memory_delete_context`; the rule "the skill must follow the MCP tools" joins the expected workflow. The claude.ai copy of the skill needs a manual re-upload.
+- **CLI and MCP logins no longer expire.** `cerebro login --user` now mints a session with no expiry (`POST /login/password` accepts `remember: true`, and `expires_at` comes back `null`), and the stdio MCP server reuses it. OAuth refresh tokens of MCP connectors have no expiry either (`OAUTH_REFRESH_DAYS` is gone; migration `006_non_expiring_sessions.sql` also lifts it from live connections). The portal keeps its 12 h session. They end only when revoked: logout, password change, token revoked or disabled, user disabled. Changing the master `ADMIN_PASSWORD` in `.env` does not end them. After upgrading, run `cerebro login` once with the new CLI.
+- **Portal dashboard: the evolution lines follow the year picker.** Choosing a year next to the activity heatmap now also redraws the three line charts for January to December of that year (up to the current month for the current year); "Last 12 months" keeps the rolling window. The pie charts are unchanged, since they show what exists now.
+
 ### Fixed
 - **Portal: the current page is now marked when the sidebar is collapsed.** In the icon rail every icon looked the same, so there was no way to tell which menu was active. The active icon now gets a tinted tile with a blue ring, in light and dark themes.
-
-### Changed
-- **Portal dashboard: the evolution lines follow the year picker.** Choosing a year next to the activity heatmap now also redraws the three line charts for January to December of that year (up to the current month for the current year); "Last 12 months" keeps the rolling window. The pie charts are unchanged, since they show what exists now.
 
 ## [3.0.0] - Phase 1C: web portal, OAuth for connectors
 
