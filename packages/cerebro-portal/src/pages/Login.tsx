@@ -13,6 +13,7 @@ import { Credits } from '../components/Credits';
 import { PreferenceSelectors } from '../components/PreferenceSelectors';
 import { Terminal } from '../components/Terminal';
 import { useAuth } from '../lib/auth';
+import { CANVAS, useCanvasScale } from '../lib/canvas';
 import { ApiError } from '../lib/api';
 
 // Kept as a key, not as a translated string, so a visible error follows a language change.
@@ -94,13 +95,8 @@ function MemoryIcon() {
 
 const CELL = 'rounded-[18px] border border-[#e2e8f0] bg-white dark:border-[#1e293b] dark:bg-[#0b1222]';
 const MUTED = 'text-[#64748b] dark:text-[#8b9bb4]';
-// Laptop screens (1366x768 and the like) get tighter vertical spacing so everything fits.
-const SHORT = {
-  form: 'lg:[@media(max-height:820px)]:py-6',
-  hero: 'lg:[@media(max-height:820px)]:py-6',
-  card: 'lg:[@media(max-height:820px)]:p-5',
-  icon: 'lg:[@media(max-height:820px)]:mb-2.5',
-};
+// Laptop screens too small for the canvas get tighter vertical spacing (`short` is in index.css).
+const SHORT = { form: 'short:py-6', hero: 'short:py-6', card: 'short:p-5', icon: 'short:mb-2.5' };
 
 export function Login() {
   const { t } = useTranslation();
@@ -114,6 +110,10 @@ export function Login() {
   const [nameMissing, setNameMissing] = useState(false);
   const [passwordError, setPasswordError] = useState<PasswordError>();
   const [busy, setBusy] = useState(false);
+  // On a big enough window the screen is one 1600x900 composition scaled to fit and centred, so it
+  // keeps the same proportions everywhere; smaller windows get the fluid layout.
+  const scale = useCanvasScale();
+  const canvas = scale !== null;
   if (session) return <Navigate to={returnTo} replace />;
 
   const submit = async (e: FormEvent) => {
@@ -143,8 +143,14 @@ export function Login() {
   ];
 
   return (
-    <div className="min-h-svh bg-[#f8fafc] font-['IBM_Plex_Sans',sans-serif] text-[#0f172a] dark:bg-[#020617] dark:text-[#cdd6e2] dark:[color-scheme:dark]">
-      <div className="flex min-h-svh flex-col gap-3 p-3 lg:grid lg:grid-cols-[clamp(380px,32.5vw,520px)_repeat(3,minmax(0,1fr))] lg:grid-rows-[64px_minmax(min-content,1fr)_minmax(min-content,200px)_30px] lg:gap-3.5 lg:p-5">
+    <div className={`min-h-svh ${canvas ? 'flex items-center justify-center overflow-hidden' : ''} bg-[#f8fafc] font-['IBM_Plex_Sans',sans-serif] text-[#0f172a] dark:bg-[#020617] dark:text-[#cdd6e2] dark:[color-scheme:dark]`}>
+      <div
+        data-canvas={canvas ? '' : undefined}
+        style={canvas ? { zoom: scale, ...CANVAS } : undefined}
+        className={`flex flex-col gap-3 p-3 lg:grid lg:grid-rows-[64px_minmax(min-content,1fr)_minmax(min-content,200px)_30px] lg:gap-3.5 lg:p-5 ${
+          canvas ? 'shrink-0 lg:grid-cols-[520px_repeat(3,minmax(0,1fr))]' : 'min-h-svh lg:grid-cols-[clamp(380px,32.5vw,520px)_repeat(3,minmax(0,1fr))]'
+        }`}
+      >
         <header className="col-span-full flex items-center justify-between gap-2 px-0.5 py-1 lg:px-2.5 lg:py-0">
           <div className="flex items-center gap-2 text-[19px] font-bold tracking-[-0.4px] sm:gap-3 sm:text-2xl">
             <img src="/logo.svg" alt="" className="size-[34px] sm:size-10" />
@@ -153,7 +159,7 @@ export function Login() {
           <PreferenceSelectors />
         </header>
 
-        <main className={`${CELL} flex flex-col justify-center px-5 py-[26px] lg:row-span-2 lg:row-start-2 lg:px-[clamp(32px,3.5vw,56px)] lg:py-10 ${SHORT.form}`}>
+        <main className={`${CELL} flex flex-col justify-center px-5 py-[26px] lg:row-span-2 lg:row-start-2 lg:py-10 ${canvas ? 'lg:px-14' : 'lg:px-[clamp(32px,3.5vw,56px)]'} ${SHORT.form}`}>
           <div className="mx-auto w-full max-w-md">
             {busy ? (
               <AuthLoadingState title={t('login.connecting')} description={t('login.checking')} />
@@ -210,20 +216,28 @@ export function Login() {
           </div>
         </main>
 
-        <section className={`flex min-w-0 flex-col rounded-[18px] bg-[#0f172a] px-[18px] py-[26px] text-[#f8fafc] lg:col-span-3 lg:overflow-hidden lg:px-7 lg:py-10 xl:px-12 dark:border dark:border-[#1e2b4d] dark:bg-[#111c36] ${SHORT.hero}`}>
-          {/* The mosaic lives in the space the text leaves free, so it can never run over it. */}
-          <div className="flex gap-6">
-            {/* Capped so the longer English headline wraps and leaves the mosaic its corner too. */}
-            <div className="max-w-[690px] min-w-0">
+        <section className={`relative flex min-w-0 flex-col rounded-[18px] bg-[#0f172a] px-[18px] py-[26px] text-[#f8fafc] lg:col-span-3 lg:overflow-hidden lg:px-7 lg:py-10 xl:px-12 dark:border dark:border-[#1e2b4d] dark:bg-[#111c36] ${SHORT.hero}`}>
+          {/* The mosaic never runs over the text: on the canvas it starts where the capped text block
+              ends; in the fluid layout it only gets the space the text leaves free. */}
+          {canvas && <Mosaic className="pointer-events-none absolute top-10 -right-[54px] w-[344px] opacity-[0.13]" />}
+          <div className="relative flex gap-6">
+            {/* The cap also wraps the longer English headline, clear of the mosaic. */}
+            <div className={canvas ? 'max-w-[684px]' : 'max-w-[690px] min-w-0'}>
               <p className="text-[10px] font-bold tracking-[0.14em] text-[#60a5fa] uppercase lg:text-xs">{t('login.eyebrow')}</p>
-              <h2 className="mt-3 mb-2.5 font-[inherit] text-[30px] leading-[1.15] font-bold lg:mt-3.5 lg:text-[clamp(34px,2.9vw,46px)] text-balance lg:leading-[1.3] lg:tracking-[-1.2px]">
+              <h2
+                className={`mt-3 mb-2.5 font-[inherit] text-[30px] leading-[1.15] font-bold text-balance lg:mt-3.5 lg:leading-[1.3] lg:tracking-[-1.2px] ${
+                  canvas ? 'lg:text-[46px]' : 'lg:text-[clamp(34px,2.9vw,46px)]'
+                }`}
+              >
                 {t('login.tagline')}
               </h2>
               <p className="text-sm leading-[1.65] text-[#94a3b8] lg:text-base">{t('login.taglineBody')}</p>
             </div>
-            <div className="@container relative hidden min-w-0 flex-1 lg:block">
-              <Mosaic className="pointer-events-none absolute top-0 left-0 w-[min(380px,calc(100cqw+40px))] max-w-none opacity-[0.13] @max-[140px]:hidden" />
-            </div>
+            {!canvas && (
+              <div className="@container relative hidden min-w-0 flex-1 lg:block">
+                <Mosaic className="pointer-events-none absolute top-0 left-0 w-[min(380px,calc(100cqw+40px))] max-w-none opacity-[0.13] @max-[140px]:hidden" />
+              </div>
+            )}
           </div>
           <div className="relative mt-[22px] w-full max-w-[720px] lg:mt-auto lg:pt-6">
             <Terminal origin={origin} />

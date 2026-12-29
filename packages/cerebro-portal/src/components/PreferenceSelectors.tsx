@@ -2,6 +2,7 @@ import { Monitor, Moon, Sun } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LANGS } from '../lib/i18n';
+import { EsFlag, UsFlag } from './flags';
 import { setLangPreference, setThemePreference, useLangPreference, useThemePreference } from '../lib/preferences';
 
 type Option = { key: string; label: string; content: ReactNode; selected: boolean; select: () => void };
@@ -29,8 +30,9 @@ function Segmented({ label, options }: { label: string; options: Option[] }) {
 }
 
 const ICON = 'size-[15px]';
+const FLAGS = { en: UsFlag, es: EsFlag };
 
-/** Theme (light, dark, system) and language (EN, ES, system) selectors of the sign-in screen. */
+/** Theme (light, dark, system) and language (flags, system) selectors of the sign-in screen. */
 export function PreferenceSelectors() {
   const { t } = useTranslation();
   const theme = useThemePreference();
@@ -55,13 +57,16 @@ export function PreferenceSelectors() {
       <Segmented
         label={t('language')}
         options={[
-          ...LANGS.map((l) => ({
-            key: l.code,
-            label: l.label,
-            content: <span className="uppercase">{l.code}</span>,
-            selected: lang === l.code,
-            select: () => setLangPreference(l.code),
-          })),
+          ...LANGS.map(({ code }) => {
+            const Flag = FLAGS[code];
+            return {
+              key: code,
+              label: t(`languages.${code}`),
+              content: <Flag />,
+              selected: lang === code,
+              select: () => setLangPreference(code),
+            };
+          }),
           {
             key: 'system',
             label: t('systemLanguage'),

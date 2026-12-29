@@ -453,7 +453,7 @@ documents and flows, in a browser. It is served by the instance itself, at its r
 address (for example `https://your-cerebro-host/`). It is available in English and Spanish and in
 light and dark themes. By default both follow your system: the theme of the operating system and the
 language of the browser (English for anything that is not Spanish). The sign-in screen lets you pick
-light, dark or system, and EN, ES or system; inside the portal, the buttons at the top right switch
+light, dark or system, and English (US flag), Spanish (Spain flag) or system; inside the portal, the buttons at the top right switch
 between EN and ES and between light and dark. The choice is remembered in that browser.
 
 ### Signing in

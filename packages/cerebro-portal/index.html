@@ -10,7 +10,7 @@
       (function () {
         var saved = null;
         try {
-          saved = localStorage.getItem('cerebro.theme');
+          saved = localStorage.getItem('cerebro.themePreference');
         } catch (e) {}
         var dark = saved === 'dark' || (saved !== 'light' && !!window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
         document.documentElement.classList.toggle('dark', dark);

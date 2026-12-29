@@ -5,6 +5,7 @@ export const es = {
   theme: 'Tema',
   themes: { light: 'Tema claro', dark: 'Tema oscuro', system: 'Tema del sistema' },
   systemLanguage: 'Idioma del sistema',
+  languages: { en: 'Inglés', es: 'Español' },
   nav: { overview: 'Resumen', memory: 'Memoria', documents: 'Documentos', workflows: 'Flujos', admin: 'Usuarios y acceso', tokens: 'API tokens', logs: 'Logs', backup: 'Respaldo', modules: 'Módulos', administration: 'Administración' },
   shell: { signOut: 'Cerrar sesión', signOutLine: 'cerrar sesión', toggleTheme: 'Cambiar tema' },
   login: {

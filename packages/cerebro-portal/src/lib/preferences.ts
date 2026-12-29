@@ -14,17 +14,19 @@ export type Theme = 'light' | 'dark';
 export type ThemePreference = Theme | 'system';
 export type LangPreference = Lang | 'system';
 
-export const THEME_KEY = 'cerebro.theme';
-export const LANG_KEY = 'cerebro.lang';
+export const THEME_KEY = 'cerebro.themePreference';
+export const LANG_KEY = 'cerebro.langPreference';
+// Earlier versions saved the detected theme and language as if they had been chosen, so what is
+// there cannot be trusted: everybody starts on 'system' and these are removed.
+const LEGACY_KEYS = ['cerebro.theme', 'cerebro.lang'];
+const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
+// Long enough for the fallback cross-fade in index.css to finish.
+const FADE_MS = 300;
 const DARK_QUERY = '(prefers-color-scheme: dark)';
 
 export const parseThemePreference = (raw: string | null): ThemePreference => (raw === 'light' || raw === 'dark' ? raw : 'system');
 
-/** Earlier versions stored whatever the detector found, region included ('es-CO'). */
-export function parseLangPreference(raw: string | null): LangPreference {
-  const base = raw?.toLowerCase().split('-')[0];
-  return base === 'en' || base === 'es' ? base : 'system';
-}
+export const parseLangPreference = (raw: string | null): LangPreference => (raw === 'en' || raw === 'es' ? raw : 'system');
 
 export const resolveTheme = (pref: ThemePreference, systemDark: boolean): Theme => (pref === 'system' ? (systemDark ? 'dark' : 'light') : pref);
 
@@ -48,6 +50,12 @@ function write(key: string, value: string): void {
   }
 }
 
+try {
+  LEGACY_KEYS.forEach((key) => localStorage.removeItem(key));
+} catch {
+  /* storage unavailable: nothing to clean */
+}
+
 // Kept in memory too, so the choice still applies when storage is unavailable.
 let themePreference = parseThemePreference(read(THEME_KEY));
 let langPreference = parseLangPreference(read(LANG_KEY));
@@ -66,8 +74,28 @@ export function subscribePreferences(listener: () => void): () => void {
   return () => void listeners.delete(listener);
 }
 
+// The theme last asked for. A view transition swaps the class later, so the class itself would lag.
+let painted: Theme | undefined;
+let fadeTimer: ReturnType<typeof setTimeout> | undefined;
+
+/** Puts the theme on the root element, cross-fading when it changes under the person's eyes. */
 function applyTheme(): void {
-  if (typeof document !== 'undefined') document.documentElement.classList.toggle('dark', getTheme() === 'dark');
+  if (typeof document === 'undefined') return;
+  const root = document.documentElement;
+  const before = painted ?? (root.classList.contains('dark') ? 'dark' : 'light');
+  painted = getTheme();
+  // Reads the latest choice, so quick successive changes end on the last one.
+  const swap = () => void root.classList.toggle('dark', getTheme() === 'dark');
+  if (before === painted || window.matchMedia?.(REDUCED_MOTION_QUERY).matches) return swap();
+  if (document.startViewTransition) {
+    // Rejects when the browser skips the animation (hidden tab, a newer change): the swap still ran.
+    document.startViewTransition(swap).ready.catch(() => {});
+    return;
+  }
+  root.classList.add('theme-fade');
+  swap();
+  clearTimeout(fadeTimer);
+  fadeTimer = setTimeout(() => root.classList.remove('theme-fade'), FADE_MS);
 }
 
 function changed(): void {

@@ -79,3 +79,26 @@
 :root:not(.dark) [data-collapsible='icon'] [data-sidebar='menu-button'][data-active='true'] svg {
   color: var(--color-brand-soft);
 }
+
+/* Theme changes cross-fade (lib/preferences.ts): a view transition where the browser has it,
+   otherwise color transitions while `.theme-fade` is on. Neither runs under reduced motion. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 250ms;
+}
+.theme-fade,
+.theme-fade *,
+.theme-fade *::before,
+.theme-fade *::after {
+  transition: background-color 250ms, border-color 250ms, color 250ms, fill 250ms, stroke 250ms, box-shadow 250ms !important;
+}
+
+/* The sign-in screen's tighter spacing for short windows. Not inside its scaled canvas, which
+   always has the room of a 1600x900 screen. */
+@custom-variant short {
+  @media (min-width: 1024px) and (max-height: 820px) {
+    &:not([data-canvas] *) {
+      @slot;
+    }
+  }
+}

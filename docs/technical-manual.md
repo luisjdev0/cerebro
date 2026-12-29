@@ -1184,10 +1184,18 @@ The portal (`cerebro-portal`) has no database: its checks run in the `portal` jo
 URL in the lockfile to anonymous https, like the portal's Dockerfile.
 
 Theme and language preferences have one owner, `src/lib/preferences.ts`: `localStorage`
-`cerebro.theme` (`light`, `dark`, `system`) and `cerebro.lang` (`en`, `es`, `system`), where a
-missing value means `system`. It toggles the `dark` class, follows `prefers-color-scheme`, the
+`cerebro.themePreference` (`light`, `dark`, `system`) and `cerebro.langPreference` (`en`, `es`,
+`system`), where a missing value means `system`. The older `cerebro.theme` and `cerebro.lang` held
+auto-detected values, so they are removed on load and never read. It toggles the `dark` class, follows `prefers-color-scheme`, the
 browser language and other tabs, and i18next takes its language from it. The inline script in
 `index.html` applies the theme before the bundle loads; `preferences.test.ts` keeps both rules equal.
+Later theme changes cross-fade with a view transition, or with the `.theme-fade` transitions of
+`index.css` where the browser lacks it, and swap at once under `prefers-reduced-motion`.
+
+The sign-in screen is drawn at 1600x900. When the window allows a scale of at least 0.8
+(`src/lib/canvas.ts`) the whole canvas is zoomed to fit and centred; otherwise the fluid layout
+applies. Inside the canvas avoid viewport units, and use the `short:` variant (excluded there) for
+short-window spacing.
 
 The version shown on the sign-in screen is `version` in the portal's `package.json`, injected by
 Vite (its Docker build context is only that folder); `version.test.ts` fails when it differs from the

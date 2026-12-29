@@ -106,7 +106,7 @@ export function Terminal({ origin }: { origin: string }) {
           ))}
         </div>
       </div>
-      <div role="tabpanel" id="terminal-panel" aria-labelledby={`terminal-tab-${tab}`} className="p-3 font-['IBM_Plex_Mono',monospace] leading-[2.1] sm:px-[18px] sm:pt-4 sm:pb-[18px] lg:[@media(max-height:820px)]:py-3 lg:[@media(max-height:820px)]:leading-[1.8]">
+      <div role="tabpanel" id="terminal-panel" aria-labelledby={`terminal-tab-${tab}`} className="p-3 font-['IBM_Plex_Mono',monospace] leading-[2.1] sm:px-[18px] sm:pt-4 sm:pb-[18px] short:py-3 short:leading-[1.8]">
         {tab === 'mcp' ? (
           <>
             <Comment>{t('login.mcpClaudeCode')}</Comment>
