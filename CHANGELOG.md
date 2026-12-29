@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- **Portal: the username field is focused when the sign-in screen loads** (the password field after a rejected attempt).
 - **Portal: "System" option for theme and language, and now the default.** The theme follows the operating system and the language follows the browser (Spanish for Spanish, English for anything else), both changing live while the portal is open. The sign-in screen has both selectors (light/dark/system and EN/ES/system); the shell's controls look the same and no longer overwrite a system theme until you use them. Everybody starts on System, returning users included: earlier versions saved the detected language and theme as if they had been chosen, so those values are no longer read and are removed. Choices made from now on are kept. The theme is applied before the app loads, so there is no flash of the wrong one.
 - **Portal: the sign-in screen shows the cerebro version**, linked to its release. It comes from the version in the portal's `package.json`, and a test keeps it equal to the newest release in this file.
 - **Portal: Tabdeck UI added as a dependency**, as a built package committed in `packages/cerebro-portal/vendor/`, until the library is published to npm. Nothing uses it yet, so the portal looks and behaves the same.
