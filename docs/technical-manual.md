@@ -530,13 +530,21 @@ Notable behavior beyond a pure pass-through:
   single process-memory slot, `_last_disambiguation_id` — deliberately *not* a
   stack/history, just enough to bridge "an ambiguous search" → "the next
   search from the same agent with an explicit `context`". If `memory_search`
-  comes back `mode="ambiguous"`, its `message` is pre-formatted with the
-  candidate contexts and evidence for the model to decide or show the user; if
+  comes back `mode="ambiguous"`, the response carries the candidate contexts
+  and shortened evidence for the model to decide or ask the user; if
   the *next* `memory_search` call passes an explicit `context`, the server
   infers that's how the ambiguity was resolved and automatically calls `POST
   /disambiguations/{id}/resolve` — no separate tool call needed from the model
   — which in turn grows `context_preferences` so similar queries resolve
   faster next time.
+- **Answers are kept small.** Every tool is registered through `_tool`: its
+  description is the dedented docstring (keep it to what changes how the tool
+  is called; longer guidance goes in `skills/cerebro`) and `structured_output`
+  is off, so there is no `outputSchema` or `structuredContent` repeating the
+  text. `memory_search`/`memory_related`/`memory_timeline` pass memories
+  through `_compact_memory` (no empty or bookkeeping fields, one date), and an
+  ambiguous search states each thing once, with evidence cut to 200
+  characters.
 - **Listings and writes answer with summaries.** `docs_list`, `docs_search`,
   `docs_list_archived` and `flow_list` request `view=summary`; `docs_save`,
   `docs_update`, `docs_patch_section`, `docs_archive`, `docs_unarchive`,
@@ -1182,7 +1190,7 @@ Following the four-layer pattern (§1.3), adding a new service — call it
    same `CEREBRO_TOKEN`/`CEREBRO_AGENT_NAME` as the others unless there's a
    specific reason not to).
 6. **`cerebro-mcp`**: instantiate `_widgets = WidgetsClient()` in `server.py`
-   and add `@mcp.tool()`-decorated `widget_*`-prefixed functions, each calling
+   and add `@_tool`-decorated `widget_*`-prefixed functions, each calling
    a client method and returning `{"error": "..."}` on any
    `CerebroAPIError`/`CerebroConnectionError` — never let an exception
    propagate to the model. Update the `FastMCP(instructions=...)` string if

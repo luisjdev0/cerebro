@@ -25,9 +25,18 @@ so `cerebro-cli` shares exactly the same path.
   `flow_approve_checkpoint`, `flow_reject_checkpoint`, `flow_abort` (execution
   engine -- see "`cerebro-flows`" above for the step-by-step protocol).
 
+**Answers are kept small for the model; the APIs, clients, CLI and portal are unaffected.**
+Tools answer with text content only (no `structuredContent` or `outputSchema`), their
+descriptions are short (the longer guidance lives in `skills/cerebro`), and
+`memory_search`, `memory_related` and `memory_timeline` return compact memories: no empty
+fields, `source`, `updated_at` or `edge_id`; `status` only when not `active`, `confidence`
+only when not the default 0.8; and a single date (`effective_date` in the timeline, else
+`occurred_at`, else `created_at`).
+
 `memory_search` uses `scope=auto` by default (Context Engine). If the response is
-ambiguous, `message` carries text already formatted for deciding or displaying to the user, and
-`candidates`/`results_by_candidate` the raw evidence. The server remembers, in
+ambiguous, `message` says how to resolve it, `scope_decision.candidates` lists the contexts
+(`slug`, `score`, `description`) and `scope_decision.results_by_candidate` a few memories of
+each, with `content` cut to 200 characters. The server remembers, in
 process memory (a single slot, not history), the `disambiguation_id` of the
 last ambiguous search; if the NEXT call to `memory_search` passes an explicit
 `context`, it assumes that's how that ambiguity was resolved and automatically calls
@@ -41,7 +50,7 @@ timeline" above.
 
 `memory_link(from_memory_id, to_memory_id, relation, note?)` creates an explicit edge
 between two memories (vocabulary: `relates_to`, `caused_by`, `part_of`, `contradicts`,
-`follows`); its docstring explains when to use each one (decisions→causes,
+`follows`); its description explains when to use each one (decisions→causes,
 procedures→projects, episodes→consequences). `memory_related(memory_id,
 relation?)` lists 1-hop neighbors, including the virtual supersession chain.
 `memory_timeline(context?, from_date?, to_date?, limit?)` answers questions like
