@@ -925,6 +925,23 @@ class TestBrowse:
         assert ids(status="all") == {active["id"], archived["id"]}
         assert ids(status="all", q="zorroplateado") == {active["id"], archived["id"]}
 
+    def test_search_matches_fragments_of_words(self, client, auth_headers):
+        cat = _make_category(client, auth_headers)
+        titled = _make_document(client, auth_headers, cat, title="Camión rojo", content="nada mas")
+        body = _make_document(client, auth_headers, cat, title="Otro", content="una palabra intermitente aqui")
+
+        def ids(q):
+            r = client.get("/documents/browse", params={"category": cat, "q": q}, headers=auth_headers)
+            assert r.status_code == 200, r.text
+            assert all(d["score"] > 0 for d in r.json()["items"])
+            return [d["id"] for d in r.json()["items"]]
+
+        assert ids("mi") == [titled["id"], body["id"]]  # "caMIon" is in a title, so it goes first
+        assert ids("termi") == [body["id"]]
+        assert ids("CAMI roj") == [titled["id"]]  # every fragment, any case, accents ignored
+        assert ids("cami inter") == []
+        assert ids("%") == []  # LIKE wildcards are literal
+
     def test_rejects_bad_sort_and_hides_hidden_categories(self, client, auth_headers):
         assert client.get("/documents/browse", params={"sort": "content; DROP TABLE documents"}, headers=auth_headers).status_code == 422
         assert client.get("/documents/browse", params={"status": "bogus"}, headers=auth_headers).status_code == 422

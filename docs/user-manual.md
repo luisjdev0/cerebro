@@ -508,7 +508,8 @@ sidebar sizes are remembered per user in that browser.
   delete one in the panel at the side; only its creator or an administrator can edit it, and only an
   administrator can delete it. **View documents** opens the list filtered by it. Hidden categories
   are not listed. Archiving a category is not available yet ("Coming soon").
-- **Documents › Documents** — search all documents or browse them by category and status (active,
+- **Documents › Documents** — search all documents (a fragment of a word is enough, in the title or the
+  text) or browse them by category and status (active,
   archived, all), and sort by any column. **New document** opens a panel at the side where you write
   one, import `.md`/`.txt` files (several at once, also by dropping them) or add a category.
 - **A document** — picking one in the list opens it in its own tab. The text is in the middle; the

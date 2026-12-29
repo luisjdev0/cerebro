@@ -1255,7 +1255,7 @@
                     }
                   ]
                 },
-                "description": "Paginated browse for the portal's table (active, archived or both, sortable, with\na total). Same visibility rules as `GET /documents`: an explicit `category` is taken\nas-is, otherwise `hidden` categories are left out and `allowed_categories` applies;\n`owner_filter` stacks on top. `q` searches as in `GET /documents` and, when given,\norders by relevance.\nOnly the portal consumes it, so it has no client/MCP/CLI mirror."
+                "description": "Paginated browse for the portal's table (active, archived or both, sortable, with\na total). Same visibility rules as `GET /documents`: an explicit `category` is taken\nas-is, otherwise `hidden` categories are left out and `allowed_categories` applies;\n`owner_filter` stacks on top. `q` searches as in `GET /documents` and also matches\nfragments of words in the title or content (search as you type); when given, results\nare ordered by relevance.\nOnly the portal consumes it, so it has no client/MCP/CLI mirror."
               }
             },
             {
