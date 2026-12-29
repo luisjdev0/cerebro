@@ -2,6 +2,8 @@
 """Measure what a model receives from the cerebro MCP server, in characters.
 
 Talks to a running deployment's /mcp over streamable HTTP and only calls read tools.
+Run it against a test instance: an ambiguous memory search stays pending, and the next scoped
+search with the same token resolves it, which teaches the Context Engine a preference.
 Usage: CEREBRO_URL=http://host:8090 CEREBRO_TOKEN=... python scripts/measure_responses.py
 Standard library only. Token counts are an estimate (characters / 4).
 """
@@ -93,7 +95,7 @@ def main() -> None:
         ("flow_list", {"limit": 20}),
     ]
     if contexts:
-        calls.insert(2, ("memory_search", {"query": "project decisions", "context": contexts[0]["slug"]}))
+        calls.insert(1, ("memory_search", {"query": "project decisions", "context": contexts[0]["slug"]}))
     if documents:
         calls.append(("docs_get", {"category": documents[0]["category"], "slug": documents[0]["slug"]}))
     if flows:

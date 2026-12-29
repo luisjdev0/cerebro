@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 - **`view=full|summary` on the listings** (`GET /documents`, `GET /documents/archived`, `GET /flows`; default `full`, so the portal, CLI and existing callers are unaffected). `summary` omits `content`/`yaml_content` and adds `size_chars`; documents also get `excerpt` (first 240 characters, or plain-text fragments around the match when `q` is given). `cerebro-clients` list methods take `view`.
-- **`scripts/measure_responses.py`** reports the size of what a model receives from `/mcp`: the tool list and the answer of each read tool, with the heaviest fields. It only calls read tools.
+- **`scripts/measure_responses.py`** reports the size of what a model receives from `/mcp`: the tool list and the answer of each read tool, with the heaviest fields. It only calls read tools; run it against a test instance, since memory searches can teach the Context Engine a preference.
 - **Portal: export a flow diagram as Mermaid source.** The diagram's Export menu gains "Mermaid source (.mmd)" next to PNG, SVG and PDF, so the flow can be opened in mermaid.live, GitHub or Notion, or edited by hand.
 
 ### Changed
