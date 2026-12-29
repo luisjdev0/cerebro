@@ -70,10 +70,15 @@ class FlowsClient(BaseClient):
             params["version"] = version
         return self._request("GET", f"/flows/{code}/diagram", params=params).json()
 
-    def list_flows(self, *, category: str | None = None, limit: int = 20, offset: int = 0) -> list[dict[str, Any]]:
+    def list_flows(
+        self, *, category: str | None = None, limit: int = 20, offset: int = 0, view: str = "full"
+    ) -> list[dict[str, Any]]:
+        """`view="summary"` returns `size_chars` instead of `yaml_content`."""
         params: dict[str, Any] = {"limit": limit, "offset": offset}
         if category is not None:
             params["category"] = category
+        if view != "full":
+            params["view"] = view
         return self._request("GET", "/flows", params=params).json()
 
     def update_flow(self, code: str, yaml_content: str) -> dict[str, Any]:

@@ -55,6 +55,14 @@ of rewriting it whole every time. `docs_search(query, category?, limit?, offset?
 simple full-text search; `docs_list`/`docs_categories` list without a query (neither
 includes archived documents or hidden categories).
 
+**Listings return summaries.** `docs_search`, `docs_list`, `docs_list_archived` and
+`flow_list` carry no `content`/`yaml_content`, only `size_chars` (documents also an
+`excerpt`: the first 240 characters, or fragments around the match when searching). The
+write tools that return a document or flow (`docs_save`, `docs_update`,
+`docs_patch_section`, `docs_archive`, `docs_unarchive`, `flow_save`, `flow_update`)
+also answer with `size_chars` instead of the body. Read full content with `docs_get` /
+`flow_get`; `docs_update` needs the full content, so read the document first.
+
 `docs_create_category(slug, name, description?, hidden?, locked?)` accepts `hidden`
 for categories that shouldn't appear in listings without an exact slug (e.g. internal
 reference for a module), and `locked` (requires `hidden`) for ones that should never be

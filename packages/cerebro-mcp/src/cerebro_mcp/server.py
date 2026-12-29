@@ -42,6 +42,16 @@ from mcp.server.fastmcp import FastMCP
 MEMORY_TYPES = ("semantic", "episodic", "procedural", "decision")
 SECTION_OPERATIONS = ("replace", "append", "insert_after", "insert_before", "delete")
 
+def _without_body(item: dict[str, Any], field: str) -> dict[str, Any]:
+    """A written document/flow without its body (the caller just sent or did not ask for it):
+    `field` is replaced by `size_chars`."""
+    if field not in item:
+        return item
+    result = {key: value for key, value in item.items() if key != field}
+    result["size_chars"] = len(item[field])
+    return result
+
+
 # Set by `cerebro_mcp.http` when the server runs over HTTP (`/mcp`): then every request
 # carries its own `Authorization: Bearer` token and the environment token is never used.
 HTTP_MODE = False
@@ -895,8 +905,9 @@ def docs_save(title: str, content: str, category: str, slug: str | None = None) 
             (`/{category}/{slug}`); if omitted, it's auto-generated from the title.
 
     Returns:
-        dict with the document created (`document`, includes its `id`), or `error` if the
-        category doesn't exist or the slug is already in use in that category.
+        dict with the document created (`document`, includes its `id`; `size_chars`
+        instead of `content`), or `error` if the category doesn't exist or the slug is
+        already in use in that category.
     """
     try:
         document = _docs.create_document(title, content, category, slug=slug)
@@ -922,7 +933,7 @@ def docs_save(title: str, content: str, category: str, slug: str | None = None) 
             return {"error": str(exc.detail)}
         return {"error": _http_error_message("cerebro-docs", exc)}
 
-    return {"document": document}
+    return {"document": _without_body(document, "content")}
 
 
 @mcp.tool()
@@ -995,11 +1006,11 @@ def docs_search(query: str, category: str | None = None, limit: int = 20, offset
         offset: how many results to skip, for paging (default 0).
 
     Returns:
-        dict with `documents`: list of documents (each with a relevance `score`),
-        or `error` if something failed.
+        dict with `documents`: summaries (relevance `score`, `excerpt` around the match,
+        `size_chars`, no `content`; use docs_get to read one), or `error`.
     """
     try:
-        documents = _docs.list_documents(category=category, q=query, limit=limit, offset=offset)
+        documents = _docs.list_documents(category=category, q=query, limit=limit, offset=offset, view="summary")
     except CerebroConnectionError as exc:
         return {"error": _connection_error_message("cerebro-docs", exc)}
     except CerebroAPIError as exc:
@@ -1027,10 +1038,11 @@ def docs_list(category: str | None = None, limit: int = 20, offset: int = 0) -> 
         offset: how many results to skip, for paging (default 0).
 
     Returns:
-        dict with `documents`: list of documents, or `error` if something failed.
+        dict with `documents`: summaries (`excerpt`, `size_chars`, no `content`; use
+        docs_get to read one), or `error` if something failed.
     """
     try:
-        documents = _docs.list_documents(category=category, limit=limit, offset=offset)
+        documents = _docs.list_documents(category=category, limit=limit, offset=offset, view="summary")
     except CerebroConnectionError as exc:
         return {"error": _connection_error_message("cerebro-docs", exc)}
     except CerebroAPIError as exc:
@@ -1052,6 +1064,7 @@ def docs_update(document_id: str, title: str, content: str, category: str, slug:
     restore endpoint in v1 -- it's a safety net against accidental
     overwrites, not a browsable versioning system). To edit only part
     of the document without rewriting it entirely, use docs_patch_section instead of this one.
+    This one needs the full content: read it with docs_get first.
 
     Args:
         document_id: UUID of the document to replace.
@@ -1063,8 +1076,9 @@ def docs_update(document_id: str, title: str, content: str, category: str, slug:
             slug (still subject to the `(category, slug)` uniqueness constraint).
 
     Returns:
-        dict with the updated document (`document`), or `error` if it doesn't exist, the
-        destination category doesn't exist, or the new slug is already in use there.
+        dict with the updated document (`document`, `size_chars` instead of `content`),
+        or `error` if it doesn't exist, the destination category doesn't exist, or the
+        new slug is already in use there.
     """
     try:
         document = _docs.update_document(document_id, title, content, category, slug=slug)
@@ -1079,7 +1093,7 @@ def docs_update(document_id: str, title: str, content: str, category: str, slug:
             return {"error": str(exc.detail)}
         return {"error": _http_error_message("cerebro-docs", exc)}
 
-    return {"document": document}
+    return {"document": _without_body(document, "content")}
 
 
 @mcp.tool()
@@ -1136,9 +1150,9 @@ def docs_patch_section(
             creates it (default 2, i.e. `##`).
 
     Returns:
-        dict with the updated document (`document`), or `error` if the document
-        doesn't exist, the heading is ambiguous, doesn't exist and `create_if_missing` is False, or
-        `operation` isn't one of the 5 valid ones.
+        dict with the updated document (`document`, `size_chars` instead of `content`),
+        or `error` if the document doesn't exist, the heading is ambiguous, doesn't exist
+        and `create_if_missing` is False, or `operation` isn't one of the 5 valid ones.
     """
     if operation not in SECTION_OPERATIONS:
         return {"error": f"invalid operation: '{operation}'. Must be one of: {', '.join(SECTION_OPERATIONS)}."}
@@ -1165,7 +1179,7 @@ def docs_patch_section(
             return {"error": str(exc.detail)}
         return {"error": _http_error_message("cerebro-docs", exc)}
 
-    return {"document": document}
+    return {"document": _without_body(document, "content")}
 
 
 @mcp.tool()
@@ -1207,7 +1221,8 @@ def docs_archive(document_id: str) -> dict[str, Any]:
         document_id: UUID of the document to archive.
 
     Returns:
-        dict with the updated document (`document`), or `error` if it doesn't exist.
+        dict with the updated document (`document`, `size_chars` instead of `content`),
+        or `error` if it doesn't exist.
     """
     try:
         document = _docs.archive_document(document_id)
@@ -1220,7 +1235,7 @@ def docs_archive(document_id: str) -> dict[str, Any]:
             return {"error": f"No document exists with id '{document_id}'."}
         return {"error": _http_error_message("cerebro-docs", exc)}
 
-    return {"document": document}
+    return {"document": _without_body(document, "content")}
 
 
 @mcp.tool()
@@ -1231,7 +1246,8 @@ def docs_unarchive(document_id: str) -> dict[str, Any]:
         document_id: UUID of the document to unarchive.
 
     Returns:
-        dict with the updated document (`document`), or `error` if it doesn't exist.
+        dict with the updated document (`document`, `size_chars` instead of `content`),
+        or `error` if it doesn't exist.
     """
     try:
         document = _docs.unarchive_document(document_id)
@@ -1244,7 +1260,7 @@ def docs_unarchive(document_id: str) -> dict[str, Any]:
             return {"error": f"No document exists with id '{document_id}'."}
         return {"error": _http_error_message("cerebro-docs", exc)}
 
-    return {"document": document}
+    return {"document": _without_body(document, "content")}
 
 
 @mcp.tool()
@@ -1260,10 +1276,11 @@ def docs_list_archived(category: str | None = None, limit: int = 20, offset: int
         offset: how many results to skip, for paging (default 0).
 
     Returns:
-        dict with `documents`: list of archived documents, or `error` if something failed.
+        dict with `documents`: summaries of archived documents (`excerpt`, `size_chars`,
+        no `content`; use docs_get to read one), or `error` if something failed.
     """
     try:
-        documents = _docs.list_archived_documents(category=category, limit=limit, offset=offset)
+        documents = _docs.list_archived_documents(category=category, limit=limit, offset=offset, view="summary")
     except CerebroConnectionError as exc:
         return {"error": _connection_error_message("cerebro-docs", exc)}
     except CerebroAPIError as exc:
@@ -1412,8 +1429,9 @@ def flow_save(category: str, yaml_content: str, code: str | None = None) -> dict
         code: optional explicit sequential id; if omitted, it's auto-generated.
 
     Returns:
-        dict with the flow created (`flow`), or `error` if the YAML is invalid, the
-        category doesn't exist, or the code is already in use.
+        dict with the flow created (`flow`, `size_chars` instead of `yaml_content`),
+        or `error` if the YAML is invalid, the category doesn't exist, or the code is
+        already in use.
     """
     try:
         flow = _flows.create_flow(category, yaml_content, code=code)
@@ -1438,7 +1456,7 @@ def flow_save(category: str, yaml_content: str, code: str | None = None) -> dict
             return {"error": str(exc.detail)}
         return {"error": _http_error_message("cerebro-flows", exc)}
 
-    return {"flow": flow}
+    return {"flow": _without_body(flow, "yaml_content")}
 
 
 @mcp.tool()
@@ -1506,10 +1524,11 @@ def flow_list(category: str | None = None, limit: int = 20, offset: int = 0) -> 
         offset: how many results to skip, for paging (default 0).
 
     Returns:
-        dict with `flows`: list of flows, or `error` if something failed.
+        dict with `flows`: summaries (`size_chars`, no `yaml_content`; use flow_get to
+        read one), or `error` if something failed.
     """
     try:
-        flows = _flows.list_flows(category=category, limit=limit, offset=offset)
+        flows = _flows.list_flows(category=category, limit=limit, offset=offset, view="summary")
     except CerebroConnectionError as exc:
         return {"error": _connection_error_message("cerebro-flows", exc)}
     except CerebroAPIError as exc:
@@ -1534,7 +1553,8 @@ def flow_update(code: str, yaml_content: str) -> dict[str, Any]:
         yaml_content: the complete new YAML (replaces the entire previous one).
 
     Returns:
-        dict with the updated flow (`flow`), or `error` if it doesn't exist or the YAML is invalid.
+        dict with the updated flow (`flow`, `size_chars` instead of `yaml_content`), or
+        `error` if it doesn't exist or the YAML is invalid.
     """
     try:
         flow = _flows.update_flow(code, yaml_content)
@@ -1549,7 +1569,7 @@ def flow_update(code: str, yaml_content: str) -> dict[str, Any]:
             return {"error": str(exc.detail)}
         return {"error": _http_error_message("cerebro-flows", exc)}
 
-    return {"flow": flow}
+    return {"flow": _without_body(flow, "yaml_content")}
 
 
 @mcp.tool()

@@ -73,7 +73,9 @@ to define a new process:
    already in progress keeps following the version it started with).
 5. `flow_get(code)`/`flow_list(category?)` to inspect what already exists before
    creating something redundant — same criterion as with memory and
-   documents: search before duplicating.
+   documents: search before duplicating. `flow_list` returns summaries
+   (`size_chars`, no `yaml_content`), and so do `flow_save`/`flow_update`; read the
+   YAML with `flow_get`, always before a `flow_update`.
 5b. **Showing a flow to the person: `flow_diagram(code, version?)`.** It returns
    `diagram` (Mermaid flowchart source), `code`, `version` and `format`, generated from
    the complete definition: tasks as boxes, decisions as diamonds with their labeled

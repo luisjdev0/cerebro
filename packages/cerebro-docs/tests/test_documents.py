@@ -585,6 +585,75 @@ class TestActivity:
         assert client.get("/activity", params={"days": 5000}, headers=auth_headers).status_code == 422
 
 
+# --------------------------------------------------------------------------- view=summary
+
+
+class TestSummaryView:
+    def test_list_omits_content_and_returns_size_and_leading_excerpt(self, client, auth_headers):
+        cat = _make_category(client, auth_headers)
+        content = "áéí " * 100
+        _make_document(client, auth_headers, cat, content=content, slug="largo")
+
+        resp = client.get("/documents", params={"category": cat, "view": "summary"}, headers=auth_headers)
+        assert resp.status_code == 200, resp.text
+        [item] = resp.json()
+        assert "content" not in item
+        assert item["size_chars"] == len(content)
+        assert item["excerpt"] == content[:240]
+        assert item["slug"] == "largo" and item["category"] == cat
+
+    def test_default_view_is_full(self, client, auth_headers):
+        cat = _make_category(client, auth_headers)
+        _make_document(client, auth_headers, cat, content="cuerpo completo")
+
+        for params in ({"category": cat}, {"category": cat, "view": "full"}):
+            [item] = client.get("/documents", params=params, headers=auth_headers).json()
+            assert item["content"] == "cuerpo completo"
+            assert "excerpt" not in item and "size_chars" not in item
+
+    def test_search_excerpt_is_a_plain_fragment_around_the_match(self, client, auth_headers):
+        cat = _make_category(client, auth_headers)
+        content = "relleno " * 300 + "la palabra zanahoria aparece aqui " + "final " * 300
+        _make_document(client, auth_headers, cat, content=content)
+
+        resp = client.get(
+            "/documents", params={"category": cat, "q": "zanahoria", "view": "summary"}, headers=auth_headers
+        )
+        assert resp.status_code == 200, resp.text
+        [item] = resp.json()
+        assert "content" not in item
+        assert "palabra zanahoria aparece" in item["excerpt"]
+        assert "<b>" not in item["excerpt"]
+        assert len(item["excerpt"]) < 500
+        assert item["size_chars"] == len(content)
+        assert item["score"] > 0
+
+    def test_search_keeps_ranking_and_paging(self, client, auth_headers):
+        cat = _make_category(client, auth_headers)
+        weak = _make_document(client, auth_headers, cat, content="pepino", slug="uno")
+        strong = _make_document(client, auth_headers, cat, content="pepino pepino pepino", slug="varios")
+
+        params = {"category": cat, "q": "pepino", "view": "summary"}
+        ids = [d["id"] for d in client.get("/documents", params=params, headers=auth_headers).json()]
+        assert ids == [strong["id"], weak["id"]]
+        page = client.get("/documents", params={**params, "limit": 1, "offset": 1}, headers=auth_headers).json()
+        assert [d["id"] for d in page] == [weak["id"]]
+
+    def test_archived_listing_supports_summary(self, client, auth_headers):
+        cat = _make_category(client, auth_headers)
+        doc = _make_document(client, auth_headers, cat, content="archivado")
+        client.post(f"/documents/{doc['id']}/archive", headers=auth_headers)
+
+        resp = client.get("/documents/archived", params={"category": cat, "view": "summary"}, headers=auth_headers)
+        assert resp.status_code == 200, resp.text
+        [item] = resp.json()
+        assert "content" not in item
+        assert item["excerpt"] == "archivado" and item["size_chars"] == 9
+
+    def test_unknown_view_is_422(self, client, auth_headers):
+        assert client.get("/documents", params={"view": "tiny"}, headers=auth_headers).status_code == 422
+
+
 # --------------------------------------------------------------------------- archiving
 
 
