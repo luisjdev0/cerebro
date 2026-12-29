@@ -90,7 +90,8 @@ export function Documents() {
   }, [loading]);
 
   const loadCategories = () =>
-    listCategories().then(
+    // Hidden ones too: the screen can be opened filtered by one of them.
+    listCategories({ includeHidden: true }).then(
       (list) => {
         setCategories(list);
         // A remembered filter may name a category deleted since.
@@ -243,7 +244,7 @@ export function Documents() {
           </label>
           <Filter label={t('docs.category')} value={category} onChange={(v) => { resetTableHeight(); setCategory(v); }}>
             <option value="">{t('docs.allCategories')}</option>
-            {categories.map((c) => (
+            {categories.filter((c) => !c.hidden || c.slug === category).map((c) => (
               <option key={c.slug} value={c.slug}>{c.name}</option>
             ))}
             {/* Until the list arrives, or for a category this token cannot list. */}

@@ -186,13 +186,17 @@ textarea.cb-input { line-height: 1.55; resize: vertical; }
 .cb-raw { margin: 0; font-family: var(--td-font-mono); font-size: 13px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
 .cb-reader .cb-credits { padding-inline: 24px; }
 .cb-docside {
-  position: sticky; top: 0; flex: none; display: flex; flex-direction: column; width: 300px; height: 100cqh;
-  box-sizing: border-box; overflow: auto; border-inline-start: 1px solid var(--td-line);
+  position: sticky; z-index: 6; top: 0; flex: none; display: flex; flex-direction: column; min-width: 0; height: 100cqh;
+  box-sizing: border-box; border-inline-start: 1px solid var(--td-line);
 }
-.cb-docside > section { display: flex; flex: none; flex-direction: column; align-items: stretch; gap: 8px; padding: 16px 20px; }
-.cb-docside > section + section { border-top: 1px solid var(--td-line); }
+.cb-docside__scroll { display: flex; flex: 1; flex-direction: column; min-height: 0; overflow: auto; }
+.cb-docside__scroll > section { display: flex; flex: none; flex-direction: column; align-items: stretch; gap: 8px; padding: 16px 20px; }
+.cb-docside__scroll > section + section { border-top: 1px solid var(--td-line); }
 .cb-docside .cb-outline { align-self: flex-start; }
-.cb-toc { display: flex; flex-direction: column; gap: 2px; }
+.cb-toc { position: relative; display: flex; flex-direction: column; gap: 2px; }
+/* A long table of contents scrolls on its own, so that the details stay in sight. */
+.cb-reader:not([data-overlay]) .cb-toc { max-height: min(360px, 40cqh); overflow: auto; }
+.cb-toc button { flex: none; }
 .cb-toc button, .cb-versions button {
   padding: 5px 8px; border: 0; border-radius: var(--td-radius-small); background: transparent;
   color: var(--td-muted-text); font: inherit; font-size: 12px; text-align: start; cursor: pointer; overflow-wrap: anywhere;
@@ -209,9 +213,11 @@ textarea.cb-input { line-height: 1.55; resize: vertical; }
 .cb-reader__actions { display: flex; flex-wrap: wrap; gap: 8px; }
 
 /* No room beside the text: the sidebar goes below it. */
+/* Too narrow to dock the side bar: it follows the text, as the other side panels stop being docked. */
+.cb-reader[data-overlay] .cb-reader__body { flex-direction: column; align-items: stretch; }
+.cb-reader[data-overlay] .cb-docside { position: static; height: auto; border-inline-start: 0; border-top: 1px solid var(--td-line); }
+.cb-reader[data-overlay] .cb-docside__scroll { overflow: visible; }
 @container (max-width: 760px) {
-  .cb-reader__body { flex-direction: column; align-items: stretch; }
-  .cb-docside { position: static; width: auto; height: auto; overflow: visible; border-inline-start: 0; border-top: 1px solid var(--td-line); }
   .cb-readbar { padding-inline: 14px; }
   .cb-column { padding: 18px 14px; }
 }

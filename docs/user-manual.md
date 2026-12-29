@@ -507,14 +507,16 @@ sidebar sizes are remembered per user in that browser.
   name, identifier or description, or filter by visibility. Create, edit (including hiding it) or
   delete one in the panel at the side; only its creator or an administrator can edit it, and only an
   administrator can delete it. **View documents** opens the list filtered by it. Hidden categories
-  are not listed. Archiving a category is not available yet ("Coming soon").
+  are listed here (filter by **Hidden**), where they can be shown again unless they are locked; the
+  pickers and filters of other screens leave them out. Archiving a category is not available yet ("Coming soon").
 - **Documents › Documents** — search all documents (a fragment of a word is enough, in the title or the
   text) or browse them by category and status (active,
   archived, all), and sort by any column. **New document** opens a panel at the side where you write
   one, import `.md`/`.txt` files (several at once, also by dropping them) or add a category.
 - **A document** — picking one in the list opens it in its own tab. The text is in the middle; the
   sidebar has **On this document** (its headings: click to jump, the current one is highlighted),
-  its details, its previous versions and **Delete**. The top bar switches between the preview and
+  its details, its previous versions and **Delete**. Drag the edge of the sidebar to change its
+  width, as in the other side panels; a long list of headings scrolls on its own. The top bar switches between the preview and
   the Markdown source, copies or downloads it, archives or restores it, and **Edit** opens the editor
   in the same tab. Unsaved changes survive switching tabs, and you are asked before they are lost
   (closing the tab, reloading or signing out). On narrow screens the sidebar goes below the text.

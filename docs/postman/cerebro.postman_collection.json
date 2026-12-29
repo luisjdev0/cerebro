@@ -940,9 +940,17 @@
                     "api",
                     "docs",
                     "categories"
+                  ],
+                  "query": [
+                    {
+                      "key": "include_hidden",
+                      "value": "false",
+                      "disabled": true,
+                      "description": ""
+                    }
                   ]
                 },
-                "description": "`hidden=true` never shows up here (no parameter to turn it off -- see\nluisjdev-pendientes/ecosistema-cerebro): a hidden category is only\nreachable by knowing its exact slug in advance (create_document/get_document\ndon't filter by `hidden`, only this listing does)."
+                "description": "`hidden` categories are left out unless `include_hidden=true`, which the\nportal uses to manage them (locked ones included, though they can never be\nrevealed). Without it a hidden category is only reachable by knowing its\nexact slug in advance (create_document/get_document don't filter by\n`hidden`, only listings do). The category scope applies either way."
               }
             },
             {

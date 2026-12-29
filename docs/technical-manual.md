@@ -354,7 +354,9 @@ slug redirects.
   /categories`/unfiltered `GET /documents` listings, but it's still directly
   reachable by anyone who knows its exact slug (creating/reading a document in
   it isn't filtered, only the *listing* is) — toggleable via `PATCH
-  /categories/{slug}`. `locked=true` can only be set at creation time (there is
+  /categories/{slug}`. `GET /categories?include_hidden=true` lists them too (the
+  category scope still applies); only the portal's Categories screen and its
+  document list ask for it. `locked=true` can only be set at creation time (there is
   no endpoint to unset it, ever) and requires `hidden=true` — meant for
   reference content that must never become navigable (e.g. the support `.md`
   files a `cerebro-flows` step might reference internally).
@@ -700,7 +702,7 @@ the route; `admin` does **not** imply `read`/`write`.
 | GET | `/tokens` | admin | list tokens |
 | DELETE | `/tokens/{name}` | admin | revoke a token |
 | POST | `/categories` | write | create a category (`slug`, `name`, `description?`, `hidden?`, `locked?`) |
-| GET | `/categories` | read | list non-`hidden` categories (filtered to `allowed_categories`) |
+| GET | `/categories` | read | list categories (filtered to `allowed_categories`); `hidden` ones only with `include_hidden=true` (default `false`) |
 | PATCH | `/categories/{slug}` | write | creator or admin only (403); rename/edit (incl. `hidden`); registers slug redirects for its documents if the slug changes; 409 if `locked` and trying `hidden=false` |
 | DELETE | `/categories/{slug}` | admin | 409 if it has documents unless `?force=true` (cascades documents + their versions) |
 | POST | `/documents` | write | create a document (`title`, `content`, `category`, `slug?`); 409 on slug collision in that category |
@@ -1214,7 +1216,8 @@ A document is a Tabdeck *item tab* (`renderItem`, `src/components/DocumentTab.ts
 is kept in the shell state, so a rename or move updates the same tab. Item tabs stay mounted once
 visited, so their editor state and scroll survive switching. The shell state is controlled by the
 portal, which is how closing a tab with unsaved changes asks first. Headings, anchors and the table
-of contents come from `src/lib/outline.ts`. Archiving a category has no API yet.
+of contents come from `src/lib/outline.ts`. Its side bar takes its width, resize handle and narrow
+layout from `useSidePanel` (`SplitView.tsx`), the same as the docked panels. Archiving a category has no API yet.
 
 Theme and language preferences have one owner, `src/lib/preferences.ts`: `localStorage`
 `cerebro.themePreference` (`light`, `dark`, `system`) and `cerebro.langPreference` (`en`, `es`,

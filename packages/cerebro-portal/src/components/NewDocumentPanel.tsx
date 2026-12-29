@@ -66,6 +66,8 @@ export function NewDocumentPanel({ categories, defaultCategory, onClose, onCance
   }, []);
   const { title, slug, content, files, batch, ignored, existing } = form;
   const category = form.category || defaultCategory || '';
+  // Hidden categories are not offered, unless one is already chosen.
+  const options = categories.filter((c) => !c.hidden || c.slug === category);
 
   const update = (patch: Partial<typeof emptyDocument>) =>
     setForm((current) => {
@@ -152,8 +154,8 @@ export function NewDocumentPanel({ categories, defaultCategory, onClose, onCance
         <label className="cb-field">
           <span>{t('docs.form.category')}</span>
           <select required className="cb-input" value={category} onChange={(e) => update({ category: e.target.value })}>
-            <option value="" disabled>{categories.length ? t('docs.form.chooseCategory') : t('docs.form.noCategories')}</option>
-            {categories.map((c) => (
+            <option value="" disabled>{options.length ? t('docs.form.chooseCategory') : t('docs.form.noCategories')}</option>
+            {options.map((c) => (
               <option key={c.slug} value={c.slug}>{c.name}</option>
             ))}
           </select>
