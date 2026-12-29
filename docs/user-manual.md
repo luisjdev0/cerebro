@@ -450,10 +450,16 @@ creating a duplicate.
 
 Besides the assistant and the CLI, cerebro has a web portal: the same memories,
 documents and flows, in a browser. It is served by the instance itself, at its root
-address (for example `https://your-cerebro-host/`). It is available in English and Spanish
-(the switch is on the sign-in screen and in the user menu) and in light and dark themes.
+address (for example `https://your-cerebro-host/`). It is available in English and Spanish and in
+light and dark themes. By default both follow your system: the theme of the operating system and the
+language of the browser (English for anything that is not Spanish). The sign-in screen lets you pick
+light, dark or system, and EN, ES or system; inside the portal, the buttons at the top right switch
+between EN and ES and between light and dark. The choice is remembered in that browser.
 
 ### Signing in
+
+The sign-in screen also shows how to connect to this instance, ready to copy: installing the CLI on
+Windows or Linux, and the `/mcp` address for assistants. Its footer shows the cerebro version.
 
 Use the **username and password** an administrator gave you. The very first one is the
 *master user* of the deployment, defined by `ADMIN_USER` / `ADMIN_PASSWORD` in the server's

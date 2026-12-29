@@ -8,7 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- **Portal: "System" option for theme and language, and now the default.** The theme follows the operating system and the language follows the browser (Spanish for Spanish, English for anything else), both changing live while the portal is open. The sign-in screen has both selectors (light/dark/system and EN/ES/system); the shell's controls look the same and no longer overwrite a system theme until you use them. Stored choices are kept: note that earlier versions saved the detected language (and the theme, once inside the portal) as if it had been chosen, so returning users may see that value selected instead of System. The theme is applied before the app loads, so there is no flash of the wrong one.
+- **Portal: the sign-in screen shows the cerebro version**, linked to its release. It comes from the version in the portal's `package.json`, and a test keeps it equal to the newest release in this file.
 - **Portal: Tabdeck UI added as a dependency**, as a built package committed in `packages/cerebro-portal/vendor/`, until the library is published to npm. Nothing uses it yet, so the portal looks and behaves the same.
+
+### Changed
+- **Portal: new sign-in screen.** A header with the theme and language selectors, a form card with a show/hide password button, a hero with a terminal for the Windows CLI, the Linux CLI and MCP (with the address of the instance), three cards for memory, documents and flows, and the credits. The "Could not reach the server" message is now translated. It uses the IBM Plex fonts, bundled with the portal (`@fontsource`, no external requests).
 
 ## [3.1.0] - Smaller agent responses, ownership fixes, non-expiring CLI and connector logins
 

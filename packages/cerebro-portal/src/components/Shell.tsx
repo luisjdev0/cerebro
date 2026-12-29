@@ -1,42 +1,23 @@
 import { Brain, ChevronsUpDown, FileText, KeyRound, LayoutDashboard, Moon, ScrollText, DatabaseBackup, Sun, Users, Workflow } from 'lucide-react';
 import { Link, Outlet, useLocation } from 'react-router-dom';
-import { useEffect, useState } from 'react';
 import {
   Avatar, AvatarFallback, Button, Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent,
   SidebarGroupLabel, SidebarHeader, SidebarInset, SidebarMenu, SidebarMenuButton, SidebarMenuItem,
   SidebarProvider, SidebarRail, SidebarTrigger,
 } from '@alquimias/ixchel';
 import { useAuth } from '../lib/auth';
+import { setThemePreference, useTheme } from '../lib/preferences';
 import { useTranslation } from 'react-i18next';
 import { Credits } from './Credits';
 import { LanguageSwitcher } from './LanguageSwitcher';
-
-function useTheme() {
-  const [dark, setDark] = useState(() => {
-    try {
-      const saved = localStorage.getItem('cerebro.theme');
-      if (saved) return saved === 'dark';
-    } catch {
-      /* ignore */
-    }
-    return window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false;
-  });
-  useEffect(() => {
-    document.documentElement.classList.toggle('dark', dark);
-    try {
-      localStorage.setItem('cerebro.theme', dark ? 'dark' : 'light');
-    } catch {
-      /* ignore */
-    }
-  }, [dark]);
-  return { dark, toggle: () => setDark((d) => !d) };
-}
 
 export function Shell() {
   const { t } = useTranslation();
   const { session, logout, canSee, isAdmin } = useAuth();
   const { pathname } = useLocation();
-  const { dark, toggle } = useTheme();
+  // Toggling is an explicit choice; until then a 'system' preference is left alone.
+  const dark = useTheme() === 'dark';
+  const toggle = () => setThemePreference(dark ? 'light' : 'dark');
 
   const items = [
     { to: '/', label: t('nav.overview'), icon: LayoutDashboard, show: true },

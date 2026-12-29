@@ -1183,6 +1183,17 @@ The portal (`cerebro-portal`) has no database: its checks run in the `portal` jo
 (`pnpm test` includes the en/es translation parity test). The job rewrites the Ixchel ssh
 URL in the lockfile to anonymous https, like the portal's Dockerfile.
 
+Theme and language preferences have one owner, `src/lib/preferences.ts`: `localStorage`
+`cerebro.theme` (`light`, `dark`, `system`) and `cerebro.lang` (`en`, `es`, `system`), where a
+missing value means `system`. It toggles the `dark` class, follows `prefers-color-scheme`, the
+browser language and other tabs, and i18next takes its language from it. The inline script in
+`index.html` applies the theme before the bundle loads; `preferences.test.ts` keeps both rules equal.
+
+The version shown on the sign-in screen is `version` in the portal's `package.json`, injected by
+Vite (its Docker build context is only that folder); `version.test.ts` fails when it differs from the
+newest release heading in `CHANGELOG.md`. The sign-in screen's fonts (IBM Plex) come from the
+`@fontsource` packages, so they are part of the build.
+
 Tabdeck UI (the React library the portal is moving to; not used by any screen yet) is not
 published to npm, so its built package is committed as
 `packages/cerebro-portal/vendor/tabdeck-ui-<version>.tgz` and referenced with a `file:`

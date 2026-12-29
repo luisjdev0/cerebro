@@ -207,6 +207,10 @@ SemVer (`MAJOR.MINOR.PATCH`) at the repo level, with git tags. Notable changes g
 in `CHANGELOG.md` ([Keep a Changelog](https://keepachangelog.com) format) under
 `[Unreleased]` until the next release.
 
+A release also sets `version` in `packages/cerebro-portal/package.json` to the new heading (the portal
+shows it in the sign-in footer, and its Docker build only sees that folder).
+`src/lib/version.test.ts` fails in CI when the two differ.
+
 ## License
 
 MIT (see `LICENSE`). As long as the project has a single author (Jose Luis Ortiz
