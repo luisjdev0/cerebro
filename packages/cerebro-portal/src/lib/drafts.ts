@@ -1,4 +1,4 @@
-// What the Memory screens must not lose when their tab is left: unsaved form values and which form
+// What the screens must not lose when their tab is left: unsaved form values and which form
 // was open. Kept in memory only (never in storage) and dropped when the session ends.
 const drafts = new Map<string, unknown>();
 const open = new Map<string, unknown>();

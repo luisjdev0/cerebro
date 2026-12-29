@@ -4,7 +4,7 @@ import { Badge, Button, ConfirmDialog, PageHeader, Table, TableBody, TableCell, 
 import { useTranslation } from 'react-i18next';
 import { LevelBadge, ModuleChips, ToggleSwitch, useAdminError } from '../components/adminUi';
 import { FilterField, SELECT } from '../components/flowUi';
-import { useDateTime } from '../components/memoryUi';
+import { useDateTime } from '../components/dates';
 import { NewTokenPanel } from '../components/TokenPanels';
 import { MODULES, RESTRICTION_KEY, isSessionToken, listTokens, listUsers, revokeToken, setTokenActive, type AdminUser, type ApiToken } from '../lib/admin';
 

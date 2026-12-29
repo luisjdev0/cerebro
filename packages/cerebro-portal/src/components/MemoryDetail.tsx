@@ -5,21 +5,20 @@ import { Button } from 'tabdeck-ui';
 import { forgetMemory, getMemory, getRelated, MEMORY_TYPES, updateMemory, type Memory, type MemoryPatch, type MemoryType, type Related } from '../lib/memories';
 import { dropDraft, hasDraft } from '../lib/drafts';
 import { useErrorMessage } from './formUi';
-import { Badge, Bar, Confirm, StatusPill, TypePill, useDraft } from './memoryParts';
-import { useDateTime } from './memoryUi';
+import { StatusPill, TypePill } from './memoryParts';
+import { Badge, Bar, Confirm, Facts, useDraft } from './parts';
+import { useDateTime } from './dates';
 import { PanelFrame } from './SplitView';
 
 export const memoryDraftKey = (id: string) => `memory-edit:${id}`;
 const occurredDay = (m: Memory) => (m.occurred_at ? m.occurred_at.slice(0, 10) : '');
 
-function Stat({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div>
-      <dt>{label}</dt>
-      <dd>{children}</dd>
-    </div>
-  );
-}
+const Meter = ({ value }: { value: number }) => (
+  <span className="cb-importance">
+    <Bar value={value} />
+    {value.toFixed(2)}
+  </span>
+);
 
 function EditForm({ memory, onCancel, onSaved, onBusy }: {
   memory: Memory;
@@ -210,20 +209,16 @@ export function MemoryDetail({ id, onOpen, onClose, onChanged, onForgotten }: {
           {actionError && <p role="alert" className="cb-error">{actionError}</p>}
 
           <h3>{t('memory.detail.details')}</h3>
-          <dl className="cb-stats">
-            <Stat label={t('memory.importance')}>
-              {memory.importance.toFixed(2)}
-              <Bar value={memory.importance} />
-            </Stat>
-            <Stat label={t('memory.detail.confidence')}>
-              {memory.confidence.toFixed(2)}
-              <Bar value={memory.confidence} />
-            </Stat>
-            <Stat label={t('memory.created')}>{fmt(memory.created_at)}</Stat>
-            <Stat label={t('memory.updated')}>{fmt(memory.updated_at)}</Stat>
-            {memory.occurred_at && <Stat label={t('memory.detail.occurred')}>{fmt(memory.occurred_at)}</Stat>}
-            {memory.source && <Stat label={t('memory.detail.source')}>{memory.source}</Stat>}
-          </dl>
+          <Facts
+            rows={[
+              [t('memory.importance'), <Meter value={memory.importance} />],
+              [t('memory.detail.confidence'), <Meter value={memory.confidence} />],
+              [t('memory.created'), fmt(memory.created_at)],
+              [t('memory.updated'), fmt(memory.updated_at)],
+              ...(memory.occurred_at ? [[t('memory.detail.occurred'), fmt(memory.occurred_at)] as [string, string]] : []),
+              ...(memory.source ? [[t('memory.detail.source'), memory.source] as [string, string]] : []),
+            ]}
+          />
           {memory.superseded_by && (
             <button type="button" className="cb-link" onClick={() => onOpen(memory.superseded_by!)}>
               {t('memory.detail.supersededBy')} →

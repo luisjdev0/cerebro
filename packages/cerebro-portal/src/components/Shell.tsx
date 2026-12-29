@@ -1,18 +1,20 @@
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, type ComponentType } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentType } from 'react';
 import { flushSync } from 'react-dom';
-import { Brain, DatabaseBackup, FileText, Folder, KeyRound, Library, List, ScrollText, ShieldCheck, Users, Workflow, type LucideIcon } from 'lucide-react';
-import { LogOut } from 'lucide-react';
+import { Brain, DatabaseBackup, FileText, Folder, FolderOpen, KeyRound, List, ScrollText, ShieldCheck, Users, Workflow, type LucideIcon } from 'lucide-react';
+import { LogOut, Undo2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { AppShell, TabdeckProvider, useShell, type NavCategory, type ShellState } from 'tabdeck-ui';
 import { useAuth } from '../lib/auth';
 import { useLocale } from '../lib/i18n';
-import { clearDrafts, hasDrafts } from '../lib/drafts';
+import { docDraftKey, DocTabsContext, type DocTabs } from '../lib/docTabs';
+import { clearDrafts, dropDraft, hasDraft, hasDrafts } from '../lib/drafts';
 import { getPaintedTheme, subscribePaint } from '../lib/preferences';
-import { allowedPanels, cardId, CATEGORIES, categoryOf, fromShellState, panelFromPath, parseShell, shellStorageKey, toShellState, urlFor, visit, type CategoryId, type PanelId } from '../lib/shell';
+import { activeTab, allowedPanels, cardId, CATEGORIES, categoryOf, closeDoc, docFromUrl, docKeyOf, docTabId, fromShellState, panelFromPath, parseShell, shellStorageKey, toShellState, updateDoc, urlFor, visit, type CategoryId, type PanelId, type PortalShell } from '../lib/shell';
 import { Access } from '../pages/Access';
 import { ApiTokens } from '../pages/ApiTokens';
 import { Backup } from '../pages/Backup';
+import { Categories } from '../pages/Categories';
 import { Contexts } from '../pages/Contexts';
 import { Dashboard } from '../pages/Dashboard';
 import { Documents } from '../pages/Documents';
@@ -20,14 +22,16 @@ import { Logs } from '../pages/Logs';
 import { Records } from '../pages/Records';
 import { Workflows } from '../pages/Workflows';
 import { Credits } from './Credits';
-import { Confirm } from './memoryParts';
+import { DocumentTab } from './DocumentTab';
+import { Confirm } from './parts';
 import { TopBarControls } from './TopBarControls';
 
 // A `flush` page lays itself out to the edges of the view and draws its own footer.
 const PANEL_UI: Record<PanelId, { label: string; icon: LucideIcon; page: ComponentType; flush?: boolean }> = {
   contexts: { label: 'nav.contexts', icon: Folder, page: Contexts, flush: true },
   memory: { label: 'nav.records', icon: List, page: Records, flush: true },
-  documents: { label: 'nav.documents', icon: FileText, page: Documents },
+  categories: { label: 'nav.categories', icon: FolderOpen, page: Categories, flush: true },
+  documents: { label: 'nav.documents', icon: List, page: Documents, flush: true },
   workflows: { label: 'nav.workflows', icon: Workflow, page: Workflows },
   users: { label: 'nav.admin', icon: Users, page: Access },
   tokens: { label: 'nav.tokens', icon: KeyRound, page: ApiTokens },
@@ -36,7 +40,8 @@ const PANEL_UI: Record<PanelId, { label: string; icon: LucideIcon; page: Compone
 };
 const CATEGORY_UI: Record<CategoryId, { label: string; icon: LucideIcon }> = {
   memory: { label: 'nav.memory', icon: Brain },
-  knowledge: { label: 'nav.knowledge', icon: Library },
+  documents: { label: 'nav.documents', icon: FileText },
+  flows: { label: 'nav.flows', icon: Workflow },
   admin: { label: 'nav.administration', icon: ShieldCheck },
 };
 
@@ -94,17 +99,26 @@ export function Shell() {
   const key = shellStorageKey(session?.name ?? '');
   const route = location.pathname + location.search;
 
+  // A new document tab is named by whoever opens it, until the document arrives.
+  const title = (location.state as { docTitle?: string } | null)?.docTitle;
+  // What the address shows: moving between documents changes screen with the same path.
+  const screen = `${location.pathname}?${docFromUrl(panel, location.search) ?? ''}`;
+
   const [stored, setStored] = useState(() => ({
-    shell: visit(parseShell(read(key)), denied ? null : panel, location.search, true),
+    shell: visit(parseShell(read(key)), denied ? null : panel, location.search, true, title),
     route,
-    pathname: location.pathname,
+    screen,
   }));
   // Followed during render (not in an effect), so the tabs never lag one frame behind the URL.
   if (stored.route !== route) {
-    const shell = visit(stored.shell, denied ? null : panel, location.search, stored.pathname !== location.pathname);
-    setStored({ shell, route, pathname: location.pathname });
+    const shell = visit(stored.shell, denied ? null : panel, location.search, stored.screen !== screen, title);
+    setStored({ shell, route, screen });
   }
   const { shell } = stored;
+  const active = denied ? null : activeTab(shell, panel, location.search);
+  // For what answers later (a request, a dialog), which must act on the tabs as they are then.
+  const latest = useRef({ shell, active });
+  latest.current = { shell, active };
 
   useEffect(() => {
     try {
@@ -157,23 +171,64 @@ export function Shell() {
     };
   }, []);
   const [leaving, setLeaving] = useState(false);
+  const [closing, setClosing] = useState<string | null>(null);
+
+  // The router is not using transitions (main.tsx): the tabs and the URL change in one render.
+  const apply = (next: PortalShell) => {
+    latest.current = { ...latest.current, shell: next };
+    setStored((current) => ({ ...current, shell: next }));
+  };
+  const closeDocTab = (docKey: string) => {
+    dropDraft(docDraftKey(docKey));
+    const current = latest.current;
+    const closed = closeDoc(current.shell, docKey);
+    if (closed.shell === current.shell) return;
+    apply(closed.shell);
+    if (current.active === docTabId(docKey)) navigate(urlFor(closed.shell, closed.left), { replace: true });
+  };
+  const docTabs: DocTabs = {
+    docs: shell.docs,
+    close: closeDocTab,
+    update: (docKey, changes) => {
+      const current = latest.current;
+      const result = updateDoc(current.shell, docKey, changes);
+      if (result.shell === current.shell) return;
+      apply(result.shell);
+      const own = docTabId(docKey);
+      if (current.active !== own) return;
+      const url = urlFor(result.shell, result.duplicate ?? own);
+      if (url !== urlFor(current.shell, own)) navigate(url, { replace: true });
+    },
+  };
 
   if (denied) return <Navigate to="/" replace />;
 
   const onStateChange = (next: ShellState) => {
     const change = fromShellState(shell, next);
-    setStored((current) => ({ ...current, shell: change.shell }));
-    // The router is not using transitions (main.tsx): the tabs and the URL change in one render.
-    if (change.active !== panel) navigate(urlFor(change.shell, change.active));
+    // Closing a document with unsaved changes asks first; the tab stays until the answer.
+    const unsaved = Object.keys(shell.docs).find((docKey) => !change.shell.docs[docKey] && hasDraft(docDraftKey(docKey)));
+    if (unsaved) {
+      setClosing(unsaved);
+      return;
+    }
+    for (const docKey of Object.keys(shell.docs)) if (!change.shell.docs[docKey]) dropDraft(docDraftKey(docKey));
+    apply(change.shell);
+    if (change.active !== active) navigate(urlFor(change.shell, change.active));
   };
 
   return (
     <TabdeckProvider mode={theme} locale={lang} theme={THEME}>
+      <DocTabsContext.Provider value={docTabs}>
       <AppShell
         navigation={navigation}
-        state={toShellState(shell, panel)}
+        state={toShellState(shell, active)}
         onStateChange={onStateChange}
         renderView={({ tabId, panel: view }) => <TabContent tabId={tabId} page={PANEL_UI[view.id as PanelId].page} flush={PANEL_UI[view.id as PanelId].flush} />}
+        renderItem={({ id, tabId }) => (
+          <div className="cb-flush">
+            <DocumentTab docKey={id} active={docKeyOf(active ?? 'documents') === id} tabId={tabId} />
+          </div>
+        )}
         home={<TabContent tabId={null} page={Dashboard} />}
         brand={
           <span className="flex items-center gap-2 text-[15px]">
@@ -190,13 +245,27 @@ export function Shell() {
           }
         }
       />
+      </DocTabsContext.Provider>
+      <Confirm
+        open={closing !== null}
+        onOpenChange={(open) => !open && setClosing(null)}
+        title={t('ui.discardTitle')}
+        description={t('ui.discardDesc')}
+        confirmLabel={t('ui.discard')}
+        cancelLabel={t('ui.keep')}
+        icon={Undo2}
+        onConfirm={() => {
+          if (closing) closeDocTab(closing);
+          setClosing(null);
+        }}
+      />
       <Confirm
         open={leaving}
         onOpenChange={setLeaving}
-        title={t('memory.panel.discardTitle')}
-        description={t('memory.panel.discardDesc')}
-        confirmLabel={t('memory.panel.discard')}
-        cancelLabel={t('memory.panel.keep')}
+        title={t('ui.discardTitle')}
+        description={t('ui.discardDesc')}
+        confirmLabel={t('ui.discard')}
+        cancelLabel={t('ui.keep')}
         icon={LogOut}
         onConfirm={() => void logout()}
       />

@@ -1,28 +1,26 @@
 import { useLayoutEffect, useRef } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-
-/** GitHub-style heading slug, so `[x](#texto-y-énfasis)` matches the heading "Texto y énfasis". */
-export function headingSlug(text: string): string {
-  return text.trim().toLowerCase().replace(/[^\p{L}\p{N}\p{M}_\- ]/gu, '').replace(/ /g, '-');
-}
+import { headingIds, type Heading } from '../lib/outline';
 
 /** Renders a document's markdown with the portal's own typography (see `.md` in index.css).
  *  Raw HTML in the source is not rendered (react-markdown escapes it). External links open in a
  *  new tab; `#anchor` links scroll to the heading inside this document instead of navigating. */
-export function Markdown({ children }: { children: string }) {
+export function Markdown({ children, onHeadings }: {
+  children: string;
+  /** The headings as drawn, with their anchors. Pass a stable function, such as a state setter. */
+  onHeadings?: (headings: Heading[]) => void;
+}) {
   const ref = useRef<HTMLDivElement>(null);
 
-  // Give every heading an id (duplicates get -1, -2…, as GitHub does) so anchors have a target.
+  // Give every heading an id, so anchors have a target.
   useLayoutEffect(() => {
-    const seen = new Map<string, number>();
-    ref.current?.querySelectorAll<HTMLElement>('h1,h2,h3,h4,h5,h6').forEach((h) => {
-      const base = headingSlug(h.textContent ?? '') || 'section';
-      const n = seen.get(base) ?? 0;
-      seen.set(base, n + 1);
-      h.id = n === 0 ? base : `${base}-${n}`;
-    });
-  }, [children]);
+    const elements = [...(ref.current?.querySelectorAll<HTMLElement>('h1,h2,h3,h4,h5,h6') ?? [])];
+    const texts = elements.map((h) => h.textContent ?? '');
+    const ids = headingIds(texts);
+    elements.forEach((h, i) => (h.id = ids[i]!));
+    onHeadings?.(elements.map((h, i) => ({ id: ids[i]!, text: texts[i]!, level: Number(h.tagName[1]) })));
+  }, [children, onHeadings]);
 
   const jump = (href: string) => {
     let id = href.slice(1);

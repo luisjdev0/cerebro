@@ -475,9 +475,9 @@ is allowed to use.
 
 The top bar has the search field (`Ctrl+K`, or `⌘K` on a Mac, finds any screen), the theme and
 language buttons and your account menu (name, access level, sign out). The sidebar has three
-categories, **Memory** (Contexts and Records), **Knowledge** (Documents and Flows) and
+categories, **Memory** (Contexts and Records), **Documents** (Categories and Documents), **Flows** and
 **Administration** (administrators only): pick one and then a screen below it. Every screen opens in its own **tab**, once: choosing it again takes you to that tab.
-Switching tabs brings back what was open in the screen (a memory, a document, a sub-tab), but not
+A document also opens in a tab of its own. Switching tabs brings back what was open in the screen (a memory, a flow, a sub-tab), but not
 what you had typed in its filters (the context filter of Records, which is part of the address, is
 kept). **Home** is always the first tab. Each screen keeps its own address,
 so links, the browser's back and forward buttons and reloading work as usual. Open tabs and the
@@ -502,13 +502,27 @@ sidebar sizes are remembered per user in that browser.
   covers the page. What you have typed and not saved survives switching tabs, and you are asked
   before it is discarded.
 
-  In the tables of both screens, drag the edge of a column header to change its width (double click
+- **Documents › Categories** — your document categories as cards or as a sortable table (the choice
+  is kept in the browser), with how many documents each holds and when one last changed. Search by
+  name, identifier or description, or filter by visibility. Create, edit (including hiding it) or
+  delete one in the panel at the side; only its creator or an administrator can edit it, and only an
+  administrator can delete it. **View documents** opens the list filtered by it. Hidden categories
+  are not listed. Archiving a category is not available yet ("Coming soon").
+- **Documents › Documents** — search all documents or browse them by category and status (active,
+  archived, all), and sort by any column. **New document** opens a panel at the side where you write
+  one, import `.md`/`.txt` files (several at once, also by dropping them) or add a category.
+- **A document** — picking one in the list opens it in its own tab. The text is in the middle; the
+  sidebar has **On this document** (its headings: click to jump, the current one is highlighted),
+  its details, its previous versions and **Delete**. The top bar switches between the preview and
+  the Markdown source, copies or downloads it, archives or restores it, and **Edit** opens the editor
+  in the same tab. Unsaved changes survive switching tabs, and you are asked before they are lost
+  (closing the tab, reloading or signing out). On narrow screens the sidebar goes below the text.
+
+  In the tables of the Memory and Documents screens, drag the edge of a column header to change its width (double click
   it to return to the automatic width) and drag a header to move the column (with a finger, press and
   hold). With the keyboard, each header has a handle to move and one to resize. The first column, and
   the row actions of Contexts, stay where they are. The layout is kept in the browser for each table;
   **Reset columns** restores it. Records starts ordered by the last update, newest first.
-- **Documents** — search and browse, write in Markdown with a live preview, see the version
-  history, archive and unarchive, manage categories, and import `.md`/`.txt` files in bulk.
 - **Flows** — two tabs. *Flows*: the definitions, shown as YAML or as a flowchart you can zoom
   and export (PNG, SVG, PDF, or the Mermaid source as a `.mmd` file), with version history, validation before saving, the documents each
   flow references (and an Upload button when one is missing) and category management. *Runs*: the

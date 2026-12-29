@@ -4,7 +4,7 @@ import { Button } from 'tabdeck-ui';
 import { createMemory, MEMORY_TYPES, type Context, type Memory, type MemoryType } from '../lib/memories';
 import { dropDraft } from '../lib/drafts';
 import { useErrorMessage } from './formUi';
-import { useDraft } from './memoryParts';
+import { useDraft } from './parts';
 import { PanelFrame } from './SplitView';
 
 export const NEW_MEMORY = 'memory-new';

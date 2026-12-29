@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { GroupDetail, NewGroupPanel } from '../components/GroupPanels';
 import { LevelBadge, ModuleChips } from '../components/adminUi';
 import { FilterField, SELECT } from '../components/flowUi';
-import { useShortDate } from '../components/memoryUi';
+import { useShortDate } from '../components/dates';
 import { NewUserPanel, UserDetail } from '../components/UserPanels';
 import { useAuth } from '../lib/auth';
 import { MODULES, RESTRICTION_KEY, listGroups, listUsers, type AdminUser, type Group } from '../lib/admin';

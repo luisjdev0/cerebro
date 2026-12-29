@@ -1,4 +1,4 @@
-// The layout of the Memory screens: the page and, docked at its side, the panel of what is selected.
+// The layout of the Memory and Documents screens: the page and, docked at its side, the panel of what is selected.
 // Where there is no room to dock it, the same panel is drawn over the page.
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent as RPointerEvent, type ReactNode } from 'react';
 import { X } from 'lucide-react';
@@ -140,7 +140,7 @@ export function SplitView({ panel, onClose, children }: { panel: Panel | null; o
             <div
               role="separator"
               aria-orientation="vertical"
-              aria-label={t('memory.panel.resize')}
+              aria-label={t('ui.resizePanel')}
               aria-valuenow={shown}
               aria-valuemin={MIN_W}
               aria-valuemax={max}
@@ -175,7 +175,7 @@ export function PanelFrame({ title, heading, onClose, footer, children }: {
     <>
       <header className="cb-drawer__head">
         {heading ?? <h2 id={id}>{title}</h2>}
-        <button type="button" className="cb-icon" aria-label={t('memory.panel.close')} title={t('memory.panel.close')} onClick={onClose}>
+        <button type="button" className="cb-icon" aria-label={t('ui.closePanel')} title={t('ui.closePanel')} onClick={onClose}>
           <X size={16} aria-hidden />
         </button>
       </header>

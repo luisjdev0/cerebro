@@ -5,8 +5,10 @@ import { useTranslation } from 'react-i18next';
 import { Button } from 'tabdeck-ui';
 import { Table, type TableColumn } from 'tabdeck-ui/data';
 import { MemoryDetail, memoryDraftKey } from '../components/MemoryDetail';
-import { Badge, Bar, StatusPill, TypePill, useDiscardGuard } from '../components/memoryParts';
-import { useShortDate } from '../components/memoryUi';
+import { Filter, Pager, Skeleton, useDebounced, usePageSize } from '../components/listParts';
+import { StatusPill, TypePill } from '../components/memoryParts';
+import { Badge, Bar, useDiscardGuard } from '../components/parts';
+import { useShortDate } from '../components/dates';
 import { NEW_MEMORY, NewMemoryPanel } from '../components/NewMemoryPanel';
 import { focusHeading, SplitView, type Panel } from '../components/SplitView';
 import { useColumnLayout } from '../components/useColumnLayout';
@@ -14,44 +16,6 @@ import { useTableAnchor } from '../components/useTableAnchor';
 import { dropDraft, getOpen, setOpen } from '../lib/drafts';
 import { listContexts, listMemories, MEMORY_STATUSES, MEMORY_TYPES, searchMemories, type Context, type Memory, type SortKey } from '../lib/memories';
 import type { ContextsOpen } from './Contexts';
-
-const PAGE_SIZES = [10, 20, 50, 100];
-const PAGE_SIZE_KEY = 'cerebro.memory.pageSize';
-
-function loadPageSize(): number {
-  try {
-    const n = Number(localStorage.getItem(PAGE_SIZE_KEY));
-    return PAGE_SIZES.includes(n) ? n : 10;
-  } catch {
-    return 10;
-  }
-}
-
-function Filter({ label, value, disabled, onChange, children }: {
-  label: string;
-  value: string;
-  disabled?: boolean;
-  onChange: (value: string) => void;
-  children: React.ReactNode;
-}) {
-  return (
-    <label className="cb-chip">
-      <span>{label}</span>
-      <select value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)}>
-        {children}
-      </select>
-    </label>
-  );
-}
-
-function useDebounced<T>(value: T, ms = 350): T {
-  const [v, setV] = useState(value);
-  useEffect(() => {
-    const h = setTimeout(() => setV(value), ms);
-    return () => clearTimeout(h);
-  }, [value, ms]);
-  return v;
-}
 
 export function Records() {
   const { t } = useTranslation();
@@ -78,7 +42,7 @@ export function Records() {
   const [sort, setSort] = useState<SortKey>('updated_at');
   const [order, setOrder] = useState<'asc' | 'desc'>('desc');
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSizeState] = useState(loadPageSize);
+  const [pageSize, setPageSizeState] = usePageSize('cerebro.memory.pageSize');
   const [reloadKey, setReloadKey] = useState(0);
   const [creating, setCreatingState] = useState(() => !openId && getOpen<boolean>('records') === true);
   const [items, setItems] = useState<Memory[]>([]);
@@ -165,11 +129,6 @@ export function Records() {
     resetTableHeight();
     setPageSizeState(n);
     setPage(1);
-    try {
-      localStorage.setItem(PAGE_SIZE_KEY, String(n));
-    } catch {
-      /* not remembered */
-    }
   };
   const filtered = q !== '' || context !== '' || type !== '' || status !== 'active';
   const clearFilters = () => {
@@ -254,18 +213,7 @@ export function Records() {
         }
       : null;
 
-  const emptyContent =
-    loading ? (
-      <span className="cb-skeleton" role="status" aria-label="…">
-        {Array.from({ length: pageSize }, (_, i) => <i key={i} />)}
-      </span>
-    ) : error ? (
-      t('memory.loadError')
-    ) : searching ? (
-      t('memory.emptySearch')
-    ) : (
-      t('memory.empty')
-    );
+  const emptyContent = loading ? <Skeleton rows={pageSize} /> : error ? t('memory.loadError') : searching ? t('memory.emptySearch') : t('memory.empty');
 
   const columns: TableColumn<Memory>[] = [
     {
@@ -368,21 +316,16 @@ export function Records() {
         />
       </div>
 
-      <div ref={barRef} className="cb-pager">
-        <span className="cb-push">{loading || error ? '' : searching ? t('memory.searchResults', { count: total }) : t('memory.range', { from, to, total })}</span>
-        {!searching && (
-          <>
-            <Filter label={t('memory.pageSize')} value={String(pageSize)} onChange={(v) => setPageSize(Number(v))}>
-              {PAGE_SIZES.map((n) => (
-                <option key={n} value={n}>{n}</option>
-              ))}
-            </Filter>
-            <Button disabled={page <= 1} onClick={() => { holdBar(); setPage((p) => p - 1); }}>{t('memory.previous')}</Button>
-            <span>{t('memory.page', { page, pages })}</span>
-            <Button disabled={page >= pages} onClick={() => { holdBar(); setPage((p) => p + 1); }}>{t('memory.next')}</Button>
-          </>
-        )}
-      </div>
+      <Pager
+        barRef={barRef}
+        summary={loading || error ? '' : searching ? t('memory.searchResults', { count: total }) : t('ui.range', { from, to, total })}
+        paged={!searching}
+        page={page}
+        pages={pages}
+        pageSize={pageSize}
+        onPageSize={setPageSize}
+        onPage={(next) => { holdBar(); setPage(next); }}
+      />
       {dialog}
     </SplitView>
   );

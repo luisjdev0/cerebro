@@ -3,10 +3,11 @@ import { useNavigate } from 'react-router-dom';
 import { Archive, ArrowRight, Pencil, Plus, Search } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Button } from 'tabdeck-ui';
-import { Card, CardGrid, Table, ViewSwitch, type DataView, type TableColumn } from 'tabdeck-ui/data';
+import { Card, CardGrid, Table, ViewSwitch, type TableColumn } from 'tabdeck-ui/data';
 import { ContextPanel, contextDraftKey } from '../components/ContextPanel';
-import { Badge, Bar, ComingSoon, useDiscardGuard } from '../components/memoryParts';
-import { useShortDate } from '../components/memoryUi';
+import { useDataView } from '../components/listParts';
+import { Badge, Bar, ComingSoon, useDiscardGuard } from '../components/parts';
+import { useShortDate } from '../components/dates';
 import { useColumnLayout } from '../components/useColumnLayout';
 import { focusHeading, SplitView } from '../components/SplitView';
 import { contextRows, filterContexts, nextContextSort, sortContexts, type ContextRow, type ContextSort, type ContextSortKey } from '../lib/contexts';
@@ -20,14 +21,6 @@ const VIEW_KEY = 'cerebro.memory.contextsView';
 /** What the side panel shows. `fromRecords`: opened from the new-memory form, to go back to it. */
 export type ContextsOpen = { slug: string | null; fromRecords?: boolean };
 
-function loadView(): DataView {
-  try {
-    return localStorage.getItem(VIEW_KEY) === 'table' ? 'table' : 'cards';
-  } catch {
-    return 'cards';
-  }
-}
-
 export function Contexts() {
   const { t } = useTranslation();
   const { lang } = useLocale();
@@ -37,7 +30,7 @@ export function Contexts() {
   const [error, setError] = useState(false);
   const [search, setSearch] = useState('');
   const [kind, setKind] = useState('');
-  const [view, setViewState] = useState(loadView);
+  const [view, setView] = useDataView(VIEW_KEY);
   const [sort, setSort] = useState<ContextSort>({ key: 'active', direction: 'descending' });
   const [open, setOpenState] = useState(() => getOpen<ContextsOpen>('contexts'));
   const { guard, dialog } = useDiscardGuard();
@@ -65,14 +58,6 @@ export function Contexts() {
     guard(draftKey, () => show({ slug }));
   };
   const viewRecords = (slug: string) => navigate(`/memories?context=${encodeURIComponent(slug)}`);
-  const setView = (next: DataView) => {
-    setViewState(next);
-    try {
-      localStorage.setItem(VIEW_KEY, next);
-    } catch {
-      /* not remembered */
-    }
-  };
 
   const shown = sortContexts(filterContexts(rows ?? [], search, kind), sort, lang);
   const largest = Math.max(1, ...(rows ?? []).map((c) => c.active));
@@ -202,18 +187,18 @@ export function Contexts() {
           {shown.length === 0 && !error && <p className="cb-muted">{emptyText}</p>}
           <CardGrid aria-label={t('nav.contexts')} minColumnWidth={270}>
             {shown.map((c) => (
-              <Card key={c.slug} className="cb-ctx" label={t('memory.contexts.editOf', { name: c.name })} selected={open?.slug === c.slug} onSelect={() => edit(c.slug)}>
+              <Card key={c.slug} className="cb-card" label={t('memory.contexts.editOf', { name: c.name })} selected={open?.slug === c.slug} onSelect={() => edit(c.slug)}>
                 <div>
                   <h2>{c.name}</h2>
                   <code>{c.slug}</code>
                 </div>
-                <p className="cb-ctx__desc">{c.description || t('memory.contexts.noDescription')}</p>
+                <p className="cb-card__desc">{c.description || t('memory.contexts.noDescription')}</p>
                 <div className="cb-figures">
                   <strong>{c.active}</strong>
                   <span>{t('memory.contexts.breakdown', { count: c.active, superseded: c.superseded, archived: c.archived })}</span>
                 </div>
                 <Bar value={c.active / largest} />
-                <div className="cb-ctx__foot">
+                <div className="cb-card__foot">
                   <Badge>{kindName(c.kind)}</Badge>
                   <button type="button" className="cb-link" aria-label={t('memory.contexts.viewRecordsOf', { name: c.name })} onClick={() => viewRecords(c.slug)}>
                     {t('memory.contexts.viewRecords')} <ArrowRight size={14} aria-hidden />
@@ -221,7 +206,7 @@ export function Contexts() {
                 </div>
               </Card>
             ))}
-            <Card key="+" className="cb-ctx cb-ctx--add" label={t('memory.actions.newContext')} onSelect={() => edit(null)}>
+            <Card key="+" className="cb-card cb-card--add" label={t('memory.actions.newContext')} onSelect={() => edit(null)}>
               <Plus size={22} aria-hidden />
               <span>{t('memory.actions.newContext')}</span>
             </Card>

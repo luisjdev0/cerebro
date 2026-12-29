@@ -3,7 +3,7 @@ import { Badge, SheetDescription, SheetHeader, SheetTitle } from '@alquimias/ixc
 import { useTranslation } from 'react-i18next';
 import { getRun, getRunEvents, type RunEvent, type RunStep, type RunSummary } from '../lib/flows';
 import { RunStatusBadge } from './flowUi';
-import { useDateTime } from './memoryUi';
+import { useDateTime } from './dates';
 import { ResizableSheet } from './ResizableSheet';
 
 function payloadText(p: unknown): string {
