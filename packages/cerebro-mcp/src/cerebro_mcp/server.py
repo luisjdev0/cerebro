@@ -41,6 +41,8 @@ from mcp.server.fastmcp import FastMCP
 
 MEMORY_TYPES = ("semantic", "episodic", "procedural", "decision")
 SECTION_OPERATIONS = ("replace", "append", "insert_after", "insert_before", "delete")
+# `docs_get` answers with the outline, not the content, above this size.
+_FULL_DOCUMENT_CHARS = 12_000
 
 def _without_body(item: dict[str, Any], field: str) -> dict[str, Any]:
     """A written document/flow without its body (the caller just sent or did not ask for it):
@@ -937,37 +939,44 @@ def docs_save(title: str, content: str, category: str, slug: str | None = None) 
 
 
 @mcp.tool()
-def docs_get(category: str, slug: str) -> dict[str, Any]:
-    """Reads a complete document by its exact path `/{category}/{slug}`.
+def docs_get(category: str, slug: str, section: str | None = None, full: bool = False) -> dict[str, Any]:
+    """Reads a document by its exact path `/{category}/{slug}` (for a vague reference, use docs_search).
 
-    Use it when you already know exactly which document you want (e.g. because you
-    found it earlier with docs_search/docs_list, or the user gave you both slugs
-    directly). If you only have an imprecise reference ("the deployment
-    document"), use docs_search instead of this one.
+    A long document (over 12,000 characters, with headings) comes back as its `outline`
+    (headings and sizes) without `content`: then pass `section`, or `full=True`.
 
-    If the requested path was renamed (the document or its category changed slug), the
-    result still brings the document (via internal redirect) but with an `alert` at
-    the start asking you to stop using the old path and correct it wherever
-    you had it saved -- treat it as an instruction, not just an informational notice.
+    An `alert` means the path was renamed: stop using the old one and fix it wherever you saved it.
 
     Args:
-        category: slug of the document's category.
-        slug: slug of the document within that category.
-
-    Returns:
-        dict with the document (`document`, includes complete `content`), or `error`
-        if no document exists at that path.
+        category: slug of the category.
+        slug: slug of the document.
+        section: heading text; `content` is only that section, subsections included.
+        full: return the whole content whatever its size.
     """
     try:
-        document = _docs.get_document(category, slug)
+        if section is not None:
+            document = _docs.get_document(category, slug, section=section)
+        elif full:
+            document = _docs.get_document(category, slug)
+        else:
+            document = _docs.get_document(category, slug, view="outline")
+            if "outline" in document and (document["size_chars"] <= _FULL_DOCUMENT_CHARS or not document["outline"]):
+                document = _docs.get_document(category, slug)
     except CerebroConnectionError as exc:
         return {"error": _connection_error_message("cerebro-docs", exc)}
     except CerebroAPIError as exc:
         if exc.status_code == 401:
             return {"error": _auth_error_message("cerebro-docs", exc)}
+        # With `section`, a 404/409 can be about the heading: the API's detail lists the valid ones.
+        if section is not None and exc.status_code in (404, 409) and exc.detail != "document not found":
+            return {"error": str(exc.detail)}
         if exc.status_code == 404:
             return {"error": f"No document exists at '{category}/{slug}'."}
         return {"error": _http_error_message("cerebro-docs", exc)}
+
+    result: dict[str, Any] = {"document": document}
+    if "outline" in document:
+        result["note"] = "Long document: outline only. Call docs_get again with section=<heading> or full=True."
 
     redirected_from = document.get("redirected_from")
     if redirected_from:
@@ -983,10 +992,10 @@ def docs_get(category: str, slug: str) -> dict[str, Any]:
                 "on; if you had it saved in a memory or another document, update it to the new one "
                 "before finishing."
             ),
-            "document": document,
+            **result,
         }
 
-    return {"document": document}
+    return result
 
 
 @mcp.tool()
@@ -1064,7 +1073,7 @@ def docs_update(document_id: str, title: str, content: str, category: str, slug:
     restore endpoint in v1 -- it's a safety net against accidental
     overwrites, not a browsable versioning system). To edit only part
     of the document without rewriting it entirely, use docs_patch_section instead of this one.
-    This one needs the full content: read it with docs_get first.
+    This one needs the full content: read it with docs_get(..., full=True) first.
 
     Args:
         document_id: UUID of the document to replace.
@@ -1294,29 +1303,29 @@ def docs_list_archived(category: str | None = None, limit: int = 20, offset: int
 
 
 @mcp.tool()
-def docs_history(document_id: str) -> dict[str, Any]:
-    """Lists the history of previous versions of a document (snapshots
-    saved automatically before each docs_update/docs_patch_section).
+def docs_history(document_id: str, version: int | None = None) -> dict[str, Any]:
+    """Previous versions of a document (snapshotted before each docs_update/docs_patch_section),
+    newest first, with `size_chars` instead of `content`.
 
-    Read-only -- there's no automatic restore. To recover content from an
-    old version, copy it from the result and save it with docs_update.
+    Read-only: to restore one, read it with `version` and save its content with docs_update.
 
     Args:
         document_id: UUID of the document.
-
-    Returns:
-        dict with `versions`: list ordered from most recent to oldest (each with
-        `version_number`, `category`, `title`, `content`, `created_at`), or `error` if
-        the document doesn't exist.
+        version: a `version_number`; returns only that version, with its `content`.
     """
     try:
-        versions = _docs.get_document_versions(document_id)
+        if version is None:
+            versions = _docs.get_document_versions(document_id, view="summary")
+        else:
+            versions = _docs.get_document_versions(document_id, version=version)
     except CerebroConnectionError as exc:
         return {"error": _connection_error_message("cerebro-docs", exc)}
     except CerebroAPIError as exc:
         if exc.status_code == 401:
             return {"error": _auth_error_message("cerebro-docs", exc)}
         if exc.status_code == 404:
+            if version is not None and exc.detail != "document not found":
+                return {"error": str(exc.detail)}
             return {"error": f"No document exists with id '{document_id}'."}
         return {"error": _http_error_message("cerebro-docs", exc)}
 

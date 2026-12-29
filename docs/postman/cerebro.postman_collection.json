@@ -1254,9 +1254,23 @@
                       "value": "",
                       "description": "path parameter"
                     }
+                  ],
+                  "query": [
+                    {
+                      "key": "view",
+                      "value": "full",
+                      "disabled": true,
+                      "description": ""
+                    },
+                    {
+                      "key": "section",
+                      "value": "string",
+                      "disabled": true,
+                      "description": ""
+                    }
                   ]
                 },
-                "description": "Exact route: works the same for archived documents and for `hidden`\ncategories (neither is filtered here, only in listings) -- but it DOES\nrespect `principal.owner_filter` (a separate, additional gate from the\ncategory one): reading a document by its exact known path must not bypass\nownership. If there's no direct match, falls back to `slug_redirects` --\nthe real document at its current route ALWAYS wins over a redirect; the\nfallback only runs when the direct lookup already returned a 404 (see\nluisjdev-pendientes/ecosistema-cerebro) -- and a redirected document must\nALSO pass the ownership check before being returned."
+                "description": "`view=outline` omits `content` and adds `size_chars`, `preamble_chars` and `outline`\n(`heading`, `level`, `size_chars` of each section). `section=<heading>` returns only that\nsection in `content` (with `size_chars` of the whole document): 404 if there is no such\nheading, 409 if it is duplicated, both listing the available ones. The two are exclusive.\n\nExact route: works the same for archived documents and for `hidden`\ncategories (neither is filtered here, only in listings) -- but it DOES\nrespect `principal.owner_filter` (a separate, additional gate from the\ncategory one): reading a document by its exact known path must not bypass\nownership. If there's no direct match, falls back to `slug_redirects` --\nthe real document at its current route ALWAYS wins over a redirect; the\nfallback only runs when the direct lookup already returned a 404 (see\nluisjdev-pendientes/ecosistema-cerebro) -- and a redirected document must\nALSO pass the ownership check before being returned."
               }
             },
             {
@@ -1448,9 +1462,23 @@
                       "value": "",
                       "description": "path parameter"
                     }
+                  ],
+                  "query": [
+                    {
+                      "key": "view",
+                      "value": "full",
+                      "disabled": true,
+                      "description": ""
+                    },
+                    {
+                      "key": "version",
+                      "value": "1",
+                      "disabled": true,
+                      "description": ""
+                    }
                   ]
                 },
-                "description": "Registered BEFORE `GET /documents/{category}/{slug}` on purpose: both\nroutes have 2 segments after `/documents/`, and this one must win over that\n(more generic) one so `/documents/<uuid>/versions` doesn't get interpreted as\ncategory='<uuid>', slug='versions'. Read-only -- no restore endpoint,\nsee luisjdev-pendientes/ecosistema-cerebro, \"document_versions with no\nway to read it\"."
+                "description": "`view=summary` omits `content` and adds `size_chars`; `version` returns only that\nversion number (404 if the document has no such version).\n\nRegistered BEFORE `GET /documents/{category}/{slug}` on purpose: both\nroutes have 2 segments after `/documents/`, and this one must win over that\n(more generic) one so `/documents/<uuid>/versions` doesn't get interpreted as\ncategory='<uuid>', slug='versions'. Read-only -- no restore endpoint,\nsee luisjdev-pendientes/ecosistema-cerebro, \"document_versions with no\nway to read it\"."
               }
             }
           ]

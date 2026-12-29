@@ -105,6 +105,25 @@ class TestDocuments:
         make_client(transport).create_document("Titulo", "contenido", "eco", slug="mi-slug")
         assert transport.last["json"]["slug"] == "mi-slug"
 
+    def test_get_document_outline_and_section(self):
+        transport = RecordingTransport()
+        client = make_client(transport)
+        client.get_document("eco", "mi-doc", view="outline")
+        assert transport.last["params"] == {"view": "outline"}
+        client.get_document("eco", "mi-doc", section="## A & B")
+        assert transport.last["params"] == {"section": "## A & B"}
+
+    def test_get_document_versions_params(self):
+        transport = RecordingTransport(response_json=[])
+        client = make_client(transport)
+        client.get_document_versions("d1")
+        assert transport.last["path"] == "/documents/d1/versions"
+        assert transport.last["params"] == {}
+        client.get_document_versions("d1", view="summary")
+        assert transport.last["params"] == {"view": "summary"}
+        client.get_document_versions("d1", version=3)
+        assert transport.last["params"] == {"version": "3"}
+
     def test_get_document(self):
         transport = RecordingTransport()
         make_client(transport).get_document("eco", "mi-doc")

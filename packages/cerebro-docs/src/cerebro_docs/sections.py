@@ -8,7 +8,8 @@ This heading detection deliberately DUPLICATES the logic of
 `cerebro_memory.markdown_importer.HEADING_RE` (an ecosystem design decision: no
 shared package for something this small, see ecosistema-cerebro.md SS14) - it's
 generalized here to levels 1-6 instead of 1-2, because cerebro-docs stores full
-documents and not just top-level distilled memories.
+documents and not just top-level distilled memories. Lines inside fenced code blocks
+are never headings.
 
 Heading not found -> HeadingNotFoundError, unless `create_if_missing=True`.
 Duplicate (ambiguous) heading -> AmbiguousHeadingError ALWAYS, even with
@@ -33,6 +34,10 @@ HEADING_RE = re.compile(r"^(#{1,6})\s+(.*?)\s*$")
 # level prefix, but as text) still can't be represented, but that case hasn't been
 # seen in practice and HEADING_RE wouldn't support it either when parsing the document.
 _HEADING_PREFIX_RE = re.compile(r"^#{1,6}\s+")
+
+# Opening or closing line of a fenced code block (CommonMark): up to 3 spaces, then 3+
+# backticks or tildes, then the rest of the line (the info string of an opening fence).
+_FENCE_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
 
 Operation = Literal["replace", "append", "insert_after", "insert_before", "delete"]
 VALID_OPERATIONS: tuple[Operation, ...] = ("replace", "append", "insert_after", "insert_before", "delete")
@@ -62,11 +67,27 @@ class HeadingMatch:
     end_line: int       # EXCLUSIVE line where the section ends (next heading of level <=, or EOF)
 
 
+def normalize_heading(heading: str) -> str:
+    """The text of a heading as `find_section` matches it: without the `#` prefix."""
+    return _HEADING_PREFIX_RE.sub("", heading.strip(), count=1).strip()
+
+
 def find_headings(content: str) -> list[HeadingMatch]:
     """All the headings in the document, with their section range already resolved."""
     lines = content.splitlines()
     raw: list[tuple[int, int, str]] = []  # (line_index, level, title)
+    fence = ""  # marker that opened the current code block; an unclosed one runs to EOF
     for i, line in enumerate(lines):
+        f = _FENCE_RE.match(line)
+        if fence:
+            # closes with the same character, at least as long, and nothing after it
+            if f and f.group(1).startswith(fence) and not f.group(2).strip():
+                fence = ""
+            continue
+        # a backtick in the info string means inline code, not a fence
+        if f and not (f.group(1)[0] == "`" and "`" in f.group(2)):
+            fence = f.group(1)
+            continue
         m = HEADING_RE.match(line)
         if m:
             raw.append((i, len(m.group(1)), m.group(2).strip()))
@@ -91,6 +112,25 @@ def find_section(content: str, heading: str) -> HeadingMatch:
     if len(matches) > 1:
         raise AmbiguousHeadingError(heading)
     return matches[0]
+
+
+def outline(content: str) -> tuple[int, list[dict[str, str | int]]]:
+    """Size of the preamble (text before the first heading) and, in document order, every
+    heading with the size of its section, subsections included. Sizes are in characters."""
+    lines = content.splitlines(keepends=True)
+    headings = find_headings(content)
+    preamble_end = headings[0].start_line if headings else len(lines)
+    return len("".join(lines[:preamble_end])), [
+        {"heading": h.title, "level": h.level, "size_chars": len("".join(lines[h.start_line : h.end_line]))}
+        for h in headings
+    ]
+
+
+def read_section(content: str, heading: str) -> str:
+    """The `heading` section as it is in the document: heading line and subsections
+    included. Same matching (and errors) as `apply_section_patch`."""
+    section = find_section(content, normalize_heading(heading))
+    return "".join(content.splitlines(keepends=True)[section.start_line : section.end_line])
 
 
 def apply_section_patch(
@@ -124,7 +164,7 @@ def apply_section_patch(
     if operation not in VALID_OPERATIONS:
         raise InvalidOperationError(operation)
 
-    heading = _HEADING_PREFIX_RE.sub("", heading.strip(), count=1).strip()
+    heading = normalize_heading(heading)
 
     lines = content.splitlines()
 

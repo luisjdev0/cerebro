@@ -91,8 +91,17 @@ class DocsClient(BaseClient):
             body["slug"] = slug
         return self._request("POST", "/documents", json=body).json()
 
-    def get_document(self, category: str, slug: str) -> dict[str, Any]:
-        return self._request("GET", f"/documents/{category}/{slug}").json()
+    def get_document(
+        self, category: str, slug: str, *, view: str = "full", section: str | None = None
+    ) -> dict[str, Any]:
+        """`view="outline"` returns the headings instead of `content`; `section` returns only
+        that section in `content`."""
+        params: dict[str, Any] = {}
+        if view != "full":
+            params["view"] = view
+        if section is not None:
+            params["section"] = section
+        return self._request("GET", f"/documents/{category}/{slug}", params=params or None).json()
 
     def list_documents(
         self,
@@ -159,8 +168,16 @@ class DocsClient(BaseClient):
     def unarchive_document(self, document_id: str) -> dict[str, Any]:
         return self._request("POST", f"/documents/{document_id}/unarchive").json()
 
-    def get_document_versions(self, document_id: str) -> list[dict[str, Any]]:
-        return self._request("GET", f"/documents/{document_id}/versions").json()
+    def get_document_versions(
+        self, document_id: str, *, view: str = "full", version: int | None = None
+    ) -> list[dict[str, Any]]:
+        """`view="summary"` returns `size_chars` instead of `content`; `version` only that one."""
+        params: dict[str, Any] = {}
+        if view != "full":
+            params["view"] = view
+        if version is not None:
+            params["version"] = version
+        return self._request("GET", f"/documents/{document_id}/versions", params=params or None).json()
 
     # --------------------------------------------------------------------- stats
 

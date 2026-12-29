@@ -10,7 +10,7 @@ summarize or trim the content.
 | Tool | Use it to |
 |---|---|
 | `docs_search` | Search documents by text (title + content) for a fuzzy reference ("the deployment guide"). Returns summaries with an `excerpt` around the match. Never includes archived ones. |
-| `docs_get` | Read a complete document when you already know its exact path `/{category}/{slug}`. Works the same for archived documents and hidden categories. |
+| `docs_get` | Read a document when you already know its exact path `/{category}/{slug}`: whole, by `section`, or as an outline when it is long (see below). Works the same for archived documents and hidden categories. |
 | `docs_list` | Explore which documents exist, in one category or across the whole repository. Returns summaries. Never includes archived ones. |
 | `docs_list_archived` | List archived documents as summaries (to unarchive them or decide whether to delete them for good). |
 | `docs_categories` | See the existing categories and their descriptions. Call it before `docs_save` if you don't know which one to use. Never includes hidden categories. |
@@ -19,8 +19,25 @@ summarize or trim the content.
 | `docs_update` | COMPLETE replacement of an existing document (it can move it to another category). Archives a snapshot of the previous content before replacing. |
 | `docs_patch_section` | PARTIAL patch by section (heading → next heading of equal or higher level). Operations: `replace`, `append`, `insert_after`, `insert_before`, `delete`. The `heading` must match (with or without the `#` prefix) and be unique, or it fails. |
 | `docs_archive` / `docs_unarchive` | Take a document out of circulation without losing it (reversible soft-delete) / revert it. Prefer this over `docs_delete` almost always. |
-| `docs_history` | Read a document's version history (full content per version). Read-only, no automatic restore — if you need to recover an old version, copy its content and save it with `docs_update`. |
+| `docs_history` | List a document's previous versions (`size_chars`, no content); pass `version=<version_number>` to read one. Read-only, no automatic restore — to recover an old version, read it and save its content with `docs_update`. |
 | `docs_delete` | Deletes a document and its whole version history. **Irreversible** — confirm with the user if in doubt, and consider `docs_archive` instead if the real intent is "get it out of the way", not lose it forever. |
+
+## Reading long documents
+
+`docs_get(category, slug)` returns the whole `content` when the document has at
+most 12,000 characters or has no headings. A longer one comes back as
+`outline` (each heading with its `level` and `size_chars`, subsections
+included; `preamble_chars` is the text before the first heading) plus a `note`,
+and no `content`.
+
+- To read one part, call `docs_get(category, slug, section="<heading>")`: the
+  heading line and its subsections, matched like `docs_patch_section` (with or
+  without the `#` prefix; headings inside fenced code blocks do not count). A
+  missing or duplicated heading is an `error` that lists the available ones.
+- To read everything, `docs_get(category, slug, full=True)` — only when you
+  really need it all. The preamble is only available this way.
+
+A section is not the whole document: never pass it to `docs_update`.
 
 ## Listings return summaries
 
@@ -33,7 +50,8 @@ summarizing it. The write tools (`docs_save`, `docs_update`,
 `size_chars` instead of `content`.
 
 `docs_update` needs the **full** new content, so read the document with
-`docs_get` first — never rebuild it from an excerpt.
+`docs_get(..., full=True)` first — never rebuild it from an excerpt, an outline
+or a section.
 
 ## Saving and editing: `docs_save` / `docs_update` / `docs_patch_section`
 

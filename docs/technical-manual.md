@@ -335,7 +335,13 @@ slug redirects.
   **always** fails, even with `create_if_missing=true` — it is never guessed,
   the same criterion Claude Code's own `Edit` tool applies to `old_string`
   uniqueness. `create_if_missing=true` appends a new section at the given
-  `new_heading_level` (default 2) when the heading doesn't exist yet.
+  `new_heading_level` (default 2) when the heading doesn't exist yet. Lines
+  inside fenced code blocks (backticks or tildes; an unclosed fence runs to the
+  end) are never headings.
+- **Reading by parts** uses the same parser: `GET
+  /documents/{category}/{slug}?view=outline` (headings and section sizes, no
+  `content`) and `?section=` (one section), applied after the redirect and
+  ownership checks.
 - **Hidden and locked categories**: `hidden=true` removes a category from `GET
   /categories`/unfiltered `GET /documents` listings, but it's still directly
   reachable by anyone who knows its exact slug (creating/reading a document in
@@ -536,7 +542,11 @@ Notable behavior beyond a pure pass-through:
   `docs_update`, `docs_patch_section`, `docs_archive`, `docs_unarchive`,
   `flow_save` and `flow_update` drop `content`/`yaml_content` from the API's
   answer and report `size_chars`. Only `docs_get`, `flow_get` (and
-  `docs_history`) carry full bodies.
+  `docs_history` with `version`) carry bodies.
+- **Long documents are not loaded whole by default.** `docs_get` without
+  `section`/`full` asks for the outline first and fetches the content only when
+  the document has at most 12,000 characters or no headings; `docs_history`
+  lists versions with `view=summary`.
 - **`docs_get` surfaces stale-route warnings.** If a document is only found via
   `slug_redirects` (not a direct hit), the tool's response carries an alert
   telling the model to stop using the old route and correct it wherever it was
@@ -670,8 +680,8 @@ the route; `admin` does **not** imply `read`/`write`.
 | PATCH | `/categories/{slug}` | write | rename/edit (incl. `hidden`); registers slug redirects for its documents if the slug changes; 409 if `locked` and trying `hidden=false` |
 | DELETE | `/categories/{slug}` | admin | 409 if it has documents unless `?force=true` (cascades documents + their versions) |
 | POST | `/documents` | write | create a document (`title`, `content`, `category`, `slug?`); 409 on slug collision in that category |
-| GET | `/documents/{id}/versions` | read | full version history, most recent first, read-only (registered before the `{category}/{slug}` route to avoid ambiguity) |
-| GET | `/documents/{category}/{slug}` | read | read by exact route; falls back to `slug_redirects` if no direct match |
+| GET | `/documents/{id}/versions` | read | full version history, most recent first, read-only; `view?` (`summary`: `size_chars` instead of `content`), `version?` (only that one) (registered before the `{category}/{slug}` route to avoid ambiguity) |
+| GET | `/documents/{category}/{slug}` | read | read by exact route; falls back to `slug_redirects` if no direct match; `view?=outline` (headings and sizes, no `content`) or `section?` (only that section; 404 missing, 409 duplicated) |
 | GET | `/documents` | read | list `status=active`, `updated_at desc`; `category?`, `q?` (full-text), `limit?` (1–100, default 20), `offset?`, `view?` (`full`, default, or `summary`: no `content`; `size_chars` and `excerpt`, via `ts_headline` on the returned page when `q` is given) |
 | GET | `/documents/archived` | read | same shape (`view?` included), `status=archived`, dedicated listing |
 | PATCH | `/documents/{id}` | write | full replace (can move category); snapshots the old version first |

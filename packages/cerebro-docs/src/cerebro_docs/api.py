@@ -31,6 +31,9 @@ from cerebro_docs.sections import (
     InvalidOperationError,
     Operation,
     apply_section_patch,
+    find_headings,
+    outline,
+    read_section,
 )
 from cerebro_docs.slugs import slugify
 
@@ -129,6 +132,36 @@ class DocumentOut(BaseModel):
     redirected_from: dict[str, str] | None = None
 
 
+class DocumentSectionOut(DocumentOut):
+    """`GET /documents/{category}/{slug}?section=`: `content` is only that section."""
+
+    size_chars: int  # of the whole document
+
+
+class OutlineEntry(BaseModel):
+    heading: str
+    level: int
+    size_chars: int  # subsections included
+
+
+class DocumentOutlineOut(BaseModel):
+    """`GET /documents/{category}/{slug}?view=outline`: the headings instead of `content`."""
+
+    id: UUID
+    category: str
+    slug: str
+    title: str
+    status: str
+    created_by: str | None
+    owner_user_id: UUID | None = None
+    created_at: datetime
+    updated_at: datetime
+    redirected_from: dict[str, str] | None = None
+    size_chars: int
+    preamble_chars: int  # text before the first heading
+    outline: list[OutlineEntry]
+
+
 class DocumentListSummary(BaseModel):
     """A `view=summary` row of `GET /documents` and `/documents/archived`: no `content`,
     but its length in characters and an excerpt (around the match when searching)."""
@@ -173,6 +206,16 @@ class DocumentVersionOut(BaseModel):
     category: str
     title: str
     content: str
+    created_at: datetime
+
+
+class DocumentVersionSummary(BaseModel):
+    """A `view=summary` row of `GET /documents/{id}/versions`."""
+
+    version_number: int
+    category: str
+    title: str
+    size_chars: int
     created_at: datetime
 
 
@@ -616,13 +659,21 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
         return row_to_document_out({**dict(row), "category": category_row["slug"]})
 
-    @app.get("/documents/{document_id}/versions", response_model=list[DocumentVersionOut])
+    @app.get(
+        "/documents/{document_id}/versions",
+        response_model=list[DocumentVersionSummary] | list[DocumentVersionOut],
+    )
     async def get_document_versions(
         document_id: UUID,
         pool: Annotated[asyncpg.Pool, Depends(get_pool)],
         principal: Annotated[Principal, Depends(require_scope("read"))],
+        view: Literal["full", "summary"] = "full",
+        version: Annotated[int | None, Query(ge=1)] = None,
     ):
-        """Registered BEFORE `GET /documents/{category}/{slug}` on purpose: both
+        """`view=summary` omits `content` and adds `size_chars`; `version` returns only that
+        version number (404 if the document has no such version).
+
+        Registered BEFORE `GET /documents/{category}/{slug}` on purpose: both
         routes have 2 segments after `/documents/`, and this one must win over that
         (more generic) one so `/documents/<uuid>/versions` doesn't get interpreted as
         category='<uuid>', slug='versions'. Read-only -- no restore endpoint,
@@ -636,25 +687,70 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="document not found")
         require_category_allowed(principal, doc["category"])
 
+        body_column = "char_length(dv.content) AS size_chars" if view == "summary" else "dv.content"
+        params: list[Any] = [document_id]
+        version_filter = ""
+        if version is not None:
+            params.append(version)
+            version_filter = "AND dv.version_number = $2"
         rows = await pool.fetch(
-            """
-            SELECT dv.version_number, c.slug AS category, dv.title, dv.content, dv.created_at
+            f"""
+            SELECT dv.version_number, c.slug AS category, dv.title, {body_column}, dv.created_at
             FROM document_versions dv JOIN categories c ON c.id = dv.category_id
-            WHERE dv.document_id = $1
+            WHERE dv.document_id = $1 {version_filter}
             ORDER BY dv.version_number DESC
             """,
-            document_id,
+            *params,
         )
+        if version is not None and not rows:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND, detail=f"this document has no version {version}"
+            )
         return [dict(r) for r in rows]
 
-    @app.get("/documents/{category}/{slug}", response_model=DocumentOut)
+    def shape_document(data: dict[str, Any], view: str, section: str | None) -> dict[str, Any]:
+        """Applies `view=outline` / `section=` to an already authorized document."""
+        content = data["content"]
+        if section is not None:
+            try:
+                part = read_section(content, section)
+            except (HeadingNotFoundError, AmbiguousHeadingError) as exc:
+                missing = isinstance(exc, HeadingNotFoundError)
+                headings = ", ".join(f"'{'#' * h.level} {h.title}'" for h in find_headings(content))
+                moved = f" (the document moved to '{data['category']}/{data['slug']}')" if "redirected_from" in data else ""
+                raise HTTPException(
+                    status_code=status.HTTP_404_NOT_FOUND if missing else status.HTTP_409_CONFLICT,
+                    detail=(
+                        f"heading '{section}' {'not found' if missing else 'appears more than once'} in the document"
+                        f"{moved}. Available headings: {headings or 'none'}"
+                    ),
+                ) from exc
+            return {**data, "content": part, "size_chars": len(content)}
+        if view == "outline":
+            preamble_chars, entries = outline(content)
+            data = {k: v for k, v in data.items() if k != "content"}
+            return {**data, "size_chars": len(content), "preamble_chars": preamble_chars, "outline": entries}
+        return data
+
+    # Order matters in the union: the narrower shapes first, `DocumentOut` would accept a section.
+    @app.get(
+        "/documents/{category}/{slug}",
+        response_model=DocumentSectionOut | DocumentOutlineOut | DocumentOut,
+    )
     async def get_document(
         category: str,
         slug: str,
         pool: Annotated[asyncpg.Pool, Depends(get_pool)],
         principal: Annotated[Principal, Depends(require_scope("read"))],
+        view: Literal["full", "outline"] = "full",
+        section: str | None = None,
     ):
-        """Exact route: works the same for archived documents and for `hidden`
+        """`view=outline` omits `content` and adds `size_chars`, `preamble_chars` and `outline`
+        (`heading`, `level`, `size_chars` of each section). `section=<heading>` returns only that
+        section in `content` (with `size_chars` of the whole document): 404 if there is no such
+        heading, 409 if it is duplicated, both listing the available ones. The two are exclusive.
+
+        Exact route: works the same for archived documents and for `hidden`
         categories (neither is filtered here, only in listings) -- but it DOES
         respect `principal.owner_filter` (a separate, additional gate from the
         category one): reading a document by its exact known path must not bypass
@@ -664,6 +760,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         luisjdev-pendientes/ecosistema-cerebro) -- and a redirected document must
         ALSO pass the ownership check before being returned."""
         require_category_allowed(principal, category)
+        if view == "outline" and section is not None:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="pass either view=outline or section, not both"
+            )
 
         direct_filters = ["c.slug = $1", "d.slug = $2"]
         direct_params: list[Any] = [category, slug]
@@ -678,7 +778,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             *direct_params,
         )
         if row is not None:
-            return row_to_document_out(row)
+            return shape_document(row_to_document_out(row), view, section)
 
         redirect_filters = ["r.old_category = $1", "r.old_slug = $2"]
         redirect_params: list[Any] = [category, slug]
@@ -697,9 +797,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if redirected is None:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="document not found")
         require_category_allowed(principal, redirected["category"])
-        return row_to_document_out(
+        document = row_to_document_out(
             {**dict(redirected), "redirected_from": {"category": category, "slug": slug}}
         )
+        return shape_document(document, view, section)
 
     async def _query_documents(
         pool: asyncpg.Pool,

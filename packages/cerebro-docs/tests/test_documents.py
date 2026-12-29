@@ -858,3 +858,103 @@ class TestBrowse:
         assert doc["id"] not in {d["id"] for d in everything}
         explicit = client.get("/documents/browse", params={"category": hidden}, headers=auth_headers).json()["items"]
         assert doc["id"] in {d["id"] for d in explicit}
+
+
+# --------------------------------------------------------------------------- reading by parts
+
+_PARTS = "intro\n## One\n1\n### Sub\ns\n```\n## Not a heading\n```\n## Two\n2\n## Twice\n## Twice\n"
+
+
+class TestReadingByParts:
+    def _doc(self, client, auth_headers, content=_PARTS):
+        cat = _make_category(client, auth_headers)
+        resp = client.post(
+            "/documents", json={"title": "Parts", "content": content, "category": cat}, headers=auth_headers
+        )
+        assert resp.status_code == 201, resp.text
+        return resp.json()
+
+    def test_default_read_is_unchanged(self, client, auth_headers):
+        doc = self._doc(client, auth_headers)
+        body = client.get(f"/documents/{doc['category']}/parts", headers=auth_headers).json()
+        assert body == doc
+        assert "size_chars" not in body and "outline" not in body
+
+    def test_outline_has_no_content(self, client, auth_headers):
+        doc = self._doc(client, auth_headers)
+        resp = client.get(f"/documents/{doc['category']}/parts", params={"view": "outline"}, headers=auth_headers)
+        assert resp.status_code == 200, resp.text
+        body = resp.json()
+        assert "content" not in body
+        assert body["id"] == doc["id"]
+        assert body["size_chars"] == len(_PARTS)
+        assert body["preamble_chars"] == len("intro\n")
+        assert [(e["heading"], e["level"]) for e in body["outline"]] == [
+            ("One", 2), ("Sub", 3), ("Two", 2), ("Twice", 2), ("Twice", 2),
+        ]
+
+    def test_section_returns_only_that_part(self, client, auth_headers):
+        doc = self._doc(client, auth_headers)
+        resp = client.get(f"/documents/{doc['category']}/parts", params={"section": "## One"}, headers=auth_headers)
+        assert resp.status_code == 200, resp.text
+        assert resp.json()["content"] == "## One\n1\n### Sub\ns\n```\n## Not a heading\n```\n"
+        assert resp.json()["size_chars"] == len(_PARTS)
+
+    @pytest.mark.parametrize("heading, code", [("Nope", 404), ("Not a heading", 404), ("Twice", 409)])
+    def test_missing_or_duplicated_section_lists_headings(self, client, auth_headers, heading, code):
+        doc = self._doc(client, auth_headers)
+        resp = client.get(f"/documents/{doc['category']}/parts", params={"section": heading}, headers=auth_headers)
+        assert resp.status_code == code, resp.text
+        assert "'## One', '### Sub', '## Two'" in resp.json()["detail"]
+
+    def test_section_of_a_document_without_headings(self, client, auth_headers):
+        doc = self._doc(client, auth_headers, content="plain")
+        resp = client.get(f"/documents/{doc['category']}/parts", params={"section": "X"}, headers=auth_headers)
+        assert resp.status_code == 404
+        assert "Available headings: none" in resp.json()["detail"]
+
+    def test_outline_and_section_are_exclusive(self, client, auth_headers):
+        doc = self._doc(client, auth_headers)
+        resp = client.get(
+            f"/documents/{doc['category']}/parts",
+            params={"view": "outline", "section": "One"},
+            headers=auth_headers,
+        )
+        assert resp.status_code == 422
+
+    def test_redirected_path_keeps_redirected_from(self, client, auth_headers):
+        doc = self._doc(client, auth_headers)
+        cat = doc["category"]
+        resp = client.patch(
+            f"/documents/{doc['id']}",
+            json={"title": "Parts", "content": _PARTS, "category": cat, "slug": "moved"},
+            headers=auth_headers,
+        )
+        assert resp.status_code == 200, resp.text
+        for params in ({"view": "outline"}, {"section": "Two"}):
+            body = client.get(f"/documents/{cat}/parts", params=params, headers=auth_headers).json()
+            assert body["redirected_from"] == {"category": cat, "slug": "parts"}
+        resp = client.get(f"/documents/{cat}/parts", params={"section": "Nope"}, headers=auth_headers)
+        assert f"{cat}/moved" in resp.json()["detail"]
+
+    def test_versions_summary_and_single_version(self, client, auth_headers):
+        doc = self._doc(client, auth_headers, content="v1")
+        for content in ("v2 longer", "v3"):
+            client.patch(
+                f"/documents/{doc['id']}",
+                json={"title": "Parts", "content": content, "category": doc["category"]},
+                headers=auth_headers,
+            )
+        url = f"/documents/{doc['id']}/versions"
+
+        summary = client.get(url, params={"view": "summary"}, headers=auth_headers).json()
+        assert [(v["version_number"], v["size_chars"]) for v in summary] == [(2, 9), (1, 2)]
+        assert all("content" not in v for v in summary)
+
+        one = client.get(url, params={"version": 1}, headers=auth_headers).json()
+        assert [(v["version_number"], v["content"]) for v in one] == [(1, "v1")]
+        assert "size_chars" not in one[0]
+
+        resp = client.get(url, params={"version": 7}, headers=auth_headers)
+        assert resp.status_code == 404
+        assert "no version 7" in resp.json()["detail"]
