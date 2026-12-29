@@ -6,6 +6,7 @@ import {
   PANEL_PATHS,
   allowedPanels,
   cardId,
+  categoryOf,
   fromShellState,
   panelFromPath,
   parseShell,
@@ -32,7 +33,20 @@ describe('routes', () => {
   it('limits modules to the token and administration to admins', () => {
     expect(allowedPanels((m) => m === 'docs', false)).toEqual(['documents']);
     expect(allowedPanels(() => true, true)).toEqual([...PANELS]);
-    expect(allowedPanels(() => true, false)).toEqual(['memory', 'documents', 'workflows']);
+    expect(allowedPanels(() => true, false)).toEqual(['contexts', 'memory', 'documents', 'workflows']);
+    expect(allowedPanels((m) => m === 'memory', false)).toEqual(['contexts', 'memory']);
+  });
+});
+
+describe('categories', () => {
+  it('puts contexts and records under Memory, apart from Knowledge', () => {
+    expect(PANELS.map(categoryOf)).toEqual(['memory', 'memory', 'knowledge', 'knowledge', 'admin', 'admin', 'admin', 'admin']);
+  });
+  it('accepts what earlier versions stored: the records tab under Knowledge', () => {
+    const old = parseShell(JSON.stringify({ tabs: ['memory'], queries: { memory: '?id=1' }, categoryId: 'knowledge' }));
+    expect(old).toMatchObject({ tabs: ['memory'], queries: { memory: '?id=1' }, categoryId: 'knowledge' });
+    expect(visit(old, 'memory', '?id=1', true).categoryId).toBe('memory');
+    expect(parseShell(JSON.stringify({ categoryId: 'memory' })).categoryId).toBe('memory');
   });
 });
 
