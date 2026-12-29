@@ -72,6 +72,10 @@ pytest
 
 - **All new development goes on a branch** (one per phase, versioned), never
   straight to `main`, and reaches `main` through a PR that only the owner approves.
+- **Until v4.0, work lands on `release/4.0`, not on `main`.** Each roadmap change goes on its own
+  branch and is merged into `release/4.0` once CI is green. `release/4.0` gets its PR to `main` when
+  the roadmap is done, or earlier only if the owner asks. Changelog entries stay under
+  `[Unreleased]` until then (a new version heading on `main` publishes a release).
 - **Every change updates the docs and `CHANGELOG.md`** (README, DEPLOY,
   `docs/technical-manual.md`, `docs/user-manual.md`, this file when conventions change).
 - **The skill must follow the MCP tools.** `skills/cerebro/` (`SKILL.md` + `references/*.md`) is
