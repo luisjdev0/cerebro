@@ -12,6 +12,7 @@ reused here.
 """
 
 import logging
+import re
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 from typing import Annotated, Any, Literal
@@ -42,6 +43,51 @@ logger = logging.getLogger("cerebro_docs.api")
 EXCERPT_CHARS = 240
 # ts_headline options for the `view=summary` excerpt of a search: two short plain-text fragments.
 HEADLINE_OPTIONS = 'StartSel="", StopSel="", MaxFragments=2, MaxWords=25, MinWords=10, FragmentDelimiter=" ... "'
+
+# Accent-folding, Spanish-stemming text search configuration (db/migrations/004_search.sql).
+SEARCH_CONFIG = "'cerebro_docs.search'::regconfig"
+# websearch_to_tsquery operators (quotes, -word, or): a query using them is run as written.
+SEARCH_OPERATORS = re.compile(r'"|(?<![\w-])-(?=\w)|\bor\b', re.IGNORECASE)
+# One tsquery per meaningful word of the query ($1): Spanish and English stopwords are dropped.
+SEARCH_TERMS_SQL = rf"""
+    SELECT DISTINCT plainto_tsquery({SEARCH_CONFIG}, w)::text AS term
+    FROM regexp_split_to_table($1, '[\s,;:!?()\u00BF\u00A1]+') AS raw, trim(BOTH '.-' FROM raw) AS w
+    WHERE numnode(plainto_tsquery({SEARCH_CONFIG}, w)) > 0
+      AND ts_lexize('pg_catalog.spanish_stem', lower(w)) IS DISTINCT FROM '{{}}'
+      AND ts_lexize('pg_catalog.english_stem', lower(w)) IS DISTINCT FROM '{{}}'
+"""
+
+
+async def add_search_filter(pool: asyncpg.Pool, filters: list[str], params: list[Any], q: str) -> str:
+    """Appends the full-text condition for `q` to the `WHERE` clause being built (`documents`
+    aliased `d`, `categories` `c`) and returns the tsquery expression to rank and highlight with.
+
+    Every word must match. When nothing the caller can see does, documents matching at least
+    half of the meaningful words are returned instead, unless `q` uses search operators. The
+    decision is taken over the already filtered rows (never widening visibility) and not over
+    one page, so paging stays consistent."""
+    strict = f"websearch_to_tsquery({SEARCH_CONFIG}, ${len(params) + 1})"
+    match = f"d.search_vector @@ {strict}"
+    if not SEARCH_OPERATORS.search(q):
+        found = await pool.fetchval(
+            "SELECT EXISTS (SELECT 1 FROM documents d JOIN categories c ON c.id = d.category_id "
+            f"WHERE {' AND '.join([*filters, match])})",
+            *params,
+            q,
+        )
+        terms = [] if found else [r["term"] for r in await pool.fetch(SEARCH_TERMS_SQL, q)]
+        if terms:
+            params.extend([" | ".join(f"({t})" for t in terms), terms, (len(terms) + 1) // 2])
+            any_term = f"${len(params) - 2}::text::tsquery"
+            filters.append(f"d.search_vector @@ {any_term}")  # lets the GIN index narrow the rows
+            filters.append(
+                f"(SELECT count(*) FROM unnest(${len(params) - 1}::text[]) t WHERE d.search_vector @@ t::tsquery) "
+                f">= ${len(params)}::int"
+            )
+            return any_term
+    params.append(q)
+    filters.append(match)
+    return strict
 
 
 # --------------------------------------------------------------------------- models
@@ -916,8 +962,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     ) -> list[dict[str, Any]]:
         """Shared between `GET /documents` (`doc_status='active'`) and
         `GET /documents/archived` (`doc_status='archived'`). Without `q`: listed by
-        `updated_at desc`. With `q`: simple full-text (`websearch_to_tsquery('simple',
-        ...)` + `ts_rank`), ALWAYS parameterized - `q` travels as an asyncpg bind
+        `updated_at desc`. With `q`: full-text (`add_search_filter` + `ts_rank`), ALWAYS
+        parameterized - `q` travels as an asyncpg bind
         param, never interpolated into the SQL text (ecosistema-cerebro.md SS15).
 
         An explicit `category` is taken as-is (a `hidden` category is still
@@ -945,11 +991,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         apply_owner_filter(filters, params, principal.owner_filter)
 
         if q:
-            params.append(q)
-            q_param = len(params)
-            score_expr = f"ts_rank(d.search_vector, websearch_to_tsquery('simple', ${q_param}))"
-            filters.append(f"d.search_vector @@ websearch_to_tsquery('simple', ${q_param})")
-            select_score = f"{score_expr} AS score"
+            tsquery = await add_search_filter(pool, filters, params, q)
+            select_score = f"ts_rank(d.search_vector, {tsquery}) AS score"
             order_clause = "ORDER BY score DESC, d.updated_at DESC"
         else:
             select_score = "NULL::real AS score"
@@ -972,9 +1015,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         """
         if view == "summary":
             if q:
-                excerpt_expr = (
-                    f"ts_headline('simple', content, websearch_to_tsquery('simple', ${q_param}), '{HEADLINE_OPTIONS}')"
-                )
+                excerpt_expr = f"ts_headline({SEARCH_CONFIG}, content, {tsquery}, '{HEADLINE_OPTIONS}')"
             else:
                 excerpt_expr = f"left(content, {EXCERPT_CHARS})"
             sql = f"""
@@ -997,7 +1038,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         view: Literal["full", "summary"] = "full",
     ):
         """`view=summary` omits `content` and adds `size_chars` and `excerpt` (the first
-        characters, or fragments around the match when `q` is given)."""
+        characters, or fragments around the match when `q` is given).
+
+        `q` ignores accents and Spanish plurals/inflections and takes quotes, `-word` and `or`.
+        If no document has every word, those with at least half of them are returned (not when
+        `q` uses an operator)."""
         if category is not None:
             require_category_allowed(principal, category)
         return await _query_documents(
@@ -1019,7 +1064,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         """Paginated browse for the portal's table (active, archived or both, sortable, with
         a total). Same visibility rules as `GET /documents`: an explicit `category` is taken
         as-is, otherwise `hidden` categories are left out and `allowed_categories` applies;
-        `owner_filter` stacks on top. `q` is full-text and, when given, orders by relevance.
+        `owner_filter` stacks on top. `q` searches as in `GET /documents` and, when given,
+        orders by relevance.
         Only the portal consumes it, so it has no client/MCP/CLI mirror."""
         filters: list[str] = []
         params: list[Any] = []
@@ -1042,10 +1088,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         sort_column = {"updated_at": "d.updated_at", "created_at": "d.created_at", "title": "lower(d.title)", "category": "c.slug"}[sort]
         order_clause = f"ORDER BY {sort_column} {order.upper()}, d.id"
         if q:
-            params.append(q)
-            q_param = len(params)
-            filters.append(f"d.search_vector @@ websearch_to_tsquery('simple', ${q_param})")
-            select_score = f"ts_rank(d.search_vector, websearch_to_tsquery('simple', ${q_param})) AS score"
+            tsquery = await add_search_filter(pool, filters, params, q)
+            select_score = f"ts_rank(d.search_vector, {tsquery}) AS score"
             order_clause = "ORDER BY score DESC, d.updated_at DESC, d.id"
         where_clause = (" WHERE " + " AND ".join(filters)) if filters else ""
 

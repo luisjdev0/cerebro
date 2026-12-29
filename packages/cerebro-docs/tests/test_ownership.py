@@ -106,3 +106,20 @@ def test_stats_counts_only_visible_documents_and_versions(client, root_headers):
     assert counts(other) == (0, 0)
     assert counts(unrestricted) == (0, 0)
     assert counts(root_headers)[0] >= 1
+
+
+def test_search_fallback_only_sees_the_callers_documents(client, root_headers):
+    category = _make_category(client, root_headers)
+    owner, _ = _user()
+    intruder, _ = _user()
+    foreign = _make_document(client, owner, category, content="alcachofa morada", slug=f"doc-{uuid.uuid4().hex[:8]}")
+
+    def ids(headers, path="/documents"):
+        body = client.get(path, params={"category": category, "q": "alcachofa morada"}, headers=headers).json()
+        return [d["id"] for d in (body["items"] if "items" in body else body)]
+
+    assert ids(owner) == [foreign["id"]]
+    assert ids(intruder) == ids(intruder, "/documents/browse") == []
+    # Someone else's complete match must not stop the caller's partial one from showing up.
+    own = _make_document(client, intruder, category, content="alcachofa", slug=f"doc-{uuid.uuid4().hex[:8]}")
+    assert ids(intruder) == ids(intruder, "/documents/browse") == [own["id"]]

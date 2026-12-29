@@ -66,7 +66,8 @@ relation?)` lists 1-hop neighbors, including the virtual supersession chain.
 new_heading_level?)` patches a specific section without resending the entire document --
 the intended use is for an agent to update, e.g., a runbook line by line instead
 of rewriting it whole every time. `docs_search(query, category?, limit?, offset?)` does
-simple full-text search; `docs_list`/`docs_categories` list without a query (neither
+full-text search (accent- and plural-insensitive for Spanish, falling back to partial
+matches); `docs_list`/`docs_categories` list without a query (neither
 includes archived documents or hidden categories).
 
 **Listings return summaries.** `docs_search`, `docs_list`, `docs_list_archived` and

@@ -26,8 +26,9 @@ ordering) are skipped automatically if `DATABASE_URL` isn't reachable (run
 
 In `cerebro-docs`: `tests/test_auth.py`, `tests/test_documents.py`,
 `tests/test_sections.py`, `tests/test_slug_redirects.py`, `tests/test_slugs.py`,
-`tests/test_strict_input.py` -- same criterion, the integration part needs
-`DATABASE_URL` reachable.
+`tests/test_strict_input.py`, `tests/test_search_migration.py` -- same criterion, the
+integration part needs `DATABASE_URL` reachable. The search evaluation
+(`packages/cerebro-docs/evals/run.sh`) is not a test and is not run by `pytest`.
 
 In `cerebro-flows`: `tests/test_schema.py` is a unit test (YAML parsing/referential
 validation, no DB); `tests/test_auth.py` and `tests/test_flows.py` (CRUD + the full

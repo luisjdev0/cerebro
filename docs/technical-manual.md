@@ -292,7 +292,8 @@ retrieval semantics, no distillation, no truncation. Categories, full version
 history, partial patches by section, archiving, hidden/locked categories, and
 slug redirects.
 
-**Data model** (`db/migrations/001_init.sql`, `002_archive_hidden_redirects.sql`):
+**Data model** (`db/migrations/001_init.sql`, `002_archive_hidden_redirects.sql`,
+`004_search.sql`):
 
 | Table | Purpose | Notable columns |
 |---|---|---|
@@ -304,6 +305,13 @@ slug redirects.
 
 **Notable design decisions**:
 
+- **Search is Postgres full-text, tuned by measurement** (`packages/cerebro-docs/evals/`).
+  `search_vector` uses the `cerebro_docs.search` configuration (`unaccent`, then `spanish_stem`;
+  numbers, URLs and file names as in `simple`). `add_search_filter` (`api.py`) requires every
+  word and, only when nothing visible to the caller has them all, takes documents with at least
+  half of the meaningful words; queries with quotes, `-word` or `or` are never relaxed. The
+  decision is made over the filtered rows before paging, so category and ownership gates apply to
+  both steps. Title weighting, prefix matching and `pg_trgm` were measured and not adopted.
 - **`category_id` is a foreign key, never a copied string** — for the same
   reason `contexts` is a table in memory: renaming a category is *one* row
   updated (`PATCH /categories/{slug}`), and every document's logical route
@@ -698,7 +706,7 @@ the route; `admin` does **not** imply `read`/`write`.
 | POST | `/documents` | write | create a document (`title`, `content`, `category`, `slug?`); 409 on slug collision in that category |
 | GET | `/documents/{id}/versions` | read | full version history, most recent first, read-only; `view?` (`summary`: `size_chars` instead of `content`), `version?` (only that one) (registered before the `{category}/{slug}` route to avoid ambiguity) |
 | GET | `/documents/{category}/{slug}` | read | read by exact route; falls back to `slug_redirects` if no direct match; `view?=outline` (headings and sizes, no `content`) or `section?` (only that section; 404 missing, 409 duplicated) |
-| GET | `/documents` | read | list `status=active`, `updated_at desc`; `category?`, `q?` (full-text), `limit?` (1–100, default 20), `offset?`, `view?` (`full`, default, or `summary`: no `content`; `size_chars` and `excerpt`, via `ts_headline` on the returned page when `q` is given) |
+| GET | `/documents` | read | list `status=active`, `updated_at desc`; `category?`, `q?` (full-text: accents and Spanish inflections ignored; falls back to at least half of the words when no document has them all, unless it uses quotes, `-word` or `or`), `limit?` (1–100, default 20), `offset?`, `view?` (`full`, default, or `summary`: no `content`; `size_chars` and `excerpt`, via `ts_headline` on the returned page when `q` is given) |
 | GET | `/documents/archived` | read | same shape (`view?` included), `status=archived`, dedicated listing |
 | PATCH | `/documents/{id}` | write | full replace (can move category); snapshots the old version first |
 | PATCH | `/documents/{id}/section` | write | partial patch by heading (`operation`: replace/append/insert_after/insert_before/delete) |

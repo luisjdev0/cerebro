@@ -345,7 +345,7 @@ often edited directly as files.
 | `cerebro docs save <category> <title> [--content-file FILE] [--slug SLUG]` | Saves a brand-new document (reads content from stdin if no `--content-file`). Fails if the slug already exists in that category. |
 | `cerebro docs get <category> <slug>` | Reads a document by its exact path. |
 | `cerebro docs list [--category SLUG] [--archived] [--limit N] [--offset N]` | Lists documents (most recent first). |
-| `cerebro docs search <query> [--category SLUG] [--limit N] [--offset N]` | Full-text search over title + content. |
+| `cerebro docs search <query> [--category SLUG] [--limit N] [--offset N]` | Full-text search over title + content. Ignores accents and Spanish plurals; if no document has every word, shows those with at least half. `"a phrase"`, `-word` and `or` work. |
 | `cerebro docs update <document_id> <title> <category> [--content-file FILE] [--slug SLUG]` | Full replacement of an existing document (can move it to another category). |
 | `cerebro docs patch-section <document_id> <heading> <replace\|append\|insert_after\|insert_before\|delete> [--body TEXT \| --body-file FILE] [--create-if-missing] [--new-heading-level N]` | Partial, section-only edit by heading. |
 | `cerebro docs delete <document_id> [--yes]` | Permanently deletes a document and its whole version history. |

@@ -881,7 +881,8 @@ def docs_get(category: str, slug: str, section: str | None = None, full: bool = 
 def docs_search(query: str, category: str | None = None, limit: int = 20, offset: int = 0) -> dict[str, Any]:
     """Full-text search over document titles and content, for when you don't know the exact path
     (if you do, use docs_get). Returns summaries with an excerpt, not content. Excludes archived
-    documents (see docs_list_archived).
+    documents (see docs_list_archived). Ignores accents and Spanish plurals; if no document has
+    every word, returns those with at least half. Quotes, -word and `or` are applied strictly.
 
     Args:
         query: text to search.

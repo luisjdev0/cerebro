@@ -31,7 +31,9 @@ DATA_PATHS = (
     "packages/cerebro-memory/src/cerebro_memory/context_engine.py",  # accent folding table
     "packages/cerebro-memory/src/cerebro_memory/markdown_importer.py",  # dash regex
     "packages/cerebro-memory/tests/",  # Spanish fixtures
-    "packages/cerebro-docs/tests/",  # slugify fixtures
+    "packages/cerebro-docs/tests/",  # slugify and search fixtures
+    "packages/cerebro-docs/evals/corpus.yaml",  # search evaluation dataset
+    "packages/cerebro-docs/evals/queries.yaml",
     "packages/cerebro-cli/tests/test_repo_english.py",
     "packages/cerebro-cli/tests/test_english_only.py",
     "LICENSE",
