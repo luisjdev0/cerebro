@@ -30,8 +30,10 @@ reconstruct the full conversation.
   (automatic scoping). Pass it only if you already know for certain which
   context it is.
 - **If the response carries `ambiguous: true`**: `results` is empty on
-  purpose. The `message` field lists the candidate contexts with evidence.
-  Decide yourself (using the conversation context) which one applies, or ask
+  purpose. `scope_decision.candidates` lists the possible contexts (`slug`,
+  `score`, `description`) and `scope_decision.results_by_candidate` a few
+  memories of each as evidence, their `content` cut to 200 characters (`…`):
+  search with `context` to read them whole. Decide yourself (using the conversation context) which one applies, or ask
   the user if it truly cannot be deduced, and **repeat the call with
   `context=<slug>`**. That second call, besides searching, teaches the server
   to resolve similar queries on its own in the future — that is why it
@@ -41,6 +43,11 @@ reconstruct the full conversation.
   `expand=True` when you also want the memories related to the results.
   Careful: `related` are neighbors by relation, not search results — do not
   present them with the same confidence.
+- **Memories come back compact** (search, related, timeline): a field that is
+  not there is empty or at its default, so no `status` means active and no
+  `confidence` means 0.8. Each carries one date: `effective_date` in the
+  timeline; elsewhere `occurred_at` when the event's time was recorded,
+  otherwise `created_at`.
 - **An empty search ≠ license to invent.** Say that nothing is saved about
   it and, if applicable, offer to save it.
 

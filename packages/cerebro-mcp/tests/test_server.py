@@ -7,6 +7,7 @@ needing the live APIs or a real MCP client.
 
 from __future__ import annotations
 
+import asyncio
 from unittest.mock import MagicMock
 
 import pytest
@@ -54,7 +55,7 @@ class TestMemorySearch:
         )
         assert out["results"] == [{"id": "m1"}]
         assert out["ambiguous"] is False
-        assert out["related"] is None  # expand=True but the API did not return 'related'
+        assert out["related"] == []  # expand=True but the API did not return 'related'
 
     def test_ambiguous_result_sets_message_and_disambiguation_slot(self, fake_clients):
         fake_memory, _, _, _ = fake_clients
@@ -100,6 +101,93 @@ class TestMemorySearch:
         out = server.memory_search("query")
         assert "error" in out
         assert "401" in out["error"] or "autenticacion" in out["error"]
+
+
+_STORED_MEMORY = {
+    "id": "m1", "context": "ctx", "type": "decision", "title": "T", "content": "C", "importance": 0.5,
+    "confidence": 0.800000011920929, "source": "claude", "status": "active", "superseded_by": None,
+    "occurred_at": None, "created_at": "2026-01-02T00:00:00Z", "updated_at": "2026-01-03T00:00:00Z",
+}
+_COMPACT_MEMORY = {
+    "id": "m1", "context": "ctx", "type": "decision", "title": "T", "content": "C", "importance": 0.5,
+    "created_at": "2026-01-02T00:00:00Z",
+}
+
+
+class TestCompactMemories:
+    def test_search_results_and_related_drop_bookkeeping(self, fake_clients):
+        fake_memory, _, _, _ = fake_clients
+        neighbor = {
+            "edge_id": "e1", "relation": "caused_by", "direction": "outgoing", "note": None,
+            "created_by": "claude", "created_at": "2026-01-02T00:00:00Z", "virtual": False,
+            "cross_context": False, "memory": _STORED_MEMORY,
+        }
+        fake_memory.search_memories.return_value = {
+            "results": [{**_STORED_MEMORY, "score": 0.016393442}],
+            "scope_decision": {"mode": "auto", "context": "ctx", "disambiguation_id": "d1", "candidates": None},
+            "related": [neighbor],
+        }
+        out = server.memory_search("query", expand=True)
+        assert out == {
+            "results": [{**_COMPACT_MEMORY, "score": 0.0164}],
+            "ambiguous": False,
+            "scope_decision": {"mode": "auto", "context": "ctx"},
+            "related": [
+                {
+                    "relation": "caused_by", "direction": "outgoing", "virtual": False,
+                    "cross_context": False, "memory": _COMPACT_MEMORY,
+                }
+            ],
+        }
+
+    def test_non_default_values_are_kept_and_one_date_remains(self, fake_clients):
+        fake_memory, _, _, _ = fake_clients
+        stored = {
+            **_STORED_MEMORY, "status": "superseded", "superseded_by": "m2", "confidence": 0.3,
+            "occurred_at": "2026-01-01T00:00:00Z",
+        }
+        fake_memory.get_related.return_value = {
+            "related": [{"relation": "supersedes", "direction": "incoming", "virtual": True, "memory": stored}]
+        }
+        memory = server.memory_related("m2")["related"][0]["memory"]
+        assert memory["status"] == "superseded" and memory["superseded_by"] == "m2"
+        assert memory["confidence"] == 0.3
+        assert memory["occurred_at"] == "2026-01-01T00:00:00Z" and "created_at" not in memory
+
+    def test_timeline_keeps_only_the_effective_date(self, fake_clients):
+        fake_memory, _, _, _ = fake_clients
+        fake_memory.get_timeline.return_value = {
+            "items": [{**_STORED_MEMORY, "effective_date": "2026-01-02T00:00:00Z"}]
+        }
+        item = server.memory_timeline()["items"][0]
+        assert item["effective_date"] == "2026-01-02T00:00:00Z"
+        assert not {"created_at", "occurred_at", "updated_at", "source", "status"} & item.keys()
+
+    def test_ambiguous_search_states_everything_once(self, fake_clients):
+        fake_memory, _, _, _ = fake_clients
+        fake_memory.search_memories.return_value = {
+            "results": [],
+            "scope_decision": {
+                "mode": "ambiguous",
+                "disambiguation_id": "d1",
+                "candidates": [{"slug": "ctx", "name": "Ctx name", "description": "About ctx", "score": 0.6}],
+                "results_by_candidate": {"ctx": [{**_STORED_MEMORY, "content": "x" * 500, "score": 0.5}]},
+            },
+        }
+        out = server.memory_search("query")
+        assert out["scope_decision"]["candidates"] == [{"slug": "ctx", "score": 0.6, "description": "About ctx"}]
+        [evidence] = out["scope_decision"]["results_by_candidate"]["ctx"]
+        assert evidence["content"] == "x" * 200 + "…"
+        assert evidence["id"] == "m1" and "context" not in evidence
+        assert "About ctx" not in out["message"] and "x" * 200 not in out["message"]
+
+
+class TestToolDefinitions:
+    def test_tools_are_small_and_text_only(self):
+        tools = asyncio.run(server.mcp.list_tools())
+        assert [t.name for t in tools if t.outputSchema is not None] == []
+        assert all(t.description and not t.description.startswith(" ") for t in tools)
+        assert sum(len(t.description) for t in tools) < 23_000
 
 
 class TestMemoryRemember:
