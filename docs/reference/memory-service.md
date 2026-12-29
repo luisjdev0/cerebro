@@ -20,6 +20,7 @@
 | `POST` | `/disambiguations/{id}/resolve` | write | resolves a pending disambiguation (`{"context": "<slug>"}`); grows `context_preferences` |
 | `GET` | `/disambiguations/export` | admin | raw dataset for `cerebro memory export-disambiguations` |
 | `GET` | `/stats` | read | memories by context/state (filtered by `allowed_contexts`), disambiguations (total/auto/agent/user), learned preferences |
+| `GET` | `/size` | read | characters per context (`active_memories`, `active_chars`, `inactive_chars` for archived/superseded) and `totals`; `context?` (403 outside the token's scope). Same context scope and ownership gate as `GET /memories` |
 | `POST` | `/tokens` | admin | creates a token with scopes (`{name, scopes, allowed_contexts?}`); the plaintext value is only returned in THIS response |
 | `GET` | `/tokens` | admin | lists tokens (no hashes or plaintext values) |
 | `DELETE` | `/tokens/{name}` | admin | revokes a token by name |

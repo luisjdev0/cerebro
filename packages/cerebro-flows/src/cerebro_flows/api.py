@@ -245,6 +245,31 @@ class RunStateOut(BaseModel):
 # --------------------------------------------------------------------------- app wiring
 
 
+class CategorySize(BaseModel):
+    category: str
+    flows: int
+    chars: int  # YAML of the current versions
+    history_chars: int  # YAML of the older versions
+
+
+class FlowsSizeTotals(BaseModel):
+    flows: int
+    chars: int
+    history_chars: int
+
+
+class LargestFlow(BaseModel):
+    code: str
+    name: str
+    size_chars: int
+
+
+class FlowsSizeOut(BaseModel):
+    categories: list[CategorySize]
+    totals: FlowsSizeTotals
+    top: list[LargestFlow]
+
+
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
 
@@ -377,6 +402,67 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             flows=flows,
             runs=runs,
             flows_by_category=[CategoryCount(**dict(r)) for r in rows],
+        )
+
+    # ---------------------------------------------------------------- size
+
+    @app.get("/size", response_model=FlowsSizeOut)
+    async def get_size(
+        pool: Annotated[asyncpg.Pool, Depends(get_pool)],
+        principal: Annotated[Principal, Depends(require_scope("read"))],
+        category: str | None = None,
+        top: Annotated[int, Query(ge=1, le=50)] = 10,
+    ):
+        """Size in characters of the stored flow YAML, per category (largest first) and in
+        total, plus the `top` largest flows. Same visibility as `GET /flows`: a `category`
+        outside the token's scope is a 403, and the ownership gate applies."""
+        if category is not None:
+            require_category_allowed(principal, category)
+        params: list[Any] = []
+        filters = _scope_filters(principal, params)
+        if category is not None:
+            params.append(category)
+            filters.append(f"c.slug = ${len(params)}")
+        where = f"WHERE {' AND '.join(filters)}" if filters else ""
+
+        rows = await pool.fetch(
+            f"""
+            SELECT c.slug AS category, count(*) AS flows,
+                   coalesce(sum(s.chars), 0)::bigint AS chars,
+                   coalesce(sum(s.history_chars), 0)::bigint AS history_chars
+            FROM flow_definitions f
+            JOIN flow_categories c ON c.id = f.category_id
+            LEFT JOIN LATERAL (
+                SELECT sum(char_length(v.yaml_content)) FILTER (WHERE v.version_number = f.current_version) AS chars,
+                       sum(char_length(v.yaml_content)) FILTER (WHERE v.version_number <> f.current_version)
+                           AS history_chars
+                FROM flow_definition_versions v WHERE v.definition_id = f.id
+            ) s ON true
+            {where}
+            GROUP BY c.slug
+            ORDER BY chars DESC, c.slug
+            """,
+            *params,
+        )
+        largest = await pool.fetch(
+            f"""
+            SELECT f.code, f.name, char_length(v.yaml_content) AS size_chars
+            FROM flow_definitions f
+            JOIN flow_categories c ON c.id = f.category_id
+            JOIN flow_definition_versions v ON v.definition_id = f.id AND v.version_number = f.current_version
+            {where}
+            ORDER BY size_chars DESC, f.code
+            LIMIT ${len(params) + 1}
+            """,
+            *params,
+            top,
+        )
+        categories = [CategorySize(**dict(r)) for r in rows]
+        totals = {field: sum(getattr(c, field) for c in categories) for field in FlowsSizeTotals.model_fields}
+        return FlowsSizeOut(
+            categories=categories,
+            totals=FlowsSizeTotals(**totals),
+            top=[LargestFlow(**dict(r)) for r in largest],
         )
 
     # ---------------------------------------------------------------- activity

@@ -107,6 +107,14 @@ class FlowsClient(BaseClient):
     def get_run(self, run_id: str) -> dict[str, Any]:
         return self._request("GET", f"/runs/{run_id}").json()
 
+    # --------------------------------------------------------------------- size
+
+    def size(self, *, category: str | None = None, top: int = 10) -> dict[str, Any]:
+        params: dict[str, Any] = {"top": top}
+        if category is not None:
+            params["category"] = category
+        return self._request("GET", "/size", params=params).json()
+
     # --------------------------------------------------------------------- stats
 
     def get_stats(self) -> dict[str, Any]:

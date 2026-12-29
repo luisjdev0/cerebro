@@ -20,6 +20,7 @@ summarize or trim the content.
 | `docs_patch_section` | PARTIAL patch by section (heading → next heading of equal or higher level). Operations: `replace`, `append`, `insert_after`, `insert_before`, `delete`. The `heading` must match (with or without the `#` prefix) and be unique, or it fails. |
 | `docs_archive` / `docs_unarchive` | Take a document out of circulation without losing it (reversible soft-delete) / revert it. Prefer this over `docs_delete` almost always. |
 | `docs_history` | List a document's previous versions (`size_chars`, no content); pass `version=<version_number>` to read one. Read-only, no automatic restore — to recover an old version, read it and save its content with `docs_update`. |
+| `content_size` | How big documents are without loading them (`module="docs"`, `scope=<category>`): per category, archived and history included, plus the `top` largest. |
 | `docs_delete` | Deletes a document and its whole version history. **Irreversible** — confirm with the user if in doubt, and consider `docs_archive` instead if the real intent is "get it out of the way", not lose it forever. |
 
 ## Reading long documents

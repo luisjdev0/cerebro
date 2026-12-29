@@ -261,6 +261,60 @@ def _tool(fn: Callable[..., Any]) -> Callable[..., Any]:
     return mcp.tool(description=cleandoc(fn.__doc__ or ""), structured_output=False)(fn)
 
 
+def _without_zeros(value: Any) -> Any:
+    """Drops zero-valued and empty fields, at any depth."""
+    if isinstance(value, list):
+        return [_without_zeros(item) for item in value]
+    if isinstance(value, dict):
+        cleaned = {key: _without_zeros(item) for key, item in value.items()}
+        return {key: item for key, item in cleaned.items() if item not in (0, None, "", [], {})}
+    return value
+
+
+# =============================================================================== content_size
+
+
+@_tool
+def content_size(module: str | None = None, scope: str | None = None, top: int = 10) -> dict[str, Any]:
+    """How big stored content is, in characters, without loading it: use it to judge the cost
+    of reading something or to decide what to compact. Zero fields are omitted.
+
+    Args:
+        module: "memory", "docs" or "flows"; all of them if omitted.
+        scope: a context (memory) or category (docs/flows); requires `module`.
+        top: how many of the largest documents/flows to list (1-50).
+    """
+    calls = {
+        "memory": lambda: _memory.size(context=scope),
+        "docs": lambda: _docs.size(category=scope, top=top),
+        "flows": lambda: _flows.size(category=scope, top=top),
+    }
+    if module is not None and module not in calls:
+        return {"error": f"Invalid module '{module}': must be one of {', '.join(calls)}."}
+    if scope is not None and module is None:
+        return {"error": "`scope` requires `module`."}
+
+    result: dict[str, Any] = {}
+    for name in [module] if module else list(calls):
+        service = f"cerebro-{name}"
+        try:
+            result[name] = _without_zeros(calls[name]())
+            continue
+        except CerebroConnectionError as exc:
+            error = _connection_error_message(service, exc)
+        except CerebroAPIError as exc:
+            if exc.status_code == 401:
+                return {"error": _auth_error_message(service, exc)}
+            if exc.status_code == 403:
+                error = f"No access: {exc.detail}"
+            else:
+                error = _http_error_message(service, exc)
+        if module:
+            return {"error": error}
+        result[name] = {"error": error}
+    return result
+
+
 # =============================================================================== memory_*
 
 

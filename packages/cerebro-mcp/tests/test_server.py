@@ -947,8 +947,8 @@ def test_auth_revoke_token_routes_to_client(fake_clients):
 # =============================================================================== tool registry
 
 
-def test_all_46_tools_are_registered():
-    """The 10 memory_* + the 13 docs_* + the 13 flow_* (cerebro-flows engine:
+def test_all_48_tools_are_registered():
+    """content_size + the 12 memory_* + the 13 docs_* + the 14 flow_* (cerebro-flows engine:
     definition CRUD + execution) + the 8 new auth_* (cerebro-auth: users, groups,
     tokens) -- the exact inventory the user expects (ecosistema-cerebro.md SS10)."""
     tool_names = {
@@ -982,6 +982,7 @@ def test_all_46_tools_are_registered():
         "flow_validate",
         "flow_save",
         "flow_get",
+        "flow_diagram",
         "flow_list",
         "flow_update",
         "flow_delete",
@@ -998,8 +999,66 @@ def test_all_46_tools_are_registered():
         "auth_create_token",
         "auth_list_tokens",
         "auth_revoke_token",
+        "content_size",
     }
-    assert len(tool_names) == 46
+    assert len(tool_names) == 48
     for name in tool_names:
         assert hasattr(server, name), f"falta la tool {name}"
         assert callable(getattr(server, name))
+
+
+# =============================================================================== content_size
+
+
+class TestContentSize:
+    def test_all_modules_omit_zero_fields(self, fake_clients):
+        memory, docs, flows, _ = fake_clients
+        memory.size.return_value = {
+            "contexts": [{"context": "c", "active_memories": 1, "active_chars": 5, "inactive_chars": 0}],
+            "totals": {"active_memories": 1, "active_chars": 5, "inactive_chars": 0},
+        }
+        docs.size.return_value = {"categories": [], "totals": {"documents": 0, "chars": 0}, "top": []}
+        flows.size.return_value = {"categories": [], "totals": {"flows": 2, "history_chars": 0}, "top": []}
+
+        out = server.content_size(top=3)
+
+        assert out == {
+            "memory": {
+                "contexts": [{"context": "c", "active_memories": 1, "active_chars": 5}],
+                "totals": {"active_memories": 1, "active_chars": 5},
+            },
+            "docs": {},
+            "flows": {"totals": {"flows": 2}},
+        }
+        memory.size.assert_called_once_with(context=None)
+        docs.size.assert_called_once_with(category=None, top=3)
+        flows.size.assert_called_once_with(category=None, top=3)
+
+    def test_scope_goes_to_the_one_module(self, fake_clients):
+        memory, docs, flows, _ = fake_clients
+        docs.size.return_value = {"totals": {"chars": 4}}
+        assert server.content_size(module="docs", scope="notes") == {"docs": {"totals": {"chars": 4}}}
+        docs.size.assert_called_once_with(category="notes", top=10)
+        memory.size.assert_not_called()
+        flows.size.assert_not_called()
+
+    def test_module_without_access_does_not_fail_the_call(self, fake_clients):
+        memory, docs, flows, _ = fake_clients
+        memory.size.return_value = {"totals": {"active_chars": 1}}
+        docs.size.side_effect = _api_error(403, "not scoped to 'docs'")
+        flows.size.side_effect = _conn_error()
+
+        out = server.content_size()
+
+        assert out["memory"] == {"totals": {"active_chars": 1}}
+        assert out["docs"] == {"error": "No access: not scoped to 'docs'"}
+        assert "cerebro-flows" in out["flows"]["error"]
+        assert server.content_size(module="docs") == {"error": "No access: not scoped to 'docs'"}
+
+    def test_rejects_bad_arguments(self, fake_clients):
+        memory, docs, flows, _ = fake_clients
+        assert "error" in server.content_size(module="auth")
+        assert "error" in server.content_size(scope="notes")
+        memory.size.assert_not_called()
+        memory.size.side_effect = _api_error(401)
+        assert set(server.content_size()) == {"error"}

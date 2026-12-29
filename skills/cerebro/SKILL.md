@@ -88,6 +88,18 @@ one extra query is cheap; a wrong assumption is not.
 | Wants a fact to point to a document without duplicating its content | `memory_remember` with `cerebro-docs://category/slug` in the `content` |
 | Asks to create/manage a user, group or access token for cerebro itself | `auth_*` (see `references/auth.md`) — different from the rows above: it is not user knowledge, it is access control |
 
+## How big is it: `content_size`
+
+`content_size(module?, scope?, top=10)` reports, in characters and without loading
+anything, how big the memories, documents and flows are. `module` is `memory`,
+`docs` or `flows` (all of them if omitted); `scope` is a context or category and
+requires `module`; `top` is how many of the largest documents/flows to list. Use it
+when the user asks what takes up space or what to compact or archive, and before
+loading a lot of content at once. It is not needed before an ordinary search or
+read. Zero fields are omitted; a module the token cannot access comes back with an
+`error` of its own, and the rest is still valid. Compacting or deleting is a
+separate step: propose it and wait for the user.
+
 ## References by module
 
 The detail of each module (tool tables, when to use each one, write rules,
