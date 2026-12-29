@@ -349,6 +349,33 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             params.append(owner_filter["user_id_in"])
             filters.append(f"d.owner_user_id = ANY(${len(params)}::uuid[])")
 
+    async def require_document(
+        db: asyncpg.Pool | asyncpg.Connection,
+        principal: Principal,
+        document_id: UUID,
+        *,
+        for_update: bool = False,
+    ) -> asyncpg.Record:
+        """The document (with its `category` slug) if the caller may act on it. Ownership is
+        part of the lookup, so someone else's document is the same 404 as a missing one, and
+        it is checked before the category gate, whose 403 would reveal that it exists."""
+        filters = ["d.id = $1"]
+        params: list[Any] = [document_id]
+        apply_owner_filter(filters, params, principal.owner_filter)
+        row = await db.fetchrow(
+            f"""
+            SELECT d.*, c.slug AS category
+            FROM documents d JOIN categories c ON c.id = d.category_id
+            WHERE {' AND '.join(filters)}
+            {'FOR UPDATE OF d' if for_update else ''}
+            """,
+            *params,
+        )
+        if row is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="document not found")
+        require_category_allowed(principal, row["category"])
+        return row
+
     # ---------------------------------------------------------------- health
 
     @app.get("/health")
@@ -366,43 +393,27 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         principal: Annotated[Principal, Depends(require_scope("read"))],
     ):
         """Counts of categories/documents/versions (minimal mirror of cerebro-memory's
-        GET /stats). With `allowed_categories` restricted, counts only what's visible
-        to that token -- same silent-filtering criterion as the rest of cerebro-docs'
+        GET /stats). Counts only what's visible to the caller (category scope and
+        ownership) -- same silent-filtering criterion as the rest of cerebro-docs'
         listings (never a 403 on an aggregate, it's just narrowed)."""
-        if principal.allowed_categories is None:
-            categories = await pool.fetchval("SELECT count(*) FROM categories")
-            documents = await pool.fetchval("SELECT count(*) FROM documents")
-            versions = await pool.fetchval("SELECT count(*) FROM document_versions")
-        else:
-            allowed = list(principal.allowed_categories)
-            categories = await pool.fetchval(
-                "SELECT count(*) FROM categories WHERE slug = ANY($1::text[])", allowed
-            )
-            documents = await pool.fetchval(
-                """
-                SELECT count(*) FROM documents d JOIN categories c ON c.id = d.category_id
-                WHERE c.slug = ANY($1::text[])
-                """,
-                allowed,
-            )
-            versions = await pool.fetchval(
-                """
-                SELECT count(*) FROM document_versions dv
-                JOIN documents d ON d.id = dv.document_id
-                JOIN categories c ON c.id = d.category_id
-                WHERE c.slug = ANY($1::text[])
-                """,
-                allowed,
-            )
-        # Per-category breakdown (portal pie chart): same category scope and ownership
-        # gate as /activity, so a restricted token never sees other people's counts.
+        # Categories have no owner; documents and versions are counted through the same
+        # category scope and ownership gate as the listings.
         params: list[Any] = []
         filters: list[str] = []
-        if principal.allowed_categories is not None:
+        if principal.allowed_categories is None:
+            categories = await pool.fetchval("SELECT count(*) FROM categories")
+        else:
             params.append(list(principal.allowed_categories))
             filters.append(f"c.slug = ANY(${len(params)}::text[])")
+            categories = await pool.fetchval("SELECT count(*) FROM categories c WHERE " + filters[0], *params)
         apply_owner_filter(filters, params, principal.owner_filter)
         where = f"WHERE {' AND '.join(filters)}" if filters else ""
+        visible = "FROM documents d JOIN categories c ON c.id = d.category_id"
+        documents = await pool.fetchval(f"SELECT count(*) {visible} {where}", *params)
+        versions = await pool.fetchval(
+            f"SELECT count(*) {visible} JOIN document_versions dv ON dv.document_id = d.id {where}", *params
+        )
+        # Per-category breakdown (portal pie chart).
         rows = await pool.fetch(
             f"""
             SELECT c.slug, c.name, count(*)::int AS count
@@ -775,13 +786,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         category='<uuid>', slug='versions'. Read-only -- no restore endpoint,
         see luisjdev-pendientes/ecosistema-cerebro, "document_versions with no
         way to read it"."""
-        doc = await pool.fetchrow(
-            "SELECT d.id, c.slug AS category FROM documents d JOIN categories c ON c.id = d.category_id WHERE d.id = $1",
-            document_id,
-        )
-        if doc is None:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="document not found")
-        require_category_allowed(principal, doc["category"])
+        await require_document(pool, principal, document_id)
 
         body_column = "char_length(dv.content) AS size_chars" if view == "summary" else "dv.content"
         params: list[Any] = [document_id]
@@ -1097,19 +1102,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         single transaction - content is never read in a separate query without a lock."""
         async with pool.acquire() as conn:
             async with conn.transaction():
-                old = await conn.fetchrow(
-                    """
-                    SELECT d.*, c.slug AS category
-                    FROM documents d JOIN categories c ON c.id = d.category_id
-                    WHERE d.id = $1
-                    FOR UPDATE OF d
-                    """,
-                    document_id,
-                )
-                if old is None:
-                    raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="document not found")
-
-                require_category_allowed(principal, old["category"])
+                old = await require_document(conn, principal, document_id, for_update=True)
                 require_category_allowed(principal, body.category)
 
                 new_category = await conn.fetchrow("SELECT id, slug FROM categories WHERE slug = $1", body.category)
@@ -1189,19 +1182,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         single transaction."""
         async with pool.acquire() as conn:
             async with conn.transaction():
-                old = await conn.fetchrow(
-                    """
-                    SELECT d.*, c.slug AS category
-                    FROM documents d JOIN categories c ON c.id = d.category_id
-                    WHERE d.id = $1
-                    FOR UPDATE OF d
-                    """,
-                    document_id,
-                )
-                if old is None:
-                    raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="document not found")
-
-                require_category_allowed(principal, old["category"])
+                old = await require_document(conn, principal, document_id, for_update=True)
 
                 try:
                     new_content = apply_section_patch(
@@ -1260,17 +1241,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         """Shared by `docs_archive`/`docs_unarchive`: changing `status` isn't a
         content edit, so -unlike replace_document/
         patch_document_section- it doesn't touch `document_versions`."""
-        row = await pool.fetchrow(
-            """
-            SELECT d.id, c.slug AS category
-            FROM documents d JOIN categories c ON c.id = d.category_id
-            WHERE d.id = $1
-            """,
-            document_id,
-        )
-        if row is None:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="document not found")
-        require_category_allowed(principal, row["category"])
+        row = await require_document(pool, principal, document_id)
 
         new_row = await pool.fetchrow(
             """
@@ -1306,18 +1277,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     ):
         async with pool.acquire() as conn:
             async with conn.transaction():
-                row = await conn.fetchrow(
-                    """
-                    SELECT d.id, c.slug AS category
-                    FROM documents d JOIN categories c ON c.id = d.category_id
-                    WHERE d.id = $1
-                    FOR UPDATE OF d
-                    """,
-                    document_id,
-                )
-                if row is None:
-                    raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="document not found")
-                require_category_allowed(principal, row["category"])
+                await require_document(conn, principal, document_id, for_update=True)
                 await conn.execute("DELETE FROM documents WHERE id = $1", document_id)  # cascades to document_versions
 
         return {"id": str(document_id), "status": "deleted"}

@@ -768,7 +768,7 @@
                     }
                   ]
                 },
-                "description": "1-hop neighbors of `memory_id`, both directions, plus the derived\nsupersedence chain (`relation=\"supersedes\"`) - see `graph.get_related`.\n\n`allowed_contexts` (plan_v2.md SS9): 403 if `memory_id` itself sits in a\ndisallowed context (a missing memory still 404s normally, below - a\nrestricted token can't tell \"forbidden\" from \"doesn't exist\" from this check\nalone). Neighbors from a disallowed context are dropped from `related`\nentirely, even ones reached via an explicit edge - `cross_context` marks an\nintentional bridge for tokens that CAN see both sides, it is not an allowlist\nbypass for tokens that can't."
+                "description": "1-hop neighbors of `memory_id`, both directions, plus the derived\nsupersedence chain (`relation=\"supersedes\"`) - see `graph.get_related`.\n\nSomeone else's `memory_id` is a 404, like a missing one.\n\n`allowed_contexts` (plan_v2.md SS9): 403 if `memory_id` itself sits in a\ndisallowed context (a missing memory still 404s normally, below - a\nrestricted token can't tell \"forbidden\" from \"doesn't exist\" from this check\nalone). Neighbors from a disallowed context are dropped from `related`\nentirely, even ones reached via an explicit edge - `cross_context` marks an\nintentional bridge for tokens that CAN see both sides, it is not an allowlist\nbypass for tokens that can't."
               }
             }
           ]
@@ -1596,7 +1596,7 @@
                     "stats"
                   ]
                 },
-                "description": "Counts of categories/documents/versions (minimal mirror of cerebro-memory's\nGET /stats). With `allowed_categories` restricted, counts only what's visible\nto that token -- same silent-filtering criterion as the rest of cerebro-docs'\nlistings (never a 403 on an aggregate, it's just narrowed)."
+                "description": "Counts of categories/documents/versions (minimal mirror of cerebro-memory's\nGET /stats). Counts only what's visible to the caller (category scope and\nownership) -- same silent-filtering criterion as the rest of cerebro-docs'\nlistings (never a 403 on an aggregate, it's just narrowed)."
               }
             }
           ]

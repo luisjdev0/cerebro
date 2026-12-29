@@ -954,10 +954,10 @@ class TestOwnershipFilter:
         patch_resp = client.patch(
             f"/memories/{memory_id}", json={"content": "editada por user_b"}, headers=headers_b
         )
-        assert patch_resp.status_code == 403, patch_resp.text
+        assert patch_resp.status_code == 404, patch_resp.text
 
         delete_resp = client.delete(f"/memories/{memory_id}", headers=headers_b)
-        assert delete_resp.status_code == 403, delete_resp.text
+        assert delete_resp.status_code == 404, delete_resp.text
 
         own_patch = client.patch(
             f"/memories/{memory_id}", json={"content": "editada por user_a"}, headers=headers_a

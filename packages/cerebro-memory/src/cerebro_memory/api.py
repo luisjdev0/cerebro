@@ -366,13 +366,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "SELECT c.slug FROM memories m JOIN contexts c ON c.id = m.context_id WHERE m.id = $1", memory_id
         )
 
-    async def owner_user_id_of_memory(pool: asyncpg.Pool, memory_id: UUID) -> UUID | None | Literal[False]:
-        """`owner_user_id` of `memory_id`, or `False` (sentinel, not `None`, which is a
-        legitimate "no owner" value) if it does not exist. Used to check
-        `Principal.owner_filter` against a memory reached by id without a full row."""
-        row = await pool.fetchrow("SELECT owner_user_id FROM memories WHERE id = $1", memory_id)
-        return False if row is None else row["owner_user_id"]
-
     def require_context_allowed(principal: Principal, ctx_slug: str | None, *, memory_id: UUID | str) -> None:
         """403 if `ctx_slug` is not None and outside `principal.allowed_contexts`. A
         None slug (memory not found) is deliberately NOT an error here - callers let
@@ -402,15 +395,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             return owner_user_id in principal.owner_filter["user_id_in"]
         return True
 
-    def require_owner_allowed(principal: Principal, owner_user_id: UUID | None, *, memory_id: UUID | str) -> None:
-        """403 if `owner_user_id` falls outside `principal.owner_filter`. Mirrors
-        `require_context_allowed`'s "don't distinguish 404 from 403" caveat: callers
-        only call this once they already know the memory exists."""
-        if not owner_allows(principal, owner_user_id):
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail=f"token '{principal.name}' does not own memory {memory_id}",
-            )
+    async def require_owned_memory(pool: asyncpg.Pool, principal: Principal, memory_id: UUID, *, detail: str) -> None:
+        """Ownership gate for a memory reached by id: 404 with `detail` (the endpoint's own
+        not-found message) both when it does not exist and when it is someone else's. Call it
+        before the context gate, whose 403 would reveal that the memory exists."""
+        if principal.owner_filter is None:
+            return
+        row = await pool.fetchrow("SELECT owner_user_id FROM memories WHERE id = $1", memory_id)
+        if row is None or not owner_allows(principal, row["owner_user_id"]):
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=detail)
 
     # ---------------------------------------------------------------- health
 
@@ -904,12 +897,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     ):
         """One memory by id, with the same context-scope and ownership checks as
         `/memories/{id}/related`."""
+        await require_owned_memory(pool, principal, memory_id, detail=f"memory '{memory_id}' not found")
         if principal.allowed_contexts is not None:
             require_context_allowed(principal, await context_slug_of_memory(pool, memory_id), memory_id=memory_id)
-        if principal.owner_filter is not None:
-            owner_user_id = await owner_user_id_of_memory(pool, memory_id)
-            if owner_user_id is not False:
-                require_owner_allowed(principal, owner_user_id, memory_id=memory_id)
         row = await pool.fetchrow(
             """
             SELECT m.id, c.slug AS context, m.type, m.title, m.content, m.importance, m.confidence,
@@ -967,13 +957,20 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         pool: Annotated[asyncpg.Pool, Depends(get_pool)],
         principal: Annotated[Principal, Depends(require_scope("read"))],
     ):
+        owned, params = "", []
+        if principal.owner_filter is not None:
+            owner = principal.owner_filter
+            params.append(list(owner["user_id_in"]) if "user_id_in" in owner else [owner["user_id"]])
+            owned = "WHERE m.owner_user_id = ANY($1::uuid[])"
         memory_rows = await pool.fetch(
-            """
+            f"""
             SELECT c.slug AS context, m.status, count(*) AS count
             FROM memories m JOIN contexts c ON c.id = m.context_id
+            {owned}
             GROUP BY c.slug, m.status
             ORDER BY c.slug, m.status
-            """
+            """,
+            *params,
         )
         disamb_row = await pool.fetchrow(
             """
@@ -1124,7 +1121,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         async with pool.acquire() as conn:
             async with conn.transaction():
                 old = await conn.fetchrow("SELECT * FROM memories WHERE id = $1 FOR UPDATE", memory_id)
-                if old is None:
+                if old is None or not owner_allows(principal, old["owner_user_id"]):
                     raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="memory not found")
                 if old["status"] != "active":
                     raise HTTPException(
@@ -1138,7 +1135,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                             status_code=status.HTTP_403_FORBIDDEN,
                             detail=f"token '{principal.name}' is not allowed to write to context '{ctx_slug}'",
                         )
-                require_owner_allowed(principal, old["owner_user_id"], memory_id=memory_id)
 
                 if body.content is None or body.content == old["content"]:
                     # Metadata-only edit: same knowledge, so no new version (an importance
@@ -1227,12 +1223,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 memory_id,
             )
             if row is not None:
+                if not owner_allows(principal, row["owner_user_id"]):
+                    raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="memory not found")
                 if not principal.context_allowed(row["context"]):
                     raise HTTPException(
                         status_code=status.HTTP_403_FORBIDDEN,
                         detail=f"token '{principal.name}' is not allowed to write to context '{row['context']}'",
                     )
-                require_owner_allowed(principal, row["owner_user_id"], memory_id=memory_id)
 
         if hard:
             try:
@@ -1274,6 +1271,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         agent: Annotated[str, Depends(agent_name)],
         principal: Annotated[Principal, Depends(require_scope("write"))],
     ):
+        if memory_id != body.to_memory:  # a self-link is a 422 whatever the id
+            for end in (memory_id, body.to_memory):
+                await require_owned_memory(pool, principal, end, detail=f"memory '{end}' not found")
         if principal.allowed_contexts is not None:
             from_ctx = await context_slug_of_memory(pool, memory_id)
             require_context_allowed(principal, from_ctx, memory_id=memory_id)
@@ -1322,22 +1322,26 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         agent: Annotated[str, Depends(agent_name)],
         principal: Annotated[Principal, Depends(require_scope("write"))],
     ):
-        if principal.allowed_contexts is not None:
+        not_found = f"no edge '{edge_id}' touching memory '{memory_id}'"
+        if principal.allowed_contexts is not None or principal.owner_filter is not None:
             # Look up the edge itself (not just the path's memory_id) so BOTH
             # endpoints get checked - memory_id is only one side, and the other side
-            # could sit in a context this token has no business touching.
+            # could be someone else's or sit in a context this token can't touch.
             edge_row = await pool.fetchrow(
                 "SELECT from_memory, to_memory FROM memory_edges WHERE id = $1 AND (from_memory = $2 OR to_memory = $2)",
                 edge_id,
                 memory_id,
             )
-            if edge_row is not None:
-                from_ctx = await context_slug_of_memory(pool, edge_row["from_memory"])
-                require_context_allowed(principal, from_ctx, memory_id=edge_row["from_memory"])
-                to_ctx = await context_slug_of_memory(pool, edge_row["to_memory"])
-                require_context_allowed(principal, to_ctx, memory_id=edge_row["to_memory"])
             # edge_row is None (no such edge touching memory_id): fall through to
             # delete_edge() below, which raises the same 404 it always would.
+            if edge_row is not None:
+                ends = (edge_row["from_memory"], edge_row["to_memory"])
+                # An edge to a memory the caller can't see is invisible to them too.
+                for end in ends:
+                    await require_owned_memory(pool, principal, end, detail=not_found)
+                if principal.allowed_contexts is not None:
+                    for end in ends:
+                        require_context_allowed(principal, await context_slug_of_memory(pool, end), memory_id=end)
         try:
             row = await delete_edge(pool, memory_id=memory_id, edge_id=edge_id)
         except EdgeNotFoundError as exc:
@@ -1373,6 +1377,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         """1-hop neighbors of `memory_id`, both directions, plus the derived
         supersedence chain (`relation="supersedes"`) - see `graph.get_related`.
 
+        Someone else's `memory_id` is a 404, like a missing one.
+
         `allowed_contexts` (plan_v2.md SS9): 403 if `memory_id` itself sits in a
         disallowed context (a missing memory still 404s normally, below - a
         restricted token can't tell "forbidden" from "doesn't exist" from this check
@@ -1381,13 +1387,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         intentional bridge for tokens that CAN see both sides, it is not an allowlist
         bypass for tokens that can't.
         """
+        await require_owned_memory(pool, principal, memory_id, detail=f"memory '{memory_id}' not found")
         if principal.allowed_contexts is not None:
             ctx_slug = await context_slug_of_memory(pool, memory_id)
             require_context_allowed(principal, ctx_slug, memory_id=memory_id)
-        if principal.owner_filter is not None:
-            owner_user_id = await owner_user_id_of_memory(pool, memory_id)
-            if owner_user_id is not False:  # False = memory missing, let the 404 below surface on its own
-                require_owner_allowed(principal, owner_user_id, memory_id=memory_id)
 
         try:
             neighbors = await get_related(pool, memory_id=memory_id, relation=relation)
