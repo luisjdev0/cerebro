@@ -90,6 +90,21 @@ async def add_search_filter(pool: asyncpg.Pool, filters: list[str], params: list
     return strict
 
 
+def add_fragment_match(params: list[Any], q: str) -> tuple[str, str]:
+    """Conditions "every word of `q` appears somewhere" over the title, and over the title plus
+    content of `documents` aliased `d`. Accent- and case-insensitive; LIKE wildcards in `q`
+    are literal."""
+    start = len(params)
+    for word in q.split() or [q]:
+        params.append("%" + word.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%")
+    patterns = range(start + 1, len(params) + 1)
+
+    def every(column: str) -> str:
+        return " AND ".join(f"public.unaccent({column}) ILIKE public.unaccent(${n})" for n in patterns)
+
+    return every("d.title"), every("d.title || ' ' || d.content")
+
+
 # --------------------------------------------------------------------------- models
 
 
@@ -1075,8 +1090,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         """Paginated browse for the portal's table (active, archived or both, sortable, with
         a total). Same visibility rules as `GET /documents`: an explicit `category` is taken
         as-is, otherwise `hidden` categories are left out and `allowed_categories` applies;
-        `owner_filter` stacks on top. `q` searches as in `GET /documents` and, when given,
-        orders by relevance.
+        `owner_filter` stacks on top. `q` searches as in `GET /documents` and also matches
+        fragments of words in the title or content (search as you type); when given, results
+        are ordered by relevance.
         Only the portal consumes it, so it has no client/MCP/CLI mirror."""
         filters: list[str] = []
         params: list[Any] = []
@@ -1099,8 +1115,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         sort_column = {"updated_at": "d.updated_at", "created_at": "d.created_at", "title": "lower(d.title)", "category": "c.slug"}[sort]
         order_clause = f"ORDER BY {sort_column} {order.upper()}, d.id"
         if q:
+            start = len(filters)
             tsquery = await add_search_filter(pool, filters, params, q)
-            select_score = f"ts_rank(d.search_vector, {tsquery}) AS score"
+            words = " AND ".join(filters[start:])
+            del filters[start:]
+            # Full-text only finds whole words; here every typed fragment may also match
+            # inside one (accent- and case-insensitive), in the title or the content.
+            in_title, anywhere = add_fragment_match(params, q)
+            filters.append(f"(({words}) OR ({anywhere}))")
+            rank = f"ts_rank(d.search_vector, {tsquery})"
+            select_score = f"GREATEST({rank}, CASE WHEN {in_title} THEN 0.1 ELSE 0.01 END)::real AS score"
             order_clause = "ORDER BY score DESC, d.updated_at DESC, d.id"
         where_clause = (" WHERE " + " AND ".join(filters)) if filters else ""
 

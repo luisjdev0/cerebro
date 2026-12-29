@@ -24,6 +24,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - **Portal: theme changes cross-fade** (about 250 ms) instead of snapping, from the selectors or the system. Not under "reduce motion".
 - **Portal: new sign-in screen.** A header with the theme and language selectors (icons and flags), a form card with a show/hide password button, a hero with a terminal for the Windows CLI, the Linux CLI and MCP (with the address of the instance), three cards for memory, documents and flows, and the credits. From about 1280x720 up it is one 1600x900 composition scaled to the window and centred, so it keeps the same proportions on any screen; smaller windows and phones get a fluid layout. The "Could not reach the server" message is now translated. It uses the IBM Plex fonts, bundled with the portal (`@fontsource`, no external requests).
 
+### Fixed
+- **Portal: the document search finds fragments of words.** `GET /documents/browse` (used only by the portal) now also matches what you type inside a word, in the title or the content, ignoring case and accents: `mi` finds *camión*. Matches in the title come first. The search used by agents and the CLI does not change.
+
 ## [3.1.0] - Smaller agent responses, ownership fixes, non-expiring CLI and connector logins
 
 ### Security
