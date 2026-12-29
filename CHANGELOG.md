@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- **`scripts/measure_responses.py`** reports the size of what a model receives from `/mcp`: the tool list and the answer of each read tool, with the heaviest fields. It only calls read tools.
 - **Portal: export a flow diagram as Mermaid source.** The diagram's Export menu gains "Mermaid source (.mmd)" next to PNG, SVG and PDF, so the flow can be opened in mermaid.live, GitHub or Notion, or edited by hand.
 
 ### Changed
