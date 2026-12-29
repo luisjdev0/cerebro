@@ -453,8 +453,8 @@ documents and flows, in a browser. It is served by the instance itself, at its r
 address (for example `https://your-cerebro-host/`). It is available in English and Spanish and in
 light and dark themes. By default both follow your system: the theme of the operating system and the
 language of the browser (English for anything that is not Spanish). The sign-in screen lets you pick
-light, dark or system, and English (US flag), Spanish (Spain flag) or system; inside the portal, the buttons at the top right switch
-between EN and ES and between light and dark. The choice is remembered in that browser.
+light, dark or system, and English (US flag), Spanish (Spain flag) or system; inside the portal, the two buttons at the top right
+(a theme icon and a flag) open the same choices. The choice is remembered in that browser.
 
 ### Signing in
 
@@ -471,9 +471,24 @@ you signed out in another tab — the portal takes you back to the sign-in scree
 and signing in again returns you to the page you were on. You only see the modules your account
 is allowed to use.
 
+### Getting around
+
+The top bar has the search field (`Ctrl+K`, or `⌘K` on a Mac, finds any screen), the theme and
+language buttons and your account menu (name, access level, sign out). The sidebar has two
+categories, **Knowledge** and **Administration** (administrators only): pick one and then a screen
+below it. Every screen opens in its own **tab**, once: choosing it again takes you to that tab.
+Switching tabs brings back what was open in the screen (a memory, a document, a sub-tab), but not
+what you had typed in its filters. **Home** is always the first tab. Each screen keeps its own address,
+so links, the browser's back and forward buttons and reloading work as usual. Open tabs and the
+sidebar sizes are remembered per user in that browser.
+
 ### What's in it
 
-- **Overview** — counters per module and an activity chart you can rearrange.
+- **Home (Overview)** — a figure per module that links to it; the activity calendar, filtered by
+  module and showing the last 12 months or a given year; and a chart card per module that switches
+  between the evolution per month and the distribution by context or category. **Reorder blocks**
+  shows the handles to drag the blocks (with the keyboard too: focus a handle, `Space`, arrows,
+  `Space`), and **Restore default layout** undoes it.
 - **Memory** — search memories by meaning or browse them by context, type and status; create,
   edit (a content change keeps the previous version) and forget them; create and manage contexts.
 - **Documents** — search and browse, write in Markdown with a live preview, see the version

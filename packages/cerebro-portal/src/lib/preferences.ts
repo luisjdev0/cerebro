@@ -78,6 +78,17 @@ export function subscribePreferences(listener: () => void): () => void {
 let painted: Theme | undefined;
 let fadeTimer: ReturnType<typeof setTimeout> | undefined;
 
+const paintListeners = new Set<() => void>();
+
+/** The theme on screen right now: it changes inside the cross-fade, not when it is asked for. */
+export const getPaintedTheme = (): Theme => (document.documentElement.classList.contains('dark') ? 'dark' : 'light');
+
+/** Called while the theme is being swapped, so what React draws from it can change in the same frame. */
+export function subscribePaint(listener: () => void): () => void {
+  paintListeners.add(listener);
+  return () => void paintListeners.delete(listener);
+}
+
 /** Puts the theme on the root element, cross-fading when it changes under the person's eyes. */
 function applyTheme(): void {
   if (typeof document === 'undefined') return;
@@ -85,7 +96,10 @@ function applyTheme(): void {
   const before = painted ?? (root.classList.contains('dark') ? 'dark' : 'light');
   painted = getTheme();
   // Reads the latest choice, so quick successive changes end on the last one.
-  const swap = () => void root.classList.toggle('dark', getTheme() === 'dark');
+  const swap = () => {
+    root.classList.toggle('dark', getTheme() === 'dark');
+    paintListeners.forEach((l) => l());
+  };
   if (before === painted || window.matchMedia?.(REDUCED_MOTION_QUERY).matches) return swap();
   if (document.startViewTransition) {
     // Rejects when the browser skips the animation (hidden tab, a newer change): the swap still ran.
