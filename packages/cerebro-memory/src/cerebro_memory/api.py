@@ -27,6 +27,7 @@ from cerebro_memory.context_engine import (
     DisambiguationNotFoundError,
     ScopeDecision,
     decide_scope,
+    owner_condition,
     resolve_disambiguation,
 )
 from cerebro_memory.db import apply_migrations, check_health, create_pool
@@ -430,14 +431,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         try:
             row = await pool.fetchrow(
                 """
-                INSERT INTO contexts (slug, name, kind, description)
-                VALUES ($1, $2, $3, $4)
+                INSERT INTO contexts (slug, name, kind, description, created_by_user_id)
+                VALUES ($1, $2, $3, $4, $5)
                 RETURNING id, slug, name, kind, description, created_at
                 """,
                 body.slug,
                 body.name,
                 body.kind,
                 body.description,
+                principal.user_id,
             )
         except asyncpg.UniqueViolationError as exc:
             raise HTTPException(
@@ -453,6 +455,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         pool: Annotated[asyncpg.Pool, Depends(get_pool)],
         principal: Annotated[Principal, Depends(require_scope("write"))],
     ):
+        """Edits a context. Only the user who created it, or an admin, can."""
         changes = body.model_dump(exclude_unset=True)
         if not changes or ("name" in changes and changes["name"] is None) or ("kind" in changes and changes["kind"] is None):
             raise HTTPException(
@@ -466,13 +469,22 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             )
         # Column names come from the model's own fields, never from the request.
         sets = ", ".join(f"{col} = ${i}" for i, col in enumerate(changes, start=2))
-        row = await pool.fetchrow(
-            f"UPDATE contexts SET {sets} WHERE slug = $1 RETURNING id, slug, name, kind, description, created_at",
-            slug,
-            *changes.values(),
-        )
-        if row is None:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"context '{slug}' not found")
+        async with pool.acquire() as conn:
+            async with conn.transaction():
+                old = await conn.fetchrow("SELECT created_by_user_id FROM contexts WHERE slug = $1 FOR UPDATE", slug)
+                if old is None:
+                    raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"context '{slug}' not found")
+                if not principal.may_modify(old["created_by_user_id"]):
+                    raise HTTPException(
+                        status_code=status.HTTP_403_FORBIDDEN,
+                        detail=f"only the user who created context '{slug}', or an admin, can modify it",
+                    )
+                row = await conn.fetchrow(
+                    f"UPDATE contexts SET {sets} WHERE slug = $1 "
+                    "RETURNING id, slug, name, kind, description, created_at",
+                    slug,
+                    *changes.values(),
+                )
         return dict(row)
 
     @app.get("/contexts", response_model=list[ContextOut])
@@ -697,6 +709,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     limit=limit,
                     allowed_contexts=allowed_contexts,
                     owner_filter=principal.owner_filter,
+                    owner_user_id=principal.user_id,
                 )
                 if decision.mode == "auto":
                     if decision.context is not None:
@@ -800,6 +813,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 context_slug=body.context,
                 resolved_by="agent",
                 agent=agent,
+                owner_filter=principal.owner_filter,
+                owner_user_id=principal.user_id,
             )
         except DisambiguationNotFoundError as exc:
             raise HTTPException(
@@ -972,8 +987,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             """,
             *params,
         )
+        learned_params: list[Any] = []
+        log_owned = owner_condition(principal.owner_filter, learned_params, "owner_user_id")
         disamb_row = await pool.fetchrow(
-            """
+            f"""
             SELECT
                 count(*) AS total,
                 count(*) FILTER (WHERE resolved_by = 'auto') AS auto,
@@ -982,16 +999,24 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 count(*) FILTER (WHERE resolved_by = 'local_model') AS local_model,
                 count(*) FILTER (WHERE resolved_by IS NULL) AS unresolved
             FROM disambiguation_log
-            """
+            {f"WHERE {log_owned}" if log_owned else ""}
+            """,
+            *learned_params,
         )
+        preference_params: list[Any] = []
+        preference_owned = owner_condition(principal.owner_filter, preference_params, "cp.owner_user_id")
+        # A caller who sees several owners gets one entry per (context, term), as scoring does.
         preference_rows = await pool.fetch(
-            """
-            SELECT c.slug AS context, cp.term, cp.weight
+            f"""
+            SELECT c.slug AS context, cp.term, sum(cp.weight)::real AS weight
             FROM context_preferences cp
             JOIN contexts c ON c.id = cp.context_id
-            ORDER BY cp.weight DESC, c.slug, cp.term
+            {f"WHERE {preference_owned}" if preference_owned else ""}
+            GROUP BY c.slug, cp.term
+            ORDER BY weight DESC, c.slug, cp.term
             LIMIT 100
-            """
+            """,
+            *preference_params,
         )
         return StatsOut(
             memories_by_context=[
@@ -1058,13 +1083,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         }
         return MemorySizeOut(contexts=contexts, totals=MemorySizeTotals(**totals))
 
-    @app.get(
-        "/disambiguations/export",
-        response_model=list[DisambiguationExportRow],
-        dependencies=[Depends(require_scope("admin"))],
-    )
+    @app.get("/disambiguations/export", response_model=list[DisambiguationExportRow])
     async def export_disambiguations(
         pool: Annotated[asyncpg.Pool, Depends(get_pool)],
+        principal: Annotated[Principal, Depends(require_scope("admin"))],
         resolved_only: bool = False,
     ):
         """Dumps the complete `disambiguation_log` (or only the resolved rows with
@@ -1076,14 +1098,20 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         """
         import json
 
-        where = "WHERE chosen_context IS NOT NULL" if resolved_only else ""
+        params: list[Any] = []
+        filters = ["chosen_context IS NOT NULL"] if resolved_only else []
+        owned = owner_condition(principal.owner_filter, params, "owner_user_id")
+        if owned:
+            filters.append(owned)
+        where = f"WHERE {' AND '.join(filters)}" if filters else ""
         rows = await pool.fetch(
             f"""
             SELECT query, candidates, chosen_context, resolved_by, created_at
             FROM disambiguation_log
             {where}
             ORDER BY created_at
-            """
+            """,
+            *params,
         )
         out = []
         for r in rows:

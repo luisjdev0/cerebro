@@ -8,6 +8,7 @@
 |---|---|---|---|
 | `POST` | `/contexts` | write | create a context (`slug`, `name`, `kind`, `description?`) |
 | `GET` | `/contexts` | read | list contexts (filtered to the token's `allowed_contexts`, if it has any) |
+| `PATCH` | `/contexts/{slug}` | write | edits `name`/`kind`/`description`; only its creator or an admin (403 otherwise) |
 | `DELETE` | `/contexts/{slug}` | admin | deletes the context; 409 if it has memories unless `?force=true` (hard-deletes them along with the context, cascading to their `memory_edges`) |
 | `POST` | `/memories` | write | create a memory; `context` required; rejects credentials (422) |
 | `GET` | `/memories/search` | read | hybrid retrieval: `q`, `context?`, `scope?` (`auto`\|`all`\|`<slug>`, default `auto`), `type?`, `limit?`, `include_superseded?`, `expand?` (default `false`). Returns `{results, scope_decision, related}` -- see "Context Engine" and "Relationships and timeline" below. |
@@ -17,9 +18,9 @@
 | `DELETE` | `/memories/{id}/edges/{edge_id}` | write | deletes an edge (must touch `id`) |
 | `GET` | `/memories/{id}/related` | read | 1-hop neighbors (both directions) + virtual supersession chain; `relation?` filter |
 | `GET` | `/timeline` | read | `episodic`/`decision` memories ordered by effective date; filters `context?`, `from?`, `to?`, `limit?=50` |
-| `POST` | `/disambiguations/{id}/resolve` | write | resolves a pending disambiguation (`{"context": "<slug>"}`); grows `context_preferences` |
+| `POST` | `/disambiguations/{id}/resolve` | write | resolves a pending disambiguation (`{"context": "<slug>"}`); grows the caller's `context_preferences`; `404` for one that is not theirs to see (same ownership rule as memories) |
 | `GET` | `/disambiguations/export` | admin | raw dataset for `cerebro memory export-disambiguations` |
-| `GET` | `/stats` | read | memories by context/state (filtered by `allowed_contexts` and the ownership gate), disambiguations (total/auto/agent/user), learned preferences |
+| `GET` | `/stats` | read | memories by context/state (filtered by `allowed_contexts` and the ownership gate), disambiguations (total/auto/agent/user), learned preferences; disambiguations and preferences are limited by the ownership gate |
 | `GET` | `/size` | read | characters per context (`active_memories`, `active_chars`, `inactive_chars` for archived/superseded) and `totals`; `context?` (403 outside the token's scope). Same context scope and ownership gate as `GET /memories` |
 | `POST` | `/tokens` | admin | creates a token with scopes (`{name, scopes, allowed_contexts?}`); the plaintext value is only returned in THIS response |
 | `GET` | `/tokens` | admin | lists tokens (no hashes or plaintext values) |

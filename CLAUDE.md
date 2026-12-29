@@ -136,7 +136,12 @@ three content services. Two gates apply per request, independent of each other:
 2. **Who owns it** — `owner_user_id` on `memories`/`documents`/`flow_definitions`
    (who created it). `user` sees only their own; `owner` sees everyone who shares a
    group with them (via `user_groups`); `admin`/root sees everything. This is
-   separate from gate 1 and stacks on top of it.
+   separate from gate 1 and stacks on top of it. Memory's `disambiguation_log` and
+   `context_preferences` follow it too (learning belongs to whoever triggered it).
+
+Contexts and document/flow categories have a `created_by_user_id`: only that user or an
+`admin`/root may modify them (`Principal.may_modify`; group `owner` access does not count).
+Adding content to them is not modifying them, and a row with no creator is admin-only.
 
 The root token (`.env`'s `API_TOKEN`) still bypasses both gates with no DB row, same
 as before unification. Token/user/group management (`cerebro token create`,

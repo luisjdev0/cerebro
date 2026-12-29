@@ -190,6 +190,11 @@ area, not more frequent.
 You can also just ask *"what contexts do you have for me?"* if you want to
 see how your knowledge is organized.
 
+Everyone who can see a context or a category can add to it, but only the person
+who created it, or an administrator, can rename or edit it. What the system
+learns from your answers is yours: it does not change how other people's
+searches are scoped.
+
 ### Updating, forgetting, and linking
 
 - **Something changed** ("actually we moved to a bigger VPS") → ask the

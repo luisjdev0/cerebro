@@ -180,15 +180,15 @@ identifiers — the `kos_` token prefix, the default Postgres user/db name
 on purpose, because renaming them would orphan real production data rather
 than migrate it).
 
-**Data model** (`db/migrations/001_init.sql` → `005_schema_cerebro_memory.sql`):
+**Data model** (`db/migrations/001_init.sql` → `007_creators_and_learning_owners.sql`):
 
 | Table | Purpose | Notable columns |
 |---|---|---|
-| `contexts` | The unit of isolation — a project, client, or life domain. First-class, not a free-text tag. | `slug` (unique), `name`, `kind` (`project`\|`domain`\|`person`\|`org`), `description` (used by the LLM to disambiguate) |
+| `contexts` | The unit of isolation — a project, client, or life domain. First-class, not a free-text tag. | `slug` (unique), `name`, `kind` (`project`\|`domain`\|`person`\|`org`), `description` (used by the LLM to disambiguate), `created_by_user_id` (who may edit it, §4.2) |
 | `memories` | The atomic unit of memory. | `context_id` FK, `type` (`semantic`\|`episodic`\|`procedural`\|`decision`), `importance`/`confidence` (0..1), `status` (`active`\|`superseded`\|`archived`), `superseded_by` (self-FK), `occurred_at`, `embedding vector({{EMBEDDING_DIM}})` |
 | `audit_log` | Append-only record of who did what. | `agent`, `action` (`search`\|`remember`\|`update`\|`forget`\|…), `memory_id`, `detail JSONB` |
-| `disambiguation_log` | Every Context Engine scoping decision, resolved or pending. | `query`, `candidates JSONB`, `chosen_context`, `resolved_by` (`auto`\|`agent`\|`user`\|`local_model`, NULL until resolved) |
-| `context_preferences` | Learned `(context, term) → weight` boosts, fed by resolved disambiguations. | `context_id` FK, `term`, `weight`, unique `(context_id, term)` |
+| `disambiguation_log` | Every Context Engine scoping decision, resolved or pending. | `query`, `candidates JSONB`, `chosen_context`, `resolved_by` (`auto`\|`agent`\|`user`\|`local_model`, NULL until resolved), `owner_user_id` |
+| `context_preferences` | Learned `(context, term) → weight` boosts, fed by resolved disambiguations. | `context_id` FK, `term`, `weight`, `owner_user_id`, unique `(context_id, term, owner_user_id)` with `NULLS NOT DISTINCT` |
 | `memory_edges` | Explicit directed relationships between memories — a lightweight graph **in Postgres**, not a dedicated graph database. | `from_memory`/`to_memory` FKs (`ON DELETE CASCADE`), `relation` (CHECK-constrained vocabulary), unique `(from, to, relation)` triple, `CHECK (from_memory <> to_memory)` |
 | `api_tokens` | Named, scoped bearer tokens (see §4). | `token_hash` (SHA-256, never plaintext), `scopes TEXT[]`, `allowed_contexts TEXT[]` (NULL = all) |
 
@@ -243,7 +243,7 @@ retrieval fuses over.
   `occurred_at`) updates the row in place and keeps its id: it is the same
   knowledge, so it creates no version. `PATCH /contexts/{slug}` edits a context's
   `name`/`kind`/`description`; the slug is immutable because token and group
-  scopes reference it.
+  scopes reference it. Only its creator or an admin may (§4.2).
 - **The relationship graph lives in the same Postgres, not a dedicated graph
   database** (`graph.py`, `memory_edges` table) — an explicit project rule.
   The relation vocabulary is a Postgres `CHECK`, not free text:
@@ -684,9 +684,9 @@ the route; `admin` does **not** imply `read`/`write`.
 | DELETE | `/memories/{id}/edges/{edge_id}` | write | delete an edge (must touch `{id}`) |
 | GET | `/memories/{id}/related` | read | 1-hop neighbors (both directions) + virtual supersedence chain; `relation?` filter |
 | GET | `/timeline` | read | `episodic`/`decision` memories by effective date; `context?`, `from?`, `to?`, `limit?` (default 50) |
-| POST | `/disambiguations/{id}/resolve` | write | resolve a pending Context Engine disambiguation, grows `context_preferences` |
+| POST | `/disambiguations/{id}/resolve` | write | resolve a pending Context Engine disambiguation (404 if it is not the caller's to see), grows the caller's `context_preferences` |
 | GET | `/disambiguations/export` | admin | raw disambiguation dataset (`resolved_only?`) for local-classifier training data |
-| GET | `/stats` | read | memories by context/status, disambiguation counts, learned preferences |
+| GET | `/stats` | read | memories by context/status, disambiguation counts, learned preferences, all through the ownership gate |
 | GET | `/size` | read | characters per context (active count and chars, archived/superseded chars) and totals; `context?`. Visibility as in `GET /memories` |
 
 ### 3.2 `cerebro-docs`
@@ -701,7 +701,7 @@ the route; `admin` does **not** imply `read`/`write`.
 | DELETE | `/tokens/{name}` | admin | revoke a token |
 | POST | `/categories` | write | create a category (`slug`, `name`, `description?`, `hidden?`, `locked?`) |
 | GET | `/categories` | read | list non-`hidden` categories (filtered to `allowed_categories`) |
-| PATCH | `/categories/{slug}` | write | rename/edit (incl. `hidden`); registers slug redirects for its documents if the slug changes; 409 if `locked` and trying `hidden=false` |
+| PATCH | `/categories/{slug}` | write | creator or admin only (403); rename/edit (incl. `hidden`); registers slug redirects for its documents if the slug changes; 409 if `locked` and trying `hidden=false` |
 | DELETE | `/categories/{slug}` | admin | 409 if it has documents unless `?force=true` (cascades documents + their versions) |
 | POST | `/documents` | write | create a document (`title`, `content`, `category`, `slug?`); 409 on slug collision in that category |
 | GET | `/documents/{id}/versions` | read | full version history, most recent first, read-only; `view?` (`summary`: `size_chars` instead of `content`), `version?` (only that one) (registered before the `{category}/{slug}` route to avoid ambiguity) |
@@ -726,7 +726,7 @@ the route; `admin` does **not** imply `read`/`write`.
 | DELETE | `/tokens/{name}` | admin | revoke a token |
 | POST | `/categories` | write | create a flow category (`slug`, `code`, `name`, `description?`) |
 | GET | `/categories` | read | list categories |
-| PATCH | `/categories/{slug}` | write | portal-only: edit `name`/`description` (slug and code are immutable; empty description clears it) |
+| PATCH | `/categories/{slug}` | write | creator or admin only (403); portal-only: edit `name`/`description` (slug and code are immutable; empty description clears it) |
 | DELETE | `/categories/{slug}` | admin | portal-only: 409 while the category has flows unless `?force=true`, which cascades to its flows, versions and runs |
 | POST | `/flows/validate` | write | validate YAML without saving it — returns the specific error |
 | POST | `/flows` | write | create a definition (`category`, `yaml_content`, `code?`, auto-generated if omitted) |
@@ -848,6 +848,20 @@ directly** (same Postgres, no network hop); they never write to it. Two
 independent gates apply: what is visible (`allowed_modules` + `module_scopes`,
 shaped by `access_level` `user`/`owner`/`admin`) and who owns it
 (`owner_user_id`). See `CLAUDE.md` for the details.
+
+**Editing a context or category** (`Principal.may_modify`): `contexts`,
+`categories` and `flow_categories` record `created_by_user_id`. Their `PATCH`
+is allowed to that user and to `access_level = 'admin'` (root included); group
+`owner` access does not count. A caller who can see it but may not edit it gets
+`403`; one whose scope excludes it, or a missing slug, answers as before. Rows
+with no creator (older ones, or made by a token with no user) are admin-only.
+Deleting stays admin-only, and adding content is not editing.
+
+**Learned scoping** in cerebro-memory (`disambiguation_log`,
+`context_preferences`) has an `owner_user_id` and goes through the same
+ownership filter as memories wherever it is read (scoring, `/stats`, resolve,
+export). Weights visible from several owners are summed. Ownerless rows are
+only visible to admin/root.
 
 **Portal-only admin endpoints** (admin-gated, deliberately no client/MCP/CLI mirror,
 same rationale as the portal-only endpoints of the other services):

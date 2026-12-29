@@ -73,6 +73,13 @@ class Principal:
     def has_scope(self, scope: str) -> bool:
         return scope in self.scopes
 
+    def may_modify(self, created_by_user_id: uuid.UUID | None) -> bool:
+        """True if this principal may change a category itself (not its content): an admin
+        (root included) or the user who created it. Group `owner` access does not count."""
+        if self.is_root or self.access_level == "admin":
+            return True
+        return self.user_id is not None and self.user_id == created_by_user_id
+
     def category_allowed(self, slug: str | None) -> bool:
         if self.allowed_categories is None or slug is None:
             return True

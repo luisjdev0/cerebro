@@ -619,8 +619,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         try:
             row = await pool.fetchrow(
                 """
-                INSERT INTO categories (slug, name, description, hidden, locked)
-                VALUES ($1, $2, $3, $4, $5)
+                INSERT INTO categories (slug, name, description, hidden, locked, created_by_user_id)
+                VALUES ($1, $2, $3, $4, $5, $6)
                 RETURNING id, slug, name, description, hidden, locked, created_at, updated_at
                 """,
                 body.slug,
@@ -628,6 +628,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 body.description,
                 body.hidden,
                 body.locked,
+                principal.user_id,
             )
         except asyncpg.UniqueViolationError as exc:
             raise HTTPException(
@@ -660,7 +661,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         pool: Annotated[asyncpg.Pool, Depends(get_pool)],
         principal: Annotated[Principal, Depends(require_scope("write"))],
     ):
-        """Renames/edits a category WITHOUT touching `documents` - its documents'
+        """Only the user who created the category, or an admin, can do this.
+
+        Renames/edits a category WITHOUT touching `documents` - its documents'
         `/{category}/{slug}` routes change for free when the join resolves,
         because `category_id` is an FK, never copied text (ecosistema-cerebro.md
         SS6). If the slug changes, registers a redirect for each document in the
@@ -688,10 +691,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         async with pool.acquire() as conn:
             async with conn.transaction():
                 old = await conn.fetchrow(
-                    "SELECT id, slug, hidden, locked FROM categories WHERE slug = $1 FOR UPDATE", slug
+                    "SELECT id, slug, hidden, locked, created_by_user_id FROM categories "
+                    "WHERE slug = $1 FOR UPDATE",
+                    slug,
                 )
                 if old is None:
                     raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"category '{slug}' not found")
+
+                if not principal.may_modify(old["created_by_user_id"]):
+                    raise HTTPException(
+                        status_code=status.HTTP_403_FORBIDDEN,
+                        detail=f"only the user who created category '{slug}', or an admin, can modify it",
+                    )
 
                 if old["locked"] and body.hidden is False:
                     raise HTTPException(

@@ -97,6 +97,9 @@ confirm before calling either.
 
 ## Hidden and locked categories
 
+Only a category's creator or an admin can edit it (no MCP tool does: CLI or
+portal); anyone who can see it can still save documents in it.
+
 `docs_create_category` accepts two optional flags for categories that must not
 show up in `docs_categories()`/listings without an exact slug:
 
