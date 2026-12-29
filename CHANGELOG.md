@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [3.1.0] - Smaller agent responses, ownership fixes, non-expiring CLI and connector logins
+
 ### Security
 - **A context or category is modified only by the user who created it, or an admin (change in behavior).** Memory contexts, document categories and flow categories record their creator; `PATCH /contexts/{slug}` and both `PATCH /categories/{slug}` answer `403` to anyone else who can see them, group mates with `owner` access included. Adding memories, documents or flows to them is unchanged, and so is deleting. **The ones that already exist have no creator, so after the upgrade only admin/root can edit them.** A token with no user creates them without creator too. The skill is updated; the claude.ai copy needs a manual re-upload.
 - **Learned context preferences and disambiguations now belong to a user (change in behavior).** They follow the ownership rule of memories: automatic scoping, `GET /stats` (counts and `preferences_learned`), `POST /disambiguations/{id}/resolve` (someone else's is a `404`) and the export only see the caller's own (their groups', for `owner`; everything, for admin/root). Each user's weights are separate; a caller who sees several gets their sum. **What was learned before the upgrade has no owner and only helps admin/root**, so other users start learning from zero. Migrations: memory `007_creators_and_learning_owners.sql`, docs and flows `005_category_creator.sql`, applied on startup.
