@@ -1,4 +1,5 @@
 import { api } from './api';
+import type { StatusCount } from './contexts';
 
 export type MemoryType = 'semantic' | 'episodic' | 'procedural' | 'decision';
 export type MemoryStatus = 'active' | 'superseded' | 'archived';
@@ -21,7 +22,7 @@ export type Memory = {
   updated_at: string;
   score?: number;
 };
-export type Context = { slug: string; name: string; kind: string; description: string | null };
+export type Context = { slug: string; name: string; kind: string; description: string | null; created_at: string };
 export type Related = { relation: string; direction: 'outgoing' | 'incoming' | string; note: string | null; virtual: boolean; memory: Memory };
 
 export type SortKey = 'created_at' | 'updated_at' | 'importance' | 'title' | 'type' | 'context';
@@ -54,6 +55,7 @@ export const searchMemories = (q: string, opts: { context?: string; type?: strin
 export const getMemory = (id: string) => api<Memory>(`/memory/memories/${id}`);
 export const getRelated = (id: string) => api<{ related: Related[] }>(`/memory/memories/${id}/related`).then((r) => r.related);
 export const listContexts = () => api<Context[]>('/memory/contexts');
+export const getContextCounts = () => api<{ memories_by_context: StatusCount[] }>('/memory/stats').then((r) => r.memories_by_context);
 
 export const CONTEXT_KINDS = ['project', 'domain', 'person', 'org'] as const;
 

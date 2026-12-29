@@ -3,13 +3,16 @@
 // `/`); this state only keeps what a URL cannot carry.
 import type { ShellState } from 'tabdeck-ui';
 
-export const PANELS = ['memory', 'documents', 'workflows', 'users', 'tokens', 'logs', 'backup'] as const;
+// `memory` is the Records panel: the id predates Contexts and is what browsers have stored.
+export const PANELS = ['contexts', 'memory', 'documents', 'workflows', 'users', 'tokens', 'logs', 'backup'] as const;
 export type PanelId = (typeof PANELS)[number];
-export type CategoryId = 'knowledge' | 'admin';
+export const CATEGORIES = ['memory', 'knowledge', 'admin'] as const;
+export type CategoryId = (typeof CATEGORIES)[number];
 type Module = 'memory' | 'docs' | 'flows';
 
 // Client-side routes must not collide with the gateway's API prefixes (/memory, /docs, /flows, /auth).
 export const PANEL_PATHS: Record<PanelId, string> = {
+  contexts: '/contexts',
   memory: '/memories',
   documents: '/documents',
   workflows: '/workflows',
@@ -19,9 +22,12 @@ export const PANEL_PATHS: Record<PanelId, string> = {
   backup: '/admin/backup',
 };
 
-const MODULE_OF: Partial<Record<PanelId, Module>> = { memory: 'memory', documents: 'docs', workflows: 'flows' };
+const MODULE_OF: Partial<Record<PanelId, Module>> = { contexts: 'memory', memory: 'memory', documents: 'docs', workflows: 'flows' };
 
-export const categoryOf = (panel: PanelId): CategoryId => (MODULE_OF[panel] ? 'knowledge' : 'admin');
+export const categoryOf = (panel: PanelId): CategoryId =>
+  MODULE_OF[panel] === 'memory' ? 'memory' : MODULE_OF[panel] ? 'knowledge' : 'admin';
+
+const asCategory = (value: unknown): CategoryId | null => CATEGORIES.find((category) => category === value) ?? null;
 
 /** What a session may open: its modules, and the administration screens for admins only. */
 export const allowedPanels = (canSee: (module: Module) => boolean, isAdmin: boolean): PanelId[] =>
@@ -79,7 +85,7 @@ export function parseShell(raw: string | null): PortalShell {
   return {
     tabs,
     queries,
-    categoryId: saved.categoryId === 'knowledge' || saved.categoryId === 'admin' ? saved.categoryId : null,
+    categoryId: asCategory(saved.categoryId),
     sidebarWidth: size(saved.sidebarWidth),
     categoriesHeight: size(saved.categoriesHeight),
   };
@@ -133,7 +139,7 @@ export function fromShellState(shell: PortalShell, next: ShellState): { shell: P
     shell: {
       tabs,
       queries,
-      categoryId: next.categoryId === 'knowledge' || next.categoryId === 'admin' ? next.categoryId : null,
+      categoryId: asCategory(next.categoryId),
       sidebarWidth: next.sidebarWidth,
       categoriesHeight: next.categoriesHeight,
     },

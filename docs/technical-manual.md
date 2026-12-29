@@ -1194,6 +1194,17 @@ new screen needs its path and panel in `lib/shell.ts`, and its entry in `PANEL_U
 non-admins, redirect to `/`. The Home (`src/pages/Dashboard.tsx`) draws its charts with
 `tabdeck-ui/charts`.
 
+The Memory screens (`src/pages/Contexts.tsx` at `/contexts`, `src/pages/Records.tsx` at
+`/memories`; Records keeps the panel id `memory`, which browsers have stored) run to the edges of the
+view (`flush` in `PANEL_UI`) and are laid out by `src/components/SplitView.tsx`: the page and a side
+panel that docks beside it, or covers it when there is no room. They use `tabdeck-ui/data` (cards,
+table, view switch) and `src/memory.css`. Since only the active tab is mounted, unsaved form values
+and which form was open are kept in memory by `src/lib/drafts.ts`, which also drives the discard,
+reload and sign-out warnings. Context counts come from `GET /memory/stats`, so they follow the
+caller's ownership. `localStorage` keeps `cerebro.memory.pageSize`, `cerebro.memory.contextsView` and
+`cerebro.sidePanelWidth`, plus the column layout of each table (`cerebro.memory.contextsColumns`,
+`cerebro.memory.recordsColumns`). Archiving a context has no API yet: its controls are disabled.
+
 Theme and language preferences have one owner, `src/lib/preferences.ts`: `localStorage`
 `cerebro.themePreference` (`light`, `dark`, `system`) and `cerebro.langPreference` (`en`, `es`,
 `system`), where a missing value means `system`. The older `cerebro.theme` and `cerebro.lang` held
@@ -1214,8 +1225,8 @@ Vite (its Docker build context is only that folder); `version.test.ts` fails whe
 newest release heading in `CHANGELOG.md`. The portal's fonts (IBM Plex) come from the
 `@fontsource` packages, so they are part of the build.
 
-Tabdeck UI (the React library of the portal's shell and Home; the other screens still use
-Ixchel) is not
+Tabdeck UI (the React library of the portal's shell, Home and Memory screens; the other screens
+still use Ixchel) is not
 published to npm, so its built package is committed as
 `packages/cerebro-portal/vendor/tabdeck-ui-<version>.tgz` and referenced with a `file:`
 dependency; the Dockerfile copies `vendor/` before installing. To update it, replace the tarball
