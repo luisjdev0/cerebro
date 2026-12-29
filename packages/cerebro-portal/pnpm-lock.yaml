@@ -86,6 +86,9 @@ importers:
       shadcn:
         specifier: ^4.12.0
         version: 4.23.0
+      tabdeck-ui:
+        specifier: file:vendor/tabdeck-ui-0.1.0.tgz
+        version: file:vendor/tabdeck-ui-0.1.0.tgz(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       tailwind-merge:
         specifier: ^3.6.0
         version: 3.7.0
@@ -3246,6 +3249,13 @@ packages:
 
   tabbable@6.5.1:
     resolution: {integrity: sha512-dMCuwDUY6Noz3zVKLefBC4wq+aJV20yc7vWmM7uTNGwtQSFF5kX7OUIUsxuVajz/bdt5Xqdah3/0NLjth+cM5A==}
+
+  tabdeck-ui@file:vendor/tabdeck-ui-0.1.0.tgz:
+    resolution: {integrity: sha512-m/Q3S4n/hpzYfwPM2M3Pg0VcKMgQsCFiXBM+7HlXClr9/N3UoxpVNO5yeBKRaG9U1yC4KRY31wFfPc15xddb7w==, tarball: file:vendor/tabdeck-ui-0.1.0.tgz}
+    version: 0.1.0
+    peerDependencies:
+      react: ^18.0.0 || ^19.0.0
+      react-dom: ^18.0.0 || ^19.0.0
 
   tailwind-merge@3.7.0:
     resolution: {integrity: sha512-XPPUyAc+cvspz3lHTcR/QgPfW2A0lv/xQNIjX3HGhLR+Nq2lHaLq5MtTesHn8GUr3W3DguT2KT5x3NVgRtYwmA==}
@@ -6955,6 +6965,11 @@ snapshots:
   systeminformation@5.33.19: {}
 
   tabbable@6.5.1: {}
+
+  tabdeck-ui@file:vendor/tabdeck-ui-0.1.0.tgz(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
+    dependencies:
+      react: 19.3.1
+      react-dom: 19.3.1(react@19.3.1)
 
   tailwind-merge@3.7.0: {}
 

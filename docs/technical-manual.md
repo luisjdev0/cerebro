@@ -1183,6 +1183,14 @@ The portal (`cerebro-portal`) has no database: its checks run in the `portal` jo
 (`pnpm test` includes the en/es translation parity test). The job rewrites the Ixchel ssh
 URL in the lockfile to anonymous https, like the portal's Dockerfile.
 
+Tabdeck UI (the React library the portal is moving to; not used by any screen yet) is not
+published to npm, so its built package is committed as
+`packages/cerebro-portal/vendor/tabdeck-ui-<version>.tgz` and referenced with a `file:`
+dependency; the Dockerfile copies `vendor/` before installing. To update it, replace the tarball
+and run `pnpm add ./vendor/tabdeck-ui-<version>.tgz`, which records the new checksum in the
+lockfile (required even when the version number does not change). Once the library is on npm,
+the dependency becomes a normal version range and `vendor/` goes away.
+
 This mechanism, and the CLI/branching/merge-approval workflow rules around it,
 are documented in full in `CLAUDE.md` — this manual doesn't duplicate that
 content.
