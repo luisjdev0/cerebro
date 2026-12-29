@@ -16,7 +16,7 @@ import {
 import { Field, INPUT, useErrorMessage } from './formUi';
 import { MarkdownEditor } from './MarkdownEditor';
 import { MarkdownView } from './MarkdownView';
-import { useDateTime } from './memoryUi';
+import { useDateTime } from './dates';
 import { ResizableSheet } from './ResizableSheet';
 
 export type DocRef = { category: string; slug: string };

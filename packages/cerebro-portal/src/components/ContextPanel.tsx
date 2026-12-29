@@ -5,7 +5,7 @@ import { Button } from 'tabdeck-ui';
 import { CONTEXT_KINDS, countContextMemories, createContext, deleteContext, slugify, updateContext, type Context } from '../lib/memories';
 import { dropDraft } from '../lib/drafts';
 import { useErrorMessage } from './formUi';
-import { ComingSoon, Confirm, useDraft } from './memoryParts';
+import { ComingSoon, Confirm, useDraft } from './parts';
 import { PanelFrame } from './SplitView';
 
 export const contextDraftKey = (slug: string | null) => (slug === null ? 'context-new' : `context-edit:${slug}`);

@@ -1189,7 +1189,7 @@ functions and keeps what a URL cannot carry (open tabs, the last query string of
 category, sidebar sizes) in `localStorage` under `cerebro.shell.<user>`. Each panel has one card
 without header holding its page, and a panel picked in the sidebar or the search is rewritten to
 that card. Only the active tab's page is mounted, because pages read their state from the query
-string; the router runs with `useTransitions={false}` so tabs and URL change in the same render. A
+string (document tabs are the exception, below); the router runs with `useTransitions={false}` so tabs and URL change in the same render. A
 new screen needs its path and panel in `lib/shell.ts`, and its entry in `PANEL_UI`. Routes of modules the session cannot see, and administration routes for
 non-admins, redirect to `/`. The Home (`src/pages/Dashboard.tsx`) draws its charts with
 `tabdeck-ui/charts`.
@@ -1198,12 +1198,23 @@ The Memory screens (`src/pages/Contexts.tsx` at `/contexts`, `src/pages/Records.
 `/memories`; Records keeps the panel id `memory`, which browsers have stored) run to the edges of the
 view (`flush` in `PANEL_UI`) and are laid out by `src/components/SplitView.tsx`: the page and a side
 panel that docks beside it, or covers it when there is no room. They use `tabdeck-ui/data` (cards,
-table, view switch) and `src/memory.css`. Since only the active tab is mounted, unsaved form values
+table, view switch) and `src/screens.css`. Since only the active tab is mounted, unsaved form values
 and which form was open are kept in memory by `src/lib/drafts.ts`, which also drives the discard,
 reload and sign-out warnings. Context counts come from `GET /memory/stats`, so they follow the
 caller's ownership. `localStorage` keeps `cerebro.memory.pageSize`, `cerebro.memory.contextsView` and
 `cerebro.sidePanelWidth`, plus the column layout of each table (`cerebro.memory.contextsColumns`,
 `cerebro.memory.recordsColumns`). Archiving a context has no API yet: its controls are disabled.
+
+The Documents screens (`src/pages/Categories.tsx` at `/documents/categories`, `src/pages/Documents.tsx`
+at `/documents`) are built the same way and share those parts (`listParts.tsx`, `parts.tsx`,
+`SplitView`, `useColumnLayout`); `localStorage` keeps `cerebro.docs.categoriesView`,
+`cerebro.docs.categoriesColumns` and `cerebro.docs.listColumns`. `?category=<slug>` filters the list.
+A document is a Tabdeck *item tab* (`renderItem`, `src/components/DocumentTab.tsx`) at
+`/documents?doc=<category>/<slug>`: its tab id is a stable key (`doc:d1`), and the address behind it
+is kept in the shell state, so a rename or move updates the same tab. Item tabs stay mounted once
+visited, so their editor state and scroll survive switching. The shell state is controlled by the
+portal, which is how closing a tab with unsaved changes asks first. Headings, anchors and the table
+of contents come from `src/lib/outline.ts`. Archiving a category has no API yet.
 
 Theme and language preferences have one owner, `src/lib/preferences.ts`: `localStorage`
 `cerebro.themePreference` (`light`, `dark`, `system`) and `cerebro.langPreference` (`en`, `es`,
@@ -1225,7 +1236,7 @@ Vite (its Docker build context is only that folder); `version.test.ts` fails whe
 newest release heading in `CHANGELOG.md`. The portal's fonts (IBM Plex) come from the
 `@fontsource` packages, so they are part of the build.
 
-Tabdeck UI (the React library of the portal's shell, Home and Memory screens; the other screens
+Tabdeck UI (the React library of the portal's shell, Home, Memory and Documents screens; the other screens
 still use Ixchel) is not
 published to npm, so its built package is committed as
 `packages/cerebro-portal/vendor/tabdeck-ui-<version>.tgz` and referenced with a `file:`

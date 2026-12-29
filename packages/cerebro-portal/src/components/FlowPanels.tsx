@@ -20,7 +20,7 @@ import { api } from '../lib/api';
 import { getDocument, listCategories as listDocCategories, type Category as DocCategory } from '../lib/documents';
 import { slugify } from '../lib/memories';
 import { Field, INPUT, useErrorMessage } from './formUi';
-import { useDateTime } from './memoryUi';
+import { useDateTime } from './dates';
 import { ResizableSheet } from './ResizableSheet';
 import { FlowDefinitionView } from './FlowDefinitionView';
 import { YamlFileDrop } from './YamlFileDrop';

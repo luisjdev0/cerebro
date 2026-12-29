@@ -40,7 +40,7 @@ export function useColumnLayout(storageKey: string) {
     }),
     resetButton: isCustomised(layout) && (
       <button type="button" className="cb-link cb-reset" onClick={() => save(() => DEFAULT_LAYOUT)}>
-        <RotateCcw size={13} aria-hidden /> {t('memory.columns.reset')}
+        <RotateCcw size={13} aria-hidden /> {t('ui.resetColumns')}
       </button>
     ),
   };

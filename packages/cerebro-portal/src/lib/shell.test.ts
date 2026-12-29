@@ -4,7 +4,11 @@ import {
   EMPTY_SHELL,
   PANELS,
   PANEL_PATHS,
+  activeTab,
   allowedPanels,
+  closeDoc,
+  docFromUrl,
+  updateDoc,
   cardId,
   categoryOf,
   fromShellState,
@@ -31,20 +35,20 @@ describe('routes', () => {
     expect(panelFromPath('/memories/x')).toBeNull();
   });
   it('limits modules to the token and administration to admins', () => {
-    expect(allowedPanels((m) => m === 'docs', false)).toEqual(['documents']);
+    expect(allowedPanels((m) => m === 'docs', false)).toEqual(['categories', 'documents']);
     expect(allowedPanels(() => true, true)).toEqual([...PANELS]);
-    expect(allowedPanels(() => true, false)).toEqual(['contexts', 'memory', 'documents', 'workflows']);
+    expect(allowedPanels(() => true, false)).toEqual(['contexts', 'memory', 'categories', 'documents', 'workflows']);
     expect(allowedPanels((m) => m === 'memory', false)).toEqual(['contexts', 'memory']);
   });
 });
 
 describe('categories', () => {
-  it('puts contexts and records under Memory, apart from Knowledge', () => {
-    expect(PANELS.map(categoryOf)).toEqual(['memory', 'memory', 'knowledge', 'knowledge', 'admin', 'admin', 'admin', 'admin']);
+  it('groups panels by module, with administration apart', () => {
+    expect(PANELS.map(categoryOf)).toEqual(['memory', 'memory', 'documents', 'documents', 'flows', 'admin', 'admin', 'admin', 'admin']);
   });
-  it('accepts what earlier versions stored: the records tab under Knowledge', () => {
+  it('accepts what earlier versions stored: the Knowledge category, which is gone', () => {
     const old = parseShell(JSON.stringify({ tabs: ['memory'], queries: { memory: '?id=1' }, categoryId: 'knowledge' }));
-    expect(old).toMatchObject({ tabs: ['memory'], queries: { memory: '?id=1' }, categoryId: 'knowledge' });
+    expect(old).toMatchObject({ tabs: ['memory'], queries: { memory: '?id=1' }, categoryId: null });
     expect(visit(old, 'memory', '?id=1', true).categoryId).toBe('memory');
     expect(parseShell(JSON.stringify({ categoryId: 'memory' })).categoryId).toBe('memory');
   });
@@ -62,7 +66,7 @@ describe('visit', () => {
   });
   it('selects the category only when asked to, and ignores the Home', () => {
     expect(visit(EMPTY_SHELL, 'logs', '', true).categoryId).toBe('admin');
-    expect(visit(shell({ categoryId: 'knowledge' }), 'logs', '?a=1', false).categoryId).toBe('knowledge');
+    expect(visit(shell({ categoryId: 'flows' }), 'logs', '?a=1', false).categoryId).toBe('flows');
     expect(visit(EMPTY_SHELL, null, '', true)).toBe(EMPTY_SHELL);
   });
 });
@@ -101,6 +105,55 @@ describe('parseShell', () => {
       sidebarWidth: 'wide',
       categoriesHeight: 120,
     });
-    expect(parseShell(raw)).toEqual({ tabs: ['logs', 'memory'], queries: { memory: '?id=1' }, categoryId: null, categoriesHeight: 120 });
+    expect(parseShell(raw)).toEqual({ tabs: ['logs', 'memory'], docs: {}, queries: { memory: '?id=1' }, categoryId: null, categoriesHeight: 120 });
+  });
+});
+
+describe('document tabs', () => {
+  const two = () => visit(visit(EMPTY_SHELL, 'documents', '?doc=n/a', true, 'A'), 'documents', '?doc=n%2Fb', true);
+
+  it('opens one tab per document, apart from the list', () => {
+    let s = two();
+    expect(s.tabs).toEqual(['doc:d1', 'doc:d2']);
+    expect(s.docs).toEqual({ d1: { ref: 'n/a', title: 'A' }, d2: { ref: 'n/b' } });
+    expect(s.categoryId).toBe('documents');
+    s = visit(s, 'documents', '?doc=n/a', true, 'Other');
+    expect(s.tabs).toHaveLength(2);
+    expect(s.docs.d1!.title).toBe('A');
+    expect(activeTab(s, 'documents', '?doc=n/a')).toBe('doc:d1');
+    expect(activeTab(s, 'documents', '?category=n')).toBe('documents');
+    expect(urlFor(s, 'doc:d2')).toBe('/documents?doc=n/b');
+  });
+  it('takes a malformed address as the list', () => {
+    expect(docFromUrl('documents', '?doc=nope')).toBeNull();
+    expect(docFromUrl('memory', '?doc=n/a')).toBeNull();
+    expect(visit(EMPTY_SHELL, 'documents', '?doc=nope', true).tabs).toEqual(['documents']);
+  });
+  it('survives a reload and drops broken entries', () => {
+    const s = two();
+    expect(parseShell(JSON.stringify(s))).toMatchObject({ tabs: s.tabs, docs: s.docs });
+    const raw = JSON.stringify({ tabs: ['doc:d1', 'doc:x', 'doc:'], docs: { d1: { ref: 'bad' } } });
+    expect(parseShell(raw)).toMatchObject({ tabs: [], docs: {} });
+  });
+  it('drops the old side panel address of the list', () => {
+    const raw = JSON.stringify({ tabs: ['documents'], queries: { documents: '?doc=n%2Fa' } });
+    expect(parseShell(raw)).toMatchObject({ tabs: ['documents'], queries: {} });
+  });
+  it('shows documents as item views and keeps them through a change of the shell', () => {
+    const s = two();
+    const shown = toShellState(s, 'doc:d1');
+    expect(shown.tabs![0]).toEqual({ id: 'doc:d1', view: { type: 'item', id: 'd1', panel: 'documents', title: 'A' } });
+    expect(fromShellState(s, state(shown))).toMatchObject({ active: 'doc:d1', shell: { tabs: s.tabs, docs: s.docs } });
+    expect(fromShellState(s, state({ ...shown, tabs: shown.tabs!.slice(1) })).shell.docs).toEqual({ d2: { ref: 'n/b' } });
+  });
+  it('closes towards the left neighbour', () => {
+    expect(closeDoc(two(), 'd2')).toMatchObject({ left: 'doc:d1', shell: { tabs: ['doc:d1'] } });
+    expect(closeDoc(two(), 'd1').left).toBeNull();
+  });
+  it('follows a move, and merges with a tab already there', () => {
+    const moved = updateDoc(two(), 'd1', { ref: 'm/a' });
+    expect(moved.shell.docs.d1).toEqual({ ref: 'm/a', title: 'A' });
+    const merged = updateDoc(two(), 'd1', { ref: 'n/b' });
+    expect(merged).toMatchObject({ duplicate: 'doc:d2', shell: { tabs: ['doc:d2'] } });
   });
 });

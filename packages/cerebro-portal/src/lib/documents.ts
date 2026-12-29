@@ -18,6 +18,7 @@ export type DocumentSummary = {
 export type Doc = Omit<DocumentSummary, 'excerpt'> & { content: string; redirected_from?: { category: string; slug: string } | null };
 export type DocVersion = { version_number: number; category: string; title: string; content: string; created_at: string };
 export type Category = { id: string; slug: string; name: string; description: string | null; hidden: boolean; locked: boolean };
+export type DocRef = { category: string; slug: string };
 
 export type DocListParams = {
   category?: string;
@@ -66,3 +67,18 @@ export const plainExcerpt = (md: string): string =>
     .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
     .replace(/\s+/g, ' ')
     .trim();
+
+/** `category/slug` as used in `/documents?doc=`; `null` when it is not one. */
+export function parseDocParam(value: string | null): DocRef | null {
+  const [category, ...rest] = (value ?? '').split('/');
+  const slug = rest.join('/');
+  return category && slug ? { category, slug } : null;
+}
+export const docUrl = (category: string, slug: string) => `/documents?doc=${encodeURIComponent(category)}/${encodeURIComponent(slug)}`;
+
+/** The excerpt without the document's own title when its content starts with it. */
+export function bodyExcerpt(d: Pick<DocumentSummary, 'title' | 'excerpt'>): string {
+  const excerpt = plainExcerpt(d.excerpt);
+  const title = plainExcerpt(d.title);
+  return excerpt.toLowerCase().startsWith(title.toLowerCase()) ? excerpt.slice(title.length).trim() : excerpt;
+}
