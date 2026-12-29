@@ -269,3 +269,32 @@ async def _fetch(query, *args):
         return await conn.fetch(query, *args)
     finally:
         await conn.close()
+
+
+def test_password_change_ends_a_long_idle_connection(env):
+    """The refresh token never expires, so the housekeeping must keep the revoked session it
+    points to, however old, or a password change would stop reaching that connection."""
+    c, user = env
+    root = {"Authorization": f"Bearer {get_settings().api_token}"}
+    name = f"idle-{uuid.uuid4().hex[:6]}"
+    created = c.post("/users", headers=root, json={"name": name, "access_level": "admin", "password": PASSWORD})
+    assert created.status_code == 201, created.text
+    client_id = _register(c)
+    tok = _exchange(c, client_id, _code(_authorize(c, client_id, name))).json()
+
+    async def _age():
+        conn = await asyncpg.connect(dsn=get_settings().database_url)
+        try:
+            await conn.execute(
+                "UPDATE cerebro_auth.api_tokens SET expires_at = now() - interval '30 days' WHERE name LIKE $1",
+                f"session:{name}:%",
+            )
+        finally:
+            await conn.close()
+
+    asyncio.run(_age())
+    assert c.post(f"/users/{name}/password", headers=root, json={"password": PASSWORD + "-new"}).status_code == 204
+    # Another login runs the housekeeping.
+    assert c.post("/login/password", json={"name": user, "password": PASSWORD}).status_code == 200
+    r = _form(c, "/oauth/token", {"grant_type": "refresh_token", "refresh_token": tok["refresh_token"], "client_id": client_id})
+    assert r.status_code == 400 and r.json()["error"] == "invalid_grant"

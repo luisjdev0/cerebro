@@ -30,7 +30,6 @@ import argparse
 import getpass
 import os
 import sys
-from datetime import datetime, timezone
 
 from cerebro_clients import AuthClient, CerebroAPIError, CerebroConnectionError
 
@@ -95,19 +94,6 @@ def resolve_password(
 # --------------------------------------------------------------------------- login
 
 
-def _days_until(when: str | None) -> int | None:
-    """Whole days from now to an ISO timestamp from the server, or None if it can't be read."""
-    if not when:
-        return None
-    try:
-        stamp = datetime.fromisoformat(str(when).replace("Z", "+00:00"))
-    except ValueError:
-        return None
-    if stamp.tzinfo is None:
-        stamp = stamp.replace(tzinfo=timezone.utc)
-    return max(0, round((stamp - datetime.now(timezone.utc)).total_seconds() / 86400))
-
-
 def cmd_login(args: argparse.Namespace, *, client: AuthClient | None = None) -> None:
     # `--url` is the GATEWAY's base URL (e.g. https://cerebro.example.com), matching
     # every other CEREBRO_*_URL in this project -- the gateway routes /api/auth/* to
@@ -126,16 +112,15 @@ def cmd_login(args: argparse.Namespace, *, client: AuthClient | None = None) -> 
         if token:
             result = client.login(token)
             session_token, kind, expires_at = token, "token", None
-            idle_days = None
+            stays = False
         else:
             password = resolve_password(args, prompt=f"Contrasena de {user}: ")
-            # A sliding session: every use renews it, and it ends only after a long time without
-            # use. The server is the judge, so the expiry is NOT saved (a fixed date on disk would
-            # lock out someone who uses the CLI every day).
+            # A session with no expiry: it ends only on logout or when the server revokes it.
             result = client.login_password(user, password, remember=True)
             session_token = result["token"]
             kind, expires_at = "session", None
-            idle_days = _days_until(result.get("expires_at"))
+            # An older server ignores `remember` and still returns an expiry.
+            stays = result.get("expires_at") is None
     except CerebroConnectionError as exc:
         _fail(f"Could not connect to cerebro-auth: {exc}")
     except CerebroAPIError as exc:
@@ -157,8 +142,8 @@ def cmd_login(args: argparse.Namespace, *, client: AuthClient | None = None) -> 
         f"Logged in as '{result.get('name')}' "
         f"(access_level: {result.get('access_level')}; modules: {', '.join(modules) or 'all'})."
     )
-    if idle_days:
-        print(f"You stay signed in while you use cerebro; the session ends after {idle_days} days without use.")
+    if stays:
+        print("You stay signed in until you log out or the session is revoked.")
     print("Credentials saved to ~/.cerebro/config.json.")
 
 

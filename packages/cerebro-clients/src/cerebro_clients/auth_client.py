@@ -138,8 +138,8 @@ class AuthClient(BaseClient):
     def login_password(self, name: str, password: str, *, remember: bool = False) -> dict[str, Any]:
         """Username + password login (`POST /login/password`). Returns the session
         `token` and its `expires_at`. Like `login()`, sends no Authorization header.
-        `remember=True` asks for a sliding session (it ends only after a long time without
-        use, 90 days by default) instead of the short fixed one: what the CLI wants."""
+        `remember=True` asks for a session that does not expire (`expires_at` is null) instead
+        of the short fixed one: what the CLI wants."""
         body: dict[str, Any] = {"name": name, "password": password}
         if remember:
             body["remember"] = True

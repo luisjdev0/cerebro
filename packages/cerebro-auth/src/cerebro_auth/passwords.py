@@ -8,7 +8,8 @@ never returned.
 Login mints a *session token*: an ordinary row in `api_tokens` (so memory/docs/
 flows validate it exactly like any other token, with no change to their request
 path other than the `expires_at` check) that belongs to the user, inherits the
-user's access level and scopes, and expires. Session tokens are recognisable by
+user's access level and scopes, and expires
+(except a "remembered" login, which lasts until it is revoked). Session tokens are recognisable by
 their name prefix `session:` -- that is how logout and password changes find
 them without a schema change.
 
@@ -187,16 +188,19 @@ async def mint_session(
     pool: asyncpg.Pool, settings: Settings, row: Any, master: bool, remember: bool = False
 ) -> dict[str, Any]:
     """Mint a session token for an already authenticated user (see `authenticate_password`)."""
-    # Opportunistic housekeeping: drop sessions that expired more than a week ago.
+    # Opportunistic housekeeping: drop sessions that expired more than a week ago. A session an
+    # OAuth refresh token still points to is kept: its `revoked_at` is how a password change or a
+    # revocation ends that connection.
     await pool.execute(
-        "DELETE FROM api_tokens WHERE expires_at IS NOT NULL AND expires_at < now() - interval '7 days'"
+        """
+        DELETE FROM api_tokens t
+        WHERE t.expires_at IS NOT NULL AND t.expires_at < now() - interval '7 days'
+          AND NOT EXISTS (SELECT 1 FROM oauth_refresh_tokens r WHERE r.session_token_hash = t.token_hash)
+        """
     )
 
-    # `remember` (the CLI) = a sliding session: it ends after `remember_session_days` without use.
-    slide_days = settings.remember_session_days if remember else None
-    expires_at = datetime.now(timezone.utc) + (
-        timedelta(days=slide_days) if slide_days else timedelta(hours=settings.session_ttl_hours)
-    )
+    # `remember` (the CLI) = no expiry: it ends only when it is revoked.
+    expires_at = None if remember else datetime.now(timezone.utc) + timedelta(hours=settings.session_ttl_hours)
     created = await create_api_token(
         pool,
         name=f"{SESSION_PREFIX}{row['name']}:{secrets.token_hex(4)}",
@@ -207,7 +211,6 @@ async def mint_session(
         allowed_modules=["memory", "docs", "flows"] if master else None,
         module_scopes=None,
         expires_at=expires_at,
-        slide_days=slide_days,
     )
     resolved = await resolve_effective_scope(pool, hash_token(created["token"]))
     return {

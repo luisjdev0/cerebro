@@ -12,7 +12,7 @@ PKCE, which is all this module implements:
     4. the browser goes back to the client's redirect URI with a one-shot `code`;
     5. the client trades it, with its PKCE verifier, at `POST /oauth/token` for an access token --
        an ordinary 12 h *session token* (see `passwords.py`), so every service validates it like
-       any other -- and a rotating refresh token.
+       any other -- and a rotating refresh token that does not expire.
 
 Passwords are checked by the same code as `POST /login/password` (lockout included). Codes and
 refresh tokens are stored hashed. Any client may register (the point is that every MCP provider can connect); the sign-in page
@@ -26,7 +26,7 @@ import hashlib
 import hmac
 import json
 import secrets
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from html import escape
 from typing import Any
 from urllib.parse import parse_qs, urlsplit, urlunsplit, urlencode
@@ -451,17 +451,15 @@ def build_router(get_pool: Any, settings: Settings) -> APIRouter:
                 return None
         session = await mint_session(pool, settings, row, master)
         refresh = secrets.token_urlsafe(48)
-        await pool.execute("DELETE FROM oauth_refresh_tokens WHERE expires_at < now()")
         await pool.execute(
             """
             INSERT INTO oauth_refresh_tokens (token_hash, client_id, user_name, is_master, expires_at, session_token_hash)
-            VALUES ($1, $2, $3, $4, $5, $6)
+            VALUES ($1, $2, $3, $4, NULL, $5)
             """,
             hash_token(refresh),
             client_id,
             user_name,
             master,
-            datetime.now(timezone.utc) + timedelta(days=settings.oauth_refresh_days),
             hash_token(session["token"]),
         )
         expires_in = max(1, int((session["expires_at"] - datetime.now(timezone.utc)).total_seconds()))
@@ -502,13 +500,13 @@ def build_router(get_pool: Any, settings: Settings) -> APIRouter:
             # Rotation: the old refresh token dies with the exchange.
             row = await pool.fetchrow(
                 """
-                DELETE FROM oauth_refresh_tokens WHERE token_hash = $1 AND expires_at > now()
+                DELETE FROM oauth_refresh_tokens WHERE token_hash = $1 AND (expires_at IS NULL OR expires_at > now())
                 RETURNING client_id, user_name, is_master, session_token_hash
                 """,
                 hash_token(f.get("refresh_token", "")),
             )
             if row is None:
-                return _oauth_error("invalid_grant", "refresh token is invalid or expired")
+                return _oauth_error("invalid_grant", "refresh token is invalid or already used")
             if row["session_token_hash"] and await pool.fetchval(
                 "SELECT 1 FROM api_tokens WHERE token_hash = $1 AND (revoked_at IS NOT NULL OR disabled_at IS NOT NULL)",
                 row["session_token_hash"],
