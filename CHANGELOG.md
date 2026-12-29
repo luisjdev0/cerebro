@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- **Portal: Tabdeck UI added as a dependency**, as a built package committed in `packages/cerebro-portal/vendor/`, until the library is published to npm. Nothing uses it yet, so the portal looks and behaves the same.
+
 ## [3.1.0] - Smaller agent responses, ownership fixes, non-expiring CLI and connector logins
 
 ### Security

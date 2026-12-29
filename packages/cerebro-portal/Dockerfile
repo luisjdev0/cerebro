@@ -6,6 +6,8 @@ RUN git config --global url."https://github.com/".insteadOf "git@github.com:" \
  && git config --global --add url."https://github.com/".insteadOf "ssh://git@github.com/"
 WORKDIR /app
 COPY package.json pnpm-lock.yaml ./
+# Tarball dependencies listed in package.json must be present before installing.
+COPY vendor ./vendor
 RUN pnpm install --frozen-lockfile
 COPY . .
 RUN pnpm build
