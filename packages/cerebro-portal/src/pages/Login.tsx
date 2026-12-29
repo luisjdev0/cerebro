@@ -186,6 +186,8 @@ export function Login() {
                     error={nameMissing ? t('login.enterUsername') : undefined}
                     placeholder={t('login.usernamePlaceholder')}
                     autoComplete="username"
+                    // Focused on load; after a rejected attempt the password gets it instead.
+                    autoFocus={!passwordError}
                     autoCapitalize="none"
                     spellCheck={false}
                   />
@@ -202,6 +204,7 @@ export function Login() {
                     error={passwordError && t(`login.${passwordError}`)}
                     placeholder={t('login.passwordPlaceholder')}
                     autoComplete="current-password"
+                    autoFocus={!!passwordError}
                   />
                   <button
                     type="submit"
