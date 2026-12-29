@@ -175,6 +175,11 @@ they trust, and their servers must be able to reach `/mcp`, `/.well-known/*`
 and `/api/auth/oauth/*`. After the upgrade `cerebro-auth` applies migration `004_oauth.sql` by itself. If you deploy a version with `/api` over an old server, upgrade the server
 first: the CLI saved by `cerebro login` now derives `https://host/api/<service>`.
 
+**Upgrading to the accent-insensitive document search.** `cerebro-docs-api` applies
+`004_search.sql` by itself on startup: it creates the `unaccent` extension (included in the
+compose image; a trusted extension, so the database owner is enough on another Postgres) and
+rewrites the `documents` table once to reindex it. Back up first, as for any migration.
+
 ## 6. Update an existing VPS to this version (monorepo + schemas)
 
 **Only applies if your VPS is running a version prior to the monorepo** (a single
