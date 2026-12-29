@@ -5,6 +5,17 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" type="image/svg+xml" href="/logo.svg" />
     <title>cerebro</title>
+    <!-- Paint the chosen theme before the bundle loads (same rule as src/lib/preferences.ts). -->
+    <script>
+      (function () {
+        var saved = null;
+        try {
+          saved = localStorage.getItem('cerebro.themePreference');
+        } catch (e) {}
+        var dark = saved === 'dark' || (saved !== 'light' && !!window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        document.documentElement.classList.toggle('dark', dark);
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

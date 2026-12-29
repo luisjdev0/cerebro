@@ -2,12 +2,12 @@ import { Languages } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { LANGS, useLocale } from '../lib/i18n';
 
-/** Segmented EN | ES control; the choice is persisted by i18next's detector. */
-export function LanguageSwitcher({ className = '' }: { className?: string }) {
+/** The shell's segmented EN | ES control; the choice is kept by lib/preferences. */
+export function LanguageSwitcher() {
   const { t } = useTranslation();
   const { lang, setLang } = useLocale();
   return (
-    <div role="group" aria-label={t('language')} className={`inline-flex items-center gap-1 rounded-lg border bg-background/70 p-0.5 text-xs ${className}`}>
+    <div role="group" aria-label={t('language')} className="inline-flex items-center gap-1 rounded-lg border bg-background/70 p-0.5 text-xs">
       <Languages className="ml-1.5 size-3.5 text-muted-foreground" aria-hidden />
       {LANGS.map((l) => (
         <button

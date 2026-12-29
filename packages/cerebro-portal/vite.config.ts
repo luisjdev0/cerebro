@@ -1,6 +1,7 @@
 import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
+import { version } from './package.json';
 
 // In dev the portal talks to a real gateway: set VITE_GATEWAY_URL (e.g. the test
 // server's http://192.168.0.101:8090). In production the portal is served by the
@@ -15,6 +16,8 @@ export default defineConfig(({ mode }) => {
     : undefined;
   return {
     plugins: [react(), tailwindcss()],
+    // The cerebro release this portal belongs to; version.test.ts keeps package.json on it.
+    define: { __CEREBRO_VERSION__: JSON.stringify(version) },
     server: { proxy, allowedHosts: true },
   };
 });
