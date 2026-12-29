@@ -15,6 +15,8 @@ from cerebro_docs.sections import (
     apply_section_patch,
     find_headings,
     find_section,
+    outline,
+    read_section,
 )
 
 SAMPLE = """# Titulo
@@ -171,3 +173,65 @@ def test_valid_operations_vocabulary():
 def test_patch_rejects_operation_outside_vocabulary():
     with pytest.raises(InvalidOperationError):
         apply_section_patch(SAMPLE, heading="Introduccion", operation="frobnicate", body="x")  # type: ignore[arg-type]
+
+
+# --------------------------------------------------------------------------- fenced code blocks
+
+FENCED = """## Real
+```bash
+# a shell comment
+## Fake
+```
+~~~~
+~~~
+## Also fake
+~~~~
+## Second
+"""
+
+
+def test_headings_inside_fenced_code_blocks_are_ignored():
+    assert [h.title for h in find_headings(FENCED)] == ["Real", "Second"]
+
+
+def test_unclosed_fence_runs_to_the_end():
+    assert [h.title for h in find_headings("## A\n```\n## B\n")] == ["A"]
+
+
+def test_triple_backticks_inline_do_not_open_a_fence():
+    assert [h.title for h in find_headings("```x``` is code\n## A\n")] == ["A"]
+
+
+def test_patch_replaces_a_section_with_a_fenced_comment_whole():
+    result = apply_section_patch(FENCED, heading="Real", operation="replace", body="new")
+    assert result == "## Real\nnew\n## Second\n"
+
+
+# --------------------------------------------------------------------------- outline / read_section
+
+
+def test_read_section_includes_heading_and_subsections_and_accepts_prefix():
+    part = read_section(SAMPLE, "## Detalles")
+    assert part == read_section(SAMPLE, "Detalles")
+    assert part.startswith("## Detalles\n### Sub A\n") and part.endswith("contenido sub b.\n\n")
+    assert part in SAMPLE
+
+
+def test_read_section_missing_or_duplicated():
+    with pytest.raises(HeadingNotFoundError):
+        read_section(SAMPLE, "Nope")
+    with pytest.raises(AmbiguousHeadingError):
+        read_section("## A\n## A\n", "A")
+
+
+def test_outline_sizes():
+    text = "intro\n\n# T\n## A\naaa\n### A1\nb\n## B\n"
+    preamble, entries = outline(text)
+    assert preamble == len("intro\n\n")
+    assert [(e["heading"], e["level"]) for e in entries] == [("T", 1), ("A", 2), ("A1", 3), ("B", 2)]
+    assert entries[0]["size_chars"] == len(text) - preamble
+    assert entries[1]["size_chars"] == len("## A\naaa\n### A1\nb\n")
+
+
+def test_outline_without_headings_is_all_preamble():
+    assert outline("plain text") == (10, [])

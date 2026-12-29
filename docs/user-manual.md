@@ -228,7 +228,8 @@ To read something back: *"What does the deploy runbook say?"* or *"Show me
 the onboarding doc"* — the assistant will search by title/content if you
 don't know the exact path, or fetch it directly if you do. Lists and searches
 only show the assistant a short excerpt and the size of each document; it opens
-the ones it needs in full.
+the ones it needs. For a long document it first gets the list of headings and
+then reads only the sections it needs.
 
 You can also ask for a document to be updated in full (*"replace the
 runbook with this new version"*) or edited in just one section (*"update the

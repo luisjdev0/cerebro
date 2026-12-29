@@ -298,7 +298,7 @@ def test_docs_get_routes_to_client(fake_clients):
     _, fake_docs, _, _ = fake_clients
     fake_docs.get_document.return_value = {"id": "d1"}
     out = server.docs_get("eco", "mi-doc")
-    fake_docs.get_document.assert_called_once_with("eco", "mi-doc")
+    fake_docs.get_document.assert_called_once_with("eco", "mi-doc", view="outline")
     assert out == {"document": {"id": "d1"}}
 
     fake_docs.get_document.side_effect = _api_error(404)
@@ -326,6 +326,72 @@ def test_docs_get_no_alert_without_redirect(fake_clients):
     fake_docs.get_document.return_value = {"id": "d1", "category": "eco", "slug": "mi-doc"}
     out = server.docs_get("eco", "mi-doc")
     assert "alert" not in out
+
+
+def _fake_reads(fake_docs, size_chars, headings=1, redirected=False):
+    """`get_document` that answers each view like the API does."""
+
+    def get_document(category, slug, *, view="full", section=None):
+        base = {"id": "d1", "category": "eco", "slug": "nuevo" if redirected else slug}
+        if redirected:
+            base["redirected_from"] = {"category": category, "slug": slug}
+        if view == "outline":
+            entries = [{"heading": "A", "level": 2, "size_chars": 5}] * headings
+            return {**base, "size_chars": size_chars, "preamble_chars": 0, "outline": entries}
+        return {**base, "content": "part" if section else "whole"}
+
+    fake_docs.get_document.side_effect = get_document
+
+
+@pytest.mark.parametrize("size, headings", [(12_000, 3), (40_000, 0)])
+def test_docs_get_returns_whole_content_when_short_or_without_headings(fake_clients, size, headings):
+    _, fake_docs, _, _ = fake_clients
+    _fake_reads(fake_docs, size, headings)
+    out = server.docs_get("eco", "d")
+    assert out["document"]["content"] == "whole"
+    assert "note" not in out
+
+
+def test_docs_get_returns_outline_of_a_long_document(fake_clients):
+    _, fake_docs, _, _ = fake_clients
+    _fake_reads(fake_docs, 12_001)
+    out = server.docs_get("eco", "d")
+    assert "content" not in out["document"]
+    assert out["document"]["outline"]
+    assert "section=" in out["note"] and "full=True" in out["note"]
+    fake_docs.get_document.assert_called_once_with("eco", "d", view="outline")
+
+
+def test_docs_get_full_and_section(fake_clients):
+    _, fake_docs, _, _ = fake_clients
+    _fake_reads(fake_docs, 40_000)
+    assert server.docs_get("eco", "d", full=True)["document"]["content"] == "whole"
+    fake_docs.get_document.assert_called_once_with("eco", "d")
+    fake_docs.get_document.reset_mock()
+    assert server.docs_get("eco", "d", section="A")["document"]["content"] == "part"
+    fake_docs.get_document.assert_called_once_with("eco", "d", section="A")
+
+
+@pytest.mark.parametrize("kwargs", [{}, {"section": "A"}, {"full": True}])
+def test_docs_get_keeps_the_redirect_alert(fake_clients, kwargs):
+    _, fake_docs, _, _ = fake_clients
+    _fake_reads(fake_docs, 40_000, redirected=True)
+    out = server.docs_get("eco", "viejo", **kwargs)
+    assert "eco/nuevo" in out["alert"]
+    assert ("note" in out) == (not kwargs)
+
+
+@pytest.mark.parametrize("code", [404, 409])
+def test_docs_get_section_errors_pass_the_available_headings(fake_clients, code):
+    _, fake_docs, _, _ = fake_clients
+    fake_docs.get_document.side_effect = _api_error(code, "heading 'X' not found. Available headings: '## A'")
+    assert "'## A'" in server.docs_get("eco", "d", section="X")["error"]
+
+
+def test_docs_get_section_of_a_missing_document(fake_clients):
+    _, fake_docs, _, _ = fake_clients
+    fake_docs.get_document.side_effect = _api_error(404, "document not found")
+    assert server.docs_get("eco", "d", section="X") == {"error": "No document exists at 'eco/d'."}
 
 
 def test_docs_search_routes_to_list_documents_with_q(fake_clients):
@@ -593,8 +659,15 @@ def test_docs_history_routes_to_client(fake_clients):
     _, fake_docs, _, _ = fake_clients
     fake_docs.get_document_versions.return_value = [{"version_number": 1}]
     out = server.docs_history("d1")
-    fake_docs.get_document_versions.assert_called_once_with("d1")
+    fake_docs.get_document_versions.assert_called_once_with("d1", view="summary")
     assert out == {"versions": [{"version_number": 1}]}
+
+    fake_docs.get_document_versions.reset_mock()
+    server.docs_history("d1", version=1)
+    fake_docs.get_document_versions.assert_called_once_with("d1", version=1)
+
+    fake_docs.get_document_versions.side_effect = _api_error(404, "this document has no version 9")
+    assert server.docs_history("d1", version=9) == {"error": "this document has no version 9"}
 
     fake_docs.get_document_versions.side_effect = _api_error(404)
     out = server.docs_history("missing")

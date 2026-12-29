@@ -60,8 +60,13 @@ includes archived documents or hidden categories).
 `excerpt`: the first 240 characters, or fragments around the match when searching). The
 write tools that return a document or flow (`docs_save`, `docs_update`,
 `docs_patch_section`, `docs_archive`, `docs_unarchive`, `flow_save`, `flow_update`)
-also answer with `size_chars` instead of the body. Read full content with `docs_get` /
-`flow_get`; `docs_update` needs the full content, so read the document first.
+also answer with `size_chars` instead of the body. Read content with `docs_get` /
+`flow_get`; `docs_update` needs the full content, so read the document with
+`docs_get(..., full=True)` first.
+
+**Long documents are read by parts.** `docs_get(category, slug, section?, full?)` returns the
+whole content up to 12,000 characters (or with no headings, or `full=True`); above that, the
+outline and a `note`. With `section`, only that section and its subsections.
 
 `docs_create_category(slug, name, description?, hidden?, locked?)` accepts `hidden`
 for categories that shouldn't appear in listings without an exact slug (e.g. internal
@@ -69,8 +74,9 @@ reference for a module), and `locked` (requires `hidden`) for ones that should n
 revealed. `docs_archive(document_id)`/`docs_unarchive(document_id)` are the
 `cerebro-docs` equivalent of `memory_forget` (reversible soft-delete, preferable to
 `docs_delete` when you don't want to lose the content); `docs_list_archived` lists
-archived ones. `docs_history(document_id)` reads the `document_versions` history
-(read only, no automatic restore). If `docs_get` resolves a path that was
+archived ones. `docs_history(document_id, version?)` reads the `document_versions` history
+(read only, no automatic restore): versions with `size_chars` and no content, or one version
+with its content when `version` is given. If `docs_get` resolves a path that was
 renamed, the response carries an `alert` asking the model to stop using the
 old path and fix it anywhere it had it saved.
 

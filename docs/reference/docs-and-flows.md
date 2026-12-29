@@ -16,10 +16,10 @@ to patch a specific section without resending the entire document.
 | `PATCH` | `/categories/{slug}` | write | renames/edits a category (including `hidden`); its documents don't change logical path (the FK is `category_id`, not copied text). If the slug changes, it registers a redirect for every document in the category. 409 if the category is `locked` and `hidden=false` is attempted -- a `locked` category can never be revealed |
 | `DELETE` | `/categories/{slug}` | admin | 409 if it has documents, unless `?force=true` (cascades to documents and their version history) |
 | `POST` | `/documents` | write | creates a document (`title`, `content`, `category`, `slug?`); 409 if the slug already exists in that category |
-| `GET` | `/documents/{category}/{slug}` | read | reads a document by its exact path (works for archived and `hidden` categories alike). If there's no direct match, it tries `slug_redirects`; if found, responds with the current document and `redirected_from: {category, slug}` |
+| `GET` | `/documents/{category}/{slug}` | read | reads a document by its exact path (works for archived and `hidden` categories alike). If there's no direct match, it tries `slug_redirects`; if found, responds with the current document and `redirected_from: {category, slug}`. Optional (see "Reading by parts"): `view=outline`, `section=<heading>` |
 | `GET` | `/documents` | read | lists documents with `status=active`, `updated_at desc`; filters `category?`, `q?` (simple full-text), `limit?=20`, `offset?=0`, `view?=full\|summary`. Without an explicit `category`, it also excludes `hidden` categories. `view=summary` omits `content` and adds `size_chars` and `excerpt` (first 240 characters, or plain-text fragments around the match when `q` is given) |
 | `GET` | `/documents/archived` | read | same as above but `status=archived` -- a dedicated listing, never mixed with the normal one; `view?` as above |
-| `GET` | `/documents/{id}/versions` | read | full `document_versions` history (most recent first, with the full `content`) -- read only, no automatic restore |
+| `GET` | `/documents/{id}/versions` | read | full `document_versions` history (most recent first, with the full `content`) -- read only, no automatic restore. `view=summary` omits `content` and adds `size_chars`; `version=N` returns only that version (404 if there is none) |
 | `PATCH` | `/documents/{id}` | write | full replacement (including moving between categories); snapshots the previous version in `document_versions` before writing. If `slug`/`category` change, it registers a redirect |
 | `PATCH` | `/documents/{id}/section` | write | partial patch by heading: `operation` one of `replace`\|`append`\|`insert_after`\|`insert_before`\|`delete`; snapshots the same way as a full replacement |
 | `POST` | `/documents/{id}/archive` | write | archives (soft-delete): disappears from `/documents`, stays reachable by exact path, reversible |
@@ -49,7 +49,21 @@ chained). `GET /documents/{category}/{slug}` falls back to that record only if t
 direct match -- a real document at that path always wins. The MCP tool `docs_get`
 uses this to alert the model and get it to stop referencing the old path.
 
-**A section is from one heading to the next of the same or higher level.** If the
+**Reading by parts.** `GET /documents/{category}/{slug}?view=outline` omits `content` and
+adds `size_chars`, `preamble_chars` (text before the first heading) and `outline`, the ordered
+list of `{heading, level, size_chars}` (a section's size includes its subsections).
+`?section=<heading>` returns in `content` only that section, heading line and subsections
+included, plus `size_chars` of the whole document. It matches headings like the section patch
+(with or without the `#` prefix): `404` if there is none, `409` if it is duplicated, both listing
+the available headings. The two parameters are exclusive (`422`).
+
+```bash
+curl -s -G localhost:8010/documents/guides/deploy \
+  -H "Authorization: Bearer $DOCS_TOKEN" --data-urlencode "section=Rollback"
+```
+
+**A section is from one heading to the next of the same or higher level.** Lines inside
+fenced code blocks are never headings. If the
 searched heading appears more than once, `PATCH /documents/{id}/section` returns `409`
 (ambiguous, it never guesses which one); if it doesn't exist, `404` unless
 `create_if_missing=true` is passed (creates the section at the end, with `new_heading_level`, default
