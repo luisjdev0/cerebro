@@ -661,7 +661,8 @@ def memory_update_context(
     slug: str, name: str | None = None, kind: str | None = None, description: str | None = None
 ) -> dict[str, Any]:
     """Edits a context's name, kind or description (the slug never changes); give at least one.
-    Descriptions guide automatic scoping.
+    Descriptions guide automatic scoping. Only the context's creator or an admin can edit it; on
+    that error, don't retry or work around it, tell the user.
 
     Args:
         slug: existing context.
@@ -711,7 +712,7 @@ def memory_delete_context(slug: str, force: bool = False) -> dict[str, Any]:
 @_tool
 def memory_stats() -> dict[str, Any]:
     """Counts of memories per context, how ambiguous searches got resolved, and the learned
-    context preferences.
+    context preferences, all limited to what the caller can read.
     """
     try:
         stats = _memory.get_stats()

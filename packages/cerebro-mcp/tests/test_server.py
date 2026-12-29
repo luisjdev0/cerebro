@@ -244,6 +244,12 @@ class TestMemoryContextEditing:
         fake_memory.update_context.assert_called_once_with("c", name="N", kind=None, description=None)
         assert out == {"context": {"slug": "c", "name": "N"}}
 
+    def test_update_context_403_keeps_the_reason(self, fake_clients):
+        fake_memory, _, _, _ = fake_clients
+        reason = "only the user who created context 'c', or an admin, can modify it"
+        fake_memory.update_context.side_effect = _api_error(403, reason)
+        assert server.memory_update_context("c", name="x") == {"error": f"The cerebro-memory API returned 403: {reason}"}
+
     def test_update_context_404_becomes_error(self, fake_clients):
         fake_memory, _, _, _ = fake_clients
         fake_memory.update_context.side_effect = _api_error(404)

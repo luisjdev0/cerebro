@@ -69,6 +69,11 @@ returns `403` on writes or direct reads (`GET
 - **Ownership** (user tokens): a memory, document, flow or run that the caller does not
   own answers `404`, the same as one that does not exist, in every module and on every
   by-id route. `GET /stats` counts only what the caller owns (or their groups', for `owner`).
+- **Editing a context or category**: only the user who created it, or an admin, can
+  `PATCH` it (memory contexts, document and flow categories); group `owner` access is not
+  enough. Others who can see it get `403`. Ones with no recorded creator are admin-only.
+- **Learned scoping**: disambiguations and context preferences follow the same ownership
+  rule as memories, in automatic scoping, `GET /stats`, resolve and export.
 - **`GET /stats` / `GET /timeline`**: rows for disallowed contexts are omitted rather
   than listed; an explicit `context` outside the list in `/timeline` is `403`.
 

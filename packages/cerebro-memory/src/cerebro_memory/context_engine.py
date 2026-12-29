@@ -334,26 +334,44 @@ def decide_from_scores(
 # ----------------------------------------------------------------------------- I/O
 
 
+def owner_condition(owner_filter: dict[str, Any] | None, params: list[Any], column: str) -> str | None:
+    """SQL condition for `Principal.owner_filter` on `column` (appends its parameter to
+    `params`), or None when unrestricted. Same rule as for memories: ownerless rows only
+    match an unrestricted caller."""
+    if owner_filter is None:
+        return None
+    ids = owner_filter["user_id_in"] if "user_id_in" in owner_filter else [owner_filter["user_id"]]
+    params.append(list(ids))
+    return f"{column} = ANY(${len(params)}::uuid[])"
+
+
 async def _fetch_contexts(pool: asyncpg.Pool) -> list[_ContextRow]:
     rows = await pool.fetch("SELECT id, slug, name, description FROM contexts ORDER BY slug")
     return [_ContextRow(id=r["id"], slug=r["slug"], name=r["name"], description=r["description"]) for r in rows]
 
 
 async def _fetch_preferences(
-    pool: asyncpg.Pool, query_tokens: set[str]
+    pool: asyncpg.Pool, query_tokens: set[str], owner_filter: dict[str, Any] | None
 ) -> dict[tuple[str, str], float]:
     """Only fetches rows whose term matches a token actually present in this query -
-    cheap even with many learned preferences."""
+    cheap even with many learned preferences. Weights the caller can see from several
+    owners (admin, group access) add up."""
     if not query_tokens:
         return {}
+    params: list[Any] = [list(query_tokens)]
+    filters = ["cp.term = ANY($1::text[])"]
+    owned = owner_condition(owner_filter, params, "cp.owner_user_id")
+    if owned:
+        filters.append(owned)
     rows = await pool.fetch(
-        """
-        SELECT c.slug AS context_slug, cp.term, cp.weight
+        f"""
+        SELECT c.slug AS context_slug, cp.term, sum(cp.weight) AS weight
         FROM context_preferences cp
         JOIN contexts c ON c.id = cp.context_id
-        WHERE cp.term = ANY($1::text[])
+        WHERE {" AND ".join(filters)}
+        GROUP BY c.slug, cp.term
         """,
-        list(query_tokens),
+        *params,
     )
     return {(r["context_slug"], r["term"]): float(r["weight"]) for r in rows}
 
@@ -371,6 +389,7 @@ async def decide_scope(
     resolver: AmbiguityResolver | None = None,
     allowed_contexts: list[str] | None = None,
     owner_filter: dict[str, Any] | None = None,
+    owner_user_id: UUID | None = None,
 ) -> ScopeDecision:
     """Full decision: preliminary retrieval -> score -> threshold -> log -> (ambiguous:
     fetch per-candidate evidence, then optionally hand off to `resolver` - Phase 4,
@@ -389,7 +408,9 @@ async def decide_scope(
     `owner_filter` (Change 3): narrows the preliminary retrieval AND the per-candidate
     evidence (`results_by_candidate`) to this principal's own/group content, same as
     `hybrid_search(owner_filter=...)` - otherwise the "ambiguous" branch would leak
-    actual memory content the caller doesn't own.
+    actual memory content the caller doesn't own. It also limits which learned
+    preferences take part in the scoring. `owner_user_id` is the caller, who owns the
+    `disambiguation_log` row this writes.
     """
     preliminary = await hybrid_search(
         pool,
@@ -407,7 +428,7 @@ async def decide_scope(
         allowed_set = set(allowed_contexts)
         contexts = [c for c in contexts if c.slug in allowed_set]
     query_tokens = set(normalize_tokens(query))
-    preferences = await _fetch_preferences(pool, query_tokens)
+    preferences = await _fetch_preferences(pool, query_tokens, owner_filter)
 
     scored = score_contexts(
         preliminary_results=preliminary,
@@ -438,6 +459,7 @@ async def decide_scope(
             chosen_context=decision.top_slug,
             resolved_by="auto",
             agent=agent,
+            owner_user_id=owner_user_id,
         )
         return ScopeDecision(mode="auto", context=decision.top_slug, disambiguation_id=disambiguation_id)
 
@@ -487,6 +509,7 @@ async def decide_scope(
         chosen_context=None,
         resolved_by=None,
         agent=agent,
+        owner_user_id=owner_user_id,
     )
 
     # Phase 4 (OFF by default): this is only reached if Phase 2's deterministic
@@ -508,6 +531,8 @@ async def decide_scope(
                 context_slug=resolved_slug,
                 resolved_by="local_model",
                 agent=agent,
+                owner_filter=owner_filter,
+                owner_user_id=owner_user_id,
             )
             return ScopeDecision(
                 mode="auto",
@@ -531,12 +556,14 @@ async def _log_disambiguation(
     chosen_context: str | None,
     resolved_by: str | None,
     agent: str | None,
+    owner_user_id: UUID | None,
 ) -> str:
     resolved_at_expr = "now()" if resolved_by is not None else "NULL"
     row = await pool.fetchrow(
         f"""
-        INSERT INTO disambiguation_log (query, candidates, chosen_context, resolved_by, agent, resolved_at)
-        VALUES ($1, $2::jsonb, $3, $4, $5, {resolved_at_expr})
+        INSERT INTO disambiguation_log
+            (query, candidates, chosen_context, resolved_by, agent, owner_user_id, resolved_at)
+        VALUES ($1, $2::jsonb, $3, $4, $5, $6, {resolved_at_expr})
         RETURNING id
         """,
         query,
@@ -544,6 +571,7 @@ async def _log_disambiguation(
         chosen_context,
         resolved_by,
         agent,
+        owner_user_id,
     )
     return str(row["id"])
 
@@ -564,16 +592,26 @@ async def resolve_disambiguation(
     resolved_by: str,
     agent: str,
     preference_weight_increment: float = 1.0,
+    owner_filter: dict[str, Any] | None = None,
+    owner_user_id: UUID | None = None,
 ) -> dict[str, Any]:
     """Resolve a pending disambiguation: record the choice, and grow
     `context_preferences` so the same significant query tokens push future scoring
     towards this context (the "learning" half of the Context Engine, plan_v2 SS7.2).
+
+    A row outside `owner_filter` is not found, like a missing one. What is learned
+    belongs to `owner_user_id`, the caller.
     """
     async with pool.acquire() as conn:
         async with conn.transaction():
+            params: list[Any] = [disambiguation_id]
+            filters = ["id = $1::uuid"]
+            owned = owner_condition(owner_filter, params, "owner_user_id")
+            if owned:
+                filters.append(owned)
             row = await conn.fetchrow(
-                "SELECT id, query, chosen_context FROM disambiguation_log WHERE id = $1::uuid FOR UPDATE",
-                disambiguation_id,
+                f"SELECT id, query, chosen_context FROM disambiguation_log WHERE {' AND '.join(filters)} FOR UPDATE",
+                *params,
             )
             if row is None:
                 raise DisambiguationNotFoundError(disambiguation_id)
@@ -600,14 +638,15 @@ async def resolve_disambiguation(
             for term in tokens:
                 await conn.execute(
                     """
-                    INSERT INTO context_preferences (context_id, term, weight)
-                    VALUES ($1, $2, $3)
-                    ON CONFLICT (context_id, term)
+                    INSERT INTO context_preferences (context_id, term, weight, owner_user_id)
+                    VALUES ($1, $2, $3, $4)
+                    ON CONFLICT (context_id, term, owner_user_id)
                     DO UPDATE SET weight = context_preferences.weight + $3, updated_at = now()
                     """,
                     context_id,
                     term,
                     preference_weight_increment,
+                    owner_user_id,
                 )
 
     return {

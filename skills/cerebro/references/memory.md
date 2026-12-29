@@ -12,7 +12,7 @@ reconstruct the full conversation.
 | `memory_search` | Retrieve facts/decisions/events before answering. First call by default. |
 | `memory_contexts` | See the existing contexts and their descriptions. |
 | `memory_create_context` | Create a new context ONLY if no existing one fits. |
-| `memory_update_context` | Edit a context's name, kind or description (the slug never changes). Keep descriptions clear: the Context Engine uses them. |
+| `memory_update_context` | Edit a context's name, kind or description (the slug never changes). Keep descriptions clear: the Context Engine uses them. Only the context's creator or an admin can; on that error, tell the user. |
 | `memory_delete_context` | Permanently delete a context (admin-only, irreversible). Without `force` it fails if the context still has memories; use `force=true` only if the user explicitly asked, after confirming how many memories it holds. |
 | `memory_remember` | Save something new that is worth keeping long-term. |
 | `memory_update` | A stored fact changed (new version, keeps history). |
@@ -20,7 +20,7 @@ reconstruct the full conversation.
 | `memory_link` | Connect two existing memories (decision→cause, procedure→project…). |
 | `memory_related` | See a memory's 1-hop neighbors (relations + versions). |
 | `memory_timeline` | "What happened in X lately?" — events and decisions by date. |
-| `memory_stats` | The user wants to see the system's state/learning. |
+| `memory_stats` | The user wants to see the system's state/learning (only what they can read). |
 | `content_size` | How many characters the memories of each context take (`module="memory"`, `scope=<context>`), e.g. to decide what to compact. |
 
 ## Searching: `memory_search`
@@ -37,7 +37,7 @@ reconstruct the full conversation.
   search with `context` to read them whole. Decide yourself (using the conversation context) which one applies, or ask
   the user if it truly cannot be deduced, and **repeat the call with
   `context=<slug>`**. That second call, besides searching, teaches the server
-  to resolve similar queries on its own in the future — that is why it
+  to resolve this user's similar queries on its own in the future — that is why it
   matters to resolve it in the immediately following call and not leave it
   hanging.
 - Use `type` to filter ("decision" for "why did we decide X?") and

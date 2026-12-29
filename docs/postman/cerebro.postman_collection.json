@@ -151,7 +151,7 @@
                     }
                   ]
                 },
-                "description": "Update Context",
+                "description": "Edits a context. Only the user who created it, or an admin, can.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"name\": \"string\",\n  \"kind\": \"string\",\n  \"description\": \"string\"\n}",
@@ -1007,7 +1007,7 @@
                     }
                   ]
                 },
-                "description": "Renames/edits a category WITHOUT touching `documents` - its documents'\n`/{category}/{slug}` routes change for free when the join resolves,\nbecause `category_id` is an FK, never copied text (ecosistema-cerebro.md\nSS6). If the slug changes, registers a redirect for each document in the\ncategory (its external route moves even though `category_id` doesn't change) - see\nluisjdev-pendientes/ecosistema-cerebro, \"Slug redirects\".",
+                "description": "Only the user who created the category, or an admin, can do this.\n\nRenames/edits a category WITHOUT touching `documents` - its documents'\n`/{category}/{slug}` routes change for free when the join resolves,\nbecause `category_id` is an FK, never copied text (ecosistema-cerebro.md\nSS6). If the slug changes, registers a redirect for each document in the\ncategory (its external route moves even though `category_id` doesn't change) - see\nluisjdev-pendientes/ecosistema-cerebro, \"Slug redirects\".",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"slug\": \"string\",\n  \"name\": \"string\",\n  \"description\": \"string\",\n  \"hidden\": false\n}",
@@ -1729,7 +1729,7 @@
                     }
                   ]
                 },
-                "description": "Edits a category's name/description (portal-only, no client/MCP/CLI mirror).",
+                "description": "Edits a category's name/description (portal-only, no client/MCP/CLI mirror). Only\nthe user who created the category, or an admin, can.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"name\": \"string\",\n  \"description\": \"string\"\n}",

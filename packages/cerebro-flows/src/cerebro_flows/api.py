@@ -531,14 +531,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         try:
             row = await pool.fetchrow(
                 """
-                INSERT INTO flow_categories (slug, code, name, description)
-                VALUES ($1, $2, $3, $4)
+                INSERT INTO flow_categories (slug, code, name, description, created_by_user_id)
+                VALUES ($1, $2, $3, $4, $5)
                 RETURNING id, slug, code, name, description, created_at, updated_at
                 """,
                 body.slug,
                 body.code.upper(),
                 body.name,
                 body.description,
+                principal.user_id,
             )
         except asyncpg.UniqueViolationError as exc:
             raise HTTPException(
@@ -554,7 +555,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         pool: Annotated[asyncpg.Pool, Depends(get_pool)],
         principal: Annotated[Principal, Depends(require_scope("write"))],
     ):
-        """Edits a category's name/description (portal-only, no client/MCP/CLI mirror)."""
+        """Edits a category's name/description (portal-only, no client/MCP/CLI mirror). Only
+        the user who created the category, or an admin, can."""
         require_category_allowed(principal, slug)
         sets: list[str] = []
         params: list[Any] = []
@@ -567,15 +569,25 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if not sets:
             raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="nothing to update")
         params.append(slug)
-        row = await pool.fetchrow(
-            f"""
-            UPDATE flow_categories SET {", ".join(sets)}, updated_at = now() WHERE slug = ${len(params)}
-            RETURNING id, slug, code, name, description, created_at, updated_at
-            """,
-            *params,
-        )
-        if row is None:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"category '{slug}' not found")
+        async with pool.acquire() as conn:
+            async with conn.transaction():
+                old = await conn.fetchrow(
+                    "SELECT created_by_user_id FROM flow_categories WHERE slug = $1 FOR UPDATE", slug
+                )
+                if old is None:
+                    raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"category '{slug}' not found")
+                if not principal.may_modify(old["created_by_user_id"]):
+                    raise HTTPException(
+                        status_code=status.HTTP_403_FORBIDDEN,
+                        detail=f"only the user who created category '{slug}', or an admin, can modify it",
+                    )
+                row = await conn.fetchrow(
+                    f"""
+                    UPDATE flow_categories SET {", ".join(sets)}, updated_at = now() WHERE slug = ${len(params)}
+                    RETURNING id, slug, code, name, description, created_at, updated_at
+                    """,
+                    *params,
+                )
         return dict(row)
 
     @app.delete("/categories/{slug}", response_model=CategoryDeleteOut)
