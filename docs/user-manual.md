@@ -116,7 +116,7 @@ tools at `https://your-cerebro-host/mcp`. Two ways to connect:
   opens the cerebro sign-in page; if you are already signed in to the portal in that browser it
   shows your user and a **Confirm connection** button, otherwise it asks for username and password.
   When you confirm, the client stores the token and renews it by itself (you sign in again only if
-  the connection is disabled or stays unused for 90 days).
+  the connection is disabled or revoked, or your password changes).
 - **A token in a header** (Claude Code, scripts): send it as `Authorization: Bearer <token>`, for
   example `claude mcp add --transport http cerebro https://your-cerebro-host/mcp --header
   "Authorization: Bearer <token>"`.
@@ -401,11 +401,11 @@ a terminal.
 | `cerebro user create NAME [--password]` | Admin: creates a user, optionally with a password (without a value, it asks). |
 | `cerebro user set-password NAME` | Admin: sets anyone's password. A user changing their **own** adds `--current-password`. Changing a password closes that user's open sessions. |
 
-A password login creates a **session**. In the portal it lasts 12 hours. In the **CLI** it is a
-*sliding* session: every command renews it, so it only ends after 90 days without using it
-(`REMEMBER_SESSION_DAYS` on the server); you log in once, not every day. The stdio MCP server reuses
-that saved login, so it never needs re-authenticating either. When a session does end (idle too
-long, closed by an admin, or the password changed), the CLI tells you to log in again. Five wrong passwords in a row lock the
+A password login creates a **session**. In the portal it lasts 12 hours. In the **CLI** it **does not
+expire**: you log in once. The stdio MCP server reuses that saved login, so it never needs
+re-authenticating either. It ends when you run `cerebro logout`, when an administrator revokes or disables
+it, or when the password changes; then the CLI tells you to log in again. Treat `~/.cerebro/config.json`
+as a secret: whoever copies it stays signed in until you revoke that session. Five wrong passwords in a row lock the
 account for 15 minutes. Users created before passwords existed keep working with
 their token; an admin can give them a password with `cerebro user set-password`.
 There is deliberately no assistant/MCP tool for passwords: a secret must never
@@ -454,7 +454,7 @@ is allowed to use.
 - **Documents** — search and browse, write in Markdown with a live preview, see the version
   history, archive and unarchive, manage categories, and import `.md`/`.txt` files in bulk.
 - **Flows** — two tabs. *Flows*: the definitions, shown as YAML or as a flowchart you can zoom
-  and export (PNG, SVG, PDF), with version history, validation before saving, the documents each
+  and export (PNG, SVG, PDF, or the Mermaid source as a `.mmd` file), with version history, validation before saving, the documents each
   flow references (and an Upload button when one is missing) and category management. *Runs*: the
   runs in progress or finished, with their timeline, and a badge for those waiting for your
   approval. Runs are read-only here: approving or rejecting a checkpoint is done through the
