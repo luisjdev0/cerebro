@@ -192,3 +192,7 @@ class MemoryClient(BaseClient):
 
     def get_stats(self) -> dict[str, Any]:
         return self._request("GET", "/stats").json()
+
+    def size(self, *, context: str | None = None) -> dict[str, Any]:
+        params = {} if context is None else {"context": context}
+        return self._request("GET", "/size", params=params).json()

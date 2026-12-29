@@ -452,7 +452,16 @@ class TestSearch:
         cat = _make_category(client, auth_headers)
         _make_document(client, auth_headers, cat, title="Documento normal", content="contenido normal")
 
-        for hostile in ["'; DROP TABLE documents--", "\" OR 1=1 --", "%; SELECT * FROM api_tokens; --"]:
+        for hostile in [
+            "'; DROP TABLE documents--",
+            "\" OR 1=1 --",
+            "%; SELECT * FROM api_tokens; --",
+            # characters that mean something inside a tsquery, which the fallback builds as text
+            "C:\\temp\\x qqq www",
+            "o'brien qqq www",
+            "http://host.example/a?b=1&c=2 qqq www",
+            "& | ! ( ) :* <->",
+        ]:
             resp = client.get("/documents", params={"q": hostile, "category": cat}, headers=auth_headers)
             assert resp.status_code == 200, resp.text
             assert resp.json() == []
@@ -583,6 +592,142 @@ class TestActivity:
     def test_activity_rejects_out_of_range_days(self, client, auth_headers):
         assert client.get("/activity", params={"days": 0}, headers=auth_headers).status_code == 422
         assert client.get("/activity", params={"days": 5000}, headers=auth_headers).status_code == 422
+
+
+# --------------------------------------------------------------------------- view=summary
+
+
+class TestSummaryView:
+    def test_list_omits_content_and_returns_size_and_leading_excerpt(self, client, auth_headers):
+        cat = _make_category(client, auth_headers)
+        content = "áéí " * 100
+        _make_document(client, auth_headers, cat, content=content, slug="largo")
+
+        resp = client.get("/documents", params={"category": cat, "view": "summary"}, headers=auth_headers)
+        assert resp.status_code == 200, resp.text
+        [item] = resp.json()
+        assert "content" not in item
+        assert item["size_chars"] == len(content)
+        assert item["excerpt"] == content[:240]
+        assert item["slug"] == "largo" and item["category"] == cat
+
+    def test_default_view_is_full(self, client, auth_headers):
+        cat = _make_category(client, auth_headers)
+        _make_document(client, auth_headers, cat, content="cuerpo completo")
+
+        for params in ({"category": cat}, {"category": cat, "view": "full"}):
+            [item] = client.get("/documents", params=params, headers=auth_headers).json()
+            assert item["content"] == "cuerpo completo"
+            assert "excerpt" not in item and "size_chars" not in item
+
+    def test_search_excerpt_is_a_plain_fragment_around_the_match(self, client, auth_headers):
+        cat = _make_category(client, auth_headers)
+        content = "relleno " * 300 + "la palabra zanahoria aparece aqui " + "final " * 300
+        _make_document(client, auth_headers, cat, content=content)
+
+        resp = client.get(
+            "/documents", params={"category": cat, "q": "zanahoria", "view": "summary"}, headers=auth_headers
+        )
+        assert resp.status_code == 200, resp.text
+        [item] = resp.json()
+        assert "content" not in item
+        assert "palabra zanahoria aparece" in item["excerpt"]
+        assert "<b>" not in item["excerpt"]
+        assert len(item["excerpt"]) < 500
+        assert item["size_chars"] == len(content)
+        assert item["score"] > 0
+
+    def test_search_keeps_ranking_and_paging(self, client, auth_headers):
+        cat = _make_category(client, auth_headers)
+        weak = _make_document(client, auth_headers, cat, content="pepino", slug="uno")
+        strong = _make_document(client, auth_headers, cat, content="pepino pepino pepino", slug="varios")
+
+        params = {"category": cat, "q": "pepino", "view": "summary"}
+        ids = [d["id"] for d in client.get("/documents", params=params, headers=auth_headers).json()]
+        assert ids == [strong["id"], weak["id"]]
+        page = client.get("/documents", params={**params, "limit": 1, "offset": 1}, headers=auth_headers).json()
+        assert [d["id"] for d in page] == [weak["id"]]
+
+    def test_archived_listing_supports_summary(self, client, auth_headers):
+        cat = _make_category(client, auth_headers)
+        doc = _make_document(client, auth_headers, cat, content="archivado")
+        client.post(f"/documents/{doc['id']}/archive", headers=auth_headers)
+
+        resp = client.get("/documents/archived", params={"category": cat, "view": "summary"}, headers=auth_headers)
+        assert resp.status_code == 200, resp.text
+        [item] = resp.json()
+        assert "content" not in item
+        assert item["excerpt"] == "archivado" and item["size_chars"] == 9
+
+    def test_unknown_view_is_422(self, client, auth_headers):
+        assert client.get("/documents", params={"view": "tiny"}, headers=auth_headers).status_code == 422
+
+
+class TestSearchMatching:
+    def _corpus(self, client, auth_headers, *contents: str) -> tuple[str, list[str]]:
+        cat = _make_category(client, auth_headers)
+        docs = [
+            _make_document(client, auth_headers, cat, title=f"Doc {i}", content=c, slug=f"doc-{i}")
+            for i, c in enumerate(contents)
+        ]
+        return cat, [d["id"] for d in docs]
+
+    def _ids(self, client, auth_headers, cat: str, q: str, **params) -> list[str]:
+        resp = client.get("/documents", params={"category": cat, "q": q, **params}, headers=auth_headers)
+        assert resp.status_code == 200, resp.text
+        return [d["id"] for d in resp.json()]
+
+    def test_ignores_accents_and_plurals(self, client, auth_headers):
+        cat, [doc] = self._corpus(client, auth_headers, "La restauración de los respaldos nocturnos")
+        for q in ("restauracion", "restauración", "respaldo nocturno", "RESPALDOS"):
+            assert self._ids(client, auth_headers, cat, q) == [doc], q
+
+    def test_falls_back_to_at_least_half_of_the_words(self, client, auth_headers):
+        cat, [backup, other] = self._corpus(
+            client, auth_headers, "Respaldo nocturno de la base de datos", "Receta de pan con harina"
+        )
+        # A question in natural language: not every word is in the document.
+        assert self._ids(client, auth_headers, cat, "¿cómo restauro la base de datos desde un respaldo?") == [backup]
+        assert self._ids(client, auth_headers, cat, "how is the respaldo nocturno done") == [backup]
+        # One word out of three is not enough, and stopwords never count.
+        assert self._ids(client, auth_headers, cat, "respaldo kubernetes helm") == []
+        assert self._ids(client, auth_headers, cat, "what is the de la con") == []
+
+    def test_every_word_wins_over_the_fallback(self, client, auth_headers):
+        cat, [both, _one] = self._corpus(client, auth_headers, "zanahoria morada", "zanahoria blanca")
+        assert self._ids(client, auth_headers, cat, "zanahoria morada") == [both]
+
+    def test_operators_are_never_relaxed(self, client, auth_headers):
+        cat, [doc, _] = self._corpus(client, auth_headers, "alfa beta gamma-delta", "epsilon zeta")
+        assert self._ids(client, auth_headers, cat, '"alfa beta"') == [doc]
+        assert self._ids(client, auth_headers, cat, '"beta alfa"') == []
+        assert self._ids(client, auth_headers, cat, "alfa -beta") == []
+        assert self._ids(client, auth_headers, cat, "alfa omega -zeta") == []
+        assert len(self._ids(client, auth_headers, cat, "alfa or epsilon")) == 2
+        # A hyphen inside a word is not an operator, so the fallback still applies.
+        assert self._ids(client, auth_headers, cat, "gamma-delta omega") == [doc]
+
+    def test_fallback_pages_excerpts_and_browse_agree(self, client, auth_headers):
+        cat, [weak, strong] = self._corpus(client, auth_headers, "pepino rábano", "pepino rábano pepino rábano")
+        q = "pepino rábano inexistente"
+        assert self._ids(client, auth_headers, cat, q) == [strong, weak]
+        assert self._ids(client, auth_headers, cat, q, limit=1, offset=1) == [weak]
+        assert self._ids(client, auth_headers, cat, q, offset=2) == []
+
+        [first, _] = client.get(
+            "/documents", params={"category": cat, "q": q, "view": "summary"}, headers=auth_headers
+        ).json()
+        assert "pepino" in first["excerpt"] and first["score"] > 0
+
+        browse = client.get(
+            "/documents/browse", params={"category": cat, "q": q, "limit": 1}, headers=auth_headers
+        ).json()
+        assert browse["total"] == 2
+        assert [d["id"] for d in browse["items"]] == [strong]
+
+    def test_paging_past_the_strict_matches_does_not_switch_to_the_fallback(self, client, auth_headers):
+        cat, [_, _other] = self._corpus(client, auth_headers, "nabo puerro", "nabo")
+        assert self._ids(client, auth_headers, cat, "nabo puerro", offset=1) == []
 
 
 # --------------------------------------------------------------------------- archiving
@@ -789,3 +934,103 @@ class TestBrowse:
         assert doc["id"] not in {d["id"] for d in everything}
         explicit = client.get("/documents/browse", params={"category": hidden}, headers=auth_headers).json()["items"]
         assert doc["id"] in {d["id"] for d in explicit}
+
+
+# --------------------------------------------------------------------------- reading by parts
+
+_PARTS = "intro\n## One\n1\n### Sub\ns\n```\n## Not a heading\n```\n## Two\n2\n## Twice\n## Twice\n"
+
+
+class TestReadingByParts:
+    def _doc(self, client, auth_headers, content=_PARTS):
+        cat = _make_category(client, auth_headers)
+        resp = client.post(
+            "/documents", json={"title": "Parts", "content": content, "category": cat}, headers=auth_headers
+        )
+        assert resp.status_code == 201, resp.text
+        return resp.json()
+
+    def test_default_read_is_unchanged(self, client, auth_headers):
+        doc = self._doc(client, auth_headers)
+        body = client.get(f"/documents/{doc['category']}/parts", headers=auth_headers).json()
+        assert body == doc
+        assert "size_chars" not in body and "outline" not in body
+
+    def test_outline_has_no_content(self, client, auth_headers):
+        doc = self._doc(client, auth_headers)
+        resp = client.get(f"/documents/{doc['category']}/parts", params={"view": "outline"}, headers=auth_headers)
+        assert resp.status_code == 200, resp.text
+        body = resp.json()
+        assert "content" not in body
+        assert body["id"] == doc["id"]
+        assert body["size_chars"] == len(_PARTS)
+        assert body["preamble_chars"] == len("intro\n")
+        assert [(e["heading"], e["level"]) for e in body["outline"]] == [
+            ("One", 2), ("Sub", 3), ("Two", 2), ("Twice", 2), ("Twice", 2),
+        ]
+
+    def test_section_returns_only_that_part(self, client, auth_headers):
+        doc = self._doc(client, auth_headers)
+        resp = client.get(f"/documents/{doc['category']}/parts", params={"section": "## One"}, headers=auth_headers)
+        assert resp.status_code == 200, resp.text
+        assert resp.json()["content"] == "## One\n1\n### Sub\ns\n```\n## Not a heading\n```\n"
+        assert resp.json()["size_chars"] == len(_PARTS)
+
+    @pytest.mark.parametrize("heading, code", [("Nope", 404), ("Not a heading", 404), ("Twice", 409)])
+    def test_missing_or_duplicated_section_lists_headings(self, client, auth_headers, heading, code):
+        doc = self._doc(client, auth_headers)
+        resp = client.get(f"/documents/{doc['category']}/parts", params={"section": heading}, headers=auth_headers)
+        assert resp.status_code == code, resp.text
+        assert "'## One', '### Sub', '## Two'" in resp.json()["detail"]
+
+    def test_section_of_a_document_without_headings(self, client, auth_headers):
+        doc = self._doc(client, auth_headers, content="plain")
+        resp = client.get(f"/documents/{doc['category']}/parts", params={"section": "X"}, headers=auth_headers)
+        assert resp.status_code == 404
+        assert "Available headings: none" in resp.json()["detail"]
+
+    def test_outline_and_section_are_exclusive(self, client, auth_headers):
+        doc = self._doc(client, auth_headers)
+        resp = client.get(
+            f"/documents/{doc['category']}/parts",
+            params={"view": "outline", "section": "One"},
+            headers=auth_headers,
+        )
+        assert resp.status_code == 422
+
+    def test_redirected_path_keeps_redirected_from(self, client, auth_headers):
+        doc = self._doc(client, auth_headers)
+        cat = doc["category"]
+        resp = client.patch(
+            f"/documents/{doc['id']}",
+            json={"title": "Parts", "content": _PARTS, "category": cat, "slug": "moved"},
+            headers=auth_headers,
+        )
+        assert resp.status_code == 200, resp.text
+        for params in ({"view": "outline"}, {"section": "Two"}):
+            body = client.get(f"/documents/{cat}/parts", params=params, headers=auth_headers).json()
+            assert body["redirected_from"] == {"category": cat, "slug": "parts"}
+        resp = client.get(f"/documents/{cat}/parts", params={"section": "Nope"}, headers=auth_headers)
+        assert f"{cat}/moved" in resp.json()["detail"]
+
+    def test_versions_summary_and_single_version(self, client, auth_headers):
+        doc = self._doc(client, auth_headers, content="v1")
+        for content in ("v2 longer", "v3"):
+            client.patch(
+                f"/documents/{doc['id']}",
+                json={"title": "Parts", "content": content, "category": doc["category"]},
+                headers=auth_headers,
+            )
+        url = f"/documents/{doc['id']}/versions"
+
+        summary = client.get(url, params={"view": "summary"}, headers=auth_headers).json()
+        assert [(v["version_number"], v["size_chars"]) for v in summary] == [(2, 9), (1, 2)]
+        assert all("content" not in v for v in summary)
+
+        one = client.get(url, params={"version": 1}, headers=auth_headers).json()
+        assert [(v["version_number"], v["content"]) for v in one] == [(1, "v1")]
+        assert "size_chars" not in one[0]
+
+        resp = client.get(url, params={"version": 7}, headers=auth_headers)
+        assert resp.status_code == 404
+        assert "no version 7" in resp.json()["detail"]

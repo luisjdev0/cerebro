@@ -184,6 +184,30 @@ class TestFlowCrud:
 # --------------------------------------------------------------------------- execution engine
 
 
+class TestSummaryView:
+    def test_summary_omits_yaml_and_adds_size(self, client, auth_headers):
+        cat = _make_category(client, auth_headers)
+        flow = _make_flow(client, auth_headers, cat)
+
+        resp = client.get("/flows", params={"category": cat, "view": "summary"}, headers=auth_headers)
+        assert resp.status_code == 200, resp.text
+        [item] = resp.json()
+        assert "yaml_content" not in item
+        assert item["size_chars"] == len(MINIMAL_FLOW)
+        assert item["code"] == flow["code"] and item["name"] == "Flujo minimo de prueba"
+
+    def test_default_view_is_full(self, client, auth_headers):
+        cat = _make_category(client, auth_headers)
+        _make_flow(client, auth_headers, cat)
+
+        [item] = client.get("/flows", params={"category": cat}, headers=auth_headers).json()
+        assert item["yaml_content"] == MINIMAL_FLOW
+        assert "size_chars" not in item
+
+    def test_unknown_view_is_422(self, client, auth_headers):
+        assert client.get("/flows", params={"view": "tiny"}, headers=auth_headers).status_code == 422
+
+
 class TestExecutionEngine:
     def test_full_inc_22_walkthrough(self, client, auth_headers):
         """Walks the INC-22 flow from the design document end to end: start with

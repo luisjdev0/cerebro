@@ -91,8 +91,17 @@ class DocsClient(BaseClient):
             body["slug"] = slug
         return self._request("POST", "/documents", json=body).json()
 
-    def get_document(self, category: str, slug: str) -> dict[str, Any]:
-        return self._request("GET", f"/documents/{category}/{slug}").json()
+    def get_document(
+        self, category: str, slug: str, *, view: str = "full", section: str | None = None
+    ) -> dict[str, Any]:
+        """`view="outline"` returns the headings instead of `content`; `section` returns only
+        that section in `content`."""
+        params: dict[str, Any] = {}
+        if view != "full":
+            params["view"] = view
+        if section is not None:
+            params["section"] = section
+        return self._request("GET", f"/documents/{category}/{slug}", params=params or None).json()
 
     def list_documents(
         self,
@@ -101,12 +110,16 @@ class DocsClient(BaseClient):
         q: str | None = None,
         limit: int = 20,
         offset: int = 0,
+        view: str = "full",
     ) -> list[dict[str, Any]]:
+        """`view="summary"` returns `size_chars` and `excerpt` instead of `content`."""
         params: dict[str, Any] = {"limit": limit, "offset": offset}
         if category is not None:
             params["category"] = category
         if q is not None:
             params["q"] = q
+        if view != "full":
+            params["view"] = view
         return self._request("GET", "/documents", params=params).json()
 
     def update_document(
@@ -140,11 +153,13 @@ class DocsClient(BaseClient):
         return self._request("DELETE", f"/documents/{document_id}").json()
 
     def list_archived_documents(
-        self, *, category: str | None = None, limit: int = 20, offset: int = 0
+        self, *, category: str | None = None, limit: int = 20, offset: int = 0, view: str = "full"
     ) -> list[dict[str, Any]]:
         params: dict[str, Any] = {"limit": limit, "offset": offset}
         if category is not None:
             params["category"] = category
+        if view != "full":
+            params["view"] = view
         return self._request("GET", "/documents/archived", params=params).json()
 
     def archive_document(self, document_id: str) -> dict[str, Any]:
@@ -153,8 +168,24 @@ class DocsClient(BaseClient):
     def unarchive_document(self, document_id: str) -> dict[str, Any]:
         return self._request("POST", f"/documents/{document_id}/unarchive").json()
 
-    def get_document_versions(self, document_id: str) -> list[dict[str, Any]]:
-        return self._request("GET", f"/documents/{document_id}/versions").json()
+    def get_document_versions(
+        self, document_id: str, *, view: str = "full", version: int | None = None
+    ) -> list[dict[str, Any]]:
+        """`view="summary"` returns `size_chars` instead of `content`; `version` only that one."""
+        params: dict[str, Any] = {}
+        if view != "full":
+            params["view"] = view
+        if version is not None:
+            params["version"] = version
+        return self._request("GET", f"/documents/{document_id}/versions", params=params or None).json()
+
+    # --------------------------------------------------------------------- size
+
+    def size(self, *, category: str | None = None, top: int = 10) -> dict[str, Any]:
+        params: dict[str, Any] = {"top": top}
+        if category is not None:
+            params["category"] = category
+        return self._request("GET", "/size", params=params).json()
 
     # --------------------------------------------------------------------- stats
 

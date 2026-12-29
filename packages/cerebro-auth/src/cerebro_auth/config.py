@@ -37,7 +37,6 @@ class Settings(BaseSettings):
     # connector opens. `public_url` is the externally visible base URL of the gateway (no
     # trailing slash); when empty it is derived from the request's forwarded headers.
     public_url: str = ""
-    oauth_refresh_days: int = 90
     # Optional: comma-separated redirect-URI prefixes. Empty (default) = any client may register
     # with an https, loopback or app-scheme redirect, so every MCP provider can connect. Set it
     # (e.g. "https://claude.ai/,https://chatgpt.com/") to accept only those.

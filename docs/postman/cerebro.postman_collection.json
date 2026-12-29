@@ -151,7 +151,7 @@
                     }
                   ]
                 },
-                "description": "Update Context",
+                "description": "Edits a context. Only the user who created it, or an admin, can.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"name\": \"string\",\n  \"kind\": \"string\",\n  \"description\": \"string\"\n}",
@@ -768,7 +768,39 @@
                     }
                   ]
                 },
-                "description": "1-hop neighbors of `memory_id`, both directions, plus the derived\nsupersedence chain (`relation=\"supersedes\"`) - see `graph.get_related`.\n\n`allowed_contexts` (plan_v2.md SS9): 403 if `memory_id` itself sits in a\ndisallowed context (a missing memory still 404s normally, below - a\nrestricted token can't tell \"forbidden\" from \"doesn't exist\" from this check\nalone). Neighbors from a disallowed context are dropped from `related`\nentirely, even ones reached via an explicit edge - `cross_context` marks an\nintentional bridge for tokens that CAN see both sides, it is not an allowlist\nbypass for tokens that can't."
+                "description": "1-hop neighbors of `memory_id`, both directions, plus the derived\nsupersedence chain (`relation=\"supersedes\"`) - see `graph.get_related`.\n\nSomeone else's `memory_id` is a 404, like a missing one.\n\n`allowed_contexts` (plan_v2.md SS9): 403 if `memory_id` itself sits in a\ndisallowed context (a missing memory still 404s normally, below - a\nrestricted token can't tell \"forbidden\" from \"doesn't exist\" from this check\nalone). Neighbors from a disallowed context are dropped from `related`\nentirely, even ones reached via an explicit edge - `cross_context` marks an\nintentional bridge for tokens that CAN see both sides, it is not an allowlist\nbypass for tokens that can't."
+              }
+            }
+          ]
+        },
+        {
+          "name": "size",
+          "item": [
+            {
+              "name": "Get Size",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/memory/size",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "memory",
+                    "size"
+                  ],
+                  "query": [
+                    {
+                      "key": "context",
+                      "value": "string",
+                      "disabled": true,
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Size in characters of the stored memory content, per context (largest first) and in\ntotal. Same visibility as `GET /memories`: a `context` outside the token's scope is a\n403, and the ownership gate applies. Contexts with nothing visible are left out."
               }
             }
           ]
@@ -975,7 +1007,7 @@
                     }
                   ]
                 },
-                "description": "Renames/edits a category WITHOUT touching `documents` - its documents'\n`/{category}/{slug}` routes change for free when the join resolves,\nbecause `category_id` is an FK, never copied text (ecosistema-cerebro.md\nSS6). If the slug changes, registers a redirect for each document in the\ncategory (its external route moves even though `category_id` doesn't change) - see\nluisjdev-pendientes/ecosistema-cerebro, \"Slug redirects\".",
+                "description": "Only the user who created the category, or an admin, can do this.\n\nRenames/edits a category WITHOUT touching `documents` - its documents'\n`/{category}/{slug}` routes change for free when the join resolves,\nbecause `category_id` is an FK, never copied text (ecosistema-cerebro.md\nSS6). If the slug changes, registers a redirect for each document in the\ncategory (its external route moves even though `category_id` doesn't change) - see\nluisjdev-pendientes/ecosistema-cerebro, \"Slug redirects\".",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"slug\": \"string\",\n  \"name\": \"string\",\n  \"description\": \"string\",\n  \"hidden\": false\n}",
@@ -1066,10 +1098,16 @@
                       "value": "0",
                       "disabled": true,
                       "description": ""
+                    },
+                    {
+                      "key": "view",
+                      "value": "full",
+                      "disabled": true,
+                      "description": ""
                     }
                   ]
                 },
-                "description": "List Documents"
+                "description": "`view=summary` omits `content` and adds `size_chars` and `excerpt` (the first\ncharacters, or fragments around the match when `q` is given).\n\n`q` ignores accents and Spanish plurals/inflections and takes quotes, `-word` and `or`.\nIf no document has every word, those with at least half of them are returned (not when\n`q` uses an operator)."
               }
             },
             {
@@ -1144,10 +1182,16 @@
                       "value": "0",
                       "disabled": true,
                       "description": ""
+                    },
+                    {
+                      "key": "view",
+                      "value": "full",
+                      "disabled": true,
+                      "description": ""
                     }
                   ]
                 },
-                "description": "Dedicated listing of archived documents (never mixed with\n`GET /documents`) - see luisjdev-pendientes/ecosistema-cerebro, \"Archiving\"."
+                "description": "Dedicated listing of archived documents (never mixed with\n`GET /documents`) - see luisjdev-pendientes/ecosistema-cerebro, \"Archiving\".\n`view=summary` behaves as in `GET /documents`."
               }
             },
             {
@@ -1211,7 +1255,7 @@
                     }
                   ]
                 },
-                "description": "Paginated browse for the portal's table (active, archived or both, sortable, with\na total). Same visibility rules as `GET /documents`: an explicit `category` is taken\nas-is, otherwise `hidden` categories are left out and `allowed_categories` applies;\n`owner_filter` stacks on top. `q` is full-text and, when given, orders by relevance.\nOnly the portal consumes it, so it has no client/MCP/CLI mirror."
+                "description": "Paginated browse for the portal's table (active, archived or both, sortable, with\na total). Same visibility rules as `GET /documents`: an explicit `category` is taken\nas-is, otherwise `hidden` categories are left out and `allowed_categories` applies;\n`owner_filter` stacks on top. `q` searches as in `GET /documents` and, when given,\norders by relevance.\nOnly the portal consumes it, so it has no client/MCP/CLI mirror."
               }
             },
             {
@@ -1242,9 +1286,23 @@
                       "value": "",
                       "description": "path parameter"
                     }
+                  ],
+                  "query": [
+                    {
+                      "key": "view",
+                      "value": "full",
+                      "disabled": true,
+                      "description": ""
+                    },
+                    {
+                      "key": "section",
+                      "value": "string",
+                      "disabled": true,
+                      "description": ""
+                    }
                   ]
                 },
-                "description": "Exact route: works the same for archived documents and for `hidden`\ncategories (neither is filtered here, only in listings) -- but it DOES\nrespect `principal.owner_filter` (a separate, additional gate from the\ncategory one): reading a document by its exact known path must not bypass\nownership. If there's no direct match, falls back to `slug_redirects` --\nthe real document at its current route ALWAYS wins over a redirect; the\nfallback only runs when the direct lookup already returned a 404 (see\nluisjdev-pendientes/ecosistema-cerebro) -- and a redirected document must\nALSO pass the ownership check before being returned."
+                "description": "`view=outline` omits `content` and adds `size_chars`, `preamble_chars` and `outline`\n(`heading`, `level`, `size_chars` of each section). `section=<heading>` returns only that\nsection in `content` (with `size_chars` of the whole document): 404 if there is no such\nheading, 409 if it is duplicated, both listing the available ones. The two are exclusive.\n\nExact route: works the same for archived documents and for `hidden`\ncategories (neither is filtered here, only in listings) -- but it DOES\nrespect `principal.owner_filter` (a separate, additional gate from the\ncategory one): reading a document by its exact known path must not bypass\nownership. If there's no direct match, falls back to `slug_redirects` --\nthe real document at its current route ALWAYS wins over a redirect; the\nfallback only runs when the direct lookup already returned a 404 (see\nluisjdev-pendientes/ecosistema-cerebro) -- and a redirected document must\nALSO pass the ownership check before being returned."
               }
             },
             {
@@ -1436,9 +1494,23 @@
                       "value": "",
                       "description": "path parameter"
                     }
+                  ],
+                  "query": [
+                    {
+                      "key": "view",
+                      "value": "full",
+                      "disabled": true,
+                      "description": ""
+                    },
+                    {
+                      "key": "version",
+                      "value": "1",
+                      "disabled": true,
+                      "description": ""
+                    }
                   ]
                 },
-                "description": "Registered BEFORE `GET /documents/{category}/{slug}` on purpose: both\nroutes have 2 segments after `/documents/`, and this one must win over that\n(more generic) one so `/documents/<uuid>/versions` doesn't get interpreted as\ncategory='<uuid>', slug='versions'. Read-only -- no restore endpoint,\nsee luisjdev-pendientes/ecosistema-cerebro, \"document_versions with no\nway to read it\"."
+                "description": "`view=summary` omits `content` and adds `size_chars`; `version` returns only that\nversion number (404 if the document has no such version).\n\nRegistered BEFORE `GET /documents/{category}/{slug}` on purpose: both\nroutes have 2 segments after `/documents/`, and this one must win over that\n(more generic) one so `/documents/<uuid>/versions` doesn't get interpreted as\ncategory='<uuid>', slug='versions'. Read-only -- no restore endpoint,\nsee luisjdev-pendientes/ecosistema-cerebro, \"document_versions with no\nway to read it\"."
               }
             }
           ]
@@ -1468,6 +1540,44 @@
           ]
         },
         {
+          "name": "size",
+          "item": [
+            {
+              "name": "Get Size",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/docs/size",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "docs",
+                    "size"
+                  ],
+                  "query": [
+                    {
+                      "key": "category",
+                      "value": "string",
+                      "disabled": true,
+                      "description": ""
+                    },
+                    {
+                      "key": "top",
+                      "value": "10",
+                      "disabled": true,
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Size in characters of the stored documents, per category (largest first) and in\ntotal, plus the `top` largest active documents. Same visibility as `GET /documents`:\nan explicit `category` is taken as-is (403 outside the token's scope), otherwise\n`hidden` categories are left out and `allowed_categories` applies; the ownership gate\nstacks on top, version history included."
+              }
+            }
+          ]
+        },
+        {
           "name": "stats",
           "item": [
             {
@@ -1486,7 +1596,7 @@
                     "stats"
                   ]
                 },
-                "description": "Counts of categories/documents/versions (minimal mirror of cerebro-memory's\nGET /stats). With `allowed_categories` restricted, counts only what's visible\nto that token -- same silent-filtering criterion as the rest of cerebro-docs'\nlistings (never a 403 on an aggregate, it's just narrowed)."
+                "description": "Counts of categories/documents/versions (minimal mirror of cerebro-memory's\nGET /stats). Counts only what's visible to the caller (category scope and\nownership) -- same silent-filtering criterion as the rest of cerebro-docs'\nlistings (never a 403 on an aggregate, it's just narrowed)."
               }
             }
           ]
@@ -1619,7 +1729,7 @@
                     }
                   ]
                 },
-                "description": "Edits a category's name/description (portal-only, no client/MCP/CLI mirror).",
+                "description": "Edits a category's name/description (portal-only, no client/MCP/CLI mirror). Only\nthe user who created the category, or an admin, can.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"name\": \"string\",\n  \"description\": \"string\"\n}",
@@ -1704,10 +1814,16 @@
                       "value": "0",
                       "disabled": true,
                       "description": ""
+                    },
+                    {
+                      "key": "view",
+                      "value": "full",
+                      "disabled": true,
+                      "description": ""
                     }
                   ]
                 },
-                "description": "List Flows"
+                "description": "`view=summary` omits `yaml_content` and adds its length as `size_chars`."
               }
             },
             {
@@ -2421,6 +2537,44 @@
           ]
         },
         {
+          "name": "size",
+          "item": [
+            {
+              "name": "Get Size",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/flows/size",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "flows",
+                    "size"
+                  ],
+                  "query": [
+                    {
+                      "key": "category",
+                      "value": "string",
+                      "disabled": true,
+                      "description": ""
+                    },
+                    {
+                      "key": "top",
+                      "value": "10",
+                      "disabled": true,
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Size in characters of the stored flow YAML, per category (largest first) and in\ntotal, plus the `top` largest flows. Same visibility as `GET /flows`: a `category`\noutside the token's scope is a 403, and the ownership gate applies."
+              }
+            }
+          ]
+        },
+        {
           "name": "stats",
           "item": [
             {
@@ -2799,10 +2953,10 @@
                     "password"
                   ]
                 },
-                "description": "Username + password login. Returns a session token that expires after\n`session_ttl_hours`. Any failure (unknown user, wrong password, revoked\nuser, user with no password) answers the same 401; a locked account\nanswers 429 with `Retry-After`.",
+                "description": "Username + password login. Returns a session token that expires after\n`session_ttl_hours`, or, with `remember`, one that does not expire\n(`expires_at` is null). Any failure (unknown user, wrong password, revoked\nuser, user with no password) answers the same 401; a locked account\nanswers 429 with `Retry-After`.",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"name\": \"string\",\n  \"password\": \"string\"\n}",
+                  "raw": "{\n  \"name\": \"string\",\n  \"password\": \"string\",\n  \"remember\": false\n}",
                   "options": {
                     "raw": {
                       "language": "json"

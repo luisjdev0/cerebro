@@ -112,11 +112,15 @@ def cmd_login(args: argparse.Namespace, *, client: AuthClient | None = None) -> 
         if token:
             result = client.login(token)
             session_token, kind, expires_at = token, "token", None
+            stays = False
         else:
             password = resolve_password(args, prompt=f"Contrasena de {user}: ")
-            result = client.login_password(user, password)
+            # A session with no expiry: it ends only on logout or when the server revokes it.
+            result = client.login_password(user, password, remember=True)
             session_token = result["token"]
-            kind, expires_at = "session", result.get("expires_at")
+            kind, expires_at = "session", None
+            # An older server ignores `remember` and still returns an expiry.
+            stays = result.get("expires_at") is None
     except CerebroConnectionError as exc:
         _fail(f"Could not connect to cerebro-auth: {exc}")
     except CerebroAPIError as exc:
@@ -138,8 +142,8 @@ def cmd_login(args: argparse.Namespace, *, client: AuthClient | None = None) -> 
         f"Logged in as '{result.get('name')}' "
         f"(access_level: {result.get('access_level')}; modules: {', '.join(modules) or 'all'})."
     )
-    if expires_at:
-        print(f"The session expires on {expires_at}.")
+    if stays:
+        print("You stay signed in until you log out or the session is revoked.")
     print("Credentials saved to ~/.cerebro/config.json.")
 
 

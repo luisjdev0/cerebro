@@ -27,6 +27,7 @@ from cerebro_memory.context_engine import (
     DisambiguationNotFoundError,
     ScopeDecision,
     decide_scope,
+    owner_condition,
     resolve_disambiguation,
 )
 from cerebro_memory.db import apply_migrations, check_health, create_pool
@@ -212,6 +213,24 @@ class StatsOut(BaseModel):
     preferences_learned: list[PreferenceOut]
 
 
+class ContextSize(BaseModel):
+    context: str
+    active_memories: int
+    active_chars: int
+    inactive_chars: int  # archived and superseded memories
+
+
+class MemorySizeTotals(BaseModel):
+    active_memories: int
+    active_chars: int
+    inactive_chars: int
+
+
+class MemorySizeOut(BaseModel):
+    contexts: list[ContextSize]
+    totals: MemorySizeTotals
+
+
 class ContextDeleteOut(BaseModel):
     slug: str
     status: str
@@ -348,13 +367,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "SELECT c.slug FROM memories m JOIN contexts c ON c.id = m.context_id WHERE m.id = $1", memory_id
         )
 
-    async def owner_user_id_of_memory(pool: asyncpg.Pool, memory_id: UUID) -> UUID | None | Literal[False]:
-        """`owner_user_id` of `memory_id`, or `False` (sentinel, not `None`, which is a
-        legitimate "no owner" value) if it does not exist. Used to check
-        `Principal.owner_filter` against a memory reached by id without a full row."""
-        row = await pool.fetchrow("SELECT owner_user_id FROM memories WHERE id = $1", memory_id)
-        return False if row is None else row["owner_user_id"]
-
     def require_context_allowed(principal: Principal, ctx_slug: str | None, *, memory_id: UUID | str) -> None:
         """403 if `ctx_slug` is not None and outside `principal.allowed_contexts`. A
         None slug (memory not found) is deliberately NOT an error here - callers let
@@ -384,15 +396,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             return owner_user_id in principal.owner_filter["user_id_in"]
         return True
 
-    def require_owner_allowed(principal: Principal, owner_user_id: UUID | None, *, memory_id: UUID | str) -> None:
-        """403 if `owner_user_id` falls outside `principal.owner_filter`. Mirrors
-        `require_context_allowed`'s "don't distinguish 404 from 403" caveat: callers
-        only call this once they already know the memory exists."""
-        if not owner_allows(principal, owner_user_id):
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail=f"token '{principal.name}' does not own memory {memory_id}",
-            )
+    async def require_owned_memory(pool: asyncpg.Pool, principal: Principal, memory_id: UUID, *, detail: str) -> None:
+        """Ownership gate for a memory reached by id: 404 with `detail` (the endpoint's own
+        not-found message) both when it does not exist and when it is someone else's. Call it
+        before the context gate, whose 403 would reveal that the memory exists."""
+        if principal.owner_filter is None:
+            return
+        row = await pool.fetchrow("SELECT owner_user_id FROM memories WHERE id = $1", memory_id)
+        if row is None or not owner_allows(principal, row["owner_user_id"]):
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=detail)
 
     # ---------------------------------------------------------------- health
 
@@ -419,14 +431,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         try:
             row = await pool.fetchrow(
                 """
-                INSERT INTO contexts (slug, name, kind, description)
-                VALUES ($1, $2, $3, $4)
+                INSERT INTO contexts (slug, name, kind, description, created_by_user_id)
+                VALUES ($1, $2, $3, $4, $5)
                 RETURNING id, slug, name, kind, description, created_at
                 """,
                 body.slug,
                 body.name,
                 body.kind,
                 body.description,
+                principal.user_id,
             )
         except asyncpg.UniqueViolationError as exc:
             raise HTTPException(
@@ -442,6 +455,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         pool: Annotated[asyncpg.Pool, Depends(get_pool)],
         principal: Annotated[Principal, Depends(require_scope("write"))],
     ):
+        """Edits a context. Only the user who created it, or an admin, can."""
         changes = body.model_dump(exclude_unset=True)
         if not changes or ("name" in changes and changes["name"] is None) or ("kind" in changes and changes["kind"] is None):
             raise HTTPException(
@@ -455,13 +469,22 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             )
         # Column names come from the model's own fields, never from the request.
         sets = ", ".join(f"{col} = ${i}" for i, col in enumerate(changes, start=2))
-        row = await pool.fetchrow(
-            f"UPDATE contexts SET {sets} WHERE slug = $1 RETURNING id, slug, name, kind, description, created_at",
-            slug,
-            *changes.values(),
-        )
-        if row is None:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"context '{slug}' not found")
+        async with pool.acquire() as conn:
+            async with conn.transaction():
+                old = await conn.fetchrow("SELECT created_by_user_id FROM contexts WHERE slug = $1 FOR UPDATE", slug)
+                if old is None:
+                    raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"context '{slug}' not found")
+                if not principal.may_modify(old["created_by_user_id"]):
+                    raise HTTPException(
+                        status_code=status.HTTP_403_FORBIDDEN,
+                        detail=f"only the user who created context '{slug}', or an admin, can modify it",
+                    )
+                row = await conn.fetchrow(
+                    f"UPDATE contexts SET {sets} WHERE slug = $1 "
+                    "RETURNING id, slug, name, kind, description, created_at",
+                    slug,
+                    *changes.values(),
+                )
         return dict(row)
 
     @app.get("/contexts", response_model=list[ContextOut])
@@ -686,6 +709,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     limit=limit,
                     allowed_contexts=allowed_contexts,
                     owner_filter=principal.owner_filter,
+                    owner_user_id=principal.user_id,
                 )
                 if decision.mode == "auto":
                     if decision.context is not None:
@@ -789,6 +813,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 context_slug=body.context,
                 resolved_by="agent",
                 agent=agent,
+                owner_filter=principal.owner_filter,
+                owner_user_id=principal.user_id,
             )
         except DisambiguationNotFoundError as exc:
             raise HTTPException(
@@ -886,12 +912,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     ):
         """One memory by id, with the same context-scope and ownership checks as
         `/memories/{id}/related`."""
+        await require_owned_memory(pool, principal, memory_id, detail=f"memory '{memory_id}' not found")
         if principal.allowed_contexts is not None:
             require_context_allowed(principal, await context_slug_of_memory(pool, memory_id), memory_id=memory_id)
-        if principal.owner_filter is not None:
-            owner_user_id = await owner_user_id_of_memory(pool, memory_id)
-            if owner_user_id is not False:
-                require_owner_allowed(principal, owner_user_id, memory_id=memory_id)
         row = await pool.fetchrow(
             """
             SELECT m.id, c.slug AS context, m.type, m.title, m.content, m.importance, m.confidence,
@@ -949,16 +972,25 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         pool: Annotated[asyncpg.Pool, Depends(get_pool)],
         principal: Annotated[Principal, Depends(require_scope("read"))],
     ):
+        owned, params = "", []
+        if principal.owner_filter is not None:
+            owner = principal.owner_filter
+            params.append(list(owner["user_id_in"]) if "user_id_in" in owner else [owner["user_id"]])
+            owned = "WHERE m.owner_user_id = ANY($1::uuid[])"
         memory_rows = await pool.fetch(
-            """
+            f"""
             SELECT c.slug AS context, m.status, count(*) AS count
             FROM memories m JOIN contexts c ON c.id = m.context_id
+            {owned}
             GROUP BY c.slug, m.status
             ORDER BY c.slug, m.status
-            """
+            """,
+            *params,
         )
+        learned_params: list[Any] = []
+        log_owned = owner_condition(principal.owner_filter, learned_params, "owner_user_id")
         disamb_row = await pool.fetchrow(
-            """
+            f"""
             SELECT
                 count(*) AS total,
                 count(*) FILTER (WHERE resolved_by = 'auto') AS auto,
@@ -967,16 +999,24 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 count(*) FILTER (WHERE resolved_by = 'local_model') AS local_model,
                 count(*) FILTER (WHERE resolved_by IS NULL) AS unresolved
             FROM disambiguation_log
-            """
+            {f"WHERE {log_owned}" if log_owned else ""}
+            """,
+            *learned_params,
         )
+        preference_params: list[Any] = []
+        preference_owned = owner_condition(principal.owner_filter, preference_params, "cp.owner_user_id")
+        # A caller who sees several owners gets one entry per (context, term), as scoring does.
         preference_rows = await pool.fetch(
-            """
-            SELECT c.slug AS context, cp.term, cp.weight
+            f"""
+            SELECT c.slug AS context, cp.term, sum(cp.weight)::real AS weight
             FROM context_preferences cp
             JOIN contexts c ON c.id = cp.context_id
-            ORDER BY cp.weight DESC, c.slug, cp.term
+            {f"WHERE {preference_owned}" if preference_owned else ""}
+            GROUP BY c.slug, cp.term
+            ORDER BY weight DESC, c.slug, cp.term
             LIMIT 100
-            """
+            """,
+            *preference_params,
         )
         return StatsOut(
             memories_by_context=[
@@ -992,13 +1032,61 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             ],
         )
 
-    @app.get(
-        "/disambiguations/export",
-        response_model=list[DisambiguationExportRow],
-        dependencies=[Depends(require_scope("admin"))],
-    )
+    @app.get("/size", response_model=MemorySizeOut)
+    async def get_size(
+        pool: Annotated[asyncpg.Pool, Depends(get_pool)],
+        principal: Annotated[Principal, Depends(require_scope("read"))],
+        context: str | None = None,
+    ):
+        """Size in characters of the stored memory content, per context (largest first) and in
+        total. Same visibility as `GET /memories`: a `context` outside the token's scope is a
+        403, and the ownership gate applies. Contexts with nothing visible are left out."""
+        if context is not None and not principal.context_allowed(context):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=f"token '{principal.name}' is not allowed to see context '{context}'",
+            )
+        params: list[Any] = []
+        filters: list[str] = []
+        if context is not None:
+            params.append(context)
+            filters.append(f"c.slug = ${len(params)}")
+        elif principal.allowed_contexts is not None:
+            params.append(list(principal.allowed_contexts))
+            filters.append(f"c.slug = ANY(${len(params)}::text[])")
+        if principal.owner_filter is not None:
+            if "user_id" in principal.owner_filter:
+                params.append(principal.owner_filter["user_id"])
+                filters.append(f"m.owner_user_id = ${len(params)}")
+            elif "user_id_in" in principal.owner_filter:
+                params.append(list(principal.owner_filter["user_id_in"]))
+                filters.append(f"m.owner_user_id = ANY(${len(params)}::uuid[])")
+        where = f"WHERE {' AND '.join(filters)}" if filters else ""
+        rows = await pool.fetch(
+            f"""
+            SELECT c.slug AS context,
+                   count(*) FILTER (WHERE m.status = 'active') AS active_memories,
+                   coalesce(sum(char_length(m.content)) FILTER (WHERE m.status = 'active'), 0) AS active_chars,
+                   coalesce(sum(char_length(m.content)) FILTER (WHERE m.status IS DISTINCT FROM 'active'), 0)
+                       AS inactive_chars
+            FROM memories m JOIN contexts c ON c.id = m.context_id
+            {where}
+            GROUP BY c.slug
+            ORDER BY active_chars DESC, c.slug
+            """,
+            *params,
+        )
+        contexts = [ContextSize(**dict(r)) for r in rows]
+        totals = {
+            field: sum(getattr(c, field) for c in contexts)
+            for field in ("active_memories", "active_chars", "inactive_chars")
+        }
+        return MemorySizeOut(contexts=contexts, totals=MemorySizeTotals(**totals))
+
+    @app.get("/disambiguations/export", response_model=list[DisambiguationExportRow])
     async def export_disambiguations(
         pool: Annotated[asyncpg.Pool, Depends(get_pool)],
+        principal: Annotated[Principal, Depends(require_scope("admin"))],
         resolved_only: bool = False,
     ):
         """Dumps the complete `disambiguation_log` (or only the resolved rows with
@@ -1010,14 +1098,20 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         """
         import json
 
-        where = "WHERE chosen_context IS NOT NULL" if resolved_only else ""
+        params: list[Any] = []
+        filters = ["chosen_context IS NOT NULL"] if resolved_only else []
+        owned = owner_condition(principal.owner_filter, params, "owner_user_id")
+        if owned:
+            filters.append(owned)
+        where = f"WHERE {' AND '.join(filters)}" if filters else ""
         rows = await pool.fetch(
             f"""
             SELECT query, candidates, chosen_context, resolved_by, created_at
             FROM disambiguation_log
             {where}
             ORDER BY created_at
-            """
+            """,
+            *params,
         )
         out = []
         for r in rows:
@@ -1055,7 +1149,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         async with pool.acquire() as conn:
             async with conn.transaction():
                 old = await conn.fetchrow("SELECT * FROM memories WHERE id = $1 FOR UPDATE", memory_id)
-                if old is None:
+                if old is None or not owner_allows(principal, old["owner_user_id"]):
                     raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="memory not found")
                 if old["status"] != "active":
                     raise HTTPException(
@@ -1069,7 +1163,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                             status_code=status.HTTP_403_FORBIDDEN,
                             detail=f"token '{principal.name}' is not allowed to write to context '{ctx_slug}'",
                         )
-                require_owner_allowed(principal, old["owner_user_id"], memory_id=memory_id)
 
                 if body.content is None or body.content == old["content"]:
                     # Metadata-only edit: same knowledge, so no new version (an importance
@@ -1158,12 +1251,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 memory_id,
             )
             if row is not None:
+                if not owner_allows(principal, row["owner_user_id"]):
+                    raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="memory not found")
                 if not principal.context_allowed(row["context"]):
                     raise HTTPException(
                         status_code=status.HTTP_403_FORBIDDEN,
                         detail=f"token '{principal.name}' is not allowed to write to context '{row['context']}'",
                     )
-                require_owner_allowed(principal, row["owner_user_id"], memory_id=memory_id)
 
         if hard:
             try:
@@ -1205,6 +1299,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         agent: Annotated[str, Depends(agent_name)],
         principal: Annotated[Principal, Depends(require_scope("write"))],
     ):
+        if memory_id != body.to_memory:  # a self-link is a 422 whatever the id
+            for end in (memory_id, body.to_memory):
+                await require_owned_memory(pool, principal, end, detail=f"memory '{end}' not found")
         if principal.allowed_contexts is not None:
             from_ctx = await context_slug_of_memory(pool, memory_id)
             require_context_allowed(principal, from_ctx, memory_id=memory_id)
@@ -1253,22 +1350,26 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         agent: Annotated[str, Depends(agent_name)],
         principal: Annotated[Principal, Depends(require_scope("write"))],
     ):
-        if principal.allowed_contexts is not None:
+        not_found = f"no edge '{edge_id}' touching memory '{memory_id}'"
+        if principal.allowed_contexts is not None or principal.owner_filter is not None:
             # Look up the edge itself (not just the path's memory_id) so BOTH
             # endpoints get checked - memory_id is only one side, and the other side
-            # could sit in a context this token has no business touching.
+            # could be someone else's or sit in a context this token can't touch.
             edge_row = await pool.fetchrow(
                 "SELECT from_memory, to_memory FROM memory_edges WHERE id = $1 AND (from_memory = $2 OR to_memory = $2)",
                 edge_id,
                 memory_id,
             )
-            if edge_row is not None:
-                from_ctx = await context_slug_of_memory(pool, edge_row["from_memory"])
-                require_context_allowed(principal, from_ctx, memory_id=edge_row["from_memory"])
-                to_ctx = await context_slug_of_memory(pool, edge_row["to_memory"])
-                require_context_allowed(principal, to_ctx, memory_id=edge_row["to_memory"])
             # edge_row is None (no such edge touching memory_id): fall through to
             # delete_edge() below, which raises the same 404 it always would.
+            if edge_row is not None:
+                ends = (edge_row["from_memory"], edge_row["to_memory"])
+                # An edge to a memory the caller can't see is invisible to them too.
+                for end in ends:
+                    await require_owned_memory(pool, principal, end, detail=not_found)
+                if principal.allowed_contexts is not None:
+                    for end in ends:
+                        require_context_allowed(principal, await context_slug_of_memory(pool, end), memory_id=end)
         try:
             row = await delete_edge(pool, memory_id=memory_id, edge_id=edge_id)
         except EdgeNotFoundError as exc:
@@ -1304,6 +1405,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         """1-hop neighbors of `memory_id`, both directions, plus the derived
         supersedence chain (`relation="supersedes"`) - see `graph.get_related`.
 
+        Someone else's `memory_id` is a 404, like a missing one.
+
         `allowed_contexts` (plan_v2.md SS9): 403 if `memory_id` itself sits in a
         disallowed context (a missing memory still 404s normally, below - a
         restricted token can't tell "forbidden" from "doesn't exist" from this check
@@ -1312,13 +1415,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         intentional bridge for tokens that CAN see both sides, it is not an allowlist
         bypass for tokens that can't.
         """
+        await require_owned_memory(pool, principal, memory_id, detail=f"memory '{memory_id}' not found")
         if principal.allowed_contexts is not None:
             ctx_slug = await context_slug_of_memory(pool, memory_id)
             require_context_allowed(principal, ctx_slug, memory_id=memory_id)
-        if principal.owner_filter is not None:
-            owner_user_id = await owner_user_id_of_memory(pool, memory_id)
-            if owner_user_id is not False:  # False = memory missing, let the 404 below surface on its own
-                require_owner_allowed(principal, owner_user_id, memory_id=memory_id)
 
         try:
             neighbors = await get_related(pool, memory_id=memory_id, relation=relation)

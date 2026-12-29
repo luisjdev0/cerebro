@@ -73,6 +73,11 @@ class TestFlowDefinitions:
         make_client(transport).list_flows()
         assert transport.last["params"] == {"limit": "20", "offset": "0"}
 
+    def test_list_flows_summary_view(self):
+        transport = RecordingTransport(response_json=[])
+        make_client(transport).list_flows(view="summary")
+        assert transport.last["params"]["view"] == "summary"
+
     def test_update_flow(self):
         transport = RecordingTransport()
         make_client(transport).update_flow("INC-22", "metadata: {}")
@@ -142,3 +147,12 @@ class TestErrorPropagation:
         client = make_client(RaisingTransport())
         with pytest.raises(CerebroConnectionError):
             client.health()
+
+
+def test_size_routes_to_endpoint():
+    transport = RecordingTransport(response_json={})
+    client = FlowsClient(base_url="http://test", token="t", agent="a", transport=transport)
+    client.size()
+    assert (transport.last["method"], transport.last["path"], transport.last["params"]) == ("GET", "/size", {"top": "10"})
+    client.size(category="c1", top=3)
+    assert transport.last["params"] == {"top": "3", "category": "c1"}

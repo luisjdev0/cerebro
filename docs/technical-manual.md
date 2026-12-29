@@ -180,15 +180,15 @@ identifiers — the `kos_` token prefix, the default Postgres user/db name
 on purpose, because renaming them would orphan real production data rather
 than migrate it).
 
-**Data model** (`db/migrations/001_init.sql` → `005_schema_cerebro_memory.sql`):
+**Data model** (`db/migrations/001_init.sql` → `007_creators_and_learning_owners.sql`):
 
 | Table | Purpose | Notable columns |
 |---|---|---|
-| `contexts` | The unit of isolation — a project, client, or life domain. First-class, not a free-text tag. | `slug` (unique), `name`, `kind` (`project`\|`domain`\|`person`\|`org`), `description` (used by the LLM to disambiguate) |
+| `contexts` | The unit of isolation — a project, client, or life domain. First-class, not a free-text tag. | `slug` (unique), `name`, `kind` (`project`\|`domain`\|`person`\|`org`), `description` (used by the LLM to disambiguate), `created_by_user_id` (who may edit it, §4.2) |
 | `memories` | The atomic unit of memory. | `context_id` FK, `type` (`semantic`\|`episodic`\|`procedural`\|`decision`), `importance`/`confidence` (0..1), `status` (`active`\|`superseded`\|`archived`), `superseded_by` (self-FK), `occurred_at`, `embedding vector({{EMBEDDING_DIM}})` |
 | `audit_log` | Append-only record of who did what. | `agent`, `action` (`search`\|`remember`\|`update`\|`forget`\|…), `memory_id`, `detail JSONB` |
-| `disambiguation_log` | Every Context Engine scoping decision, resolved or pending. | `query`, `candidates JSONB`, `chosen_context`, `resolved_by` (`auto`\|`agent`\|`user`\|`local_model`, NULL until resolved) |
-| `context_preferences` | Learned `(context, term) → weight` boosts, fed by resolved disambiguations. | `context_id` FK, `term`, `weight`, unique `(context_id, term)` |
+| `disambiguation_log` | Every Context Engine scoping decision, resolved or pending. | `query`, `candidates JSONB`, `chosen_context`, `resolved_by` (`auto`\|`agent`\|`user`\|`local_model`, NULL until resolved), `owner_user_id` |
+| `context_preferences` | Learned `(context, term) → weight` boosts, fed by resolved disambiguations. | `context_id` FK, `term`, `weight`, `owner_user_id`, unique `(context_id, term, owner_user_id)` with `NULLS NOT DISTINCT` |
 | `memory_edges` | Explicit directed relationships between memories — a lightweight graph **in Postgres**, not a dedicated graph database. | `from_memory`/`to_memory` FKs (`ON DELETE CASCADE`), `relation` (CHECK-constrained vocabulary), unique `(from, to, relation)` triple, `CHECK (from_memory <> to_memory)` |
 | `api_tokens` | Named, scoped bearer tokens (see §4). | `token_hash` (SHA-256, never plaintext), `scopes TEXT[]`, `allowed_contexts TEXT[]` (NULL = all) |
 
@@ -243,7 +243,7 @@ retrieval fuses over.
   `occurred_at`) updates the row in place and keeps its id: it is the same
   knowledge, so it creates no version. `PATCH /contexts/{slug}` edits a context's
   `name`/`kind`/`description`; the slug is immutable because token and group
-  scopes reference it.
+  scopes reference it. Only its creator or an admin may (§4.2).
 - **The relationship graph lives in the same Postgres, not a dedicated graph
   database** (`graph.py`, `memory_edges` table) — an explicit project rule.
   The relation vocabulary is a Postgres `CHECK`, not free text:
@@ -292,7 +292,8 @@ retrieval semantics, no distillation, no truncation. Categories, full version
 history, partial patches by section, archiving, hidden/locked categories, and
 slug redirects.
 
-**Data model** (`db/migrations/001_init.sql`, `002_archive_hidden_redirects.sql`):
+**Data model** (`db/migrations/001_init.sql`, `002_archive_hidden_redirects.sql`,
+`004_search.sql`):
 
 | Table | Purpose | Notable columns |
 |---|---|---|
@@ -304,6 +305,13 @@ slug redirects.
 
 **Notable design decisions**:
 
+- **Search is Postgres full-text, tuned by measurement** (`packages/cerebro-docs/evals/`).
+  `search_vector` uses the `cerebro_docs.search` configuration (`unaccent`, then `spanish_stem`;
+  numbers, URLs and file names as in `simple`). `add_search_filter` (`api.py`) requires every
+  word and, only when nothing visible to the caller has them all, takes documents with at least
+  half of the meaningful words; queries with quotes, `-word` or `or` are never relaxed. The
+  decision is made over the filtered rows before paging, so category and ownership gates apply to
+  both steps. Title weighting, prefix matching and `pg_trgm` were measured and not adopted.
 - **`category_id` is a foreign key, never a copied string** — for the same
   reason `contexts` is a table in memory: renaming a category is *one* row
   updated (`PATCH /categories/{slug}`), and every document's logical route
@@ -335,7 +343,13 @@ slug redirects.
   **always** fails, even with `create_if_missing=true` — it is never guessed,
   the same criterion Claude Code's own `Edit` tool applies to `old_string`
   uniqueness. `create_if_missing=true` appends a new section at the given
-  `new_heading_level` (default 2) when the heading doesn't exist yet.
+  `new_heading_level` (default 2) when the heading doesn't exist yet. Lines
+  inside fenced code blocks (backticks or tildes; an unclosed fence runs to the
+  end) are never headings.
+- **Reading by parts** uses the same parser: `GET
+  /documents/{category}/{slug}?view=outline` (headings and section sizes, no
+  `content`) and `?section=` (one section), applied after the redirect and
+  ownership checks.
 - **Hidden and locked categories**: `hidden=true` removes a category from `GET
   /categories`/unfiltered `GET /documents` listings, but it's still directly
   reachable by anyone who knows its exact slug (creating/reading a document in
@@ -512,8 +526,14 @@ The full tool list:
 | `memory_*` | `memory_search`, `memory_remember`, `memory_update`, `memory_forget`, `memory_contexts`, `memory_create_context`, `memory_update_context`, `memory_delete_context`, `memory_stats`, `memory_link`, `memory_related`, `memory_timeline` |
 | `docs_*` | `docs_create_category`, `docs_categories`, `docs_save`, `docs_get`, `docs_search`, `docs_list`, `docs_update`, `docs_patch_section`, `docs_delete`, `docs_archive`, `docs_unarchive`, `docs_list_archived`, `docs_history` |
 | `flow_*` | `flow_create_category`, `flow_categories`, `flow_validate`, `flow_save`, `flow_get`, `flow_diagram`, `flow_list`, `flow_update`, `flow_delete`, `flow_start`, `flow_next`, `flow_approve_checkpoint`, `flow_reject_checkpoint`, `flow_abort` |
+| (cross-module) | `content_size` |
 
 Notable behavior beyond a pure pass-through:
+
+- **`content_size` is the only tool spanning modules.** `content_size(module?, scope?, top=10)`
+  calls `GET /size` of one module or of all three; `scope` (a context or a category) requires
+  `module`. A module the token cannot access is answered as `{"error": "No access: ..."}` in its
+  own key without failing the others, and zero-valued and empty fields are dropped.
 
 - **Every tool converts exceptions to `{"error": "..."}`.** Three helper
   functions (`_connection_error_message`, `_auth_error_message`,
@@ -524,13 +544,31 @@ Notable behavior beyond a pure pass-through:
   single process-memory slot, `_last_disambiguation_id` — deliberately *not* a
   stack/history, just enough to bridge "an ambiguous search" → "the next
   search from the same agent with an explicit `context`". If `memory_search`
-  comes back `mode="ambiguous"`, its `message` is pre-formatted with the
-  candidate contexts and evidence for the model to decide or show the user; if
+  comes back `mode="ambiguous"`, the response carries the candidate contexts
+  and shortened evidence for the model to decide or ask the user; if
   the *next* `memory_search` call passes an explicit `context`, the server
   infers that's how the ambiguity was resolved and automatically calls `POST
   /disambiguations/{id}/resolve` — no separate tool call needed from the model
   — which in turn grows `context_preferences` so similar queries resolve
   faster next time.
+- **Answers are kept small.** Every tool is registered through `_tool`: its
+  description is the dedented docstring (keep it to what changes how the tool
+  is called; longer guidance goes in `skills/cerebro`) and `structured_output`
+  is off, so there is no `outputSchema` or `structuredContent` repeating the
+  text. `memory_search`/`memory_related`/`memory_timeline` pass memories
+  through `_compact_memory` (no empty or bookkeeping fields, one date), and an
+  ambiguous search states each thing once, with evidence cut to 200
+  characters.
+- **Listings and writes answer with summaries.** `docs_list`, `docs_search`,
+  `docs_list_archived` and `flow_list` request `view=summary`; `docs_save`,
+  `docs_update`, `docs_patch_section`, `docs_archive`, `docs_unarchive`,
+  `flow_save` and `flow_update` drop `content`/`yaml_content` from the API's
+  answer and report `size_chars`. Only `docs_get`, `flow_get` (and
+  `docs_history` with `version`) carry bodies.
+- **Long documents are not loaded whole by default.** `docs_get` without
+  `section`/`full` asks for the outline first and fetches the content only when
+  the document has at most 12,000 characters or no headings; `docs_history`
+  lists versions with `view=summary`.
 - **`docs_get` surfaces stale-route warnings.** If a document is only found via
   `slug_redirects` (not a direct hit), the tool's response carries an alert
   telling the model to stop using the old route and correct it wherever it was
@@ -571,7 +609,7 @@ MCP server — no parallel implementation of any API call.
   `export-disambiguations`/`import-markdown`/`token {create,list,revoke}`;
   `docs` → `category {create,list,rename,delete}`/`save`/`get`/`list`/
   `search`/`update`/`patch-section`/`delete`/`archive`/`unarchive`/`history`/
-  `import-markdown`/`stats`; `flow` → `category {create,list}`/`validate`/
+  `import-markdown`/`stats`; `size` (`--module`, `--scope`, `--top`; tables, one `GET /size` per module); `flow` → `category {create,list}`/`validate`/
   `save`/`get`/`list`/`update`/`delete`/`stats` (note: **running** a flow is
   not a CLI concern — only a model does that, via `flow_*` MCP tools; the CLI
   only manages flow *definitions*). Shared, module-less subcommands: `backup`,
@@ -646,9 +684,10 @@ the route; `admin` does **not** imply `read`/`write`.
 | DELETE | `/memories/{id}/edges/{edge_id}` | write | delete an edge (must touch `{id}`) |
 | GET | `/memories/{id}/related` | read | 1-hop neighbors (both directions) + virtual supersedence chain; `relation?` filter |
 | GET | `/timeline` | read | `episodic`/`decision` memories by effective date; `context?`, `from?`, `to?`, `limit?` (default 50) |
-| POST | `/disambiguations/{id}/resolve` | write | resolve a pending Context Engine disambiguation, grows `context_preferences` |
+| POST | `/disambiguations/{id}/resolve` | write | resolve a pending Context Engine disambiguation (404 if it is not the caller's to see), grows the caller's `context_preferences` |
 | GET | `/disambiguations/export` | admin | raw disambiguation dataset (`resolved_only?`) for local-classifier training data |
-| GET | `/stats` | read | memories by context/status, disambiguation counts, learned preferences |
+| GET | `/stats` | read | memories by context/status, disambiguation counts, learned preferences, all through the ownership gate |
+| GET | `/size` | read | characters per context (active count and chars, archived/superseded chars) and totals; `context?`. Visibility as in `GET /memories` |
 
 ### 3.2 `cerebro-docs`
 
@@ -656,18 +695,19 @@ the route; `admin` does **not** imply `read`/`write`.
 |---|---|---|---|
 | GET | `/health` | none | DB connectivity check, no auth |
 | GET | `/stats` | read | counts of categories/documents/versions |
+| GET | `/size` | read | characters per category (active and archived documents, version history), totals and the `top` largest active documents; `category?`, `top?` (1-50, default 10). Visibility as in `GET /documents`, ownership gate on version history too |
 | POST | `/tokens` | admin | create a named token (`allowed_categories?` instead of contexts) |
 | GET | `/tokens` | admin | list tokens |
 | DELETE | `/tokens/{name}` | admin | revoke a token |
 | POST | `/categories` | write | create a category (`slug`, `name`, `description?`, `hidden?`, `locked?`) |
 | GET | `/categories` | read | list non-`hidden` categories (filtered to `allowed_categories`) |
-| PATCH | `/categories/{slug}` | write | rename/edit (incl. `hidden`); registers slug redirects for its documents if the slug changes; 409 if `locked` and trying `hidden=false` |
+| PATCH | `/categories/{slug}` | write | creator or admin only (403); rename/edit (incl. `hidden`); registers slug redirects for its documents if the slug changes; 409 if `locked` and trying `hidden=false` |
 | DELETE | `/categories/{slug}` | admin | 409 if it has documents unless `?force=true` (cascades documents + their versions) |
 | POST | `/documents` | write | create a document (`title`, `content`, `category`, `slug?`); 409 on slug collision in that category |
-| GET | `/documents/{id}/versions` | read | full version history, most recent first, read-only (registered before the `{category}/{slug}` route to avoid ambiguity) |
-| GET | `/documents/{category}/{slug}` | read | read by exact route; falls back to `slug_redirects` if no direct match |
-| GET | `/documents` | read | list `status=active`, `updated_at desc`; `category?`, `q?` (full-text), `limit?` (1–100, default 20), `offset?` |
-| GET | `/documents/archived` | read | same shape, `status=archived`, dedicated listing |
+| GET | `/documents/{id}/versions` | read | full version history, most recent first, read-only; `view?` (`summary`: `size_chars` instead of `content`), `version?` (only that one) (registered before the `{category}/{slug}` route to avoid ambiguity) |
+| GET | `/documents/{category}/{slug}` | read | read by exact route; falls back to `slug_redirects` if no direct match; `view?=outline` (headings and sizes, no `content`) or `section?` (only that section; 404 missing, 409 duplicated) |
+| GET | `/documents` | read | list `status=active`, `updated_at desc`; `category?`, `q?` (full-text: accents and Spanish inflections ignored; falls back to at least half of the words when no document has them all, unless it uses quotes, `-word` or `or`), `limit?` (1–100, default 20), `offset?`, `view?` (`full`, default, or `summary`: no `content`; `size_chars` and `excerpt`, via `ts_headline` on the returned page when `q` is given) |
+| GET | `/documents/archived` | read | same shape (`view?` included), `status=archived`, dedicated listing |
 | PATCH | `/documents/{id}` | write | full replace (can move category); snapshots the old version first |
 | PATCH | `/documents/{id}/section` | write | partial patch by heading (`operation`: replace/append/insert_after/insert_before/delete) |
 | POST | `/documents/{id}/archive` | write | soft-delete (reversible) |
@@ -680,12 +720,13 @@ the route; `admin` does **not** imply `read`/`write`.
 |---|---|---|---|
 | GET | `/health` | none | DB **and** Redis connectivity check, no auth |
 | GET | `/stats` | read | counts of categories/flows/runs |
+| GET | `/size` | read | characters of flow YAML per category (current and older versions), totals and the `top` largest flows; `category?`, `top?` (1-50, default 10). Visibility as in `GET /flows` |
 | POST | `/tokens` | admin | create a named token (`allowed_categories?` over flow categories) |
 | GET | `/tokens` | admin | list tokens |
 | DELETE | `/tokens/{name}` | admin | revoke a token |
 | POST | `/categories` | write | create a flow category (`slug`, `code`, `name`, `description?`) |
 | GET | `/categories` | read | list categories |
-| PATCH | `/categories/{slug}` | write | portal-only: edit `name`/`description` (slug and code are immutable; empty description clears it) |
+| PATCH | `/categories/{slug}` | write | creator or admin only (403); portal-only: edit `name`/`description` (slug and code are immutable; empty description clears it) |
 | DELETE | `/categories/{slug}` | admin | portal-only: 409 while the category has flows unless `?force=true`, which cascades to its flows, versions and runs |
 | POST | `/flows/validate` | write | validate YAML without saving it — returns the specific error |
 | POST | `/flows` | write | create a definition (`category`, `yaml_content`, `code?`, auto-generated if omitted) |
@@ -696,7 +737,7 @@ the route; `admin` does **not** imply `read`/`write`.
 | GET | `/flows/{code}/versions` | read | portal-only: every saved version, newest first |
 | GET | `/runs` | read | portal-only: runs with live position (`current_step_id`, `awaiting_approval`, `expired`); `status`, `awaiting`, `flow`, `category` filters |
 | GET | `/runs/{run_id}/events` | read | portal-only: the run's audit trail |
-| GET | `/flows` | read | list definitions (`category?`, `limit?`, `offset?`) |
+| GET | `/flows` | read | list definitions (`category?`, `limit?`, `offset?`, `view?`: `summary` omits `yaml_content`, adds `size_chars`) |
 | PATCH | `/flows/{code}` | write | replace the YAML — creates a new version; in-progress runs keep the version they started with |
 | DELETE | `/flows/{code}` | write | delete (cascades versions + runs) |
 | POST | `/flows/{code}/start` | write | start a run → `{run_id, status, step}` |
@@ -808,6 +849,20 @@ independent gates apply: what is visible (`allowed_modules` + `module_scopes`,
 shaped by `access_level` `user`/`owner`/`admin`) and who owns it
 (`owner_user_id`). See `CLAUDE.md` for the details.
 
+**Editing a context or category** (`Principal.may_modify`): `contexts`,
+`categories` and `flow_categories` record `created_by_user_id`. Their `PATCH`
+is allowed to that user and to `access_level = 'admin'` (root included); group
+`owner` access does not count. A caller who can see it but may not edit it gets
+`403`; one whose scope excludes it, or a missing slug, answers as before. Rows
+with no creator (older ones, or made by a token with no user) are admin-only.
+Deleting stays admin-only, and adding content is not editing.
+
+**Learned scoping** in cerebro-memory (`disambiguation_log`,
+`context_preferences`) has an `owner_user_id` and goes through the same
+ownership filter as memories wherever it is read (scoring, `/stats`, resolve,
+export). Weights visible from several owners are summed. Ownerless rows are
+only visible to admin/root.
+
 **Portal-only admin endpoints** (admin-gated, deliberately no client/MCP/CLI mirror,
 same rationale as the portal-only endpoints of the other services):
 `PATCH /users/{name}` (`email`, `access_level`, `active`; the name is immutable;
@@ -829,7 +884,8 @@ are built on these and on the existing `/users`, `/groups`, `/tokens` endpoints.
 - **`POST /login/password`** `{name, password}` → `{name, access_level,
   allowed_modules, token, expires_at}`. The `token` is a **session token**: an
   ordinary `api_tokens` row named `session:<user>:<hex>` that inherits the user's
-  access level and scopes and has `expires_at` (`SESSION_TTL_HOURS`, default 12).
+  access level and scopes and has `expires_at` (`SESSION_TTL_HOURS`, default 12; with `remember: true` it has **no expiry**,
+  see below).
   Because it is a normal row, memory/docs/flows accept it with no new code path;
   the only change in them is `AND (expires_at IS NULL OR expires_at > now())`
   in their token lookup (expired = invalid, like revoked).
@@ -843,6 +899,14 @@ are built on these and on the existing `/users`, `/groups`, `/tokens` endpoints.
 - **`POST /users/{name}/password`**: admin sets anyone's; any other user may only
   change their own and must send `current_password` (verified with the same
   lockout). A change clears the lockout and revokes all the user's sessions.
+- **Sessions without expiry.** `POST /login/password` accepts `remember: true` (the CLI sends it; the portal does
+  not). The session is minted with `expires_at = NULL`. Logout, a password change, revoking or disabling the token
+  and disabling the user end it at once. OAuth refresh tokens have no expiry either (migration
+  `006_non_expiring_sessions.sql`); the cleanup of old sessions keeps any row a refresh token still points to, so
+  a later password change still reaches that connection. A saved login or refresh token that leaks stays valid
+  until revoked. For the master user, changing `ADMIN_PASSWORD` does **not** end existing sessions or connections:
+  revoke their `session:<user>:*` tokens, or rename or remove `ADMIN_USER`.
+
 - **`POST /logout`**: revokes the calling token if (and only if) it is a session;
   the root token and ordinary named tokens cannot be logged out.
 - **Bootstrap**: existing users have no password; an admin (or the root token)
@@ -1041,7 +1105,7 @@ server (authorization code + PKCE S256, public clients), reached through the gat
 | Discovery (RFC 9728 / 8414) | `/.well-known/oauth-protected-resource[/mcp]` and `/.well-known/oauth-authorization-server` (Caddy `handle /.well-known/oauth-*` -> `cerebro-auth`) |
 | Registration (RFC 7591) | `POST /api/auth/oauth/register`, open to any client (standard OAuth, so every MCP provider connects); redirect must be https, loopback http or an app scheme (`cursor://`); `javascript:`/`data:`/`file:`/plain http are refused, and `OAUTH_REDIRECT_ALLOWLIST` can narrow it to given prefixes |
 | Sign-in | `GET/POST /api/auth/oauth/authorize`: centred card in the portal's palette; a script reads the portal session from `localStorage` (same origin) and, when it is live, shows the user with **Confirm connection**, which posts that session token; otherwise username + password (same lockout as `/login/password`) |
-| Tokens | `POST /api/auth/oauth/token` (form-encoded): `authorization_code` (60 s, single use, PKCE) and `refresh_token` (90 days, rotated: the old one is deleted by the exchange) |
+| Tokens | `POST /api/auth/oauth/token` (form-encoded): `authorization_code` (60 s, single use, PKCE) and `refresh_token` (no expiry, rotated: the old one is deleted by the exchange) |
 
 The access token **is an ordinary session token** (`session:<user>:<hex>`, 12 h), so memory, docs,
 flows and auth validate it with no change and revoking/disabling it works as for any session.
@@ -1157,7 +1221,7 @@ Following the four-layer pattern (§1.3), adding a new service — call it
    same `CEREBRO_TOKEN`/`CEREBRO_AGENT_NAME` as the others unless there's a
    specific reason not to).
 6. **`cerebro-mcp`**: instantiate `_widgets = WidgetsClient()` in `server.py`
-   and add `@mcp.tool()`-decorated `widget_*`-prefixed functions, each calling
+   and add `@_tool`-decorated `widget_*`-prefixed functions, each calling
    a client method and returning `{"error": "..."}` on any
    `CerebroAPIError`/`CerebroConnectionError` — never let an exception
    propagate to the model. Update the `FastMCP(instructions=...)` string if

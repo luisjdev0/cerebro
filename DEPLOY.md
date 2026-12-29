@@ -175,6 +175,16 @@ they trust, and their servers must be able to reach `/mcp`, `/.well-known/*`
 and `/api/auth/oauth/*`. After the upgrade `cerebro-auth` applies migration `004_oauth.sql` by itself. If you deploy a version with `/api` over an old server, upgrade the server
 first: the CLI saved by `cerebro login` now derives `https://host/api/<service>`.
 
+**Upgrading to the accent-insensitive document search.** `cerebro-docs-api` applies
+`004_search.sql` by itself on startup: it creates the `unaccent` extension (included in the
+compose image; a trusted extension, so the database owner is enough on another Postgres) and
+rewrites the `documents` table once to reindex it. Back up first, as for any migration.
+
+**Upgrading to creator and learning ownership.** The three content APIs migrate on startup
+(memory `007`, docs and flows `005`). Nothing that already exists gets a creator or owner:
+only admin/root can edit existing contexts and categories, and the context preferences learned
+so far only help admin/root; other users learn their own from then on.
+
 ## 6. Update an existing VPS to this version (monorepo + schemas)
 
 **Only applies if your VPS is running a version prior to the monorepo** (a single

@@ -1,0 +1,71 @@
+# Queries as a model would send them to docs_search. `expect` lists the slugs that answer
+# the query (any of them counts as a hit); an empty list means nothing should be returned.
+queries:
+  # ------------------------------------------------------------------ exact terms
+  - {kind: exact, q: "pg_dump", expect: [respaldo-base-de-datos]}
+  - {kind: exact, q: "docker compose pull", expect: [despliegue-produccion]}
+  - {kind: exact, q: "Let's Encrypt", expect: [certificados-tls]}
+  - {kind: exact, q: "rotación logs", expect: [incidente-disco-lleno]}
+  - {kind: exact, q: "webhook firmado", expect: [integracion-pasarela-pago]}
+  - {kind: exact, q: "masa madre", expect: [receta-pan-masa-madre]}
+  - {kind: exact, q: "rate limits", expect: [api-rate-limits]}
+  - {kind: exact, q: "INV-2077", expect: [codigos-de-error]}
+  - {kind: exact, q: "presupuesto anual", expect: [presupuesto-anual]}
+  - {kind: exact, q: "verificación en dos pasos", expect: [seguridad-contrasenas]}
+  # ------------------------------------------------------------------ natural language
+  - {kind: natural, q: "¿cómo restauro la base de datos desde un respaldo?", expect: [respaldo-base-de-datos]}
+  - {kind: natural, q: "pasos para desplegar en producción", expect: [despliegue-produccion]}
+  - {kind: natural, q: "qué hago si la renovación del certificado falla", expect: [certificados-tls]}
+  - {kind: natural, q: "por qué dejó de responder la API la vez que se llenó el disco", expect: [incidente-disco-lleno]}
+  - {kind: natural, q: "cuántos días de vacaciones tiene cada persona al año", expect: [politica-vacaciones]}
+  - {kind: natural, q: "cómo pido el reembolso de un gasto", expect: [gastos-y-reembolsos]}
+  - {kind: natural, q: "cuándo se envía el recordatorio a un cliente que no paga", expect: [facturacion-clientes]}
+  - {kind: natural, q: "qué hay que hacer el primer día de una persona nueva", expect: [onboarding-desarrolladores]}
+  - {kind: natural, q: "cuál es la temperatura para hornear el pan", expect: [receta-pan-masa-madre]}
+  - {kind: natural, q: "a quién aviso si sospecho que hubo una filtración de credenciales", expect: [respuesta-incidentes-seguridad]}
+  - {kind: natural, q: "how do I replay failed invoice jobs", expect: [runbook-queue-worker]}
+  - {kind: natural, q: "how long are product listings cached", expect: [caching-strategy]}
+  - {kind: natural, q: "who can approve a refund for a customer", expect: [customer-support-playbook]}
+  - {kind: natural, q: "what did we decide about the mobile app in the planning meeting", expect: [reunion-planificacion]}
+  # ------------------------------------------------------------------ missing accents
+  - {kind: accents, q: "restauracion", expect: [respaldo-base-de-datos]}
+  - {kind: accents, q: "despliegue a produccion", expect: [despliegue-produccion]}
+  - {kind: accents, q: "codigos de error de facturacion", expect: [codigos-de-error]}
+  - {kind: accents, q: "gestion de contrasenas", expect: [seguridad-contrasenas]}
+  - {kind: accents, q: "politica de vacaciones", expect: [politica-vacaciones]}
+  - {kind: accents, q: "guia de estilo", expect: [guia-estilo-codigo]}
+  - {kind: accents, q: "proteccion datos", expect: [proteccion-datos]}
+  - {kind: accents, q: "incorporacion desarrolladores", expect: [onboarding-desarrolladores]}
+  - {kind: accents, q: "integración con pasarela de págo", expect: [integracion-pasarela-pago]}
+  # ------------------------------------------------------------------ plural / singular
+  - {kind: plural, q: "respaldos nocturnos", expect: [respaldo-base-de-datos]}
+  - {kind: plural, q: "certificado dominio", expect: [certificados-tls]}
+  - {kind: plural, q: "migración de esquemas", expect: [migraciones-esquema]}
+  - {kind: plural, q: "factura de cliente", expect: [facturacion-clientes]}
+  - {kind: plural, q: "vacación ausencia", expect: [politica-vacaciones]}
+  - {kind: plural, q: "reembolso gastos", expect: [gastos-y-reembolsos]}
+  - {kind: plural, q: "feature flag", expect: [feature-flags]}
+  - {kind: plural, q: "vendor contract renewal", expect: [vendor-contracts]}
+  - {kind: plural, q: "alerta de monitoreo", expect: [monitoreo-alertas]}
+  # ------------------------------------------------------------------ partial identifiers
+  - {kind: partial, q: "ERR_STOCK", expect: [api-pedidos]}
+  - {kind: partial, q: "ORDERS_SMTP", expect: [variables-de-entorno]}
+  - {kind: partial, q: "MAX_UPLOAD", expect: [variables-de-entorno]}
+  - {kind: partial, q: "WEBHOOK_SECRET", expect: [integracion-pasarela-pago]}
+  - {kind: partial, q: "PDF_EXPORT", expect: [feature-flags]}
+  - {kind: partial, q: "2041", expect: [codigos-de-error]}
+  - {kind: partial, q: "replay-dead", expect: [runbook-queue-worker]}
+  - {kind: partial, q: "pg_restor", expect: [respaldo-base-de-datos]}
+  # ------------------------------------------------------------------ nothing should match
+  - {kind: none, q: "kubernetes helm chart", expect: []}
+  - {kind: none, q: "cómo configuro una impresora láser en la oficina", expect: []}
+  - {kind: none, q: "receta de paella valenciana", expect: []}
+  - {kind: none, q: "política de mascotas en la oficina", expect: []}
+  - {kind: none, q: "contrato de alquiler del local", expect: []}
+  - {kind: none, q: "seguro médico para la familia", expect: []}
+  - {kind: none, q: "how do I configure the VPN on my phone", expect: []}
+  - {kind: none, q: "GraphQL schema federation", expect: []}
+  - {kind: none, q: "ERR_TIMEOUT_77", expect: []}
+  - {kind: none, q: "declaración de impuestos trimestral", expect: []}
+  - {kind: none, q: "cuál es el plan de marketing para redes sociales", expect: []}
+  - {kind: none, q: "pasarela -pago", expect: []}

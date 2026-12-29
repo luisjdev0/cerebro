@@ -116,7 +116,7 @@ tools at `https://your-cerebro-host/mcp`. Two ways to connect:
   opens the cerebro sign-in page; if you are already signed in to the portal in that browser it
   shows your user and a **Confirm connection** button, otherwise it asks for username and password.
   When you confirm, the client stores the token and renews it by itself (you sign in again only if
-  the connection is disabled or stays unused for 90 days).
+  the connection is disabled or revoked, or your password changes).
 - **A token in a header** (Claude Code, scripts): send it as `Authorization: Bearer <token>`, for
   example `claude mcp add --transport http cerebro https://your-cerebro-host/mcp --header
   "Authorization: Bearer <token>"`.
@@ -190,6 +190,11 @@ area, not more frequent.
 You can also just ask *"what contexts do you have for me?"* if you want to
 see how your knowledge is organized.
 
+Everyone who can see a context or a category can add to it, but only the person
+who created it, or an administrator, can rename or edit it. What the system
+learns from your answers is yours: it does not change how other people's
+searches are scoped.
+
 ### Updating, forgetting, and linking
 
 - **Something changed** ("actually we moved to a bigger VPS") → ask the
@@ -226,7 +231,10 @@ you (or, rarely, propose a new one). Each document lives at a path like
 
 To read something back: *"What does the deploy runbook say?"* or *"Show me
 the onboarding doc"* — the assistant will search by title/content if you
-don't know the exact path, or fetch it directly if you do.
+don't know the exact path, or fetch it directly if you do. Lists and searches
+only show the assistant a short excerpt and the size of each document; it opens
+the ones it needs. For a long document it first gets the list of headings and
+then reads only the sections it needs.
 
 You can also ask for a document to be updated in full (*"replace the
 runbook with this new version"*) or edited in just one section (*"update the
@@ -342,7 +350,7 @@ often edited directly as files.
 | `cerebro docs save <category> <title> [--content-file FILE] [--slug SLUG]` | Saves a brand-new document (reads content from stdin if no `--content-file`). Fails if the slug already exists in that category. |
 | `cerebro docs get <category> <slug>` | Reads a document by its exact path. |
 | `cerebro docs list [--category SLUG] [--archived] [--limit N] [--offset N]` | Lists documents (most recent first). |
-| `cerebro docs search <query> [--category SLUG] [--limit N] [--offset N]` | Full-text search over title + content. |
+| `cerebro docs search <query> [--category SLUG] [--limit N] [--offset N]` | Full-text search over title + content. Ignores accents and Spanish plurals; if no document has every word, shows those with at least half. `"a phrase"`, `-word` and `or` work. |
 | `cerebro docs update <document_id> <title> <category> [--content-file FILE] [--slug SLUG]` | Full replacement of an existing document (can move it to another category). |
 | `cerebro docs patch-section <document_id> <heading> <replace\|append\|insert_after\|insert_before\|delete> [--body TEXT \| --body-file FILE] [--create-if-missing] [--new-heading-level N]` | Partial, section-only edit by heading. |
 | `cerebro docs delete <document_id> [--yes]` | Permanently deletes a document and its whole version history. |
@@ -369,6 +377,17 @@ often edited directly as files.
 Actually *running* a flow step by step is done by a model via MCP
 (`flow_start`/`flow_next`/etc.), not from the CLI — the CLI is for authoring
 and managing definitions.
+
+### How big is what I have stored
+
+| Command | What it does |
+|---|---|
+| `cerebro size [--module memory\|docs\|flows] [--scope SLUG] [--top N]` | Tables with the size in characters of your content: per context (memory) or category (docs, flows), with totals and the largest documents and flows (`--top`, default 10, max 50). `--scope` is a context or category and needs `--module`. |
+
+It counts only what you can see in the listings; hidden document categories are left out unless
+named with `--scope`. A module your token cannot access is reported and the others still print.
+An assistant has the same figures through the `content_size` tool, so it can judge the cost of
+reading something before loading it, or suggest what to compact.
 
 ### Interactive mode
 
@@ -401,8 +420,11 @@ a terminal.
 | `cerebro user create NAME [--password]` | Admin: creates a user, optionally with a password (without a value, it asks). |
 | `cerebro user set-password NAME` | Admin: sets anyone's password. A user changing their **own** adds `--current-password`. Changing a password closes that user's open sessions. |
 
-A password login creates a **session** that expires (12 hours by default); when it
-does, the CLI tells you to log in again. Five wrong passwords in a row lock the
+A password login creates a **session**. In the portal it lasts 12 hours. In the **CLI** it **does not
+expire**: you log in once. The stdio MCP server reuses that saved login, so it never needs
+re-authenticating either. It ends when you run `cerebro logout`, when an administrator revokes or disables
+it, or when the password changes; then the CLI tells you to log in again. Treat `~/.cerebro/config.json`
+as a secret: whoever copies it stays signed in until you revoke that session. Five wrong passwords in a row lock the
 account for 15 minutes. Users created before passwords existed keep working with
 their token; an admin can give them a password with `cerebro user set-password`.
 There is deliberately no assistant/MCP tool for passwords: a secret must never
@@ -438,7 +460,7 @@ Use the **username and password** an administrator gave you. The very first one 
 `.env` (see `DEPLOY.md`); it creates everyone else. After too many wrong passwords an account
 is locked for a few minutes.
 
-A session lasts 12 hours by default. When it ends — it expired, an administrator closed it, or
+A portal session lasts 12 hours by default. When it ends — it expired, an administrator closed it, or
 you signed out in another tab — the portal takes you back to the sign-in screen with a notice,
 and signing in again returns you to the page you were on. You only see the modules your account
 is allowed to use.

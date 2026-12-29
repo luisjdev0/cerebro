@@ -7,6 +7,7 @@ needing the live APIs or a real MCP client.
 
 from __future__ import annotations
 
+import asyncio
 from unittest.mock import MagicMock
 
 import pytest
@@ -54,7 +55,7 @@ class TestMemorySearch:
         )
         assert out["results"] == [{"id": "m1"}]
         assert out["ambiguous"] is False
-        assert out["related"] is None  # expand=True but the API did not return 'related'
+        assert out["related"] == []  # expand=True but the API did not return 'related'
 
     def test_ambiguous_result_sets_message_and_disambiguation_slot(self, fake_clients):
         fake_memory, _, _, _ = fake_clients
@@ -100,6 +101,93 @@ class TestMemorySearch:
         out = server.memory_search("query")
         assert "error" in out
         assert "401" in out["error"] or "autenticacion" in out["error"]
+
+
+_STORED_MEMORY = {
+    "id": "m1", "context": "ctx", "type": "decision", "title": "T", "content": "C", "importance": 0.5,
+    "confidence": 0.800000011920929, "source": "claude", "status": "active", "superseded_by": None,
+    "occurred_at": None, "created_at": "2026-01-02T00:00:00Z", "updated_at": "2026-01-03T00:00:00Z",
+}
+_COMPACT_MEMORY = {
+    "id": "m1", "context": "ctx", "type": "decision", "title": "T", "content": "C", "importance": 0.5,
+    "created_at": "2026-01-02T00:00:00Z",
+}
+
+
+class TestCompactMemories:
+    def test_search_results_and_related_drop_bookkeeping(self, fake_clients):
+        fake_memory, _, _, _ = fake_clients
+        neighbor = {
+            "edge_id": "e1", "relation": "caused_by", "direction": "outgoing", "note": None,
+            "created_by": "claude", "created_at": "2026-01-02T00:00:00Z", "virtual": False,
+            "cross_context": False, "memory": _STORED_MEMORY,
+        }
+        fake_memory.search_memories.return_value = {
+            "results": [{**_STORED_MEMORY, "score": 0.016393442}],
+            "scope_decision": {"mode": "auto", "context": "ctx", "disambiguation_id": "d1", "candidates": None},
+            "related": [neighbor],
+        }
+        out = server.memory_search("query", expand=True)
+        assert out == {
+            "results": [{**_COMPACT_MEMORY, "score": 0.0164}],
+            "ambiguous": False,
+            "scope_decision": {"mode": "auto", "context": "ctx"},
+            "related": [
+                {
+                    "relation": "caused_by", "direction": "outgoing", "virtual": False,
+                    "cross_context": False, "memory": _COMPACT_MEMORY,
+                }
+            ],
+        }
+
+    def test_non_default_values_are_kept_and_one_date_remains(self, fake_clients):
+        fake_memory, _, _, _ = fake_clients
+        stored = {
+            **_STORED_MEMORY, "status": "superseded", "superseded_by": "m2", "confidence": 0.3,
+            "occurred_at": "2026-01-01T00:00:00Z",
+        }
+        fake_memory.get_related.return_value = {
+            "related": [{"relation": "supersedes", "direction": "incoming", "virtual": True, "memory": stored}]
+        }
+        memory = server.memory_related("m2")["related"][0]["memory"]
+        assert memory["status"] == "superseded" and memory["superseded_by"] == "m2"
+        assert memory["confidence"] == 0.3
+        assert memory["occurred_at"] == "2026-01-01T00:00:00Z" and "created_at" not in memory
+
+    def test_timeline_keeps_only_the_effective_date(self, fake_clients):
+        fake_memory, _, _, _ = fake_clients
+        fake_memory.get_timeline.return_value = {
+            "items": [{**_STORED_MEMORY, "effective_date": "2026-01-02T00:00:00Z"}]
+        }
+        item = server.memory_timeline()["items"][0]
+        assert item["effective_date"] == "2026-01-02T00:00:00Z"
+        assert not {"created_at", "occurred_at", "updated_at", "source", "status"} & item.keys()
+
+    def test_ambiguous_search_states_everything_once(self, fake_clients):
+        fake_memory, _, _, _ = fake_clients
+        fake_memory.search_memories.return_value = {
+            "results": [],
+            "scope_decision": {
+                "mode": "ambiguous",
+                "disambiguation_id": "d1",
+                "candidates": [{"slug": "ctx", "name": "Ctx name", "description": "About ctx", "score": 0.6}],
+                "results_by_candidate": {"ctx": [{**_STORED_MEMORY, "content": "x" * 500, "score": 0.5}]},
+            },
+        }
+        out = server.memory_search("query")
+        assert out["scope_decision"]["candidates"] == [{"slug": "ctx", "score": 0.6, "description": "About ctx"}]
+        [evidence] = out["scope_decision"]["results_by_candidate"]["ctx"]
+        assert evidence["content"] == "x" * 200 + "…"
+        assert evidence["id"] == "m1" and "context" not in evidence
+        assert "About ctx" not in out["message"] and "x" * 200 not in out["message"]
+
+
+class TestToolDefinitions:
+    def test_tools_are_small_and_text_only(self):
+        tools = asyncio.run(server.mcp.list_tools())
+        assert [t.name for t in tools if t.outputSchema is not None] == []
+        assert all(t.description and not t.description.startswith(" ") for t in tools)
+        assert sum(len(t.description) for t in tools) < 23_000
 
 
 class TestMemoryRemember:
@@ -155,6 +243,12 @@ class TestMemoryContextEditing:
         out = server.memory_update_context("c", name="N")
         fake_memory.update_context.assert_called_once_with("c", name="N", kind=None, description=None)
         assert out == {"context": {"slug": "c", "name": "N"}}
+
+    def test_update_context_403_keeps_the_reason(self, fake_clients):
+        fake_memory, _, _, _ = fake_clients
+        reason = "only the user who created context 'c', or an admin, can modify it"
+        fake_memory.update_context.side_effect = _api_error(403, reason)
+        assert server.memory_update_context("c", name="x") == {"error": f"The cerebro-memory API returned 403: {reason}"}
 
     def test_update_context_404_becomes_error(self, fake_clients):
         fake_memory, _, _, _ = fake_clients
@@ -298,7 +392,7 @@ def test_docs_get_routes_to_client(fake_clients):
     _, fake_docs, _, _ = fake_clients
     fake_docs.get_document.return_value = {"id": "d1"}
     out = server.docs_get("eco", "mi-doc")
-    fake_docs.get_document.assert_called_once_with("eco", "mi-doc")
+    fake_docs.get_document.assert_called_once_with("eco", "mi-doc", view="outline")
     assert out == {"document": {"id": "d1"}}
 
     fake_docs.get_document.side_effect = _api_error(404)
@@ -328,11 +422,77 @@ def test_docs_get_no_alert_without_redirect(fake_clients):
     assert "alert" not in out
 
 
+def _fake_reads(fake_docs, size_chars, headings=1, redirected=False):
+    """`get_document` that answers each view like the API does."""
+
+    def get_document(category, slug, *, view="full", section=None):
+        base = {"id": "d1", "category": "eco", "slug": "nuevo" if redirected else slug}
+        if redirected:
+            base["redirected_from"] = {"category": category, "slug": slug}
+        if view == "outline":
+            entries = [{"heading": "A", "level": 2, "size_chars": 5}] * headings
+            return {**base, "size_chars": size_chars, "preamble_chars": 0, "outline": entries}
+        return {**base, "content": "part" if section else "whole"}
+
+    fake_docs.get_document.side_effect = get_document
+
+
+@pytest.mark.parametrize("size, headings", [(12_000, 3), (40_000, 0)])
+def test_docs_get_returns_whole_content_when_short_or_without_headings(fake_clients, size, headings):
+    _, fake_docs, _, _ = fake_clients
+    _fake_reads(fake_docs, size, headings)
+    out = server.docs_get("eco", "d")
+    assert out["document"]["content"] == "whole"
+    assert "note" not in out
+
+
+def test_docs_get_returns_outline_of_a_long_document(fake_clients):
+    _, fake_docs, _, _ = fake_clients
+    _fake_reads(fake_docs, 12_001)
+    out = server.docs_get("eco", "d")
+    assert "content" not in out["document"]
+    assert out["document"]["outline"]
+    assert "section=" in out["note"] and "full=True" in out["note"]
+    fake_docs.get_document.assert_called_once_with("eco", "d", view="outline")
+
+
+def test_docs_get_full_and_section(fake_clients):
+    _, fake_docs, _, _ = fake_clients
+    _fake_reads(fake_docs, 40_000)
+    assert server.docs_get("eco", "d", full=True)["document"]["content"] == "whole"
+    fake_docs.get_document.assert_called_once_with("eco", "d")
+    fake_docs.get_document.reset_mock()
+    assert server.docs_get("eco", "d", section="A")["document"]["content"] == "part"
+    fake_docs.get_document.assert_called_once_with("eco", "d", section="A")
+
+
+@pytest.mark.parametrize("kwargs", [{}, {"section": "A"}, {"full": True}])
+def test_docs_get_keeps_the_redirect_alert(fake_clients, kwargs):
+    _, fake_docs, _, _ = fake_clients
+    _fake_reads(fake_docs, 40_000, redirected=True)
+    out = server.docs_get("eco", "viejo", **kwargs)
+    assert "eco/nuevo" in out["alert"]
+    assert ("note" in out) == (not kwargs)
+
+
+@pytest.mark.parametrize("code", [404, 409])
+def test_docs_get_section_errors_pass_the_available_headings(fake_clients, code):
+    _, fake_docs, _, _ = fake_clients
+    fake_docs.get_document.side_effect = _api_error(code, "heading 'X' not found. Available headings: '## A'")
+    assert "'## A'" in server.docs_get("eco", "d", section="X")["error"]
+
+
+def test_docs_get_section_of_a_missing_document(fake_clients):
+    _, fake_docs, _, _ = fake_clients
+    fake_docs.get_document.side_effect = _api_error(404, "document not found")
+    assert server.docs_get("eco", "d", section="X") == {"error": "No document exists at 'eco/d'."}
+
+
 def test_docs_search_routes_to_list_documents_with_q(fake_clients):
     _, fake_docs, _, _ = fake_clients
     fake_docs.list_documents.return_value = [{"id": "d1"}]
     out = server.docs_search("busqueda", category="eco", limit=5, offset=1)
-    fake_docs.list_documents.assert_called_once_with(category="eco", q="busqueda", limit=5, offset=1)
+    fake_docs.list_documents.assert_called_once_with(category="eco", q="busqueda", limit=5, offset=1, view="summary")
     assert out == {"documents": [{"id": "d1"}]}
 
 
@@ -340,7 +500,7 @@ def test_docs_list_routes_to_list_documents_without_q(fake_clients):
     _, fake_docs, _, _ = fake_clients
     fake_docs.list_documents.return_value = [{"id": "d1"}]
     out = server.docs_list(category="eco")
-    fake_docs.list_documents.assert_called_once_with(category="eco", limit=20, offset=0)
+    fake_docs.list_documents.assert_called_once_with(category="eco", limit=20, offset=0, view="summary")
     assert out == {"documents": [{"id": "d1"}]}
 
 
@@ -485,7 +645,7 @@ def test_flow_list_routes_to_client(fake_clients):
     _, _, fake_flows, _ = fake_clients
     fake_flows.list_flows.return_value = [{"code": "INC-1"}]
     out = server.flow_list(category="incident", limit=5, offset=1)
-    fake_flows.list_flows.assert_called_once_with(category="incident", limit=5, offset=1)
+    fake_flows.list_flows.assert_called_once_with(category="incident", limit=5, offset=1, view="summary")
     assert out == {"flows": [{"code": "INC-1"}]}
 
 
@@ -585,7 +745,7 @@ def test_docs_list_archived_routes_to_client(fake_clients):
     _, fake_docs, _, _ = fake_clients
     fake_docs.list_archived_documents.return_value = [{"id": "d1"}]
     out = server.docs_list_archived(category="eco", limit=5, offset=1)
-    fake_docs.list_archived_documents.assert_called_once_with(category="eco", limit=5, offset=1)
+    fake_docs.list_archived_documents.assert_called_once_with(category="eco", limit=5, offset=1, view="summary")
     assert out == {"documents": [{"id": "d1"}]}
 
 
@@ -593,12 +753,59 @@ def test_docs_history_routes_to_client(fake_clients):
     _, fake_docs, _, _ = fake_clients
     fake_docs.get_document_versions.return_value = [{"version_number": 1}]
     out = server.docs_history("d1")
-    fake_docs.get_document_versions.assert_called_once_with("d1")
+    fake_docs.get_document_versions.assert_called_once_with("d1", view="summary")
     assert out == {"versions": [{"version_number": 1}]}
+
+    fake_docs.get_document_versions.reset_mock()
+    server.docs_history("d1", version=1)
+    fake_docs.get_document_versions.assert_called_once_with("d1", version=1)
+
+    fake_docs.get_document_versions.side_effect = _api_error(404, "this document has no version 9")
+    assert server.docs_history("d1", version=9) == {"error": "this document has no version 9"}
 
     fake_docs.get_document_versions.side_effect = _api_error(404)
     out = server.docs_history("missing")
     assert "error" in out
+
+
+# =============================================================================== response sizes
+
+
+@pytest.mark.parametrize(
+    "method, call",
+    [
+        ("create_document", lambda: server.docs_save("T", "cuerpo", "eco")),
+        ("update_document", lambda: server.docs_update("d1", "T", "cuerpo", "eco")),
+        ("patch_section", lambda: server.docs_patch_section("d1", "Intro", "append", body="x")),
+        ("archive_document", lambda: server.docs_archive("d1")),
+        ("unarchive_document", lambda: server.docs_unarchive("d1")),
+    ],
+)
+def test_document_writes_return_size_instead_of_content(fake_clients, method, call):
+    _, fake_docs, _, _ = fake_clients
+    getattr(fake_docs, method).return_value = {"id": "d1", "content": "cuerpo"}
+    assert call() == {"document": {"id": "d1", "size_chars": 6}}
+
+
+@pytest.mark.parametrize(
+    "method, call",
+    [
+        ("create_flow", lambda: server.flow_save("incident", "metadata: {}")),
+        ("update_flow", lambda: server.flow_update("INC-1", "metadata: {}")),
+    ],
+)
+def test_flow_writes_return_size_instead_of_yaml(fake_clients, method, call):
+    _, _, fake_flows, _ = fake_clients
+    getattr(fake_flows, method).return_value = {"code": "INC-1", "yaml_content": "metadata: {}"}
+    assert call() == {"flow": {"code": "INC-1", "size_chars": 12}}
+
+
+def test_get_tools_keep_the_full_body(fake_clients):
+    _, fake_docs, fake_flows, _ = fake_clients
+    fake_docs.get_document.return_value = {"id": "d1", "content": "cuerpo"}
+    fake_flows.get_flow.return_value = {"code": "INC-1", "yaml_content": "metadata: {}"}
+    assert server.docs_get("eco", "d")["document"]["content"] == "cuerpo"
+    assert server.flow_get("INC-1")["flow"]["yaml_content"] == "metadata: {}"
 
 
 # =============================================================================== auth_*
@@ -746,8 +953,8 @@ def test_auth_revoke_token_routes_to_client(fake_clients):
 # =============================================================================== tool registry
 
 
-def test_all_46_tools_are_registered():
-    """The 10 memory_* + the 13 docs_* + the 13 flow_* (cerebro-flows engine:
+def test_all_48_tools_are_registered():
+    """content_size + the 12 memory_* + the 13 docs_* + the 14 flow_* (cerebro-flows engine:
     definition CRUD + execution) + the 8 new auth_* (cerebro-auth: users, groups,
     tokens) -- the exact inventory the user expects (ecosistema-cerebro.md SS10)."""
     tool_names = {
@@ -781,6 +988,7 @@ def test_all_46_tools_are_registered():
         "flow_validate",
         "flow_save",
         "flow_get",
+        "flow_diagram",
         "flow_list",
         "flow_update",
         "flow_delete",
@@ -797,8 +1005,66 @@ def test_all_46_tools_are_registered():
         "auth_create_token",
         "auth_list_tokens",
         "auth_revoke_token",
+        "content_size",
     }
-    assert len(tool_names) == 46
+    assert len(tool_names) == 48
     for name in tool_names:
         assert hasattr(server, name), f"falta la tool {name}"
         assert callable(getattr(server, name))
+
+
+# =============================================================================== content_size
+
+
+class TestContentSize:
+    def test_all_modules_omit_zero_fields(self, fake_clients):
+        memory, docs, flows, _ = fake_clients
+        memory.size.return_value = {
+            "contexts": [{"context": "c", "active_memories": 1, "active_chars": 5, "inactive_chars": 0}],
+            "totals": {"active_memories": 1, "active_chars": 5, "inactive_chars": 0},
+        }
+        docs.size.return_value = {"categories": [], "totals": {"documents": 0, "chars": 0}, "top": []}
+        flows.size.return_value = {"categories": [], "totals": {"flows": 2, "history_chars": 0}, "top": []}
+
+        out = server.content_size(top=3)
+
+        assert out == {
+            "memory": {
+                "contexts": [{"context": "c", "active_memories": 1, "active_chars": 5}],
+                "totals": {"active_memories": 1, "active_chars": 5},
+            },
+            "docs": {},
+            "flows": {"totals": {"flows": 2}},
+        }
+        memory.size.assert_called_once_with(context=None)
+        docs.size.assert_called_once_with(category=None, top=3)
+        flows.size.assert_called_once_with(category=None, top=3)
+
+    def test_scope_goes_to_the_one_module(self, fake_clients):
+        memory, docs, flows, _ = fake_clients
+        docs.size.return_value = {"totals": {"chars": 4}}
+        assert server.content_size(module="docs", scope="notes") == {"docs": {"totals": {"chars": 4}}}
+        docs.size.assert_called_once_with(category="notes", top=10)
+        memory.size.assert_not_called()
+        flows.size.assert_not_called()
+
+    def test_module_without_access_does_not_fail_the_call(self, fake_clients):
+        memory, docs, flows, _ = fake_clients
+        memory.size.return_value = {"totals": {"active_chars": 1}}
+        docs.size.side_effect = _api_error(403, "not scoped to 'docs'")
+        flows.size.side_effect = _conn_error()
+
+        out = server.content_size()
+
+        assert out["memory"] == {"totals": {"active_chars": 1}}
+        assert out["docs"] == {"error": "No access: not scoped to 'docs'"}
+        assert "cerebro-flows" in out["flows"]["error"]
+        assert server.content_size(module="docs") == {"error": "No access: not scoped to 'docs'"}
+
+    def test_rejects_bad_arguments(self, fake_clients):
+        memory, docs, flows, _ = fake_clients
+        assert "error" in server.content_size(module="auth")
+        assert "error" in server.content_size(scope="notes")
+        memory.size.assert_not_called()
+        memory.size.side_effect = _api_error(401)
+        assert set(server.content_size()) == {"error"}

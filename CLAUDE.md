@@ -72,8 +72,18 @@ pytest
 
 - **All new development goes on a branch** (one per phase, versioned), never
   straight to `main`, and reaches `main` through a PR that only the owner approves.
+- **Until v4.0, work lands on `release/4.0`, not on `main`.** Each roadmap change goes on its own
+  branch and is merged into `release/4.0` once CI is green. `release/4.0` gets its PR to `main` when
+  the roadmap is done, or earlier only if the owner asks. Changelog entries stay under
+  `[Unreleased]` until then (a new version heading on `main` publishes a release).
 - **Every change updates the docs and `CHANGELOG.md`** (README, DEPLOY,
   `docs/technical-manual.md`, `docs/user-manual.md`, this file when conventions change).
+- **The skill must follow the MCP tools.** `skills/cerebro/` (`SKILL.md` + `references/*.md`) is
+  what teaches a model to use the MCP tools, and it is not generated. Whenever you add, remove,
+  rename or change the behavior of a `memory_*`/`docs_*`/`flow_*`/`auth_*` tool, update the skill in the
+  same change (in English) and mention it in `CHANGELOG.md`. Check that every tool in
+  `cerebro-mcp/server.py` is named somewhere in `skills/cerebro/`. The copy the owner uploaded to
+  claude.ai is manual: say in the PR when the skill changed so it can be re-uploaded.
 - **The Postman collection must follow the API.** `docs/postman/cerebro.postman_collection.json`
   is generated from the four services' OpenAPI documents. Whenever you add, remove or change an
   endpoint or a request/response contract (path, method, parameters, body or auth), run
@@ -81,6 +91,8 @@ pytest
   API packages installed; no database). Never edit the JSON by hand. CI runs
   `python scripts/generate_postman.py --check` and fails when it is stale. The same applies to
   the `/api/` Swagger page, which reads the live OpenAPI and needs nothing extra.
+- **Delete the branch once its PR is merged** (remote and local). Before deleting, confirm it has no
+  unmerged commits; a branch with unmerged work and no PR is reported to the owner, not deleted.
 - **The green criterion is GitHub Actions** (`.github/workflows/tests.yml`: Postgres
   17 + pgvector and Redis, every package's suite). A PR is not ready until it is green.
 - **Integration tests can also run on the optional LAN test server**
@@ -124,7 +136,12 @@ three content services. Two gates apply per request, independent of each other:
 2. **Who owns it** — `owner_user_id` on `memories`/`documents`/`flow_definitions`
    (who created it). `user` sees only their own; `owner` sees everyone who shares a
    group with them (via `user_groups`); `admin`/root sees everything. This is
-   separate from gate 1 and stacks on top of it.
+   separate from gate 1 and stacks on top of it. Memory's `disambiguation_log` and
+   `context_preferences` follow it too (learning belongs to whoever triggered it).
+
+Contexts and document/flow categories have a `created_by_user_id`: only that user or an
+`admin`/root may modify them (`Principal.may_modify`; group `owner` access does not count).
+Adding content to them is not modifying them, and a row with no creator is admin-only.
 
 The root token (`.env`'s `API_TOKEN`) still bypasses both gates with no DB row, same
 as before unification. Token/user/group management (`cerebro token create`,
@@ -138,7 +155,10 @@ environment variables.
 a *session token* — a normal `api_tokens` row named `session:<user>:<hex>` with
 `expires_at` (default 12 h). Every service's token lookup must keep the
 `expires_at IS NULL OR expires_at > now()` check (a new service that reads
-`cerebro_auth.api_tokens` has to add it). Per-user lockout (5 failures → 15 min,
+`cerebro_auth.api_tokens` has to add it). **CLI and MCP logins do not expire**: `POST /login/password` with
+`remember: true` (what the CLI sends, and so the stdio MCP that reuses its saved login) mints a session
+with no `expires_at`, and OAuth refresh tokens have none either (migration `006`). This is the owner's
+decision: they end only when revoked. Per-user lockout (5 failures → 15 min,
 `429`), generic `401` for every bad-credential case, no MCP tool handles
 passwords (a secret must not pass through a model).
 

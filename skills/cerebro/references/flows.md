@@ -11,6 +11,10 @@ to hand you the full definition at once.
 This reference covers two separate things: **running** an existing flow (most
 of the time) and **creating/editing** a new definition.
 
+To see how much the flow definitions weigh without reading them, use
+`content_size(module="flows")` (`scope=<category>`): characters per category (current
+and older versions) and the `top` largest flows.
+
 ## Running a flow (step-by-step protocol)
 
 **Never read a full definition (`flow_get`) in order to "follow" it by hand.**
@@ -71,9 +75,19 @@ to define a new process:
    auto-generated if you omit it. To modify an existing flow use
    `flow_update(code, yaml_content)` (replaces the whole YAML, versioned: a run
    already in progress keeps following the version it started with).
-5. `flow_get(code)`/`flow_list(category?)` to inspect what already exists; `flow_diagram(code)` to show a flow to the person as a Mermaid flowchart
-   before creating something redundant — same criterion as with memory and
-   documents: search before duplicating.
+5. `flow_get(code)`/`flow_list(category?)` to inspect what already exists before
+   creating something redundant — same criterion as with memory and
+   documents: search before duplicating. `flow_list` returns summaries
+   (`size_chars`, no `yaml_content`), and so do `flow_save`/`flow_update`; read the
+   YAML with `flow_get`, always before a `flow_update`.
+5b. **Showing a flow to the person: `flow_diagram(code, version?)`.** It returns
+   `diagram` (Mermaid flowchart source), `code`, `version` and `format`, generated from
+   the complete definition: tasks as boxes, decisions as diamonds with their labeled
+   branches, delegates (parallel groups together), terminals, and approval checkpoints with
+   their rejection path. Present the `diagram` in a ```mermaid code block so it renders.
+   Use it to review, explain or document a flow — NEVER to execute one: running a flow is
+   `flow_start`/`flow_next`, one step at a time. Omit `version` for the current one; a
+   wrong code or version returns `error`.
 6. `flow_delete(code)` is irreversible (it also deletes the run history) —
    confirm with the user if in doubt.
 

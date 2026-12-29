@@ -9,18 +9,65 @@ summarize or trim the content.
 
 | Tool | Use it to |
 |---|---|
-| `docs_search` | Search documents by text (title + content) for a fuzzy reference ("the deployment guide"). Never includes archived ones. |
-| `docs_get` | Read a complete document when you already know its exact path `/{category}/{slug}`. Works the same for archived documents and hidden categories. |
-| `docs_list` | Explore which documents exist, in one category or across the whole repository. Never includes archived ones. |
-| `docs_list_archived` | List archived documents (to unarchive them or decide whether to delete them for good). |
+| `docs_search` | Search documents by text (title + content) for a fuzzy reference ("the deployment guide"). Returns summaries with an `excerpt` around the match. Never includes archived ones. |
+| `docs_get` | Read a document when you already know its exact path `/{category}/{slug}`: whole, by `section`, or as an outline when it is long (see below). Works the same for archived documents and hidden categories. |
+| `docs_list` | Explore which documents exist, in one category or across the whole repository. Returns summaries. Never includes archived ones. |
+| `docs_list_archived` | List archived documents as summaries (to unarchive them or decide whether to delete them for good). |
 | `docs_categories` | See the existing categories and their descriptions. Call it before `docs_save` if you don't know which one to use. Never includes hidden categories. |
 | `docs_create_category` | Create a new category ONLY if no existing one fits. Accepts `hidden`/`locked` (see below). |
 | `docs_save` | Save a **new** Markdown document, complete, undistilled. Fails if the slug already exists in that category — it never overwrites silently. |
 | `docs_update` | COMPLETE replacement of an existing document (it can move it to another category). Archives a snapshot of the previous content before replacing. |
 | `docs_patch_section` | PARTIAL patch by section (heading → next heading of equal or higher level). Operations: `replace`, `append`, `insert_after`, `insert_before`, `delete`. The `heading` must match (with or without the `#` prefix) and be unique, or it fails. |
 | `docs_archive` / `docs_unarchive` | Take a document out of circulation without losing it (reversible soft-delete) / revert it. Prefer this over `docs_delete` almost always. |
-| `docs_history` | Read a document's version history (full content per version). Read-only, no automatic restore — if you need to recover an old version, copy its content and save it with `docs_update`. |
+| `docs_history` | List a document's previous versions (`size_chars`, no content); pass `version=<version_number>` to read one. Read-only, no automatic restore — to recover an old version, read it and save its content with `docs_update`. |
+| `content_size` | How big documents are without loading them (`module="docs"`, `scope=<category>`): per category, archived and history included, plus the `top` largest. |
 | `docs_delete` | Deletes a document and its whole version history. **Irreversible** — confirm with the user if in doubt, and consider `docs_archive` instead if the real intent is "get it out of the way", not lose it forever. |
+
+## Reading long documents
+
+`docs_get(category, slug)` returns the whole `content` when the document has at
+most 12,000 characters or has no headings. A longer one comes back as
+`outline` (each heading with its `level` and `size_chars`, subsections
+included; `preamble_chars` is the text before the first heading) plus a `note`,
+and no `content`.
+
+- To read one part, call `docs_get(category, slug, section="<heading>")`: the
+  heading line and its subsections, matched like `docs_patch_section` (with or
+  without the `#` prefix; headings inside fenced code blocks do not count). A
+  missing or duplicated heading is an `error` that lists the available ones.
+- To read everything, `docs_get(category, slug, full=True)` — only when you
+  really need it all. The preamble is only available this way.
+
+A section is not the whole document: never pass it to `docs_update`.
+
+## How `docs_search` matches
+
+It searches words, not meaning (no embeddings): a synonym or a translation of a
+word does not match.
+
+- Accents are ignored, and so are Spanish plurals and verb endings.
+- Documents with every word of the query are returned. Only when there are
+  none, those with at least half of the meaningful words are (stopwords do not
+  count), best first, so read the excerpts before trusting a result.
+- `"exact phrase"`, `-word` and `or` work, and a query that uses them is never
+  relaxed.
+- A few distinctive words work better than a long question. If nothing comes
+  back, try other words (or the other language) before concluding that the
+  document does not exist.
+
+## Listings return summaries
+
+`docs_search`, `docs_list` and `docs_list_archived` do **not** return `content`:
+each item has `size_chars` (length of the document) and an `excerpt` (the first
+characters, or fragments around the match in `docs_search`). An excerpt is not
+the document: read it with `docs_get(category, slug)` before quoting or
+summarizing it. The write tools (`docs_save`, `docs_update`,
+`docs_patch_section`, `docs_archive`, `docs_unarchive`) also answer with
+`size_chars` instead of `content`.
+
+`docs_update` needs the **full** new content, so read the document with
+`docs_get(..., full=True)` first — never rebuild it from an excerpt, an outline
+or a section.
 
 ## Saving and editing: `docs_save` / `docs_update` / `docs_patch_section`
 
@@ -49,6 +96,9 @@ caution as an `rm -rf`. If you are unsure which of the two the user wants,
 confirm before calling either.
 
 ## Hidden and locked categories
+
+Only a category's creator or an admin can edit it (no MCP tool does: CLI or
+portal); anyone who can see it can still save documents in it.
 
 `docs_create_category` accepts two optional flags for categories that must not
 show up in `docs_categories()`/listings without an exact slug:
@@ -79,4 +129,4 @@ finishing the task — do not leave that work to the user.
 Same criterion as the rest of cerebro (see `SKILL.md`): an `error` is
 reported as is with the suggested action; a connection error never authorizes
 you to answer "from memory"; never invent the content of a document that does
-not come from `docs_get`/`docs_search`/`docs_list`.
+not come from `docs_get` (a listing's `excerpt` is only a fragment).

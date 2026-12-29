@@ -26,6 +26,7 @@ from cerebro_cli import (
     interactive,
     memory_commands,
     shared_commands,
+    size_commands,
     tokens,
 )
 from cerebro_cli.dotenv import load_repo_dotenv
@@ -315,6 +316,14 @@ def _add_shared_subparsers(sub: argparse._SubParsersAction) -> None:
     p_token_revoke.set_defaults(func=shared_commands.cmd_token_revoke)
 
 
+def _add_size_subparser(sub: argparse._SubParsersAction) -> None:
+    p_size = sub.add_parser("size", help="How big the stored content is, in characters")
+    p_size.add_argument("--module", choices=size_commands.MODULES, default=None, help="default: all of them")
+    p_size.add_argument("--scope", default=None, help="context (memory) or category (docs, flows); needs --module")
+    p_size.add_argument("--top", type=int, default=10, help="largest documents/flows to list (1-50, default 10)")
+    p_size.set_defaults(func=size_commands.cmd_size)
+
+
 def _add_auth_subparsers(sub: argparse._SubParsersAction) -> None:
     p_login = sub.add_parser(
         "login", help="Log in (username and password, or token) and save the credentials locally"
@@ -415,6 +424,7 @@ def build_parser() -> argparse.ArgumentParser:
     _add_memory_subparser(sub)
     _add_docs_subparser(sub)
     _add_flows_subparser(sub)
+    _add_size_subparser(sub)
     _add_shared_subparsers(sub)
     _add_auth_subparsers(sub)
 

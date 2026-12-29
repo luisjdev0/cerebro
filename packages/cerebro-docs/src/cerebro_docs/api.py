@@ -12,6 +12,7 @@ reused here.
 """
 
 import logging
+import re
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 from typing import Annotated, Any, Literal
@@ -31,10 +32,62 @@ from cerebro_docs.sections import (
     InvalidOperationError,
     Operation,
     apply_section_patch,
+    find_headings,
+    outline,
+    read_section,
 )
 from cerebro_docs.slugs import slugify
 
 logger = logging.getLogger("cerebro_docs.api")
+
+EXCERPT_CHARS = 240
+# ts_headline options for the `view=summary` excerpt of a search: two short plain-text fragments.
+HEADLINE_OPTIONS = 'StartSel="", StopSel="", MaxFragments=2, MaxWords=25, MinWords=10, FragmentDelimiter=" ... "'
+
+# Accent-folding, Spanish-stemming text search configuration (db/migrations/004_search.sql).
+SEARCH_CONFIG = "'cerebro_docs.search'::regconfig"
+# websearch_to_tsquery operators (quotes, -word, or): a query using them is run as written.
+SEARCH_OPERATORS = re.compile(r'"|(?<![\w-])-(?=\w)|\bor\b', re.IGNORECASE)
+# One tsquery per meaningful word of the query ($1): Spanish and English stopwords are dropped.
+SEARCH_TERMS_SQL = rf"""
+    SELECT DISTINCT plainto_tsquery({SEARCH_CONFIG}, w)::text AS term
+    FROM regexp_split_to_table($1, '[\s,;:!?()\u00BF\u00A1]+') AS raw, trim(BOTH '.-' FROM raw) AS w
+    WHERE numnode(plainto_tsquery({SEARCH_CONFIG}, w)) > 0
+      AND ts_lexize('pg_catalog.spanish_stem', lower(w)) IS DISTINCT FROM '{{}}'
+      AND ts_lexize('pg_catalog.english_stem', lower(w)) IS DISTINCT FROM '{{}}'
+"""
+
+
+async def add_search_filter(pool: asyncpg.Pool, filters: list[str], params: list[Any], q: str) -> str:
+    """Appends the full-text condition for `q` to the `WHERE` clause being built (`documents`
+    aliased `d`, `categories` `c`) and returns the tsquery expression to rank and highlight with.
+
+    Every word must match. When nothing the caller can see does, documents matching at least
+    half of the meaningful words are returned instead, unless `q` uses search operators. The
+    decision is taken over the already filtered rows (never widening visibility) and not over
+    one page, so paging stays consistent."""
+    strict = f"websearch_to_tsquery({SEARCH_CONFIG}, ${len(params) + 1})"
+    match = f"d.search_vector @@ {strict}"
+    if not SEARCH_OPERATORS.search(q):
+        found = await pool.fetchval(
+            "SELECT EXISTS (SELECT 1 FROM documents d JOIN categories c ON c.id = d.category_id "
+            f"WHERE {' AND '.join([*filters, match])})",
+            *params,
+            q,
+        )
+        terms = [] if found else [r["term"] for r in await pool.fetch(SEARCH_TERMS_SQL, q)]
+        if terms:
+            params.extend([" | ".join(f"({t})" for t in terms), terms, (len(terms) + 1) // 2])
+            any_term = f"${len(params) - 2}::text::tsquery"
+            filters.append(f"d.search_vector @@ {any_term}")  # lets the GIN index narrow the rows
+            filters.append(
+                f"(SELECT count(*) FROM unnest(${len(params) - 1}::text[]) t WHERE d.search_vector @@ t::tsquery) "
+                f">= ${len(params)}::int"
+            )
+            return any_term
+    params.append(q)
+    filters.append(match)
+    return strict
 
 
 # --------------------------------------------------------------------------- models
@@ -125,6 +178,54 @@ class DocumentOut(BaseModel):
     redirected_from: dict[str, str] | None = None
 
 
+class DocumentSectionOut(DocumentOut):
+    """`GET /documents/{category}/{slug}?section=`: `content` is only that section."""
+
+    size_chars: int  # of the whole document
+
+
+class OutlineEntry(BaseModel):
+    heading: str
+    level: int
+    size_chars: int  # subsections included
+
+
+class DocumentOutlineOut(BaseModel):
+    """`GET /documents/{category}/{slug}?view=outline`: the headings instead of `content`."""
+
+    id: UUID
+    category: str
+    slug: str
+    title: str
+    status: str
+    created_by: str | None
+    owner_user_id: UUID | None = None
+    created_at: datetime
+    updated_at: datetime
+    redirected_from: dict[str, str] | None = None
+    size_chars: int
+    preamble_chars: int  # text before the first heading
+    outline: list[OutlineEntry]
+
+
+class DocumentListSummary(BaseModel):
+    """A `view=summary` row of `GET /documents` and `/documents/archived`: no `content`,
+    but its length in characters and an excerpt (around the match when searching)."""
+
+    id: UUID
+    category: str
+    slug: str
+    title: str
+    excerpt: str
+    size_chars: int
+    status: str
+    created_by: str | None
+    owner_user_id: UUID | None = None
+    created_at: datetime
+    updated_at: datetime
+    score: float | None = None
+
+
 class DocumentSummary(BaseModel):
     """A row of the portal's table: everything but the full content (an excerpt instead)."""
 
@@ -151,6 +252,16 @@ class DocumentVersionOut(BaseModel):
     category: str
     title: str
     content: str
+    created_at: datetime
+
+
+class DocumentVersionSummary(BaseModel):
+    """A `view=summary` row of `GET /documents/{id}/versions`."""
+
+    version_number: int
+    category: str
+    title: str
+    size_chars: int
     created_at: datetime
 
 
@@ -191,6 +302,36 @@ class StatsOut(BaseModel):
 
 
 # --------------------------------------------------------------------------- app wiring
+
+
+class CategorySize(BaseModel):
+    category: str
+    documents: int  # active ones
+    chars: int
+    archived_documents: int
+    archived_chars: int
+    history_chars: int  # previous versions, of active and archived documents
+
+
+class DocsSizeTotals(BaseModel):
+    documents: int
+    chars: int
+    archived_documents: int
+    archived_chars: int
+    history_chars: int
+
+
+class LargestDocument(BaseModel):
+    category: str
+    slug: str
+    title: str
+    size_chars: int
+
+
+class DocsSizeOut(BaseModel):
+    categories: list[CategorySize]
+    totals: DocsSizeTotals
+    top: list[LargestDocument]
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -254,6 +395,33 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             params.append(owner_filter["user_id_in"])
             filters.append(f"d.owner_user_id = ANY(${len(params)}::uuid[])")
 
+    async def require_document(
+        db: asyncpg.Pool | asyncpg.Connection,
+        principal: Principal,
+        document_id: UUID,
+        *,
+        for_update: bool = False,
+    ) -> asyncpg.Record:
+        """The document (with its `category` slug) if the caller may act on it. Ownership is
+        part of the lookup, so someone else's document is the same 404 as a missing one, and
+        it is checked before the category gate, whose 403 would reveal that it exists."""
+        filters = ["d.id = $1"]
+        params: list[Any] = [document_id]
+        apply_owner_filter(filters, params, principal.owner_filter)
+        row = await db.fetchrow(
+            f"""
+            SELECT d.*, c.slug AS category
+            FROM documents d JOIN categories c ON c.id = d.category_id
+            WHERE {' AND '.join(filters)}
+            {'FOR UPDATE OF d' if for_update else ''}
+            """,
+            *params,
+        )
+        if row is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="document not found")
+        require_category_allowed(principal, row["category"])
+        return row
+
     # ---------------------------------------------------------------- health
 
     @app.get("/health")
@@ -271,43 +439,27 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         principal: Annotated[Principal, Depends(require_scope("read"))],
     ):
         """Counts of categories/documents/versions (minimal mirror of cerebro-memory's
-        GET /stats). With `allowed_categories` restricted, counts only what's visible
-        to that token -- same silent-filtering criterion as the rest of cerebro-docs'
+        GET /stats). Counts only what's visible to the caller (category scope and
+        ownership) -- same silent-filtering criterion as the rest of cerebro-docs'
         listings (never a 403 on an aggregate, it's just narrowed)."""
-        if principal.allowed_categories is None:
-            categories = await pool.fetchval("SELECT count(*) FROM categories")
-            documents = await pool.fetchval("SELECT count(*) FROM documents")
-            versions = await pool.fetchval("SELECT count(*) FROM document_versions")
-        else:
-            allowed = list(principal.allowed_categories)
-            categories = await pool.fetchval(
-                "SELECT count(*) FROM categories WHERE slug = ANY($1::text[])", allowed
-            )
-            documents = await pool.fetchval(
-                """
-                SELECT count(*) FROM documents d JOIN categories c ON c.id = d.category_id
-                WHERE c.slug = ANY($1::text[])
-                """,
-                allowed,
-            )
-            versions = await pool.fetchval(
-                """
-                SELECT count(*) FROM document_versions dv
-                JOIN documents d ON d.id = dv.document_id
-                JOIN categories c ON c.id = d.category_id
-                WHERE c.slug = ANY($1::text[])
-                """,
-                allowed,
-            )
-        # Per-category breakdown (portal pie chart): same category scope and ownership
-        # gate as /activity, so a restricted token never sees other people's counts.
+        # Categories have no owner; documents and versions are counted through the same
+        # category scope and ownership gate as the listings.
         params: list[Any] = []
         filters: list[str] = []
-        if principal.allowed_categories is not None:
+        if principal.allowed_categories is None:
+            categories = await pool.fetchval("SELECT count(*) FROM categories")
+        else:
             params.append(list(principal.allowed_categories))
             filters.append(f"c.slug = ANY(${len(params)}::text[])")
+            categories = await pool.fetchval("SELECT count(*) FROM categories c WHERE " + filters[0], *params)
         apply_owner_filter(filters, params, principal.owner_filter)
         where = f"WHERE {' AND '.join(filters)}" if filters else ""
+        visible = "FROM documents d JOIN categories c ON c.id = d.category_id"
+        documents = await pool.fetchval(f"SELECT count(*) {visible} {where}", *params)
+        versions = await pool.fetchval(
+            f"SELECT count(*) {visible} JOIN document_versions dv ON dv.document_id = d.id {where}", *params
+        )
+        # Per-category breakdown (portal pie chart).
         rows = await pool.fetch(
             f"""
             SELECT c.slug, c.name, count(*)::int AS count
@@ -321,6 +473,72 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             documents=documents,
             versions=versions,
             documents_by_category=[CategoryCount(**dict(r)) for r in rows],
+        )
+
+    # ---------------------------------------------------------------- size
+
+    @app.get("/size", response_model=DocsSizeOut)
+    async def get_size(
+        pool: Annotated[asyncpg.Pool, Depends(get_pool)],
+        principal: Annotated[Principal, Depends(require_scope("read"))],
+        category: str | None = None,
+        top: Annotated[int, Query(ge=1, le=50)] = 10,
+    ):
+        """Size in characters of the stored documents, per category (largest first) and in
+        total, plus the `top` largest active documents. Same visibility as `GET /documents`:
+        an explicit `category` is taken as-is (403 outside the token's scope), otherwise
+        `hidden` categories are left out and `allowed_categories` applies; the ownership gate
+        stacks on top, version history included."""
+        filters: list[str] = []
+        params: list[Any] = []
+        if category is not None:
+            require_category_allowed(principal, category)
+            params.append(category)
+            filters.append(f"c.slug = ${len(params)}")
+        else:
+            filters.append("c.hidden = false")
+            if principal.allowed_categories is not None:
+                params.append(list(principal.allowed_categories))
+                filters.append(f"c.slug = ANY(${len(params)}::text[])")
+        apply_owner_filter(filters, params, principal.owner_filter)
+        where = f"WHERE {' AND '.join(filters)}"
+
+        rows = await pool.fetch(
+            f"""
+            SELECT c.slug AS category,
+                   count(*) FILTER (WHERE d.status = 'active') AS documents,
+                   coalesce(sum(char_length(d.content)) FILTER (WHERE d.status = 'active'), 0) AS chars,
+                   count(*) FILTER (WHERE d.status = 'archived') AS archived_documents,
+                   coalesce(sum(char_length(d.content)) FILTER (WHERE d.status = 'archived'), 0) AS archived_chars,
+                   coalesce(sum(h.chars), 0)::bigint AS history_chars
+            FROM documents d
+            JOIN categories c ON c.id = d.category_id
+            LEFT JOIN LATERAL (
+                SELECT sum(char_length(v.content)) AS chars FROM document_versions v WHERE v.document_id = d.id
+            ) h ON true
+            {where}
+            GROUP BY c.slug
+            ORDER BY chars DESC, c.slug
+            """,
+            *params,
+        )
+        largest = await pool.fetch(
+            f"""
+            SELECT c.slug AS category, d.slug, d.title, char_length(d.content) AS size_chars
+            FROM documents d JOIN categories c ON c.id = d.category_id
+            {where} AND d.status = 'active'
+            ORDER BY size_chars DESC, c.slug, d.slug
+            LIMIT ${len(params) + 1}
+            """,
+            *params,
+            top,
+        )
+        categories = [CategorySize(**dict(r)) for r in rows]
+        totals = {field: sum(getattr(c, field) for c in categories) for field in DocsSizeTotals.model_fields}
+        return DocsSizeOut(
+            categories=categories,
+            totals=DocsSizeTotals(**totals),
+            top=[LargestDocument(**dict(r)) for r in largest],
         )
 
     # ---------------------------------------------------------------- activity
@@ -401,8 +619,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         try:
             row = await pool.fetchrow(
                 """
-                INSERT INTO categories (slug, name, description, hidden, locked)
-                VALUES ($1, $2, $3, $4, $5)
+                INSERT INTO categories (slug, name, description, hidden, locked, created_by_user_id)
+                VALUES ($1, $2, $3, $4, $5, $6)
                 RETURNING id, slug, name, description, hidden, locked, created_at, updated_at
                 """,
                 body.slug,
@@ -410,6 +628,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 body.description,
                 body.hidden,
                 body.locked,
+                principal.user_id,
             )
         except asyncpg.UniqueViolationError as exc:
             raise HTTPException(
@@ -442,7 +661,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         pool: Annotated[asyncpg.Pool, Depends(get_pool)],
         principal: Annotated[Principal, Depends(require_scope("write"))],
     ):
-        """Renames/edits a category WITHOUT touching `documents` - its documents'
+        """Only the user who created the category, or an admin, can do this.
+
+        Renames/edits a category WITHOUT touching `documents` - its documents'
         `/{category}/{slug}` routes change for free when the join resolves,
         because `category_id` is an FK, never copied text (ecosistema-cerebro.md
         SS6). If the slug changes, registers a redirect for each document in the
@@ -470,10 +691,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         async with pool.acquire() as conn:
             async with conn.transaction():
                 old = await conn.fetchrow(
-                    "SELECT id, slug, hidden, locked FROM categories WHERE slug = $1 FOR UPDATE", slug
+                    "SELECT id, slug, hidden, locked, created_by_user_id FROM categories "
+                    "WHERE slug = $1 FOR UPDATE",
+                    slug,
                 )
                 if old is None:
                     raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"category '{slug}' not found")
+
+                if not principal.may_modify(old["created_by_user_id"]):
+                    raise HTTPException(
+                        status_code=status.HTTP_403_FORBIDDEN,
+                        detail=f"only the user who created category '{slug}', or an admin, can modify it",
+                    )
 
                 if old["locked"] and body.hidden is False:
                     raise HTTPException(
@@ -594,45 +823,92 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
         return row_to_document_out({**dict(row), "category": category_row["slug"]})
 
-    @app.get("/documents/{document_id}/versions", response_model=list[DocumentVersionOut])
+    @app.get(
+        "/documents/{document_id}/versions",
+        response_model=list[DocumentVersionSummary] | list[DocumentVersionOut],
+    )
     async def get_document_versions(
         document_id: UUID,
         pool: Annotated[asyncpg.Pool, Depends(get_pool)],
         principal: Annotated[Principal, Depends(require_scope("read"))],
+        view: Literal["full", "summary"] = "full",
+        version: Annotated[int | None, Query(ge=1)] = None,
     ):
-        """Registered BEFORE `GET /documents/{category}/{slug}` on purpose: both
+        """`view=summary` omits `content` and adds `size_chars`; `version` returns only that
+        version number (404 if the document has no such version).
+
+        Registered BEFORE `GET /documents/{category}/{slug}` on purpose: both
         routes have 2 segments after `/documents/`, and this one must win over that
         (more generic) one so `/documents/<uuid>/versions` doesn't get interpreted as
         category='<uuid>', slug='versions'. Read-only -- no restore endpoint,
         see luisjdev-pendientes/ecosistema-cerebro, "document_versions with no
         way to read it"."""
-        doc = await pool.fetchrow(
-            "SELECT d.id, c.slug AS category FROM documents d JOIN categories c ON c.id = d.category_id WHERE d.id = $1",
-            document_id,
-        )
-        if doc is None:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="document not found")
-        require_category_allowed(principal, doc["category"])
+        await require_document(pool, principal, document_id)
 
+        body_column = "char_length(dv.content) AS size_chars" if view == "summary" else "dv.content"
+        params: list[Any] = [document_id]
+        version_filter = ""
+        if version is not None:
+            params.append(version)
+            version_filter = "AND dv.version_number = $2"
         rows = await pool.fetch(
-            """
-            SELECT dv.version_number, c.slug AS category, dv.title, dv.content, dv.created_at
+            f"""
+            SELECT dv.version_number, c.slug AS category, dv.title, {body_column}, dv.created_at
             FROM document_versions dv JOIN categories c ON c.id = dv.category_id
-            WHERE dv.document_id = $1
+            WHERE dv.document_id = $1 {version_filter}
             ORDER BY dv.version_number DESC
             """,
-            document_id,
+            *params,
         )
+        if version is not None and not rows:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND, detail=f"this document has no version {version}"
+            )
         return [dict(r) for r in rows]
 
-    @app.get("/documents/{category}/{slug}", response_model=DocumentOut)
+    def shape_document(data: dict[str, Any], view: str, section: str | None) -> dict[str, Any]:
+        """Applies `view=outline` / `section=` to an already authorized document."""
+        content = data["content"]
+        if section is not None:
+            try:
+                part = read_section(content, section)
+            except (HeadingNotFoundError, AmbiguousHeadingError) as exc:
+                missing = isinstance(exc, HeadingNotFoundError)
+                headings = ", ".join(f"'{'#' * h.level} {h.title}'" for h in find_headings(content))
+                moved = f" (the document moved to '{data['category']}/{data['slug']}')" if "redirected_from" in data else ""
+                raise HTTPException(
+                    status_code=status.HTTP_404_NOT_FOUND if missing else status.HTTP_409_CONFLICT,
+                    detail=(
+                        f"heading '{section}' {'not found' if missing else 'appears more than once'} in the document"
+                        f"{moved}. Available headings: {headings or 'none'}"
+                    ),
+                ) from exc
+            return {**data, "content": part, "size_chars": len(content)}
+        if view == "outline":
+            preamble_chars, entries = outline(content)
+            data = {k: v for k, v in data.items() if k != "content"}
+            return {**data, "size_chars": len(content), "preamble_chars": preamble_chars, "outline": entries}
+        return data
+
+    # Order matters in the union: the narrower shapes first, `DocumentOut` would accept a section.
+    @app.get(
+        "/documents/{category}/{slug}",
+        response_model=DocumentSectionOut | DocumentOutlineOut | DocumentOut,
+    )
     async def get_document(
         category: str,
         slug: str,
         pool: Annotated[asyncpg.Pool, Depends(get_pool)],
         principal: Annotated[Principal, Depends(require_scope("read"))],
+        view: Literal["full", "outline"] = "full",
+        section: str | None = None,
     ):
-        """Exact route: works the same for archived documents and for `hidden`
+        """`view=outline` omits `content` and adds `size_chars`, `preamble_chars` and `outline`
+        (`heading`, `level`, `size_chars` of each section). `section=<heading>` returns only that
+        section in `content` (with `size_chars` of the whole document): 404 if there is no such
+        heading, 409 if it is duplicated, both listing the available ones. The two are exclusive.
+
+        Exact route: works the same for archived documents and for `hidden`
         categories (neither is filtered here, only in listings) -- but it DOES
         respect `principal.owner_filter` (a separate, additional gate from the
         category one): reading a document by its exact known path must not bypass
@@ -642,6 +918,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         luisjdev-pendientes/ecosistema-cerebro) -- and a redirected document must
         ALSO pass the ownership check before being returned."""
         require_category_allowed(principal, category)
+        if view == "outline" and section is not None:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="pass either view=outline or section, not both"
+            )
 
         direct_filters = ["c.slug = $1", "d.slug = $2"]
         direct_params: list[Any] = [category, slug]
@@ -656,7 +936,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             *direct_params,
         )
         if row is not None:
-            return row_to_document_out(row)
+            return shape_document(row_to_document_out(row), view, section)
 
         redirect_filters = ["r.old_category = $1", "r.old_slug = $2"]
         redirect_params: list[Any] = [category, slug]
@@ -675,9 +955,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if redirected is None:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="document not found")
         require_category_allowed(principal, redirected["category"])
-        return row_to_document_out(
+        document = row_to_document_out(
             {**dict(redirected), "redirected_from": {"category": category, "slug": slug}}
         )
+        return shape_document(document, view, section)
 
     async def _query_documents(
         pool: asyncpg.Pool,
@@ -688,11 +969,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         q: str | None,
         limit: int,
         offset: int,
+        view: str,
     ) -> list[dict[str, Any]]:
         """Shared between `GET /documents` (`doc_status='active'`) and
         `GET /documents/archived` (`doc_status='archived'`). Without `q`: listed by
-        `updated_at desc`. With `q`: simple full-text (`websearch_to_tsquery('simple',
-        ...)` + `ts_rank`), ALWAYS parameterized - `q` travels as an asyncpg bind
+        `updated_at desc`. With `q`: full-text (`add_search_filter` + `ts_rank`), ALWAYS
+        parameterized - `q` travels as an asyncpg bind
         param, never interpolated into the SQL text (ecosistema-cerebro.md SS15).
 
         An explicit `category` is taken as-is (a `hidden` category is still
@@ -701,7 +983,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
         `principal.owner_filter`, when set, is applied as an ADDITIONAL filter on
         top of the category one above -- a separate "who owns this" gate, never a
-        substitute for it."""
+        substitute for it.
+
+        `view='summary'` swaps `content` for `size_chars` and `excerpt`; the excerpt
+        is computed after paging, only for the returned rows."""
         filters: list[str] = ["d.status = $1"]
         params: list[Any] = [doc_status]
 
@@ -717,11 +1002,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         apply_owner_filter(filters, params, principal.owner_filter)
 
         if q:
-            params.append(q)
-            q_param = len(params)
-            score_expr = f"ts_rank(d.search_vector, websearch_to_tsquery('simple', ${q_param}))"
-            filters.append(f"d.search_vector @@ websearch_to_tsquery('simple', ${q_param})")
-            select_score = f"{score_expr} AS score"
+            tsquery = await add_search_filter(pool, filters, params, q)
+            select_score = f"ts_rank(d.search_vector, {tsquery}) AS score"
             order_clause = "ORDER BY score DESC, d.updated_at DESC"
         else:
             select_score = "NULL::real AS score"
@@ -742,10 +1024,21 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             {order_clause}
             LIMIT ${limit_param} OFFSET ${offset_param}
         """
+        if view == "summary":
+            if q:
+                excerpt_expr = f"ts_headline({SEARCH_CONFIG}, content, {tsquery}, '{HEADLINE_OPTIONS}')"
+            else:
+                excerpt_expr = f"left(content, {EXCERPT_CHARS})"
+            sql = f"""
+                SELECT id, slug, title, status, created_by, owner_user_id, created_at, updated_at, category, score,
+                       char_length(content) AS size_chars, {excerpt_expr} AS excerpt
+                FROM ({sql}) AS page
+                {order_clause.replace("d.", "")}
+            """
         rows = await pool.fetch(sql, *params)
         return [row_to_document_out(r) for r in rows]
 
-    @app.get("/documents", response_model=list[DocumentOut])
+    @app.get("/documents", response_model=list[DocumentOut] | list[DocumentListSummary])
     async def list_documents(
         pool: Annotated[asyncpg.Pool, Depends(get_pool)],
         principal: Annotated[Principal, Depends(require_scope("read"))],
@@ -753,11 +1046,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         q: str | None = None,
         limit: Annotated[int, Query(ge=1, le=100)] = 20,
         offset: Annotated[int, Query(ge=0)] = 0,
+        view: Literal["full", "summary"] = "full",
     ):
+        """`view=summary` omits `content` and adds `size_chars` and `excerpt` (the first
+        characters, or fragments around the match when `q` is given).
+
+        `q` ignores accents and Spanish plurals/inflections and takes quotes, `-word` and `or`.
+        If no document has every word, those with at least half of them are returned (not when
+        `q` uses an operator)."""
         if category is not None:
             require_category_allowed(principal, category)
         return await _query_documents(
-            pool, principal, doc_status="active", category=category, q=q, limit=limit, offset=offset
+            pool, principal, doc_status="active", category=category, q=q, limit=limit, offset=offset, view=view
         )
 
     @app.get("/documents/browse", response_model=DocumentBrowseResponse)
@@ -775,7 +1075,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         """Paginated browse for the portal's table (active, archived or both, sortable, with
         a total). Same visibility rules as `GET /documents`: an explicit `category` is taken
         as-is, otherwise `hidden` categories are left out and `allowed_categories` applies;
-        `owner_filter` stacks on top. `q` is full-text and, when given, orders by relevance.
+        `owner_filter` stacks on top. `q` searches as in `GET /documents` and, when given,
+        orders by relevance.
         Only the portal consumes it, so it has no client/MCP/CLI mirror."""
         filters: list[str] = []
         params: list[Any] = []
@@ -798,10 +1099,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         sort_column = {"updated_at": "d.updated_at", "created_at": "d.created_at", "title": "lower(d.title)", "category": "c.slug"}[sort]
         order_clause = f"ORDER BY {sort_column} {order.upper()}, d.id"
         if q:
-            params.append(q)
-            q_param = len(params)
-            filters.append(f"d.search_vector @@ websearch_to_tsquery('simple', ${q_param})")
-            select_score = f"ts_rank(d.search_vector, websearch_to_tsquery('simple', ${q_param})) AS score"
+            tsquery = await add_search_filter(pool, filters, params, q)
+            select_score = f"ts_rank(d.search_vector, {tsquery}) AS score"
             order_clause = "ORDER BY score DESC, d.updated_at DESC, d.id"
         where_clause = (" WHERE " + " AND ".join(filters)) if filters else ""
 
@@ -814,7 +1113,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         offset_param = len(params)
         rows = await pool.fetch(
             f"""
-            SELECT d.id, d.slug, d.title, left(d.content, 240) AS excerpt, d.status, d.created_by, d.owner_user_id,
+            SELECT d.id, d.slug, d.title, left(d.content, {EXCERPT_CHARS}) AS excerpt, d.status, d.created_by, d.owner_user_id,
                    d.created_at, d.updated_at, c.slug AS category, {select_score}
             FROM documents d JOIN categories c ON c.id = d.category_id
             {where_clause}
@@ -825,20 +1124,22 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         )
         return {"items": [dict(r) for r in rows], "total": total}
 
-    @app.get("/documents/archived", response_model=list[DocumentOut])
+    @app.get("/documents/archived", response_model=list[DocumentOut] | list[DocumentListSummary])
     async def list_archived_documents(
         pool: Annotated[asyncpg.Pool, Depends(get_pool)],
         principal: Annotated[Principal, Depends(require_scope("read"))],
         category: str | None = None,
         limit: Annotated[int, Query(ge=1, le=100)] = 20,
         offset: Annotated[int, Query(ge=0)] = 0,
+        view: Literal["full", "summary"] = "full",
     ):
         """Dedicated listing of archived documents (never mixed with
-        `GET /documents`) - see luisjdev-pendientes/ecosistema-cerebro, "Archiving"."""
+        `GET /documents`) - see luisjdev-pendientes/ecosistema-cerebro, "Archiving".
+        `view=summary` behaves as in `GET /documents`."""
         if category is not None:
             require_category_allowed(principal, category)
         return await _query_documents(
-            pool, principal, doc_status="archived", category=category, q=None, limit=limit, offset=offset
+            pool, principal, doc_status="archived", category=category, q=None, limit=limit, offset=offset, view=view
         )
 
     # ---------------------------------------------------------------- documents: write (versioned)
@@ -856,19 +1157,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         single transaction - content is never read in a separate query without a lock."""
         async with pool.acquire() as conn:
             async with conn.transaction():
-                old = await conn.fetchrow(
-                    """
-                    SELECT d.*, c.slug AS category
-                    FROM documents d JOIN categories c ON c.id = d.category_id
-                    WHERE d.id = $1
-                    FOR UPDATE OF d
-                    """,
-                    document_id,
-                )
-                if old is None:
-                    raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="document not found")
-
-                require_category_allowed(principal, old["category"])
+                old = await require_document(conn, principal, document_id, for_update=True)
                 require_category_allowed(principal, body.category)
 
                 new_category = await conn.fetchrow("SELECT id, slug FROM categories WHERE slug = $1", body.category)
@@ -948,19 +1237,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         single transaction."""
         async with pool.acquire() as conn:
             async with conn.transaction():
-                old = await conn.fetchrow(
-                    """
-                    SELECT d.*, c.slug AS category
-                    FROM documents d JOIN categories c ON c.id = d.category_id
-                    WHERE d.id = $1
-                    FOR UPDATE OF d
-                    """,
-                    document_id,
-                )
-                if old is None:
-                    raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="document not found")
-
-                require_category_allowed(principal, old["category"])
+                old = await require_document(conn, principal, document_id, for_update=True)
 
                 try:
                     new_content = apply_section_patch(
@@ -1019,17 +1296,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         """Shared by `docs_archive`/`docs_unarchive`: changing `status` isn't a
         content edit, so -unlike replace_document/
         patch_document_section- it doesn't touch `document_versions`."""
-        row = await pool.fetchrow(
-            """
-            SELECT d.id, c.slug AS category
-            FROM documents d JOIN categories c ON c.id = d.category_id
-            WHERE d.id = $1
-            """,
-            document_id,
-        )
-        if row is None:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="document not found")
-        require_category_allowed(principal, row["category"])
+        row = await require_document(pool, principal, document_id)
 
         new_row = await pool.fetchrow(
             """
@@ -1065,18 +1332,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     ):
         async with pool.acquire() as conn:
             async with conn.transaction():
-                row = await conn.fetchrow(
-                    """
-                    SELECT d.id, c.slug AS category
-                    FROM documents d JOIN categories c ON c.id = d.category_id
-                    WHERE d.id = $1
-                    FOR UPDATE OF d
-                    """,
-                    document_id,
-                )
-                if row is None:
-                    raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="document not found")
-                require_category_allowed(principal, row["category"])
+                await require_document(conn, principal, document_id, for_update=True)
                 await conn.execute("DELETE FROM documents WHERE id = $1", document_id)  # cascades to document_versions
 
         return {"id": str(document_id), "status": "deleted"}

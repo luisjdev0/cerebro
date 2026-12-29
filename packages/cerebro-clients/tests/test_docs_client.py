@@ -105,6 +105,25 @@ class TestDocuments:
         make_client(transport).create_document("Titulo", "contenido", "eco", slug="mi-slug")
         assert transport.last["json"]["slug"] == "mi-slug"
 
+    def test_get_document_outline_and_section(self):
+        transport = RecordingTransport()
+        client = make_client(transport)
+        client.get_document("eco", "mi-doc", view="outline")
+        assert transport.last["params"] == {"view": "outline"}
+        client.get_document("eco", "mi-doc", section="## A & B")
+        assert transport.last["params"] == {"section": "## A & B"}
+
+    def test_get_document_versions_params(self):
+        transport = RecordingTransport(response_json=[])
+        client = make_client(transport)
+        client.get_document_versions("d1")
+        assert transport.last["path"] == "/documents/d1/versions"
+        assert transport.last["params"] == {}
+        client.get_document_versions("d1", view="summary")
+        assert transport.last["params"] == {"view": "summary"}
+        client.get_document_versions("d1", version=3)
+        assert transport.last["params"] == {"version": "3"}
+
     def test_get_document(self):
         transport = RecordingTransport()
         make_client(transport).get_document("eco", "mi-doc")
@@ -198,6 +217,16 @@ class TestDocuments:
         make_client(transport).list_archived_documents(category="eco")
         assert transport.last["params"]["category"] == "eco"
 
+    def test_listings_send_view_only_when_not_full(self):
+        transport = RecordingTransport(response_json=[])
+        client = make_client(transport)
+        client.list_documents(view="summary")
+        assert transport.last["params"]["view"] == "summary"
+        client.list_archived_documents(view="summary")
+        assert transport.last["params"]["view"] == "summary"
+        client.list_documents(view="full")
+        assert "view" not in transport.last["params"]
+
     def test_get_document_versions(self):
         transport = RecordingTransport(response_json=[])
         make_client(transport).get_document_versions("doc-1")
@@ -225,3 +254,12 @@ class TestErrorPropagation:
         client = make_client(RaisingTransport())
         with pytest.raises(CerebroConnectionError):
             client.health()
+
+
+def test_size_routes_to_endpoint():
+    transport = RecordingTransport(response_json={})
+    client = DocsClient(base_url="http://test", token="t", agent="a", transport=transport)
+    client.size()
+    assert (transport.last["method"], transport.last["path"], transport.last["params"]) == ("GET", "/size", {"top": "10"})
+    client.size(category="c1", top=3)
+    assert transport.last["params"] == {"top": "3", "category": "c1"}
