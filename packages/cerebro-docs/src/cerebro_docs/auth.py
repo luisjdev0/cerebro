@@ -394,13 +394,17 @@ def require_scope(scope: str):
 def require_admin():
     """For destructive endpoints (deleting a category/context with its content). The `admin`
     scope only ever exists on the root token -- user and session tokens carry read/write --
-    so a person whose access level is `admin` must pass too, or no portal user could use them."""
+    so a person whose access level is `admin` must pass too, or no portal user could use them.
+    A read-only token of an admin may read, but changing also needs `write`."""
 
-    async def _dependency(principal: Annotated[Principal, Depends(get_principal)]) -> Principal:
-        if not (principal.has_scope("admin") or principal.access_level == "admin"):
+    async def _dependency(request: Request, principal: Annotated[Principal, Depends(get_principal)]) -> Principal:
+        is_admin = principal.has_scope("admin") or principal.access_level == "admin"
+        # Changing needs `write` too: an admin's read-only token carries the `admin` scope (added
+        # when it is resolved).
+        if not is_admin or (request.method not in ("GET", "HEAD") and not principal.has_scope("write")):
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail=f"'{principal.name}' needs the 'admin' scope or the 'admin' access level for this action",
+                detail=f"'{principal.name}' needs the 'admin' access level and the 'write' scope for this action",
             )
         return principal
 

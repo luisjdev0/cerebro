@@ -5,6 +5,7 @@ class: it must NOT send this client's own `Authorization` header (see
 
 from __future__ import annotations
 
+import httpx
 import pytest
 
 from cerebro_clients.auth_client import AuthClient
@@ -274,3 +275,19 @@ class TestMyAccount:
         assert "origin" not in transport.last["json"]
         client.login_password("jose", "a-long-password", remember=True, origin="cli")
         assert transport.last["json"]["origin"] == "cli"
+
+
+def test_a_download_that_breaks_leaves_the_previous_file_alone(tmp_path):
+    def handler(request):
+        def body():
+            yield b"-- partial"
+            raise httpx.RemoteProtocolError("peer closed connection", request=request)
+
+        return httpx.Response(200, content=body())
+
+    dest = tmp_path / "backup.sql"
+    dest.write_text("yesterday's")
+    with pytest.raises(CerebroConnectionError):
+        make_client(httpx.MockTransport(handler)).backup(dest)
+    assert dest.read_text() == "yesterday's"
+    assert list(tmp_path.iterdir()) == [dest]

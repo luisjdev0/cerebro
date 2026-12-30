@@ -17,6 +17,7 @@ from uuid import UUID
 
 import asyncpg
 from fastapi import Depends, FastAPI, Header, HTTPException, Path, Query, Request, status
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from cerebro_flows import engine
@@ -299,6 +300,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             await pool.close()
 
     app = FastAPI(title="cerebro-flows", version="0.1.0", lifespan=lifespan)
+
+    @app.exception_handler(engine.RunBusyError)
+    async def run_busy(request: Request, exc: engine.RunBusyError) -> JSONResponse:
+        return JSONResponse(status_code=status.HTTP_409_CONFLICT, content={"detail": str(exc)})
 
     # ---------------------------------------------------------------- dependencies
 

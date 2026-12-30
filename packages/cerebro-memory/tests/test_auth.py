@@ -662,6 +662,12 @@ class TestDeleteContext:
         resp = client.delete(f"/contexts/{slug}", headers={"Authorization": f"Bearer {token}"})
         assert resp.status_code == 200, resp.text
 
+    def test_read_only_token_of_an_admin_deletes_nothing(self, client, root_headers):
+        slug = _make_context(client, root_headers)
+        token, _ = _create_user_token(access_level="admin", scopes=["read"])
+        resp = client.delete(f"/contexts/{slug}", headers={"Authorization": f"Bearer {token}"})
+        assert resp.status_code == 403, resp.text
+
 
 class TestAllowedContextsEnforcementOnRelated:
     """GET /memories/{id}/related must not leak memories or neighbors from a context

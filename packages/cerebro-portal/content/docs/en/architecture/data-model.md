@@ -54,11 +54,12 @@ A test (`packages/cerebro-cli/tests/test_data_model_docs.py`) applies every migr
 
 ## Redis {#redis}
 
-One kind of key, written by `cerebro_flows.engine`.
+Two kinds of key, written by `cerebro_flows.engine`.
 
 | Key | Value | Expiry |
 |---|---|---|
 | `flow_run:<run_id>` | JSON: `flow_code`, `definition_id`, `definition_version`, `current_step_id`, `status`, `pending_checkpoint` (`{step_id, approved}` or null), `started_at`, `last_activity_at` | `FLOW_RUN_TTL_HOURS` (72) after the last write |
+| `flow_lock:<run_id>` | Held while a call changes the run | 30 s, released when the call ends |
 
 The expiry slides on every write (start, next, approve, reject); reading a run does not extend it. The key is deleted when the run completes or aborts. Redis runs with `appendonly yes` and `appendfsync everysec`.
 

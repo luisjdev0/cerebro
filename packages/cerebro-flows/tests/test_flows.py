@@ -9,6 +9,8 @@ from __future__ import annotations
 import asyncio
 import uuid
 
+import redis
+
 import asyncpg
 import pytest
 from fastapi.testclient import TestClient
@@ -251,7 +253,7 @@ class TestExecutionEngine:
 
         finished = client.post(f"/runs/{run_id}/next", json={}, headers=auth_headers)
         assert finished.status_code == 200, finished.text
-        assert finished.json() == {"run_id": run_id, "status": "completed", "step": None}
+        assert finished.json()["status"] == "completed" and finished.json()["step"]["terminal"] is True
 
         # once completed, it no longer accepts any more transitions
         again = client.post(f"/runs/{run_id}/next", json={}, headers=auth_headers)
@@ -281,7 +283,7 @@ class TestExecutionEngine:
         flow = _make_flow(client, auth_headers, cat, yaml_content=MINIMAL_FLOW)
         start = client.post(f"/flows/{flow['code']}/start", headers=auth_headers).json()
         assert start["status"] == "completed"
-        assert start["step"] is None
+        assert start["step"]["terminal"] is True
 
     def test_start_unknown_flow_is_404(self, client, auth_headers):
         resp = client.post("/flows/DOES-NOT-EXIST/start", headers=auth_headers)
@@ -290,6 +292,19 @@ class TestExecutionEngine:
     def test_next_unknown_run_is_404(self, client, auth_headers):
         resp = client.post(f"/runs/{uuid.uuid4()}/next", json={}, headers=auth_headers)
         assert resp.status_code == 404, resp.text
+
+    def test_a_run_being_changed_refuses_a_second_change(self, client, auth_headers):
+        cat = _make_category(client, auth_headers, code="BUSY")
+        flow = _make_flow(client, auth_headers, cat, yaml_content=INC_22)
+        run_id = client.post(f"/flows/{flow['code']}/start", headers=auth_headers).json()["run_id"]
+        other = redis.from_url(get_settings().redis_url)
+        other.set(f"flow_lock:{run_id}", "someone else", ex=30)
+        try:
+            assert client.post(f"/runs/{run_id}/next", json={}, headers=auth_headers).status_code == 409
+            assert client.post(f"/runs/{run_id}/abort", json={}, headers=auth_headers).status_code == 409
+        finally:
+            other.delete(f"flow_lock:{run_id}")
+        assert client.post(f"/runs/{run_id}/next", json={}, headers=auth_headers).status_code == 200
 
     def test_abort_marks_run_aborted(self, client, auth_headers):
         cat = _make_category(client, auth_headers)

@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed (from writing the Architecture documentation)
+
+- **A read-only token of an admin could administer**: create and change users, groups and tokens, set passwords,
+  download a backup and delete categories and contexts. All of it now needs the `write` scope.
+- **A failed backup could pass as a good one.** It now answers 500, or breaks the download when it fails half way,
+  and the client writes the file only once the download is complete.
+- **Flows: the terminal step is delivered** with `status: "completed"` (it was `step: null`), and two calls at once
+  can no longer both advance the same run (the second one gets 409). The skill changed (`references/flows.md`).
+- The default URLs of the client (and so of the command line and the stdio MCP) are the ports `compose.yaml`
+  publishes: docs 8006, flows 8007, auth 8008.
+
 ### Added
 - Documentation site: the API overview downloads the Postman collection and code blocks look like the sign-in screen's
   terminal, with syntax colors. The sign-in screen links to the documentation.

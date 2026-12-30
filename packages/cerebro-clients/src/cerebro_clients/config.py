@@ -18,11 +18,9 @@ mcp_server.py/cli.py read them directly), and the plan explicitly asks not to br
 cerebro-docs, cerebro-flows, and cerebro-auth are newer services, with no legacy
 variables to preserve.
 
-Local-dev default ports (non-Docker: `python -m cerebro_<x>.main`) follow each
-service's own `app_port` default -- memory=8000 (legacy-special, see below), docs=8010,
-flows=8020, auth=8030 -- not the Docker Compose host ports (compose.yaml maps
-memory/docs/flows/auth to 8005/8006/8007/8008, a separate, incidental numbering used
-only for the container port mapping).
+The default URLs are the ports `compose.yaml` publishes (memory 8005, docs 8006, flows 8007,
+auth 8008). A service started by hand (`python -m cerebro_<x>.main`) listens on its own
+`app_port`: set `CEREBRO_<X>_URL` for it.
 
 `~/.cerebro/config.json` is written by `cerebro login` (`cerebro_cli.tokens`), never
 by this package -- its "url" field is the GATEWAY's base URL (e.g.
@@ -42,9 +40,9 @@ from pathlib import Path
 from typing import Any
 
 DEFAULT_MEMORY_URL = "http://localhost:8005"
-DEFAULT_DOCS_URL = "http://localhost:8010"
-DEFAULT_FLOWS_URL = "http://localhost:8020"
-DEFAULT_AUTH_URL = "http://localhost:8030"
+DEFAULT_DOCS_URL = "http://localhost:8006"
+DEFAULT_FLOWS_URL = "http://localhost:8007"
+DEFAULT_AUTH_URL = "http://localhost:8008"
 DEFAULT_AGENT_NAME = "cerebro-client"
 
 _CONFIG_PATH = Path.home() / ".cerebro" / "config.json"

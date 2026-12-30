@@ -17,6 +17,8 @@ it to appear first in the protocol (SS4).
 
 from __future__ import annotations
 
+import functools
+import inspect
 import json
 from datetime import datetime, timezone
 from typing import Any
@@ -58,6 +60,31 @@ class CheckpointPendingError(ValueError):
 class NotAtCheckpointError(ValueError):
     """`approve_checkpoint`/`reject_checkpoint` called on a step with no checkpoint
     (or one already resolved)."""
+
+
+class RunBusyError(ValueError):
+    """Another call is changing this run right now."""
+
+
+def _exclusive(fn):
+    """One change of a run at a time. The pointer is read, checked and written back, so two
+    calls at once would both act on the same step. The second one is refused, not queued:
+    queued, it would act on a step its caller never saw."""
+    signature = inspect.signature(fn)
+
+    @functools.wraps(fn)
+    async def wrapper(*args, **kwargs):
+        arguments = signature.bind(*args, **kwargs).arguments
+        # The timeout only frees the lock of a process that died while holding it.
+        lock = arguments["redis_client"].lock(f"flow_lock:{arguments['run_id']}", timeout=30, blocking=False)
+        if not await lock.acquire():
+            raise RunBusyError(f"run_id '{arguments['run_id']}' is being changed by another call -- read its state and retry")
+        try:
+            return await fn(*args, **kwargs)
+        finally:
+            await lock.release()
+
+    return wrapper
 
 
 def _redis_key(run_id: str) -> str:
@@ -182,6 +209,7 @@ async def _require_pointer(pool: asyncpg.Pool, redis_client: redis.Redis, run_id
     )
 
 
+@_exclusive
 async def advance(
     pool: asyncpg.Pool,
     redis_client: redis.Redis,
@@ -244,7 +272,8 @@ async def _enter_step(
         await _log_event(pool, run_id, event_type, next_id, event_payload)
         await _log_event(pool, run_id, "completed", next_id)
         await redis_client.delete(_redis_key(run_id))
-        return {"run_id": run_id, "status": "completed", "step": None}
+        # The end has content too (the closing instructions): this is the only time it is handed out.
+        return {"run_id": run_id, "status": "completed", "step": _step_payload(next_step)}
 
     steps_payload: Any
     if next_step.delegate is not None and next_step.delegate.parallel_group is not None:
@@ -264,6 +293,7 @@ async def _enter_step(
     return {"run_id": run_id, "status": "in_progress", "step": steps_payload}
 
 
+@_exclusive
 async def approve_checkpoint(pool: asyncpg.Pool, redis_client: redis.Redis, settings: Settings, run_id: str) -> dict[str, Any]:
     pointer = await _require_pointer(pool, redis_client, run_id)
     parsed = await _load_definition(pool, pointer["definition_id"], pointer["definition_version"])
@@ -278,6 +308,7 @@ async def approve_checkpoint(pool: asyncpg.Pool, redis_client: redis.Redis, sett
     return {"run_id": run_id, "status": "in_progress", "step": _step_payload(current)}
 
 
+@_exclusive
 async def reject_checkpoint(
     pool: asyncpg.Pool, redis_client: redis.Redis, settings: Settings, run_id: str, reason: str
 ) -> dict[str, Any]:
@@ -293,6 +324,7 @@ async def reject_checkpoint(
     )
 
 
+@_exclusive
 async def abort_run(pool: asyncpg.Pool, redis_client: redis.Redis, run_id: str, reason: str | None = None) -> dict[str, Any]:
     row = await pool.fetchrow(
         """

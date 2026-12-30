@@ -54,11 +54,12 @@ Una prueba (`packages/cerebro-cli/tests/test_data_model_docs.py`) aplica todas l
 
 ## Redis {#redis}
 
-Un solo tipo de clave, escrita por `cerebro_flows.engine`.
+Dos tipos de clave, escritas por `cerebro_flows.engine`.
 
 | Clave | Valor | Expiración |
 |---|---|---|
 | `flow_run:<run_id>` | JSON: `flow_code`, `definition_id`, `definition_version`, `current_step_id`, `status`, `pending_checkpoint` (`{step_id, approved}` o null), `started_at`, `last_activity_at` | `FLOW_RUN_TTL_HOURS` (72) desde la última escritura |
+| `flow_lock:<run_id>` | Tomada mientras una llamada cambia la ejecución | 30 s, se libera al terminar la llamada |
 
 La expiración se renueva en cada escritura (iniciar, avanzar, aprobar, rechazar); leer una ejecución no la extiende. La clave se borra al completar o abortar. Redis corre con `appendonly yes` y `appendfsync everysec`.
 

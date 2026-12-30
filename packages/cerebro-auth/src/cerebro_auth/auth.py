@@ -93,6 +93,7 @@ class Principal:
     allowed_modules: frozenset[str] | None
     module_scopes: dict[str, list[str]] = field(default_factory=dict)
     is_root: bool = False
+    scopes: frozenset[str] = frozenset()
 
     @property
     def is_admin(self) -> bool:
@@ -108,6 +109,7 @@ class ResolvedScope:
     access_level: str
     allowed_modules: frozenset[str] | None
     module_scopes: dict[str, list[str]]
+    scopes: frozenset[str] = frozenset()
 
 
 def _merge_union(base_allowed: set[str], base_scopes: dict[str, set[str]], allowed_modules: list[str], module_scopes: dict[str, Any] | None) -> None:
@@ -180,7 +182,7 @@ async def resolve_effective_scope(pool: asyncpg.Pool, token_hash: str) -> Resolv
     """
     token_row = await pool.fetchrow(
         """
-        SELECT name, user_id, access_level, allowed_modules, module_scopes
+        SELECT name, user_id, access_level, allowed_modules, module_scopes, scopes
         FROM api_tokens
         WHERE token_hash = $1 AND revoked_at IS NULL AND disabled_at IS NULL
           AND (expires_at IS NULL OR expires_at > now())
@@ -243,7 +245,13 @@ async def resolve_effective_scope(pool: asyncpg.Pool, token_hash: str) -> Resolv
         allowed = frozenset(token_allowed_modules) if token_allowed_modules is not None else None
         module_scopes = token_module_scopes
 
-    return ResolvedScope(name=name, access_level=access_level, allowed_modules=allowed, module_scopes=module_scopes)
+    return ResolvedScope(
+        name=name,
+        access_level=access_level,
+        allowed_modules=allowed,
+        module_scopes=module_scopes,
+        scopes=frozenset(token_row["scopes"] or ()),
+    )
 
 
 # --------------------------------------------------------------------------- auth dependency
@@ -270,6 +278,7 @@ async def get_principal(
             allowed_modules=ALL_MODULES,
             module_scopes={},
             is_root=True,
+            scopes=frozenset(VALID_SCOPES),
         )
 
     token = authorization[len("Bearer ") :]
@@ -284,6 +293,7 @@ async def get_principal(
         allowed_modules=resolved.allowed_modules,
         module_scopes=resolved.module_scopes,
         is_root=False,
+        scopes=resolved.scopes,
     )
 
 
@@ -300,12 +310,25 @@ async def resolve_login(pool: asyncpg.Pool, settings: Settings, token: str) -> R
     return await resolve_effective_scope(pool, hash_token(token))
 
 
-async def require_admin(principal: Annotated[Principal, Depends(get_principal)]) -> Principal:
+def require_write(principal: Principal) -> None:
+    """403 for a token without the `write` scope: a read-only token changes nothing,
+    whatever the access level of who it belongs to."""
+    if not principal.is_root and "write" not in principal.scopes:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=f"token '{principal.name}' is missing required scope 'write'",
+        )
+
+
+async def require_admin(request: Request, principal: Annotated[Principal, Depends(get_principal)]) -> Principal:
+    """Admins only. Anything but a read also needs the `write` scope."""
     if not principal.is_admin:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail=f"principal '{principal.name}' requires admin access (has: '{principal.access_level}')",
         )
+    if request.method not in ("GET", "HEAD"):
+        require_write(principal)
     return principal
 
 

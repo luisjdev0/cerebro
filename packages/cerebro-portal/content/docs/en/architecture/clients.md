@@ -17,7 +17,7 @@ flowchart TD
     s -->|"no"| local["Local default port"]
 ```
 
-The token is `CEREBRO_TOKEN`, else the saved one. The agent name is `CEREBRO_AGENT_NAME`, else `cerebro-client`. The older `KNOWLEDGEOS_*` variables still work for memory. The local defaults are 8005 for memory, 8010 docs, 8020 flows and 8030 auth; the ports that `compose.yaml` publishes for docs, flows and auth are different, so against Docker set the URLs or sign in with the gateway URL.
+The token is `CEREBRO_TOKEN`, else the saved one. The agent name is `CEREBRO_AGENT_NAME`, else `cerebro-client`. The older `KNOWLEDGEOS_*` variables still work for memory. The local defaults are the ports `compose.yaml` publishes: 8005 for memory, 8006 docs, 8007 flows and 8008 auth. A download (`backup`) is written aside and renamed when it is complete.
 
 ## Saved sign-in {#sign-in}
 

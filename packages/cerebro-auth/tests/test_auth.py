@@ -385,3 +385,48 @@ class TestBackup:
         body = resp.text
         assert "PostgreSQL database dump" in body
         assert "CREATE SCHEMA cerebro_auth" in body or "cerebro_auth.users" in body
+
+
+# --------------------------------------------------------------------------- read-only admins
+
+
+class TestReadOnlyAdmin:
+    def _token(self, client, root_headers):
+        created = client.post(
+            "/tokens",
+            json={"name": _unique("ro-admin"), "scopes": ["read"], "access_level": "admin", "allowed_modules": ["memory"]},
+            headers=root_headers,
+        )
+        assert created.status_code == 201, created.text
+        return {"Authorization": f"Bearer {created.json()['token']}"}
+
+    def test_reads_but_changes_nothing(self, client, root_headers):
+        headers = self._token(client, root_headers)
+        assert client.get("/users", headers=headers).status_code == 200
+        for method, path, body in (
+            ("post", "/users", {"name": _unique("u"), "access_level": "admin"}),
+            ("post", "/tokens", {"name": _unique("t"), "scopes": ["read", "write"], "access_level": "admin"}),
+            ("post", "/users/anyone/password", {"password": "a-long-enough-password"}),
+            ("post", "/backup", None),
+        ):
+            resp = client.request(method, path, json=body, headers=headers)
+            assert resp.status_code == 403, f"{method} {path}: {resp.status_code} {resp.text}"
+
+
+class TestFailedBackup:
+    def _pg_dump_as(self, monkeypatch, script):
+        real = asyncio.create_subprocess_exec
+
+        async def fake(*_args, **kwargs):
+            return await real("sh", "-c", script, **kwargs)
+
+        monkeypatch.setattr(asyncio, "create_subprocess_exec", fake)
+
+    def test_failing_before_any_output_is_500(self, client, root_headers, monkeypatch):
+        self._pg_dump_as(monkeypatch, "echo boom >&2; exit 1")
+        assert client.post("/backup", headers=root_headers).status_code == 500
+
+    def test_failing_half_way_breaks_the_response(self, client, root_headers, monkeypatch):
+        self._pg_dump_as(monkeypatch, "echo '-- partial'; exit 1")
+        with pytest.raises(Exception, match="backup failed"):
+            client.post("/backup", headers=root_headers)

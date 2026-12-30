@@ -65,7 +65,7 @@ Unknown fields are rejected.
 | `terminal` | Ends the run. A terminal step has no `next` or `branches` |
 | `tools_allowed` | Tools the step may use |
 
-> Reaching a terminal step completes the run without handing that step out, so put no work in it.
+> Reaching a terminal step completes the run. The step is handed out with `status: "completed"` and there is no `next` after it, so use it for closing instructions.
 
 ## Rules of a valid flow
 

@@ -32,7 +32,7 @@ flowchart TD
 - Combining groups, an unrestricted grant wins over a list: access only grows with groups.
 - A token can only narrow what its user has, never widen it.
 - For a `user` with a user account, `allowed_modules` empty (null) means every module. A service token needs an explicit list.
-- `read` and `write` come from the token's `scopes`. For an `admin` level, memory and docs add the `admin` scope; flows checks the level itself.
+- `read` and `write` come from the token's `scopes`. For an `admin` level, memory and docs add the `admin` scope; flows checks the level itself. A destructive admin action also needs `write`, so a read-only token of an admin reads and changes nothing.
 
 ## Ownership {#ownership}
 
@@ -68,4 +68,4 @@ Contexts and categories have `created_by_user_id`. Only that user or an admin ma
 
 ## Administration {#administration}
 
-Users, groups, tokens and backup are served only by `cerebro-auth`, and require the `admin` level (`require_admin` there checks the level, not the `read`/`write` scopes). A user's own account is under `/me`, where writing requires a session token.
+Users, groups, tokens and backup are served only by `cerebro-auth`, and require the `admin` level (`require_admin` there also asks for `write` on anything but a read; setting a password asks for it too). A user's own account is under `/me`, where writing requires a session token.

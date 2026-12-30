@@ -71,12 +71,12 @@ sequenceDiagram
 
 - When the flow lists `tools`, the first step is the synthetic `__prerequisites__`, which asks the caller to confirm it has them.
 - A `decision` step needs one of its `branches`, or 422.
-- Reaching a terminal step completes the run, deletes the pointer and returns no step, so the content of a terminal step is not delivered.
+- Reaching a terminal step completes the run, deletes the pointer and returns that step with `status: "completed"`.
 - A step with a `parallel_group` returns all the steps of the group at once; the pointer holds the one that was the target.
 - Reading a run (`get_run_state`) returns one step, also inside a parallel group.
 - Rejecting a checkpoint records the reason and enters `on_reject`.
 - The engine reveals steps; the caller executes them. Approval is another call with the same token, so what enforces a human decision is the client asking the person.
-- There is no lock on the pointer: two simultaneous advances of one run can both be accepted.
+- One change of a run at a time: advance, approve, reject and abort take a Redis lock (`flow_lock:<run_id>`, `_exclusive` in `engine.py`). A second call while it is held gets 409; it is not queued, because it would act on a step its caller never saw.
 
 ## Codes and diagram {#codes}
 

@@ -106,17 +106,15 @@ Environment variables the MCP server reads (via `cerebro_clients.config`):
 | Variable | Default | Use |
 |---|---|---|
 | `CEREBRO_MEMORY_URL` | `http://localhost:8005` | `cerebro-memory` base URL |
-| `CEREBRO_DOCS_URL` | `http://localhost:8010` | `cerebro-docs` base URL |
-| `CEREBRO_FLOWS_URL` | `http://localhost:8020` | `cerebro-flows` base URL |
+| `CEREBRO_DOCS_URL` | `http://localhost:8006` | `cerebro-docs` base URL |
+| `CEREBRO_FLOWS_URL` | `http://localhost:8007` | `cerebro-flows` base URL |
 | `CEREBRO_TOKEN` | *(empty)* | shared token for the three APIs |
 | `CEREBRO_AGENT_NAME` | `cerebro-client` | identity sent as `X-Agent-Name` (audit log, `memory.source`/`documents.created_by`) |
 | `KNOWLEDGEOS_API_URL` / `KNOWLEDGEOS_API_TOKEN` / `KNOWLEDGEOS_AGENT_NAME` | *(fallback)* | legacy, **applies only to `cerebro-memory`**; if you already had these set from before the migration they keep working |
 
-Note on defaults: `CEREBRO_MEMORY_URL` defaults to assuming the Docker port
-(`8005`), while `CEREBRO_DOCS_URL` defaults to assuming the local dev-without-Docker
-port (`8010`, not `8006`). If you run both APIs in the same mode (A or B),
-export both variables explicitly so they point to the same side -- see
-"Quickstart" above for each mode's port pairs.
+Note on defaults: the URLs point at the ports Docker Compose publishes. For APIs started by
+hand (mode A), which listen on other ports, export the variables -- see "Quickstart" above for
+each mode's port pairs.
 
 ### MCP over HTTP (`/mcp`)
 
