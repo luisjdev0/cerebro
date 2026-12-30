@@ -1,11 +1,11 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Plus, Search, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Button } from 'tabdeck-ui';
 import { Table, type TableColumn } from 'tabdeck-ui/data';
 import { useShortDate } from '../components/dates';
-import { Filter, Pager, Skeleton, useDebounced, usePageSize } from '../components/listParts';
+import { Filter, Pager, Skeleton, useDebounced, useKeptList, useLeftList, usePageSize } from '../components/listParts';
 import { clearImport, NEW_DOC, NewDocumentPanel } from '../components/NewDocumentPanel';
 import { Badge, useDiscardGuard } from '../components/parts';
 import { SplitView, type Panel } from '../components/SplitView';
@@ -17,7 +17,7 @@ import type { CategoriesOpen } from './Categories';
 
 type Status = 'active' | 'archived' | 'all';
 /** What the list was showing, to come back to it from a document's tab. */
-type ListState = { q: string; status: Status; sort: DocSortKey; order: 'asc' | 'desc'; page: number; category: string; scroll: number };
+type ListState = { q: string; status: Status; sort: DocSortKey; order: 'asc' | 'desc'; page: number; category: string };
 
 export function Documents() {
   const { t } = useTranslation();
@@ -36,7 +36,7 @@ export function Documents() {
       { replace: true },
     );
 
-  const [left] = useState(() => getOpen<ListState>('documents.list'));
+  const left = useLeftList<ListState>('documents.list');
   const same = left?.category === category;
   const [categories, setCategories] = useState<Category[]>([]);
   const [q, setQ] = useState(left?.q ?? '');
@@ -67,27 +67,7 @@ export function Documents() {
     setPage(1);
   }
 
-  // Remembered on the way out, the scroll position included.
-  const root = useRef<HTMLDivElement>(null);
-  const scroll = useRef(same ? left.scroll : 0);
-  const latest = useRef<Omit<ListState, 'scroll'>>(null!);
-  latest.current = { q, status, sort, order, page, category };
-  useLayoutEffect(() => {
-    const box = root.current?.querySelector<HTMLElement>('.cb-main');
-    const onScroll = () => (scroll.current = box!.scrollTop);
-    box?.addEventListener('scroll', onScroll);
-    return () => {
-      box?.removeEventListener('scroll', onScroll);
-      setOpen('documents.list', { ...latest.current, scroll: scroll.current });
-    };
-  }, []);
-  const restored = useRef(false);
-  useLayoutEffect(() => {
-    if (loading || restored.current) return;
-    restored.current = true;
-    const box = root.current?.querySelector<HTMLElement>('.cb-main');
-    if (box && scroll.current) box.scrollTop = scroll.current;
-  }, [loading]);
+  const root = useKeptList<ListState>('documents.list', { q, status, sort, order, page, category }, same ? left.scroll : 0, loading);
 
   const loadCategories = () =>
     // Hidden ones too: the screen can be opened filtered by one of them.

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentType } from 'react';
 import { flushSync } from 'react-dom';
-import { Brain, DatabaseBackup, FileText, Folder, FolderOpen, KeyRound, List, ScrollText, ShieldCheck, Users, Workflow, type LucideIcon } from 'lucide-react';
+import { Brain, DatabaseBackup, FileText, Folder, FolderOpen, History, KeyRound, List, ScrollText, ShieldCheck, Users, Workflow, type LucideIcon } from 'lucide-react';
 import { LogOut, Undo2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
@@ -10,7 +10,7 @@ import { useLocale } from '../lib/i18n';
 import { docDraftKey, DocTabsContext, type DocTabs } from '../lib/docTabs';
 import { clearDrafts, dropDraft, hasDraft, hasDrafts } from '../lib/drafts';
 import { getPaintedTheme, subscribePaint } from '../lib/preferences';
-import { activeTab, allowedPanels, cardId, CATEGORIES, categoryOf, closeDoc, docFromUrl, docKeyOf, docTabId, fromShellState, panelFromPath, parseShell, shellStorageKey, toShellState, updateDoc, urlFor, visit, type CategoryId, type PanelId, type PortalShell } from '../lib/shell';
+import { activeTab, allowedPanels, cardId, CATEGORIES, categoryOf, closeDoc, docKeyOf, docTabId, fromShellState, itemFromUrl, kindOf, panelFromPath, parseShell, redirectFor, shellStorageKey, toShellState, updateDoc, urlFor, visit, type CategoryId, type PanelId, type PortalShell } from '../lib/shell';
 import { Access } from '../pages/Access';
 import { ApiTokens } from '../pages/ApiTokens';
 import { Backup } from '../pages/Backup';
@@ -18,11 +18,14 @@ import { Categories } from '../pages/Categories';
 import { Contexts } from '../pages/Contexts';
 import { Dashboard } from '../pages/Dashboard';
 import { Documents } from '../pages/Documents';
+import { FlowCategories } from '../pages/FlowCategories';
+import { Flows } from '../pages/Flows';
 import { Logs } from '../pages/Logs';
 import { Records } from '../pages/Records';
-import { Workflows } from '../pages/Workflows';
+import { Runs } from '../pages/Runs';
 import { Credits } from './Credits';
 import { DocumentTab } from './DocumentTab';
+import { FlowTab } from './FlowTab';
 import { Confirm } from './parts';
 import { TopBarControls } from './TopBarControls';
 
@@ -32,7 +35,9 @@ const PANEL_UI: Record<PanelId, { label: string; icon: LucideIcon; page: Compone
   memory: { label: 'nav.records', icon: List, page: Records, flush: true },
   categories: { label: 'nav.categories', icon: FolderOpen, page: Categories, flush: true },
   documents: { label: 'nav.documents', icon: List, page: Documents, flush: true },
-  workflows: { label: 'nav.workflows', icon: Workflow, page: Workflows },
+  flowCategories: { label: 'nav.categories', icon: FolderOpen, page: FlowCategories, flush: true },
+  workflows: { label: 'nav.workflows', icon: Workflow, page: Flows, flush: true },
+  runs: { label: 'nav.runs', icon: History, page: Runs, flush: true },
   users: { label: 'nav.admin', icon: Users, page: Access },
   tokens: { label: 'nav.tokens', icon: KeyRound, page: ApiTokens },
   logs: { label: 'nav.logs', icon: ScrollText, page: Logs },
@@ -93,7 +98,9 @@ export function Shell() {
   const { session, logout, canSee, isAdmin } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
-  const panel = panelFromPath(location.pathname);
+  // An address of an earlier version: nothing is opened for it, only for where it leads.
+  const redirect = redirectFor(location.pathname, location.search);
+  const panel = redirect ? null : panelFromPath(location.pathname);
   const allowed = allowedPanels(canSee, isAdmin);
   const denied = panel !== null && !allowed.includes(panel);
   const key = shellStorageKey(session?.name ?? '');
@@ -101,8 +108,8 @@ export function Shell() {
 
   // A new document tab is named by whoever opens it, until the document arrives.
   const title = (location.state as { docTitle?: string } | null)?.docTitle;
-  // What the address shows: moving between documents changes screen with the same path.
-  const screen = `${location.pathname}?${docFromUrl(panel, location.search) ?? ''}`;
+  // What the address shows: moving between documents or flows changes screen with the same path.
+  const screen = `${location.pathname}?${itemFromUrl(panel, location.search)?.ref ?? ''}`;
 
   const [stored, setStored] = useState(() => ({
     shell: visit(parseShell(read(key)), denied ? null : panel, location.search, true, title),
@@ -202,6 +209,7 @@ export function Shell() {
   };
 
   if (denied) return <Navigate to="/" replace />;
+  if (redirect) return <Navigate to={redirect} replace />;
 
   const onStateChange = (next: ShellState) => {
     const change = fromShellState(shell, next);
@@ -224,11 +232,14 @@ export function Shell() {
         state={toShellState(shell, active)}
         onStateChange={onStateChange}
         renderView={({ tabId, panel: view }) => <TabContent tabId={tabId} page={PANEL_UI[view.id as PanelId].page} flush={PANEL_UI[view.id as PanelId].flush} />}
-        renderItem={({ id, tabId }) => (
-          <div className="cb-flush">
-            <DocumentTab docKey={id} active={docKeyOf(active ?? 'documents') === id} tabId={tabId} />
-          </div>
-        )}
+        renderItem={({ id, tabId }) => {
+          const Item = kindOf(shell.docs[id] ?? {}) === 'flow' ? FlowTab : DocumentTab;
+          return (
+            <div className="cb-flush">
+              <Item docKey={id} active={docKeyOf(active ?? 'documents') === id} tabId={tabId} />
+            </div>
+          );
+        }}
         home={<TabContent tabId={null} page={Dashboard} />}
         brand={
           <span className="flex items-center gap-2 text-[15px]">

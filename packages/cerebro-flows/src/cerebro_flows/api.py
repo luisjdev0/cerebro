@@ -796,12 +796,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         awaiting: bool = False,
         flow: str | None = None,
         category: str | None = None,
+        q: Annotated[str | None, Query(max_length=200)] = None,
         sort: Literal["started_at", "completed_at", "status", "flow_code"] = "started_at",
         order: Literal["asc", "desc"] = "desc",
         limit: Annotated[int, Query(ge=1, le=100)] = 20,
         offset: Annotated[int, Query(ge=0)] = 0,
     ):
-        """Runs of the flows the caller can see. `awaiting=true` keeps only in-progress runs
+        """Runs of the flows the caller can see. `q` is a case and accent insensitive substring of the
+        flow code, the flow name or the run id. `awaiting=true` keeps only in-progress runs
         stopped at a checkpoint nobody approved (the approval queue); that position lives in
         Redis, so that mode is filtered in memory (capped to the 1000 most recent in-progress runs)."""
         if category is not None:
@@ -814,6 +816,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if flow is not None:
             params.append(flow)
             filters.append(f"f.code = ${len(params)}")
+        if q and q.strip():
+            escaped = q.strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+            params.append(f"%{escaped}%")
+            n = len(params)
+            filters.append(
+                "("
+                + " OR ".join(f"public.unaccent({column}) ILIKE public.unaccent(${n})" for column in ("f.code", "f.name", "r.run_id::text"))
+                + ")"
+            )
         if awaiting:
             run_status = "in_progress"
         if run_status != "all":

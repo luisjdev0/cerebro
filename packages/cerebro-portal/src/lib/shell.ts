@@ -1,30 +1,34 @@
-// The portal's side of the Tabdeck shell, as pure functions: which panel or document each URL is, and
+// The portal's side of the Tabdeck shell, as pure functions: which panel, document or flow each URL is, and
 // what the shell remembers. The URL is the source of truth for the active tab (no active tab on the
 // Home, at `/`); this state only keeps what a URL cannot carry.
 import type { ShellState, ShellTab } from 'tabdeck-ui';
 import { docUrl, parseDocParam } from './documents';
+import { flowUrl } from './flows';
 
 // `memory` is the Records panel: the id predates Contexts and is what browsers have stored.
-export const PANELS = ['contexts', 'memory', 'categories', 'documents', 'workflows', 'users', 'tokens', 'logs', 'backup'] as const;
+// `workflows` is the Flows list: the id predates the three flows panels and is what browsers have stored.
+export const PANELS = ['contexts', 'memory', 'categories', 'documents', 'flowCategories', 'workflows', 'runs', 'users', 'tokens', 'logs', 'backup'] as const;
 export type PanelId = (typeof PANELS)[number];
 export const CATEGORIES = ['memory', 'documents', 'flows', 'admin'] as const;
 export type CategoryId = (typeof CATEGORIES)[number];
 type Module = 'memory' | 'docs' | 'flows';
 
-// Client-side routes must not collide with the gateway's API prefixes (/memory, /docs, /flows, /auth).
+// Client-side routes must not collide with the gateway's prefixes (/memory, /docs, /flows, /auth, /api, /mcp).
 export const PANEL_PATHS: Record<PanelId, string> = {
   contexts: '/contexts',
   memory: '/memories',
   categories: '/documents/categories',
   documents: '/documents',
+  flowCategories: '/workflows/categories',
   workflows: '/workflows',
+  runs: '/workflows/runs',
   users: '/admin',
   tokens: '/admin/tokens',
   logs: '/admin/logs',
   backup: '/admin/backup',
 };
 
-const MODULE_OF: Partial<Record<PanelId, Module>> = { contexts: 'memory', memory: 'memory', categories: 'docs', documents: 'docs', workflows: 'flows' };
+const MODULE_OF: Partial<Record<PanelId, Module>> = { contexts: 'memory', memory: 'memory', categories: 'docs', documents: 'docs', flowCategories: 'flows', workflows: 'flows', runs: 'flows' };
 const CATEGORY_OF_MODULE: Record<Module, CategoryId> = { memory: 'memory', docs: 'documents', flows: 'flows' };
 
 export const categoryOf = (panel: PanelId): CategoryId => {
@@ -52,19 +56,43 @@ export const cardId = (panel: PanelId) => `${panel}-page`;
 
 const panelOfView = (id: string): PanelId | undefined => PANELS.find((panel) => panel === id || cardId(panel) === id);
 
-/** A tab is a panel, or one document in a tab of its own (`doc:` and its key). */
+/** A tab is a panel, or one document or flow in a tab of its own (`doc:` and its key). */
 export type TabId = PanelId | `doc:${string}`;
-/** An open document. The key names its tab and stays; where the document is can change. */
-export type DocTab = { ref: string; title?: string };
+export type ItemKind = 'doc' | 'flow';
+/**
+ * An open document or flow. The key names its tab and stays; where it is can change. `ref` is
+ * `category/slug` for a document and the code for a flow; `kind` is left out for documents.
+ */
+export type DocTab = { ref: string; title?: string; kind?: 'flow' };
 
 export const docTabId = (key: string): TabId => `doc:${key}`;
 export const docKeyOf = (tab: TabId): string | null => (tab.startsWith('doc:') ? tab.slice(4) : null);
+export const kindOf = (item: Pick<DocTab, 'kind'>): ItemKind => item.kind ?? 'doc';
+/** The list each kind of item belongs to. */
+const ITEM_PANEL: Record<ItemKind, PanelId> = { doc: 'documents', flow: 'workflows' };
 
 /** The `category/slug` the address shows in a tab of its own, if it does. */
 export function docFromUrl(panel: PanelId | null, search: string): string | null {
   if (panel !== 'documents') return null;
   const ref = parseDocParam(new URLSearchParams(search).get('doc'));
   return ref && `${ref.category}/${ref.slug}`;
+}
+
+/** The document or flow the address shows in a tab of its own, if it does. */
+export function itemFromUrl(panel: PanelId | null, search: string): { kind: ItemKind; ref: string } | null {
+  const doc = docFromUrl(panel, search);
+  if (doc) return { kind: 'doc', ref: doc };
+  const code = panel === 'workflows' ? new URLSearchParams(search).get('flow') : null;
+  return code ? { kind: 'flow', ref: code } : null;
+}
+
+/** Where an address of the earlier Flows screen leads now; `null` if it is still good as it is. */
+export function redirectFor(pathname: string, search: string): string | null {
+  if (panelFromPath(pathname) !== 'workflows') return null;
+  const params = new URLSearchParams(search);
+  if (params.get('tab') !== 'runs') return null;
+  params.delete('tab');
+  return PANEL_PATHS.runs + (params.size ? `?${params}` : '');
 }
 
 export type PortalShell = {
@@ -83,7 +111,8 @@ export const EMPTY_SHELL: PortalShell = { tabs: [], docs: {}, queries: {}, categ
 
 export const shellStorageKey = (user: string) => `cerebro.shell.${user}`;
 
-const findDoc = (shell: PortalShell, ref: string): string | undefined => Object.keys(shell.docs).find((key) => shell.docs[key]!.ref === ref);
+const findItem = (shell: PortalShell, kind: ItemKind, ref: string): string | undefined =>
+  Object.keys(shell.docs).find((key) => shell.docs[key]!.ref === ref && kindOf(shell.docs[key]!) === kind);
 
 /** Reads what was saved, keeping only what is well formed: a corrupt value never breaks the portal. */
 export function parseShell(raw: string | null): PortalShell {
@@ -98,15 +127,21 @@ export function parseShell(raw: string | null): PortalShell {
   const savedDocs = (saved.docs && typeof saved.docs === 'object' ? saved.docs : {}) as Record<string, unknown>;
   const docs: PortalShell['docs'] = {};
   const tabs: TabId[] = [];
-  for (const entry of Array.isArray(saved.tabs) ? saved.tabs : []) {
+  const savedQueries = (saved.queries && typeof saved.queries === 'object' ? saved.queries : {}) as Record<string, unknown>;
+  // The one Flows screen of earlier versions, left on its Runs tab, is the Runs screen now.
+  const old = savedQueries.workflows;
+  const onRuns = typeof old === 'string' && new URLSearchParams(old).get('tab') === 'runs';
+  for (const saveEntry of Array.isArray(saved.tabs) ? saved.tabs : []) {
+    const entry = onRuns && saveEntry === 'workflows' ? 'runs' : saveEntry;
     if (tabs.includes(entry as TabId)) continue;
     const panel = PANELS.find((p) => p === entry);
     if (panel) tabs.push(panel);
     else if (typeof entry === 'string' && entry.startsWith('doc:')) {
       const key = entry.slice(4);
       const doc = savedDocs[key] as Partial<DocTab> | undefined;
-      if (!key || typeof doc?.ref !== 'string' || !parseDocParam(doc.ref)) continue;
-      docs[key] = { ref: doc.ref, ...(typeof doc.title === 'string' ? { title: doc.title } : {}) };
+      if (!key || typeof doc?.ref !== 'string') continue;
+      if (doc.kind === 'flow' ? !doc.ref : !parseDocParam(doc.ref)) continue;
+      docs[key] = { ref: doc.ref, ...(typeof doc.title === 'string' ? { title: doc.title } : {}), ...(doc.kind === 'flow' ? { kind: doc.kind } : {}) };
       tabs.push(docTabId(key));
     }
   }
@@ -115,10 +150,11 @@ export function parseShell(raw: string | null): PortalShell {
     for (const panel of PANELS.filter((p) => tabs.includes(p))) {
       let query = (saved.queries as Record<string, unknown>)[panel];
       if (typeof query !== 'string' || !query.startsWith('?')) continue;
-      // Earlier versions showed a document over the list, as `?doc=`: it is a tab of its own now.
-      if (panel === 'documents') {
+      // Earlier versions showed a document or a flow over the list: each is a tab of its own now.
+      if (panel === 'documents' || panel === 'workflows') {
         const params = new URLSearchParams(query);
-        params.delete('doc');
+        params.delete(panel === 'documents' ? 'doc' : 'flow');
+        params.delete('tab');
         query = params.size ? `?${params}` : '';
       }
       if (query) queries[panel] = query as string;
@@ -138,28 +174,29 @@ export function parseShell(raw: string | null): PortalShell {
 
 /** The tab the address is showing; `null` is the Home. */
 export function activeTab(shell: PortalShell, panel: PanelId | null, search: string): TabId | null {
-  const ref = docFromUrl(panel, search);
-  if (!ref) return panel;
-  const key = findDoc(shell, ref);
+  const item = itemFromUrl(panel, search);
+  if (!item) return panel;
+  const key = findItem(shell, item.kind, item.ref);
   return key === undefined ? null : docTabId(key);
 }
 
 /**
- * Brings the state up to date with the URL: opens the tab of the panel, or of the document, if it
+ * Brings the state up to date with the URL: opens the tab of the panel, or of the document or flow, if it
  * is not open, and remembers the panel's query. `follow` also selects its category, for when the
  * screen changed. `title` names a document tab being opened, until the document arrives.
  */
 export function visit(shell: PortalShell, panel: PanelId | null, search: string, follow: boolean, title?: string): PortalShell {
   if (!panel) return shell;
   const categoryId = follow ? categoryOf(panel) : shell.categoryId;
-  const ref = docFromUrl(panel, search);
-  if (ref) {
-    if (findDoc(shell, ref) !== undefined) return { ...shell, categoryId };
-    const key = `d${1 + Math.max(0, ...Object.keys(shell.docs).map((k) => Number(k.slice(1)) || 0))}`;
+  const item = itemFromUrl(panel, search);
+  if (item) {
+    const { kind, ref } = item;
+    if (findItem(shell, kind, ref) !== undefined) return { ...shell, categoryId };
+    const key = `${kind === 'flow' ? 'f' : 'd'}${1 + Math.max(0, ...Object.keys(shell.docs).map((k) => Number(k.slice(1)) || 0))}`;
     return {
       ...shell,
       tabs: [...shell.tabs, docTabId(key)],
-      docs: { ...shell.docs, [key]: { ref, ...(title ? { title } : {}) } },
+      docs: { ...shell.docs, [key]: { ref, ...(title ? { title } : {}), ...(kind === 'flow' ? { kind } : {}) } },
       categoryId,
     };
   }
@@ -176,7 +213,9 @@ export function urlFor(shell: PortalShell, tab: TabId | null): string {
   if (!tab) return '/';
   const key = docKeyOf(tab);
   if (key === null) return PANEL_PATHS[tab as PanelId] + (shell.queries[tab as PanelId] ?? '');
-  const ref = parseDocParam(shell.docs[key]?.ref ?? null);
+  const item = shell.docs[key];
+  if (item?.kind === 'flow') return flowUrl(item.ref);
+  const ref = parseDocParam(item?.ref ?? null);
   return ref ? docUrl(ref.category, ref.slug) : PANEL_PATHS.documents;
 }
 
@@ -186,7 +225,7 @@ export function toShellState(shell: PortalShell, active: TabId | null): Partial<
       const key = docKeyOf(tab);
       return key === null
         ? { id: tab, view: { type: 'card', id: cardId(tab as PanelId) } }
-        : { id: tab, view: { type: 'item', id: key, panel: 'documents', title: shell.docs[key]?.title } };
+        : { id: tab, view: { type: 'item', id: key, panel: ITEM_PANEL[kindOf(shell.docs[key] ?? {})], title: shell.docs[key]?.title } };
     }),
     activeTabId: active,
     categoryId: shell.categoryId,
@@ -252,7 +291,7 @@ export function updateDoc(shell: PortalShell, key: string, changes: Partial<DocT
   if (!doc) return { shell, duplicate: null };
   const next = { ...doc, ...changes };
   if (next.ref === doc.ref && next.title === doc.title) return { shell, duplicate: null };
-  const other = next.ref === doc.ref ? undefined : findDoc(shell, next.ref);
+  const other = next.ref === doc.ref ? undefined : findItem(shell, kindOf(next), next.ref);
   if (other !== undefined) return { shell: closeDoc(shell, key).shell, duplicate: docTabId(other) };
   return { shell: { ...shell, docs: { ...shell.docs, [key]: next } }, duplicate: null };
 }

@@ -1,12 +1,16 @@
-// The Categories screen: each document category with what it holds, filtered and sorted.
+// The Categories screens (documents and flows): each category with what it holds, filtered and sorted.
 import type { Category } from './documents';
 
 export type CategoryRow = Category & { documents: number; updated: string | null };
-export type CategorySortKey = 'name' | 'documents' | 'updated';
+export type CategorySortKey = 'name' | 'documents' | 'flows' | 'updated';
 export type CategorySort = { key: CategorySortKey; direction: 'ascending' | 'descending' };
 export type Visibility = '' | 'visible' | 'hidden';
 
-export function filterCategories(rows: CategoryRow[], search: string, visibility: Visibility): CategoryRow[] {
+type Listed = { name: string; slug: string; description: string | null; hidden?: boolean };
+/** `documents` or `flows`: how many of them the category holds. */
+type Counted = { name: string; updated: string | null; documents?: number; flows?: number };
+
+export function filterCategories<T extends Listed>(rows: T[], search: string, visibility: Visibility = ''): T[] {
   const needle = search.trim().toLowerCase();
   return rows.filter(
     (c) =>
@@ -15,12 +19,13 @@ export function filterCategories(rows: CategoryRow[], search: string, visibility
   );
 }
 
-export function sortCategories(rows: CategoryRow[], { key, direction }: CategorySort, lang: string): CategoryRow[] {
+export function sortCategories<T extends Counted>(rows: T[], { key, direction }: CategorySort, lang: string): T[] {
   const sign = direction === 'ascending' ? 1 : -1;
-  const byName = (a: CategoryRow, b: CategoryRow) => a.name.localeCompare(b.name, lang);
+  const byName = (a: T, b: T) => a.name.localeCompare(b.name, lang);
+  const count = (row: T) => row.documents ?? row.flows ?? 0;
   return [...rows].sort((a, b) => {
     const order =
-      key === 'name' ? byName(a, b) : key === 'documents' ? a.documents - b.documents : (a.updated ?? '').localeCompare(b.updated ?? '');
+      key === 'name' ? byName(a, b) : key === 'updated' ? (a.updated ?? '').localeCompare(b.updated ?? '') : count(a) - count(b);
     return order * sign || byName(a, b);
   });
 }

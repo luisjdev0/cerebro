@@ -13,6 +13,7 @@ import {
   categoryOf,
   fromShellState,
   panelFromPath,
+  redirectFor,
   parseShell,
   toShellState,
   urlFor,
@@ -37,14 +38,14 @@ describe('routes', () => {
   it('limits modules to the token and administration to admins', () => {
     expect(allowedPanels((m) => m === 'docs', false)).toEqual(['categories', 'documents']);
     expect(allowedPanels(() => true, true)).toEqual([...PANELS]);
-    expect(allowedPanels(() => true, false)).toEqual(['contexts', 'memory', 'categories', 'documents', 'workflows']);
+    expect(allowedPanels(() => true, false)).toEqual(['contexts', 'memory', 'categories', 'documents', 'flowCategories', 'workflows', 'runs']);
     expect(allowedPanels((m) => m === 'memory', false)).toEqual(['contexts', 'memory']);
   });
 });
 
 describe('categories', () => {
   it('groups panels by module, with administration apart', () => {
-    expect(PANELS.map(categoryOf)).toEqual(['memory', 'memory', 'documents', 'documents', 'flows', 'admin', 'admin', 'admin', 'admin']);
+    expect(PANELS.map(categoryOf)).toEqual(['memory', 'memory', 'documents', 'documents', 'flows', 'flows', 'flows', 'admin', 'admin', 'admin', 'admin']);
   });
   it('accepts what earlier versions stored: the Knowledge category, which is gone', () => {
     const old = parseShell(JSON.stringify({ tabs: ['memory'], queries: { memory: '?id=1' }, categoryId: 'knowledge' }));
@@ -162,5 +163,38 @@ describe('saved sidebar heights', () => {
   it('drops the old fixed default, so the categories fit', () => {
     expect(parseShell(JSON.stringify({ categoriesHeight: 180 })).categoriesHeight).toBeUndefined();
     expect(parseShell(JSON.stringify({ categoriesHeight: 181 })).categoriesHeight).toBe(181);
+  });
+});
+
+describe('flows', () => {
+  const open = () => visit(visit(EMPTY_SHELL, 'workflows', '', true), 'workflows', '?flow=INC-1', true, 'Incident');
+
+  it('opens a flow in a tab of its own, named after it, beside the list', () => {
+    const s = open();
+    expect(s.tabs).toEqual(['workflows', 'doc:f1']);
+    expect(s.docs.f1).toEqual({ ref: 'INC-1', title: 'Incident', kind: 'flow' });
+    expect(s.categoryId).toBe('flows');
+    expect(activeTab(s, 'workflows', '?flow=INC-1')).toBe('doc:f1');
+    expect(activeTab(s, 'workflows', '?category=ops')).toBe('workflows');
+    expect(urlFor(s, 'doc:f1')).toBe('/workflows?flow=INC-1');
+    expect(toShellState(s, 'doc:f1').tabs![1]!.view).toEqual({ type: 'item', id: 'f1', panel: 'workflows', title: 'Incident' });
+    expect(parseShell(JSON.stringify(s))).toMatchObject({ tabs: s.tabs, docs: s.docs });
+  });
+  it('keeps documents and flows apart, even with the same address text', () => {
+    const s = visit(open(), 'documents', '?doc=n/a', true);
+    expect(s.tabs).toEqual(['workflows', 'doc:f1', 'doc:d2']);
+    expect(updateDoc(s, 'f1', { ref: 'n/a' }).duplicate).toBeNull();
+  });
+  it('sends the old runs tab to the runs screen', () => {
+    expect(redirectFor('/workflows', '?tab=runs')).toBe('/workflows/runs');
+    expect(redirectFor('/Workflows/', '?tab=runs&run=a')).toBe('/workflows/runs?run=a');
+    expect(redirectFor('/workflows', '?flow=INC-1')).toBeNull();
+    expect(redirectFor('/documents', '?tab=runs')).toBeNull();
+  });
+  it('accepts the state saved with the single Flows screen', () => {
+    const runs = parseShell(JSON.stringify({ tabs: ['workflows'], queries: { workflows: '?tab=runs' }, categoryId: 'flows' }));
+    expect(runs).toMatchObject({ tabs: ['runs'], queries: {}, categoryId: 'flows' });
+    const flow = parseShell(JSON.stringify({ tabs: ['workflows'], queries: { workflows: '?flow=INC-1' } }));
+    expect(flow).toMatchObject({ tabs: ['workflows'], queries: {} });
   });
 });
