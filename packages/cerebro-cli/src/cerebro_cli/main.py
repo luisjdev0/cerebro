@@ -49,6 +49,9 @@ def _add_memory_subparser(sub: argparse._SubParsersAction) -> None:
     p_mem_update.add_argument("--importance", type=float, default=None, help="0.0-1.0")
     p_mem_update.add_argument("--confidence", type=float, default=None, help="0.0-1.0")
     p_mem_update.add_argument("--occurred-at", default=None, help="ISO 8601 date or datetime")
+    p_expiry = p_mem_update.add_mutually_exclusive_group()
+    p_expiry.add_argument("--expires-in-days", type=int, default=None, help="expire this many days from now")
+    p_expiry.add_argument("--permanent", action="store_true", help="stop it from expiring")
     p_mem_update.set_defaults(func=memory_commands.cmd_update)
 
     p_compact = memory_sub.add_parser(

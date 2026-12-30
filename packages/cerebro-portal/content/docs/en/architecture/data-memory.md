@@ -1,6 +1,6 @@
 # Memory schema {#data-memory}
 
-Owned by `cerebro-memory`. Migrations: `packages/cerebro-memory/db/migrations/` (`001` to `010`), applied by `cerebro_memory.db.apply_migrations`. The first four created the tables in `public`; `005_schema_cerebro_memory.sql` moved them here. The connection pool sets `search_path = cerebro_memory, public` (`public` holds the `vector` type).
+Owned by `cerebro-memory`. Migrations: `packages/cerebro-memory/db/migrations/` (`001` to `011`), applied by `cerebro_memory.db.apply_migrations`. The first four created the tables in `public`; `005_schema_cerebro_memory.sql` moved them here. The connection pool sets `search_path = cerebro_memory, public` (`public` holds the `vector` type).
 
 ## Diagram {#diagram}
 
@@ -42,6 +42,7 @@ erDiagram
     vector_384 embedding
     uuid owner_user_id
     uuid compaction_id FK
+    timestamptz expires_at
   }
   compactions {
     uuid id PK
@@ -139,6 +140,7 @@ One fact, event, procedure or decision, with its embedding.
 | `owner_user_id` | `uuid` | yes | none | Owner (`cerebro_auth.users.id`, no FK); NULL if written by the root or a service token, and then only unrestricted callers see it. |
 | `client_source` | `text` | yes | none | What the client said about where it came from. Writes take up to 500 characters (checked by the API). |
 | `compaction_id` | `uuid` | yes | none | Set on a summary written by a compaction: the compaction that created it. |
+| `expires_at` | `timestamptz` | yes | none | Short-term memories: from this moment on the row is left out of search, listings, the timeline and relations unless asked for. NULL = permanent. |
 
 **Constraints and indexes.**
 

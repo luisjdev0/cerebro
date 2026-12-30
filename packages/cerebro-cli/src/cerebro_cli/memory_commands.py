@@ -46,6 +46,11 @@ def _fail(exc: Exception) -> None:
 
 def cmd_update(args: argparse.Namespace, *, client: MemoryClient | None = None) -> None:
     client = client or _client()
+    extra: dict[str, Any] = {}
+    if getattr(args, "permanent", False):
+        extra["permanent"] = True
+    if getattr(args, "expires_in_days", None) is not None:
+        extra["expires_in_days"] = args.expires_in_days
     try:
         memory = client.update_memory(
             args.memory_id,
@@ -55,6 +60,7 @@ def cmd_update(args: argparse.Namespace, *, client: MemoryClient | None = None) 
             importance=args.importance,
             confidence=args.confidence,
             occurred_at=args.occurred_at,
+            **extra,
         )
     except (CerebroConnectionError, CerebroAPIError) as exc:
         _fail(exc)

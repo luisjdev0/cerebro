@@ -21,6 +21,7 @@ Deleting needs an administrator, and `--force` if the context holds memories.
 cerebro memory stats
 cerebro memory update <memory_id> [--content TEXT] [--title TEXT] [--type TYPE]
                       [--importance N] [--confidence N] [--occurred-at DATE]
+                      [--expires-in-days N | --permanent]
 ```
 
 Types are `semantic`, `episodic`, `procedural` and `decision`. To search and add memories, use the portal or an assistant.

@@ -16,9 +16,12 @@ from cerebro_memory.embeddings import EmbeddingProvider
 _COLUMNS = """
     m.id, m.context_id, c.slug AS context, m.type, m.title, m.content,
     m.importance, m.confidence, m.source, m.client_source, m.status, m.superseded_by,
-    m.occurred_at, m.created_at, m.updated_at
+    m.occurred_at, m.created_at, m.updated_at, m.expires_at
 """
 
+
+# A short-term memory past its expiry is left out of current views, never deleted.
+NOT_EXPIRED = "(m.expires_at IS NULL OR m.expires_at > now())"
 
 # Database time a search query may take; asyncpg cancels it on the server.
 SEARCH_TIMEOUT_SECONDS = 10
@@ -81,6 +84,7 @@ async def hybrid_search(
     rrf_k: int = 60,
     allowed_contexts: list[str] | None = None,
     owner_filter: dict[str, Any] | None = None,
+    include_expired: bool = False,
 ) -> list[dict[str, Any]]:
     """Run vector + full-text search under the given filters and fuse with RRF.
 
@@ -122,6 +126,8 @@ async def hybrid_search(
             filters.append(f"c.slug = ANY(${len(params)}::text[])")
         if context_id is None:  # an archived context is searched only when it is named
             filters.append("c.archived_at IS NULL")
+        if not include_expired:
+            filters.append(NOT_EXPIRED)
         if type_:
             params.append(type_)
             filters.append(f"m.type = ${len(params)}")

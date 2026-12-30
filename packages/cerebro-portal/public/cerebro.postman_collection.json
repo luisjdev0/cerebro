@@ -632,6 +632,12 @@
                       "value": "false",
                       "disabled": true,
                       "description": "Also list memories of archived contexts. Naming one in `context` lists it anyway."
+                    },
+                    {
+                      "key": "include_expired",
+                      "value": "false",
+                      "disabled": true,
+                      "description": "Also list expired short-term memories."
                     }
                   ]
                 },
@@ -667,7 +673,7 @@
                 "description": "Saves a fact, event, procedure or decision in a context. Content that looks like a password or secret is rejected.",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"content\": \"string\",\n  \"context\": \"string\",\n  \"type\": \"semantic\",\n  \"title\": \"string\",\n  \"importance\": 0.0,\n  \"source\": \"string\",\n  \"occurred_at\": \"2026-01-01T00:00:00Z\"\n}",
+                  "raw": "{\n  \"content\": \"string\",\n  \"context\": \"string\",\n  \"type\": \"semantic\",\n  \"title\": \"string\",\n  \"importance\": 0.0,\n  \"source\": \"string\",\n  \"occurred_at\": \"2026-01-01T00:00:00Z\",\n  \"short_term\": false,\n  \"expires_in_days\": 1.0\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -740,6 +746,12 @@
                       "value": "false",
                       "disabled": true,
                       "description": "Also return, in `related`, the memories linked to the top results."
+                    },
+                    {
+                      "key": "include_expired",
+                      "value": "false",
+                      "disabled": true,
+                      "description": "Also return expired short-term memories."
                     }
                   ]
                 },
@@ -810,7 +822,7 @@
                 "description": "Changes an active memory. New content creates a new version and marks the old one as superseded; other fields are edited in place.",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"content\": \"string\",\n  \"title\": \"string\",\n  \"type\": \"semantic\",\n  \"importance\": 0.0,\n  \"confidence\": 0.0,\n  \"occurred_at\": \"2026-01-01T00:00:00Z\"\n}",
+                  "raw": "{\n  \"content\": \"string\",\n  \"title\": \"string\",\n  \"type\": \"semantic\",\n  \"importance\": 0.0,\n  \"confidence\": 0.0,\n  \"occurred_at\": \"2026-01-01T00:00:00Z\",\n  \"expires_in_days\": 1.0\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -977,6 +989,12 @@
                       "value": "string",
                       "disabled": true,
                       "description": "Only this relation, including `supersedes`."
+                    },
+                    {
+                      "key": "include_expired",
+                      "value": "false",
+                      "disabled": true,
+                      "description": "Also return expired short-term memories."
                     }
                   ]
                 },
@@ -1103,6 +1121,12 @@
                       "value": "false",
                       "disabled": true,
                       "description": "Also include archived contexts. Naming one in `context` includes it anyway."
+                    },
+                    {
+                      "key": "include_expired",
+                      "value": "false",
+                      "disabled": true,
+                      "description": "Also return expired short-term memories."
                     }
                   ]
                 },

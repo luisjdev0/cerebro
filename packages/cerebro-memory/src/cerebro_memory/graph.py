@@ -18,13 +18,13 @@ Three pieces:
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any
 from uuid import UUID
 
 import asyncpg
 
-from cerebro_memory.retrieval import owned_memory_condition
+from cerebro_memory.retrieval import NOT_EXPIRED, owned_memory_condition
 
 RELATION_VOCAB = ("relates_to", "caused_by", "part_of", "contradicts", "follows")
 
@@ -36,7 +36,7 @@ SUPERSEDES = "supersedes"
 _MEMORY_COLUMNS = """
     m.id, c.slug AS context, m.type, m.title, m.content,
     m.importance, m.confidence, m.source, m.client_source, m.status, m.superseded_by,
-    m.occurred_at, m.created_at, m.updated_at, m.owner_user_id
+    m.occurred_at, m.created_at, m.updated_at, m.expires_at, m.owner_user_id
 """
 
 
@@ -152,6 +152,7 @@ async def get_related(
     *,
     memory_id: UUID,
     relation: str | None = None,
+    include_expired: bool = False,
 ) -> list[dict[str, Any]]:
     """1-hop neighbors of `memory_id`, both directions, plus the derived supersedence
     chain (see module docstring).
@@ -246,6 +247,9 @@ async def get_related(
                     }
                 )
 
+    if not include_expired:
+        now = datetime.now(timezone.utc)
+        results = [r for r in results if r["memory"]["expires_at"] is None or r["memory"]["expires_at"] > now]
     return results
 
 
@@ -262,6 +266,7 @@ async def get_timeline(
     allowed_contexts: list[str] | None = None,
     owner_filter: dict[str, Any] | None = None,
     include_archived: bool = False,
+    include_expired: bool = False,
 ) -> list[dict[str, Any]]:
     """Episodic (and decision) memories ordered by "effective date"
     (occurred_at, falling back to created_at when occurred_at is NULL), most recent
@@ -297,6 +302,8 @@ async def get_timeline(
             filters.append(owned)
         if context is None and not include_archived:
             filters.append("c.archived_at IS NULL")
+        if not include_expired:
+            filters.append(NOT_EXPIRED)
         if from_date is not None:
             params.append(from_date)
             filters.append(f"COALESCE(m.occurred_at, m.created_at) >= ${len(params)}")
@@ -330,6 +337,7 @@ async def get_search_related(
     decided_context: str | None,
     max_neighbors: int = 5,
     top_n: int = 3,
+    include_expired: bool = False,
 ) -> list[dict[str, Any]]:
     """Direct (1-hop) neighbors of the top `top_n` search results, for
     GET /memories/search?expand=true.
@@ -357,7 +365,9 @@ async def get_search_related(
         if len(out) >= max_neighbors:
             break
         try:
-            neighbors = await get_related(pool, memory_id=res["id"], relation=None)
+            neighbors = await get_related(
+                pool, memory_id=res["id"], relation=None, include_expired=include_expired
+            )
         except MemoryNotFoundError:
             continue
 

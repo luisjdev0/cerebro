@@ -67,7 +67,8 @@
           "limit": "Cantidad máxima de elementos a devolver.",
           "offset": "Cantidad de elementos a saltar, para paginar.",
           "authorization": "`Bearer <token>`: un token de API o de sesión.",
-          "include_archived": "Listar también las memorias de contextos archivados. Al nombrar uno en `context` se lista de todos modos."
+          "include_archived": "Listar también las memorias de contextos archivados. Al nombrar uno en `context` se lista de todos modos.",
+          "include_expired": "Listar también las memorias de corto plazo caducadas."
         }
       },
       "search_memories_memories_search_get": {
@@ -82,7 +83,8 @@
           "include_superseded": "Devolver también versiones antiguas ya reemplazadas.",
           "expand": "Devolver además, en `related`, las memorias vinculadas a los primeros resultados.",
           "x-agent-name": "Nombre del agente que llama, para registrarlo como autor. Solo se usa con el token raíz; cualquier otro token queda registrado con su propio nombre.",
-          "authorization": "`Bearer <token>`: un token de API o de sesión."
+          "authorization": "`Bearer <token>`: un token de API o de sesión.",
+          "include_expired": "Devolver también las memorias de corto plazo caducadas."
         }
       },
       "resolve_disambiguation_endpoint_disambiguations__disambiguation_id__resolve_post": {
@@ -182,7 +184,8 @@
         "params": {
           "memory_id": "Id de la memoria.",
           "relation": "Solo esta relación, incluida `supersedes`.",
-          "authorization": "`Bearer <token>`: un token de API o de sesión."
+          "authorization": "`Bearer <token>`: un token de API o de sesión.",
+          "include_expired": "Devolver también las memorias de corto plazo caducadas."
         }
       },
       "timeline_timeline_get": {
@@ -194,7 +197,8 @@
           "to": "Solo hasta esta fecha y hora.",
           "limit": "Cantidad máxima de elementos a devolver.",
           "authorization": "`Bearer <token>`: un token de API o de sesión.",
-          "include_archived": "Incluir también los contextos archivados. Al nombrar uno en `context` se incluye de todos modos."
+          "include_archived": "Incluir también los contextos archivados. Al nombrar uno en `context` se incluye de todos modos.",
+          "include_expired": "Devolver también las memorias de corto plazo caducadas."
         }
       },
       "activity_activity_get": {
@@ -280,7 +284,10 @@
       "EdgeCreate.relation": "Tipo de relación.",
       "EdgeCreate.note": "Por qué están relacionadas.",
       "CompactionApply.summaries": "Resúmenes que crear.",
-      "CompactionApply.dry_run": "Solo comprobar y mostrar lo que pasaría; no se escribe nada."
+      "CompactionApply.dry_run": "Solo comprobar y mostrar lo que pasaría; no se escribe nada.",
+      "MemoryCreate.short_term": "Conservarla solo 7 días.",
+      "MemoryCreate.expires_in_days": "Conservarla solo estos días; tiene prioridad sobre `short_term`.",
+      "MemoryUpdate.expires_in_days": "Caduca dentro de estos días; null la vuelve permanente."
     }
   },
   "docs": {

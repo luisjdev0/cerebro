@@ -6,7 +6,7 @@ The `memory_*` tools, and `content_size`.
 
 | Tool | What it does |
 |---|---|
-| `memory_search` | Searches by meaning and words. `query`, and optionally `context`, `type`, `limit` (5) and `expand` |
+| `memory_search` | Searches by meaning and words. `query`, and optionally `context`, `type`, `limit` (5) and `expand`. `include_expired` adds [expired short-term memories](/docs/concepts/memory#short-term-memories) |
 | `memory_related` | The memories linked to one, optionally by `relation` |
 | `memory_timeline` | Events and decisions in order of date, by `context`, `from_date` and `to_date` |
 | `memory_contexts` | Lists the contexts |
@@ -18,8 +18,8 @@ When a search without a context is [ambiguous](/docs/concepts/contexts#searching
 
 | Tool | What it does |
 |---|---|
-| `memory_remember` | Saves a memory: `content`, `context`, `type`, and optionally `title` and `importance` |
-| `memory_update` | Changes content, title, type, importance, confidence or date |
+| `memory_remember` | Saves a memory: `content`, `context`, `type`, and optionally `title` and `importance`. `short_term` (7 days) or `expires_in_days` make it [expire](/docs/concepts/memory#short-term-memories) |
+| `memory_update` | Changes content, title, type, importance, confidence or date. `permanent` or `expires_in_days` change its expiry |
 | `memory_forget` | Archives a memory. With `hard` it deletes it for good |
 | `memory_link` | Links two memories: `caused_by`, `part_of`, `follows`, `contradicts` or `relates_to` |
 | `memory_compact` | [Replaces many memories of a `context` with summaries](/docs/concepts/memory#compacting-a-context): read, preview, `apply`, `undo` |

@@ -408,6 +408,7 @@ async def decide_scope(
     query: str,
     type_: str | None,
     include_superseded: bool,
+    include_expired: bool = False,
     settings: Settings,
     agent: str,
     limit: int,
@@ -446,6 +447,7 @@ async def decide_scope(
         type_=type_,
         limit=settings.context_engine_candidate_pool,
         include_superseded=include_superseded,
+        include_expired=include_expired,
         allowed_contexts=allowed_contexts,
         owner_filter=owner_filter,
     )
@@ -521,6 +523,7 @@ async def decide_scope(
                 type_=type_,
                 limit=settings.context_engine_results_per_candidate,
                 include_superseded=include_superseded,
+                include_expired=include_expired,
                 owner_filter=owner_filter,
             )
         except UnknownContextError:
