@@ -44,6 +44,7 @@ from cerebro_auth.auth import (
 )
 from cerebro_auth.config import Settings, get_settings
 from cerebro_auth.db import apply_migrations, check_health, create_pool
+from cerebro_auth.grants import unknown_new_grants
 from cerebro_auth.oauth import build_router as build_oauth_router
 from cerebro_auth.throttle import client_address
 from cerebro_auth.passwords import (
@@ -693,6 +694,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         pool: Annotated[asyncpg.Pool, Depends(get_pool)],
     ):
         group_id = await _get_group_id(pool, slug)
+        unknown = await unknown_new_grants(pool, group_id, body.module_scopes or {})
+        if unknown:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail=f"cannot grant what does not exist: {', '.join(unknown)} - create it first",
+            )
         row = await pool.fetchrow(
             """
             INSERT INTO group_scopes (group_id, allowed_modules, module_scopes)

@@ -8,7 +8,7 @@ Cómo `cerebro-memory` guarda y encuentra recuerdos. Código: `api.py`, `retriev
 
 ## Escritura {#writing}
 
-`POST /memories` revisa el permiso del contexto, rechaza con 422 el texto que parezca una credencial (`find_credential_leak` en `security.py`: claves de AWS, tokens de GitHub, `sk-` y Slack, asignaciones tipo `password=`, cadenas de conexión con contraseña), usa los primeros 80 caracteres como título por defecto y 0.5 como importancia, calcula el embedding e inserta. El contenido admite hasta 20,000 caracteres y el título hasta 500 (también al actualizar); las filas guardadas se devuelven sea cual sea su tamaño.
+`POST /memories` revisa el permiso del contexto, rechaza con 422 el texto que parezca una credencial (`find_credential_leak` en `security.py`: claves de AWS, tokens de GitHub, `sk-` y Slack, asignaciones tipo `password=`, cadenas de conexión con contraseña), usa los primeros 80 caracteres como título por defecto y 0.5 como importancia, calcula el embedding e inserta. El contenido admite hasta 20,000 caracteres y el título hasta 500 (también al actualizar); las filas guardadas se devuelven sea cual sea su tamaño. `source` lo fija el servidor con el nombre de quien llama; el `source` que envía el cliente se guarda en `client_source`. Una búsqueda admite hasta 2000 caracteres y 10 segundos por consulta (503).
 
 Un cambio de metadatos se hace en el lugar. Un cambio de **contenido** inserta una fila nueva y marca la anterior como `superseded`, así se conserva la historia. Solo los recuerdos `active` se pueden cambiar (409). Borrar archiva por defecto; un borrado definitivo falla con 409 si otras filas lo referencian.
 

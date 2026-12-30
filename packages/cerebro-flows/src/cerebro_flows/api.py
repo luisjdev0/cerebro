@@ -34,7 +34,8 @@ from cerebro_flows.schema import InvalidFlowSchemaError, validate_flow_yaml, val
 
 logger = logging.getLogger("cerebro_flows.api")
 
-_CODE_SUFFIX_RE = re.compile(r"-(\d+)$")
+# Contents returned by one full listing or version history; a single item always fits.
+MAX_RESPONSE_CHARS = 5_000_000
 
 
 # --------------------------------------------------------------------------- models
@@ -58,8 +59,8 @@ class CategoryCreate(StrictIn):
         max_length=20,
         description="Short prefix of the flow codes, such as `OPS`. Stored in upper case.",
     )
-    name: str = Field(min_length=1, description="Display name.")
-    description: str | None = Field(default=None, description="What the category holds.")
+    name: str = Field(min_length=1, max_length=500, description="Display name.")
+    description: str | None = Field(default=None, max_length=4000, description="What the category holds.")
 
 
 class CategoryOut(BaseModel):
@@ -91,8 +92,8 @@ class CategoryUpdate(StrictIn):
     """Only the display data. The slug (tokens scope by it) and the code (flow ids like
     OPS-1 are built from it) never change."""
 
-    name: str | None = Field(default=None, min_length=1, description="New display name.")
-    description: str | None = Field(default=None, description="New description; an empty string clears it.")
+    name: str | None = Field(default=None, min_length=1, max_length=500, description="New display name.")
+    description: str | None = Field(default=None, max_length=4000, description="New description; an empty string clears it.")
 
 
 class CategoryDeleteOut(BaseModel):
@@ -106,9 +107,13 @@ class FlowValidateIn(StrictIn):
 
 
 class FlowCreate(StrictIn):
-    category: str = Field(min_length=1, description="Slug of an existing category.")
+    category: str = Field(min_length=1, max_length=100, description="Slug of an existing category.")
     yaml_content: str = Field(min_length=1, description="Flow definition in YAML. Up to 256 KB, without anchors or aliases.")
-    code: str | None = Field(default=None, description="Code of the flow. Assigned from the category when missing.")
+    code: str | None = Field(
+        default=None,
+        max_length=40,
+        description="`<category code>-<number>`, such as `OPS-7`. Assigned from the category when missing.",
+    )
 
 
 class FlowUpdate(StrictIn):
@@ -194,6 +199,14 @@ class FlowVersionOut(BaseModel):
     created_at: datetime
 
 
+class FlowVersionSummary(BaseModel):
+    """A `view=summary` row of `GET /flows/{code}/versions`."""
+
+    version_number: int
+    size_chars: int
+    created_at: datetime
+
+
 class FlowDiagramOut(BaseModel):
     code: str
     version: int
@@ -234,15 +247,15 @@ class RunEventOut(BaseModel):
 
 
 class DecisionIn(StrictIn):
-    decision: str | None = Field(default=None, description="Branch to follow. Required on a decision step.")
+    decision: str | None = Field(default=None, max_length=1000, description="Branch to follow. Required on a decision step.")
 
 
 class ReasonIn(StrictIn):
-    reason: str = Field(min_length=1, description="Why the checkpoint is rejected.")
+    reason: str = Field(min_length=1, max_length=4000, description="Why the checkpoint is rejected.")
 
 
 class OptionalReasonIn(StrictIn):
-    reason: str | None = Field(default=None, description="Why the run is aborted.")
+    reason: str | None = Field(default=None, max_length=4000, description="Why the run is aborted.")
 
 
 class RunStateOut(BaseModel):
@@ -384,6 +397,44 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             )
         require_owner_allowed(principal, owner_user_id, detail=detail)
 
+    def listed_condition(principal: Principal, params: list[Any]) -> str | None:
+        """Which categories (`c`) a `user` is told about: those they created, hold flows in, or
+        a group grants by name. Using one by its exact slug is not limited by this."""
+        if principal.access_level != "user" or principal.user_id is None:
+            return None
+        params.append(principal.user_id)
+        user = len(params)
+        params.append(sorted(principal.shared_categories))
+        return (
+            f"(c.created_by_user_id = ${user} OR c.slug = ANY(${len(params)}::text[]) OR EXISTS "
+            f"(SELECT 1 FROM flow_definitions f WHERE f.category_id = c.id AND f.owner_user_id = ${user}))"
+        )
+
+    async def require_unreserved(db: asyncpg.Pool, principal: Principal, slug: str) -> None:
+        """A slug that a group's access names can only be given to a category by an admin."""
+        if principal.access_level == "admin":
+            return
+        if await db.fetchval(
+            "SELECT EXISTS (SELECT 1 FROM cerebro_auth.group_scopes "
+            "WHERE module_scopes -> 'flows' -> 'categories' ? $1)",
+            slug,
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=f"category slug '{slug}' is reserved by a group's access - only an admin can use it",
+            )
+
+    async def require_response_size(pool: asyncpg.Pool, sql: str, params: list[Any], advice: str) -> None:
+        """413 when the `yaml_content` of the rows of `sql` is too much for one response."""
+        row = await pool.fetchrow(
+            f"SELECT count(*) AS n, coalesce(sum(char_length(yaml_content)), 0) AS chars FROM ({sql}) AS page", *params
+        )
+        if row["n"] > 1 and row["chars"] > MAX_RESPONSE_CHARS:
+            raise HTTPException(
+                status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                detail=f"{row['chars']} characters of YAML, over the limit of {MAX_RESPONSE_CHARS} - {advice}",
+            )
+
     def row_to_flow_out(row: asyncpg.Record | dict[str, Any]) -> dict[str, Any]:
         data = dict(row)
         data.pop("category_id", None)
@@ -416,12 +467,19 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     ):
         # Categories have no owner; flows and runs are counted through the same category
         # scope and ownership gate as the listings (a run belongs to its definition).
-        if principal.allowed_categories is None:
-            categories = await pool.fetchval("SELECT count(*) FROM flow_categories")
-        else:
-            categories = await pool.fetchval(
-                "SELECT count(*) FROM flow_categories WHERE slug = ANY($1::text[])", list(principal.allowed_categories)
-            )
+        category_params: list[Any] = []
+        category_filters: list[str] = []
+        if principal.allowed_categories is not None:
+            category_params.append(list(principal.allowed_categories))
+            category_filters.append("c.slug = ANY($1::text[])")
+        listed = listed_condition(principal, category_params)
+        if listed:
+            category_filters.append(listed)
+        categories = await pool.fetchval(
+            "SELECT count(*) FROM flow_categories c"
+            + (f" WHERE {' AND '.join(category_filters)}" if category_filters else ""),
+            *category_params,
+        )
         params: list[Any] = []
         filters = _scope_filters(principal, params)
         where = f"WHERE {' AND '.join(filters)}" if filters else ""
@@ -604,6 +662,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         principal: Annotated[Principal, Depends(require_scope("write"))],
     ):
         require_category_allowed(principal, body.slug)
+        await require_unreserved(pool, principal, body.slug)
         try:
             row = await pool.fetchrow(
                 """
@@ -720,8 +779,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         pool: Annotated[asyncpg.Pool, Depends(get_pool)],
         principal: Annotated[Principal, Depends(require_scope("read"))],
     ):
+        params: list[Any] = []
+        listed = listed_condition(principal, params)
         rows = await pool.fetch(
-            "SELECT id, slug, code, name, description, created_at, updated_at FROM flow_categories ORDER BY created_at"
+            "SELECT c.id, c.slug, c.code, c.name, c.description, c.created_at, c.updated_at "
+            f"FROM flow_categories c {f'WHERE {listed}' if listed else ''} ORDER BY c.created_at",
+            *params,
         )
         return [dict(r) for r in rows if principal.category_allowed(r["slug"])]
 
@@ -771,17 +834,38 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                         detail=f"category '{body.category}' does not exist - create it first with flow_create_category",
                     )
 
+                # Codes are unique across categories, so each category only uses its own prefix:
+                # nobody can take the codes another category is going to be given. Flows saved
+                # before this rule keep whatever code they have.
+                numbered = re.compile(rf"{re.escape(category['code'])}-([0-9]{{1,18}})")
                 if body.code:
+                    match = numbered.fullmatch(body.code)
+                    if match is None or len(match.group(1)) > 9:
+                        raise HTTPException(
+                            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                            detail=(
+                                f"the code of a flow in category '{category['slug']}' must be "
+                                f"'{category['code']}-<number>' (up to 9 digits) - leave it out to get the next one"
+                            ),
+                        )
                     code = body.code
                 else:
                     existing_codes = await conn.fetch(
-                        "SELECT code FROM flow_definitions WHERE category_id = $1", category["id"]
+                        "SELECT code, category_id FROM flow_definitions WHERE starts_with(code, $1)",
+                        f"{category['code']}-",
                     )
-                    next_seq = 1
+                    used: set[int] = set()
+                    last = 0
                     for row in existing_codes:
-                        m = _CODE_SUFFIX_RE.search(row["code"])
-                        if m:
-                            next_seq = max(next_seq, int(m.group(1)) + 1)
+                        match = numbered.fullmatch(row["code"])
+                        if match is None:
+                            continue
+                        used.add(int(match.group(1)))
+                        if row["category_id"] == category["id"] and len(match.group(1)) <= 9:
+                            last = max(last, int(match.group(1)))
+                    next_seq = last + 1
+                    while next_seq in used:  # taken by a flow saved before codes were checked
+                        next_seq += 1
                     code = f"{category['code']}-{next_seq}"
 
                 try:
@@ -1144,7 +1228,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.get(
         "/flows/{code}/versions",
-        response_model=list[FlowVersionOut],
+        response_model=list[FlowVersionSummary] | list[FlowVersionOut],
         tags=["Flows"],
         summary="List the versions of a flow",
         description="Every saved version of the definition, newest first.",
@@ -1153,21 +1237,32 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         code: Annotated[str, Path(description="Code of the flow, such as `OPS-1`.")],
         pool: Annotated[asyncpg.Pool, Depends(get_pool)],
         principal: Annotated[Principal, Depends(require_scope("read"))],
+        view: Annotated[Literal["full", "summary"], Query(description="`summary` returns sizes instead of the YAML.")] = "full",
+        version: Annotated[int | None, Query(ge=1, description="Return only this version number.")] = None,
     ):
-        """Every saved version of the definition, newest first."""
+        """Every saved version of the definition, newest first. `view=summary` omits
+        `yaml_content` and adds `size_chars`; `version` returns only that version number."""
         row = await _flow_category_and_owner(pool, code)
         if row is None:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="flow not found")
         require_readable(principal, row["owner_user_id"], row["slug"])
         require_category_allowed(principal, row["slug"])
-        rows = await pool.fetch(
-            """
-            SELECT v.version_number, v.yaml_content, v.created_at
+        body_column = "char_length(v.yaml_content) AS size_chars" if view == "summary" else "v.yaml_content"
+        params: list[Any] = [code]
+        version_filter = ""
+        if version is not None:
+            params.append(version)
+            version_filter = "AND v.version_number = $2"
+        sql = f"""
+            SELECT v.version_number, {body_column}, v.created_at
             FROM flow_definition_versions v JOIN flow_definitions f ON f.id = v.definition_id
-            WHERE f.code = $1 ORDER BY v.version_number DESC
-            """,
-            code,
-        )
+            WHERE f.code = $1 {version_filter} ORDER BY v.version_number DESC
+        """
+        if view == "full":
+            await require_response_size(pool, sql, params, "use view=summary and read one with `version`")
+        rows = await pool.fetch(sql, *params)
+        if version is not None and not rows:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"version {version} not found")
         return [dict(r) for r in rows]
 
     @app.get(
@@ -1210,8 +1305,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         offset_param = len(params)
 
         body_column = "char_length(v.yaml_content) AS size_chars" if view == "summary" else "v.yaml_content"
-        rows = await pool.fetch(
-            f"""
+        sql = f"""
             SELECT f.id, f.code, c.slug AS category, f.name, f.description, f.status, f.current_version,
                    f.created_by, f.created_at, f.updated_at, {body_column}
             FROM flow_definitions f
@@ -1220,9 +1314,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             {where_clause}
             ORDER BY f.updated_at DESC
             LIMIT ${limit_param} OFFSET ${offset_param}
-            """,
-            *params,
-        )
+        """
+        if view == "full":
+            await require_response_size(pool, sql, params, "use view=summary or a smaller `limit`")
+        rows = await pool.fetch(sql, *params)
         return [dict(r) for r in rows]
 
     # ---------------------------------------------------------------- flow definitions: write (versioned)

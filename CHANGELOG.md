@@ -31,6 +31,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Redirect addresses with user information, non-ASCII or encoded hosts are refused; `OAUTH_REDIRECT_ALLOWLIST` entries
   are matched by scheme, host, port and whole path segments (no longer as text prefixes) and also apply when
   authorizing. The sign-in page names only the destination host.
+- **Lists and search candidates for the `user` level only name the contexts and categories the person created,
+  holds content in or is granted by name by a group**, hidden ones included. Writing by exact slug is unchanged.
+- **A memory's `source` is always the authenticated caller.** What the client sends is kept in the new
+  `client_source` field (migration `cerebro-memory/008_client_source.sql`). Existing rows are not changed.
+- **A category could be renamed into a slug that a group grants but that did not exist**, opening other people's
+  documents in it to the group. Such slugs can now only be taken by an admin, and a group can only be given
+  contexts and categories that exist.
+- **A flow code given by the caller must be `<category code>-<number>`**, so one category can no longer take
+  the codes of another. Flows saved before keep their code, and numbering skips codes already taken.
+- **Searches are bounded**: documents to 1000 characters and 50 words, memory to 2000 characters, and each
+  search query to 10 seconds (503).
+- **Stored text and large responses are bounded**: limits on names, descriptions, slugs, sources, notes and
+  reasons; a full list or version history of more than one item stops at 5,000,000 characters (413). The CLI
+  lists use `view=summary`, `GET /flows/{code}/versions` takes `view` and `version`, and the portal reads an old
+  version when it is picked. Deploy the portal together with the APIs.
+- **Version history of a document follows the category restriction of the token.**
+- **Renaming a category no longer takes over redirects that lead to someone else's document.**
+- The skill changed (`SKILL.md`, `references/`).
 
 **Fixed**
 

@@ -73,8 +73,10 @@ to define a new process:
    without touching the database. It returns the specific error (which step,
    which field) if something is wrong; iterate on that before committing
    anything.
-4. **Save** with `flow_save(category, yaml_content, code?)` — the `code` is
-   auto-generated if you omit it. To modify an existing flow use
+4. **Save** with `flow_save(category, yaml_content, code?)` — leave `code` out
+   and it is generated; one you give must be `<category code>-<number>` (older
+   flows may have other codes and keep working). `metadata.name` takes up to 500
+   characters and `metadata.description` up to 10,000. To modify an existing flow use
    `flow_update(code, yaml_content)` (replaces the whole YAML, versioned: a run
    already in progress keeps following the version it started with).
 5. `flow_get(code)`/`flow_list(category?)` to inspect what already exists before

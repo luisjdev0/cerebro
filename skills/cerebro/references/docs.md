@@ -97,6 +97,9 @@ the most destructive operation in all of cerebro, treat it with the same
 caution as an `rm -rf`. If you are unsure which of the two the user wants,
 confirm before calling either.
 
+Searches take up to 1000 characters and 50 words. A very long version history
+is read one version at a time (`docs_history` with `version`).
+
 ## Hidden and locked categories
 
 Only a category's creator or an admin can edit it (no MCP tool does: CLI or

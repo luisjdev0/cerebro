@@ -199,6 +199,12 @@ def _ensure_context(client: MemoryClient, args: argparse.Namespace) -> None:
     existing = {c["slug"] for c in client.list_contexts()}
     if args.context in existing:
         return
+    # The list leaves out other people's contexts, which can still be written to by their slug.
+    try:
+        client.search_memories("import", context=args.context, limit=1)
+        return
+    except CerebroAPIError:
+        pass
 
     if not args.create_context:
         print(

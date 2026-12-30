@@ -11,6 +11,7 @@ an explicit decision by Jose Luis, not an oversight - that's why `security.py` i
 reused here.
 """
 
+import asyncio
 import logging
 import re
 from contextlib import asynccontextmanager
@@ -20,6 +21,7 @@ from uuid import UUID
 
 import asyncpg
 from fastapi import Depends, FastAPI, Header, HTTPException, Path, Query, Request, status
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from cerebro_docs.auth import Principal, get_principal, require_admin, require_scope
@@ -46,6 +48,11 @@ HEADLINE_OPTIONS = 'StartSel="", StopSel="", MaxFragments=2, MaxWords=25, MinWor
 
 # Accent-folding, Spanish-stemming text search configuration (db/migrations/004_search.sql).
 SEARCH_CONFIG = "'cerebro_docs.search'::regconfig"
+# A search is bounded in length, words and database time.
+MAX_QUERY_CHARS = 1000
+MAX_QUERY_WORDS = 50
+SEARCH_TIMEOUT_SECONDS = 10
+WORD_SEPARATORS = r"[\s,;:!?()\u00BF\u00A1]+"
 # websearch_to_tsquery operators (quotes, -word, or): a query using them is run as written.
 SEARCH_OPERATORS = re.compile(r'"|(?<![\w-])-(?=\w)|\bor\b', re.IGNORECASE)
 # One tsquery per meaningful word of the query ($1): Spanish and English stopwords are dropped.
@@ -74,8 +81,11 @@ async def add_search_filter(pool: asyncpg.Pool, filters: list[str], params: list
             f"WHERE {' AND '.join([*filters, match])})",
             *params,
             q,
+            timeout=SEARCH_TIMEOUT_SECONDS,
         )
-        terms = [] if found else [r["term"] for r in await pool.fetch(SEARCH_TERMS_SQL, q)]
+        terms = [] if found else [
+            r["term"] for r in await pool.fetch(SEARCH_TERMS_SQL, q, timeout=SEARCH_TIMEOUT_SECONDS)
+        ]
         if terms:
             params.extend([" | ".join(f"({t})" for t in terms), terms, (len(terms) + 1) // 2])
             any_term = f"${len(params) - 2}::text::tsquery"
@@ -95,7 +105,7 @@ def add_fragment_match(params: list[Any], q: str) -> tuple[str, str]:
     content of `documents` aliased `d`. Accent- and case-insensitive; LIKE wildcards in `q`
     are literal."""
     start = len(params)
-    for word in q.split() or [q]:
+    for word in dict.fromkeys(q.split() or [q]):
         params.append("%" + word.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%")
     patterns = range(start + 1, len(params) + 1)
 
@@ -103,6 +113,14 @@ def add_fragment_match(params: list[Any], q: str) -> tuple[str, str]:
         return " AND ".join(f"public.unaccent({column}) ILIKE public.unaccent(${n})" for n in patterns)
 
     return every("d.title"), every("d.title || ' ' || d.content")
+
+
+def require_searchable(q: str | None) -> None:
+    if q and len([w for w in re.split(WORD_SEPARATORS, q) if w]) > MAX_QUERY_WORDS:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=f"search for at most {MAX_QUERY_WORDS} words",
+        )
 
 
 # --------------------------------------------------------------------------- models
@@ -125,8 +143,8 @@ class CategoryCreate(StrictIn):
         max_length=100,
         description="Unique identifier used in URLs. It is referenced by token and group scopes.",
     )
-    name: str = Field(min_length=1, description="Display name.")
-    description: str | None = Field(default=None, description="What the category holds.")
+    name: str = Field(min_length=1, max_length=500, description="Display name.")
+    description: str | None = Field(default=None, max_length=4000, description="What the category holds.")
     hidden: bool = Field(default=False, description="Leave it out of normal listings.")
     # `locked` is only set here, at creation -- it's not part of CategoryUpdate and has no
     # endpoint of its own: if it could be unlocked later, "locked" wouldn't mean
@@ -148,8 +166,8 @@ class CategoryUpdate(StrictIn):
         max_length=100,
         description="New slug. Old document routes keep working.",
     )
-    name: str | None = Field(default=None, min_length=1, description="New display name.")
-    description: str | None = Field(default=None, description="New description.")
+    name: str | None = Field(default=None, min_length=1, max_length=500, description="New display name.")
+    description: str | None = Field(default=None, max_length=4000, description="New description.")
     hidden: bool | None = Field(default=None, description="Hide or show the category.")
 
 
@@ -173,20 +191,24 @@ class CategoryDeleteOut(BaseModel):
 # Limits on what can be written; stored documents are returned whatever their size.
 MAX_CONTENT_CHARS = 1_000_000
 MAX_TITLE_CHARS = 500
+MAX_SLUG_CHARS = 1000
+MAX_HEADING_CHARS = 1000
+# Contents returned by one full listing or version history; a single item always fits.
+MAX_RESPONSE_CHARS = 5_000_000
 
 
 class DocumentCreate(StrictIn):
     title: str = Field(min_length=1, max_length=MAX_TITLE_CHARS, description="Title of the document.")
     content: str = Field(min_length=1, max_length=MAX_CONTENT_CHARS, description="Body in Markdown.")
-    category: str = Field(min_length=1, description="Slug of an existing category.")
-    slug: str | None = Field(default=None, description="Identifier in the URL. Made from the title when missing.")
+    category: str = Field(min_length=1, max_length=100, description="Slug of an existing category.")
+    slug: str | None = Field(default=None, max_length=MAX_SLUG_CHARS, description="Identifier in the URL. Made from the title when missing.")
 
 
 class DocumentReplace(StrictIn):
     title: str = Field(min_length=1, max_length=MAX_TITLE_CHARS, description="New title.")
     content: str = Field(min_length=1, max_length=MAX_CONTENT_CHARS, description="New body in Markdown, replacing the whole content.")
-    category: str = Field(min_length=1, description="Category of the document. Change it to move it.")
-    slug: str | None = Field(default=None, description="New slug. The current one is kept when missing.")
+    category: str = Field(min_length=1, max_length=100, description="Category of the document. Change it to move it.")
+    slug: str | None = Field(default=None, max_length=MAX_SLUG_CHARS, description="New slug. The current one is kept when missing.")
 
 
 class DocumentOut(BaseModel):
@@ -295,9 +317,9 @@ class DocumentVersionSummary(BaseModel):
 
 
 class SectionPatchIn(StrictIn):
-    heading: str = Field(min_length=1, description="Exact text of the heading. It must appear only once.")
+    heading: str = Field(min_length=1, max_length=MAX_HEADING_CHARS, description="Exact text of the heading. It must appear only once.")
     operation: Operation = Field(description="What to do with the section.")
-    body: str = Field(default="", description="Markdown to put in. Not used by `delete`.")
+    body: str = Field(default="", max_length=MAX_CONTENT_CHARS, description="Markdown to put in. Not used by `delete`.")
     create_if_missing: bool = Field(
         default=False,
         description="Add the section at the end if the heading does not exist.",
@@ -385,6 +407,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app = FastAPI(title="cerebro-docs", version="0.1.0", lifespan=lifespan)
 
+    @app.exception_handler(asyncio.TimeoutError)
+    async def too_slow(request: Request, exc: asyncio.TimeoutError) -> JSONResponse:
+        return JSONResponse(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            content={"detail": "the query took too long - search for fewer or more specific words"},
+        )
+
     # ---------------------------------------------------------------- dependencies
 
     def get_pool(request: Request) -> asyncpg.Pool:
@@ -442,17 +471,61 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         filters.append(f"({own[0]} OR c.slug = ANY(${len(params)}::text[]))")
 
     def version_condition(principal: Principal, params: list[Any]) -> str | None:
-        """For someone else's document shared through its category, only the versions that
-        were saved in a shared category: moving it there does not publish its past."""
-        if not principal.shared_categories:
+        """Which versions (`dv`, of a document `d`) may be read: only those saved in a category
+        of the token's scope and, for someone else's document shared through its category, in
+        a shared one (moving it there does not publish its past)."""
+        conditions: list[str] = []
+        if principal.allowed_categories is not None:
+            params.append(list(principal.allowed_categories))
+            conditions.append(f"dv.category_id IN (SELECT id FROM categories WHERE slug = ANY(${len(params)}::text[]))")
+        if principal.shared_categories:
+            params.append(principal.user_id)
+            owner = len(params)
+            params.append(sorted(principal.shared_categories))
+            conditions.append(
+                f"(d.owner_user_id = ${owner} OR dv.category_id IN "
+                f"(SELECT id FROM categories WHERE slug = ANY(${len(params)}::text[])))"
+            )
+        return " AND ".join(conditions) or None
+
+    def listed_condition(principal: Principal, params: list[Any]) -> str | None:
+        """Which categories (`c`) a `user` is told about: those they created, hold documents
+        in, or a group grants by name. Using one by its exact slug is not limited by this."""
+        if principal.access_level != "user" or principal.user_id is None:
             return None
         params.append(principal.user_id)
-        owner = len(params)
+        user = len(params)
         params.append(sorted(principal.shared_categories))
         return (
-            f"(d.owner_user_id = ${owner} OR dv.category_id IN "
-            f"(SELECT id FROM categories WHERE slug = ANY(${len(params)}::text[])))"
+            f"(c.created_by_user_id = ${user} OR c.slug = ANY(${len(params)}::text[]) OR EXISTS "
+            f"(SELECT 1 FROM documents d WHERE d.category_id = c.id AND d.owner_user_id = ${user}))"
         )
+
+    async def require_unreserved(db: asyncpg.Pool | asyncpg.Connection, principal: Principal, slug: str) -> None:
+        """A slug that a group's access names can only be given to a category by an admin:
+        everything filed in it becomes readable by the group."""
+        if principal.access_level == "admin":
+            return
+        if await db.fetchval(
+            "SELECT EXISTS (SELECT 1 FROM cerebro_auth.group_scopes "
+            "WHERE module_scopes -> 'docs' -> 'categories' ? $1)",
+            slug,
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=f"category slug '{slug}' is reserved by a group's access - only an admin can use it",
+            )
+
+    async def require_response_size(pool: asyncpg.Pool, sql: str, params: list[Any], advice: str) -> None:
+        """413 when the `content` of the rows of `sql` is too much for one response."""
+        row = await pool.fetchrow(
+            f"SELECT count(*) AS n, coalesce(sum(char_length(content)), 0) AS chars FROM ({sql}) AS page", *params
+        )
+        if row["n"] > 1 and row["chars"] > MAX_RESPONSE_CHARS:
+            raise HTTPException(
+                status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                detail=f"{row['chars']} characters of content, over the limit of {MAX_RESPONSE_CHARS} - {advice}",
+            )
 
     async def require_document(
         db: asyncpg.Pool | asyncpg.Connection,
@@ -523,12 +596,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         # category scope and ownership gate as the listings.
         params: list[Any] = []
         filters: list[str] = []
-        if principal.allowed_categories is None:
-            categories = await pool.fetchval("SELECT count(*) FROM categories")
-        else:
+        if principal.allowed_categories is not None:
             params.append(list(principal.allowed_categories))
             filters.append(f"c.slug = ANY(${len(params)}::text[])")
-            categories = await pool.fetchval("SELECT count(*) FROM categories c WHERE " + filters[0], *params)
+        listed_params = list(params)
+        listed = listed_condition(principal, listed_params)
+        category_filters = [*filters, listed] if listed else filters
+        categories = await pool.fetchval(
+            "SELECT count(*) FROM categories c"
+            + (f" WHERE {' AND '.join(category_filters)}" if category_filters else ""),
+            *listed_params,
+        )
         apply_read_filter(filters, params, principal)
         where = f"WHERE {' AND '.join(filters)}" if filters else ""
         visible = "FROM documents d JOIN categories c ON c.id = d.category_id"
@@ -721,6 +799,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         principal: Annotated[Principal, Depends(require_scope("write"))],
     ):
         require_category_allowed(principal, body.slug)
+        await require_unreserved(pool, principal, body.slug)
         try:
             row = await pool.fetchrow(
                 """
@@ -759,12 +838,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         revealed). Without it a hidden category is only reachable by knowing its
         exact slug in advance (create_document/get_document don't filter by
         `hidden`, only listings do). The category scope applies either way."""
+        params: list[Any] = [include_hidden]
+        listed = listed_condition(principal, params)
         rows = await pool.fetch(
-            """
-            SELECT id, slug, name, description, hidden, locked, created_at, updated_at
-            FROM categories WHERE hidden = false OR $1 ORDER BY created_at
+            f"""
+            SELECT c.id, c.slug, c.name, c.description, c.hidden, c.locked, c.created_at, c.updated_at
+            FROM categories c WHERE (c.hidden = false OR $1) {f"AND {listed}" if listed else ""}
+            ORDER BY c.created_at
             """,
-            include_hidden,
+            *params,
         )
         return [dict(r) for r in rows if principal.category_allowed(r["slug"])]
 
@@ -841,6 +923,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     )
                     return dict(row)
 
+                if body.slug is not None and body.slug != old["slug"]:
+                    await require_unreserved(conn, principal, body.slug)
+
                 fields.append("updated_at = now()")
                 params.append(old["id"])
                 sql = (
@@ -862,6 +947,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                         SELECT $1, d.slug, d.id FROM documents d WHERE d.category_id = $2
                         ON CONFLICT (old_category, old_slug)
                         DO UPDATE SET document_id = EXCLUDED.document_id, created_at = now()
+                        -- a redirect that leads to someone else's document stays theirs
+                        WHERE EXISTS (
+                            SELECT 1 FROM documents a, documents b
+                            WHERE a.id = slug_redirects.document_id AND b.id = EXCLUDED.document_id
+                              AND a.owner_user_id IS NOT DISTINCT FROM b.owner_user_id
+                        )
                         """,
                         old["slug"],
                         old["id"],
@@ -996,17 +1087,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         saved = version_condition(principal, params)
         if saved:
             version_filter += f" AND {saved}"
-        rows = await pool.fetch(
-            f"""
+        sql = f"""
             SELECT dv.version_number, c.slug AS category, dv.title, {body_column}, dv.created_at
             FROM document_versions dv
             JOIN categories c ON c.id = dv.category_id
             JOIN documents d ON d.id = dv.document_id
             WHERE dv.document_id = $1 {version_filter}
             ORDER BY dv.version_number DESC
-            """,
-            *params,
-        )
+        """
+        if view == "full":
+            await require_response_size(pool, sql, params, "use view=summary and read one with `version`")
+        rows = await pool.fetch(sql, *params)
         if version is not None and not rows:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND, detail=f"this document has no version {version}"
@@ -1054,7 +1145,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         pool: Annotated[asyncpg.Pool, Depends(get_pool)],
         principal: Annotated[Principal, Depends(require_scope("read"))],
         view: Annotated[Literal["full", "outline"], Query(description="`outline` returns the headings and their sizes instead of the content.")] = "full",
-        section: Annotated[str | None, Query(description="Return only the section under this heading. Cannot be combined with `view=outline`.")] = None,
+        section: Annotated[str | None, Query(max_length=MAX_HEADING_CHARS, description="Return only the section under this heading. Cannot be combined with `view=outline`.")] = None,
     ):
         """`view=outline` omits `content` and adds `size_chars`, `preamble_chars` and `outline`
         (`heading`, `level`, `size_chars` of each section). `section=<heading>` returns only that
@@ -1188,7 +1279,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 FROM ({sql}) AS page
                 {order_clause.replace("d.", "")}
             """
-        rows = await pool.fetch(sql, *params)
+        else:
+            await require_response_size(pool, sql, params, "use view=summary or a smaller `limit`")
+        rows = await pool.fetch(sql, *params, timeout=SEARCH_TIMEOUT_SECONDS if q else None)
         return [row_to_document_out(r) for r in rows]
 
     @app.get(
@@ -1202,7 +1295,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         pool: Annotated[asyncpg.Pool, Depends(get_pool)],
         principal: Annotated[Principal, Depends(require_scope("read"))],
         category: Annotated[str | None, Query(description="Only this category (slug).")] = None,
-        q: Annotated[str | None, Query(description="Text to search for. Accepts quotes, `-word` and `or`.")] = None,
+        q: Annotated[str | None, Query(max_length=MAX_QUERY_CHARS, description="Text to search for. Accepts quotes, `-word` and `or`.")] = None,
         limit: Annotated[int, Query(ge=1, le=100, description="Maximum number of items to return.")] = 20,
         offset: Annotated[int, Query(ge=0, description="Number of items to skip, for pagination.")] = 0,
         view: Annotated[Literal["full", "summary"], Query(description="`summary` returns an excerpt and the size instead of the content.")] = "full",
@@ -1213,6 +1306,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         `q` ignores accents and Spanish plurals/inflections and takes quotes, `-word` and `or`.
         If no document has every word, those with at least half of them are returned (not when
         `q` uses an operator)."""
+        require_searchable(q)
         if category is not None:
             require_category_allowed(principal, category)
         return await _query_documents(
@@ -1233,7 +1327,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         pool: Annotated[asyncpg.Pool, Depends(get_pool)],
         principal: Annotated[Principal, Depends(require_scope("read"))],
         category: Annotated[str | None, Query(description="Only this category (slug).")] = None,
-        q: Annotated[str | None, Query(description="Text to search for, including partial words.")] = None,
+        q: Annotated[str | None, Query(max_length=MAX_QUERY_CHARS, description="Text to search for, including partial words.")] = None,
         status_: Annotated[Literal["active", "archived", "all"], Query(alias="status", description="Active, archived or both.")] = "active",
         sort: Annotated[Literal["updated_at", "created_at", "title", "category"], Query(description="Field to sort by.")] = "updated_at",
         order: Annotated[Literal["asc", "desc"], Query(description="Sort direction.")] = "desc",
@@ -1247,6 +1341,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         fragments of words in the title or content (search as you type); when given, results
         are ordered by relevance.
         Only the portal consumes it, so it has no client/MCP/CLI mirror."""
+        require_searchable(q)
         filters: list[str] = []
         params: list[Any] = []
         if status_ != "all":
@@ -1282,7 +1377,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         where_clause = (" WHERE " + " AND ".join(filters)) if filters else ""
 
         total = await pool.fetchval(
-            f"SELECT count(*) FROM documents d JOIN categories c ON c.id = d.category_id{where_clause}", *params
+            f"SELECT count(*) FROM documents d JOIN categories c ON c.id = d.category_id{where_clause}",
+            *params,
+            timeout=SEARCH_TIMEOUT_SECONDS,
         )
         params.append(limit)
         limit_param = len(params)
@@ -1298,6 +1395,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             LIMIT ${limit_param} OFFSET ${offset_param}
             """,
             *params,
+            timeout=SEARCH_TIMEOUT_SECONDS,
         )
         return {"items": [dict(r) for r in rows], "total": total}
 

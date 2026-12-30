@@ -15,9 +15,13 @@ from cerebro_memory.embeddings import EmbeddingProvider
 
 _COLUMNS = """
     m.id, m.context_id, c.slug AS context, m.type, m.title, m.content,
-    m.importance, m.confidence, m.source, m.status, m.superseded_by,
+    m.importance, m.confidence, m.source, m.client_source, m.status, m.superseded_by,
     m.occurred_at, m.created_at, m.updated_at
 """
+
+
+# Database time a search query may take; asyncpg cancels it on the server.
+SEARCH_TIMEOUT_SECONDS = 10
 
 
 class UnknownContextError(LookupError):
@@ -134,7 +138,9 @@ async def hybrid_search(
             ORDER BY m.embedding <=> ${len(params) + 1}::vector
             LIMIT ${len(params) + 2}
         """
-        vector_rows = await conn.fetch(vec_sql, *params, vec_literal, candidate_pool)
+        vector_rows = await conn.fetch(
+            vec_sql, *params, vec_literal, candidate_pool, timeout=SEARCH_TIMEOUT_SECONDS
+        )
 
         fts_sql = f"""
             SELECT {_COLUMNS}
@@ -148,7 +154,7 @@ async def hybrid_search(
             ) DESC
             LIMIT ${len(params) + 2}
         """
-        fts_rows = await conn.fetch(fts_sql, *params, query, candidate_pool)
+        fts_rows = await conn.fetch(fts_sql, *params, query, candidate_pool, timeout=SEARCH_TIMEOUT_SECONDS)
 
     rows_by_id: dict[str, asyncpg.Record] = {str(r["id"]): r for r in vector_rows}
     for row in fts_rows:

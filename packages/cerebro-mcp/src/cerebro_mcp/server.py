@@ -70,6 +70,7 @@ def _compact_memory(memory: dict[str, Any]) -> dict[str, Any]:
     (`effective_date`, else `occurred_at`, else `created_at`)."""
     result = {key: value for key, value in memory.items() if value not in (None, "", [], {})}
     result.pop("source", None)
+    result.pop("client_source", None)
     result.pop("updated_at", None)
     if result.get("status") == "active":
         del result["status"]
@@ -650,7 +651,7 @@ def memory_create_context(slug: str, name: str, kind: str, description: str | No
         if exc.status_code == 401:
             return {"error": _auth_error_message("cerebro-memory", exc)}
         if exc.status_code == 409:
-            return {"error": f"A context with slug '{slug}' already exists."}
+            return {"error": str(exc.detail)}
         return {"error": _http_error_message("cerebro-memory", exc)}
 
     return {"context": context}
@@ -755,7 +756,7 @@ def docs_create_category(
         if exc.status_code == 401:
             return {"error": _auth_error_message("cerebro-docs", exc)}
         if exc.status_code == 409:
-            return {"error": f"A category with slug '{slug}' already exists."}
+            return {"error": str(exc.detail)}
         if exc.status_code == 422:
             return {"error": str(exc.detail)}
         return {"error": _http_error_message("cerebro-docs", exc)}
@@ -1152,6 +1153,8 @@ def flow_create_category(slug: str, code: str, name: str, description: str | Non
         if exc.status_code == 401:
             return {"error": _auth_error_message("cerebro-flows", exc)}
         if exc.status_code == 409:
+            if "reserved" in str(exc.detail):
+                return {"error": str(exc.detail)}
             return {"error": f"A category with slug '{slug}' or code '{code}' already exists."}
         return {"error": _http_error_message("cerebro-flows", exc)}
 
@@ -1206,7 +1209,7 @@ def flow_save(category: str, yaml_content: str, code: str | None = None) -> dict
     Args:
         category: slug of an existing category (see flow_categories).
         yaml_content: the complete YAML.
-        code: optional id; generated as "{category-code}-{n}" if omitted.
+        code: optional id, only as "{category-code}-{n}"; generated if omitted (preferred).
     """
     try:
         flow = _flows.create_flow(category, yaml_content, code=code)
@@ -1549,7 +1552,7 @@ def auth_set_group_scopes(
         allowed_modules: coarse gate, any of "memory", "docs", "flows"; a module left out is
             fully inaccessible whatever `module_scopes` says.
         module_scopes: optional fine gate within allowed modules, keyed by module, e.g.
-            {"memory": {"contexts": ["project-x"]}}.
+            {"memory": {"contexts": ["project-x"]}}. Every slug it adds must already exist.
     """
     try:
         group = _auth.set_group_scopes(group_slug, allowed_modules, module_scopes=module_scopes)

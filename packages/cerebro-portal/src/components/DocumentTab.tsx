@@ -10,6 +10,7 @@ import {
   archiveDocument,
   deleteDocument,
   getDocument,
+  getVersion,
   getVersions,
   listCategories,
   parseDocParam,
@@ -18,6 +19,7 @@ import {
   type Category,
   type Doc,
   type DocVersion,
+  type DocVersionSummary,
 } from '../lib/documents';
 import { dropDraft, hasDraft } from '../lib/drafts';
 import { activeHeading, startsWithTitle, tocEntries, type Heading } from '../lib/outline';
@@ -96,8 +98,9 @@ export function DocumentTab({ docKey, active, tabId }: { docKey: string; active:
   const [doc, setDoc] = useState<Doc | null>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
   const [redirected, setRedirected] = useState(false);
-  const [versions, setVersions] = useState<DocVersion[]>([]);
+  const [versions, setVersions] = useState<DocVersionSummary[]>([]);
   const [shown, setShown] = useState<number | null>(null);
+  const [opened, setOpened] = useState<DocVersion | null>(null);
   const [categories, setCategories] = useState<Category[]>([]);
   const [mode, setMode] = useState<'preview' | 'raw'>('preview');
   const [editing, setEditing] = useState(() => hasDraft(draftKey));
@@ -153,7 +156,23 @@ export function DocumentTab({ docKey, active, tabId }: { docKey: string; active:
   // Read again each time the tab is shown: it may have changed elsewhere. Never under an edit.
   useEffect(() => (active && ref && !(editing && doc) ? load(ref) : undefined), [ref, active]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const shownVersion = versions.find((v) => v.version_number === shown);
+  // The content of an old version is read when it is picked.
+  useEffect(() => {
+    if (shown === null || !doc) return;
+    let cancelled = false;
+    getVersion(doc.id, shown).then(
+      (v) => !cancelled && setOpened(v),
+      (e) => {
+        if (cancelled) return;
+        setShown(null);
+        setActionError(errMsg(e));
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [doc?.id, shown]); // eslint-disable-line react-hooks/exhaustive-deps
+  const shownVersion = shown !== null && opened?.version_number === shown ? opened : undefined;
   const content = shownVersion?.content ?? doc?.content ?? '';
   const toc = mode === 'preview' && !editing ? tocEntries(headings) : [];
 

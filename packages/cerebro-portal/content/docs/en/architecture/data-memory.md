@@ -1,6 +1,6 @@
 # Memory schema {#data-memory}
 
-Owned by `cerebro-memory`. Migrations: `packages/cerebro-memory/db/migrations/` (`001` to `007`), applied by `cerebro_memory.db.apply_migrations`. The first four created the tables in `public`; `005_schema_cerebro_memory.sql` moved them here. The connection pool sets `search_path = cerebro_memory, public` (`public` holds the `vector` type).
+Owned by `cerebro-memory`. Migrations: `packages/cerebro-memory/db/migrations/` (`001` to `008`), applied by `cerebro_memory.db.apply_migrations`. The first four created the tables in `public`; `005_schema_cerebro_memory.sql` moved them here. The connection pool sets `search_path = cerebro_memory, public` (`public` holds the `vector` type).
 
 ## Diagram {#diagram}
 
@@ -116,7 +116,7 @@ One fact, event, procedure or decision, with its embedding.
 | `content` | `text` | no | none | The memory itself. Rejected if it looks like a credential (`security.find_credential_leak`). Writes take up to 20,000 characters (checked by the API). |
 | `importance` | `real` | yes | `0.5` | 0 to 1. Stored and returned; it does not take part in ranking. |
 | `confidence` | `real` | yes | `0.8` | 0 to 1. Same as importance: informative. |
-| `source` | `text` | yes | none | Agent or channel that wrote it (the token name, or `X-Agent-Name` with the root token). |
+| `source` | `text` | yes | none | Who wrote it, set by the server (the authenticated name, or `X-Agent-Name` with the root token). |
 | `status` | `text` | yes | `'active'` | `active`, `superseded` or `archived`. There is no `CHECK`; the code is the only writer. |
 | `superseded_by` | `uuid` | yes | none | Set on the OLD row: id of the version that replaced it. |
 | `occurred_at` | `timestamptz` | yes | none | When the event happened; the timeline uses it, else `created_at`. |
@@ -124,6 +124,7 @@ One fact, event, procedure or decision, with its embedding.
 | `updated_at` | `timestamptz` | yes | `now()` | Last change of this row. |
 | `embedding` | `vector(384)` | yes | none | Vector of the content only (not the title). Its width follows `EMBEDDING_DIMENSION` at the first migration. |
 | `owner_user_id` | `uuid` | yes | none | Owner (`cerebro_auth.users.id`, no FK); NULL if written by the root or a service token, and then only unrestricted callers see it. |
+| `client_source` | `text` | yes | none | What the client said about where it came from. Writes take up to 500 characters (checked by the API). |
 
 **Constraints and indexes.**
 

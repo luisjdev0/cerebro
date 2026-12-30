@@ -35,7 +35,7 @@ SUPERSEDES = "supersedes"
 
 _MEMORY_COLUMNS = """
     m.id, c.slug AS context, m.type, m.title, m.content,
-    m.importance, m.confidence, m.source, m.status, m.superseded_by,
+    m.importance, m.confidence, m.source, m.client_source, m.status, m.superseded_by,
     m.occurred_at, m.created_at, m.updated_at, m.owner_user_id
 """
 

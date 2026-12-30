@@ -821,7 +821,15 @@ when a group grants the whole module, and a `null` list in a token never widens 
 `documents.created_by` / `audit_log.agent` (default `"unknown"`) — but a
 *named* token's `name` always wins over it (it's the real, non-self-declared
 identity backing that credential). Only the root token — which has no fixed
-identity of its own — actually falls back to `X-Agent-Name`.
+identity of its own — actually falls back to `X-Agent-Name`. A `source` sent with a memory never
+replaces it: it is kept in `memories.client_source`.
+
+**Names and limits.** A `user`-level account is only listed (and offered as search candidates) the
+contexts and categories it created, holds content in or is granted by name; writing by exact slug is
+not limited by it. A slug named by a group's access can only be created or renamed to by an admin, and
+`POST /groups/{slug}/scopes` only adds slugs that exist. Searches are bounded (documents: 1000
+characters and 50 words; memory: 2000 characters; 10 seconds per query), and a full list or version
+history of more than one item answers 413 above 5,000,000 characters (`view=summary`).
 
 **Token prefixes** (cosmetic but consistent, useful for recognizing a leaked
 value's origin): `kos_` (cerebro-memory, legacy from `knowledgeos`), `cbrd_`

@@ -5,6 +5,7 @@ The optional `X-Agent-Name` header identifies the calling agent for the audit lo
 memory.source (default "unknown").
 """
 
+import asyncio
 import logging
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
@@ -13,6 +14,7 @@ from uuid import UUID
 
 import asyncpg
 from fastapi import Depends, FastAPI, Header, HTTPException, Path, Query, Request, status
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from cerebro_memory.auth import (
@@ -27,6 +29,7 @@ from cerebro_memory.context_engine import (
     DisambiguationNotFoundError,
     ScopeDecision,
     decide_scope,
+    listed_condition,
     owner_condition,
     resolve_disambiguation,
 )
@@ -62,6 +65,11 @@ TITLE_TRUNCATE_LEN = 80
 # Limits on what can be written; stored rows are returned whatever their size.
 MAX_CONTENT_CHARS = 20_000
 MAX_TITLE_CHARS = 500
+MAX_NAME_CHARS = 500
+MAX_DESCRIPTION_CHARS = 4000
+MAX_SOURCE_CHARS = 500
+MAX_NOTE_CHARS = 4000
+MAX_QUERY_CHARS = 2000
 
 
 class ContextCreate(BaseModel):
@@ -70,10 +78,11 @@ class ContextCreate(BaseModel):
         max_length=100,
         description="Unique identifier used in URLs. It is referenced by token and group scopes.",
     )
-    name: str = Field(min_length=1, description="Display name.")
-    kind: str = Field(min_length=1, description="Free label for the sort of context, such as `project` or `client`.")
+    name: str = Field(min_length=1, max_length=MAX_NAME_CHARS, description="Display name.")
+    kind: str = Field(min_length=1, max_length=100, description="Free label for the sort of context, such as `project` or `client`.")
     description: str | None = Field(
         default=None,
+        max_length=MAX_DESCRIPTION_CHARS,
         description="What belongs in this context. It helps search choose it.",
     )
 
@@ -103,11 +112,15 @@ class ContextOut(BaseModel):
 
 class MemoryCreate(BaseModel):
     content: str = Field(min_length=1, max_length=MAX_CONTENT_CHARS, description="The memory itself, best in one to three sentences.")
-    context: str = Field(min_length=1, description="Slug of an existing context.")
+    context: str = Field(min_length=1, max_length=100, description="Slug of an existing context.")
     type: MemoryType = Field(description="Kind of memory.")
     title: str | None = Field(default=None, max_length=MAX_TITLE_CHARS, description="Short title. Taken from the content when missing.")
     importance: float | None = Field(default=None, ge=0.0, le=1.0, description="Weight from 0 to 1; 0.5 when missing.")
-    source: str | None = Field(default=None, description="Where it came from. The calling agent when missing.")
+    source: str | None = Field(
+        default=None,
+        max_length=MAX_SOURCE_CHARS,
+        description="Where it came from, as the client tells it. Kept in `client_source`: `source` is always the caller.",
+    )
     occurred_at: datetime | None = Field(default=None, description="When the event happened.")
 
 
@@ -132,9 +145,9 @@ class MemoryUpdate(BaseModel):
 class ContextUpdate(BaseModel):
     """The slug is immutable: token scopes and group scopes reference it."""
 
-    name: str | None = Field(default=None, min_length=1, description="New display name.")
-    kind: str | None = Field(default=None, min_length=1, description="New kind.")
-    description: str | None = Field(default=None, description="New description.")
+    name: str | None = Field(default=None, min_length=1, max_length=MAX_NAME_CHARS, description="New display name.")
+    kind: str | None = Field(default=None, min_length=1, max_length=100, description="New kind.")
+    description: str | None = Field(default=None, max_length=MAX_DESCRIPTION_CHARS, description="New description.")
 
 
 class MemoryOut(BaseModel):
@@ -146,6 +159,7 @@ class MemoryOut(BaseModel):
     importance: float
     confidence: float
     source: str | None
+    client_source: str | None = None
     status: str
     superseded_by: UUID | None
     occurred_at: datetime | None
@@ -192,7 +206,7 @@ class MemorySearchResponse(BaseModel):
 
 
 class DisambiguationResolveIn(BaseModel):
-    context: str = Field(min_length=1, description="Slug of the context the search was about.")
+    context: str = Field(min_length=1, max_length=100, description="Slug of the context the search was about.")
 
 
 class DisambiguationResolveOut(BaseModel):
@@ -268,7 +282,7 @@ class DisambiguationExportRow(BaseModel):
 class EdgeCreate(BaseModel):
     to_memory: UUID = Field(description="Id of the memory to link to.")
     relation: EdgeRelation = Field(description="Kind of relation.")
-    note: str | None = Field(default=None, description="Why they are related.")
+    note: str | None = Field(default=None, max_length=MAX_NOTE_CHARS, description="Why they are related.")
 
 
 class EdgeOut(BaseModel):
@@ -329,6 +343,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app = FastAPI(title="cerebro-memory", version="1.0.0", lifespan=lifespan)
 
+    @app.exception_handler(asyncio.TimeoutError)
+    async def too_slow(request: Request, exc: asyncio.TimeoutError) -> JSONResponse:
+        return JSONResponse(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            content={"detail": "the query took too long - search for fewer or more specific words"},
+        )
+
     # ---------------------------------------------------------------- dependencies
 
     def get_pool(request: Request) -> asyncpg.Pool:
@@ -386,6 +407,26 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return await pool.fetchval(
             "SELECT c.slug FROM memories m JOIN contexts c ON c.id = m.context_id WHERE m.id = $1", memory_id
         )
+
+    def listed_for(principal: Principal) -> tuple[UUID, list[str]] | None:
+        """For a `user`, what limits the contexts they are told about (`listed_condition`)."""
+        if principal.access_level != "user" or principal.user_id is None:
+            return None
+        return principal.user_id, sorted(principal.shared_contexts)
+
+    async def require_unreserved(pool: asyncpg.Pool, principal: Principal, slug: str) -> None:
+        """A slug that a group's access names can only be given to a context by an admin."""
+        if principal.access_level == "admin":
+            return
+        if await pool.fetchval(
+            "SELECT EXISTS (SELECT 1 FROM cerebro_auth.group_scopes "
+            "WHERE module_scopes -> 'memory' -> 'contexts' ? $1)",
+            slug,
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=f"context slug '{slug}' is reserved by a group's access - only an admin can use it",
+            )
 
     def require_context_allowed(principal: Principal, ctx_slug: str | None, *, memory_id: UUID | str) -> None:
         """403 if `ctx_slug` is not None and outside `principal.allowed_contexts`. A
@@ -486,6 +527,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail=f"token '{principal.name}' is not allowed to create context '{body.slug}'",
             )
+        await require_unreserved(pool, principal, body.slug)
         try:
             row = await pool.fetchrow(
                 """
@@ -565,8 +607,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         pool: Annotated[asyncpg.Pool, Depends(get_pool)],
         principal: Annotated[Principal, Depends(require_scope("read"))],
     ):
+        params: list[Any] = []
+        listed = listed_condition(listed_for(principal), params)
         rows = await pool.fetch(
-            "SELECT id, slug, name, kind, description, created_at FROM contexts ORDER BY created_at"
+            "SELECT c.id, c.slug, c.name, c.kind, c.description, c.created_at FROM contexts c "
+            f"{f'WHERE {listed}' if listed else ''} ORDER BY c.created_at",
+            *params,
         )
         return [dict(r) for r in rows if principal.context_allowed(r["slug"])]
 
@@ -673,7 +719,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         )
         embedding = await provider.embed_passage(body.content)
         importance = body.importance if body.importance is not None else 0.5
-        source = body.source or agent
 
         # owner_user_id (Change 3): the human owner, distinct from `source` (the
         # agent/channel identifier above) - set only when this principal is tied to a
@@ -681,9 +726,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         row = await pool.fetchrow(
             f"""
             WITH ins AS (
-                INSERT INTO memories (context_id, type, title, content, importance, source, occurred_at, embedding, owner_user_id)
-                VALUES ($1, $2, $3, $4, $5, $6, $7, $8::vector, $9)
-                RETURNING id, context_id, type, title, content, importance, confidence, source,
+                INSERT INTO memories (context_id, type, title, content, importance, source, occurred_at, embedding, owner_user_id, client_source)
+                VALUES ($1, $2, $3, $4, $5, $6, $7, $8::vector, $9, $10)
+                RETURNING id, context_id, type, title, content, importance, confidence, source, client_source,
                           status, superseded_by, occurred_at, created_at, updated_at
             )
             SELECT ins.*, c.slug AS context FROM ins JOIN contexts c ON c.id = ins.context_id
@@ -693,10 +738,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             title,
             body.content,
             importance,
-            source,
+            agent,
             body.occurred_at,
             _vector_literal(embedding),
             principal.user_id,
+            body.source,
         )
 
         await log_audit(
@@ -724,7 +770,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         settings_dep: Annotated[Settings, Depends(get_settings_dep)],
         agent: Annotated[str, Depends(agent_name)],
         principal: Annotated[Principal, Depends(require_scope("read"))],
-        q: Annotated[str, Query(min_length=1, description="What to search for.")],
+        q: Annotated[str, Query(min_length=1, max_length=MAX_QUERY_CHARS, description="What to search for.")],
         context: Annotated[str | None, Query(description="Search only this context (slug).")] = None,
         scope: Annotated[str, Query(description="`auto` picks the context, `all` searches every one, or a context slug.")] = "auto",
         type: Annotated[str | None, Query(description="Only this kind of memory.")] = None,  # noqa: A002
@@ -811,6 +857,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     allowed_contexts=allowed_contexts,
                     owner_filter=principal.read_filter,
                     owner_user_id=principal.user_id,
+                    listed_for=listed_for(principal),
                 )
                 if decision.mode == "auto":
                     if decision.context is not None:
@@ -1004,7 +1051,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         rows = await pool.fetch(
             f"""
             SELECT m.id, c.slug AS context, m.type, m.title, m.content, m.importance, m.confidence,
-                   m.source, m.status, m.superseded_by, m.occurred_at, m.created_at, m.updated_at
+                   m.source, m.client_source, m.status, m.superseded_by, m.occurred_at, m.created_at, m.updated_at
             FROM memories m JOIN contexts c ON c.id = m.context_id
             {where}
             ORDER BY {sort_column} {order.upper()}, m.id
@@ -1036,7 +1083,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         row = await pool.fetchrow(
             """
             SELECT m.id, c.slug AS context, m.type, m.title, m.content, m.importance, m.confidence,
-                   m.source, m.status, m.superseded_by, m.occurred_at, m.created_at, m.updated_at
+                   m.source, m.client_source, m.status, m.superseded_by, m.occurred_at, m.created_at, m.updated_at
             FROM memories m JOIN contexts c ON c.id = m.context_id WHERE m.id = $1
             """,
             memory_id,
@@ -1333,7 +1380,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                         f"""
                         WITH upd AS (
                             UPDATE memories SET {sets}, updated_at = now() WHERE id = $1
-                            RETURNING id, context_id, type, title, content, importance, confidence, source,
+                            RETURNING id, context_id, type, title, content, importance, confidence, source, client_source,
                                       status, superseded_by, occurred_at, created_at, updated_at
                         )
                         SELECT upd.*, c.slug AS context FROM upd JOIN contexts c ON c.id = upd.context_id
@@ -1349,9 +1396,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     new_row = await conn.fetchrow(
                         f"""
                         WITH ins AS (
-                            INSERT INTO memories (context_id, type, title, content, importance, confidence, source, occurred_at, embedding, owner_user_id)
-                            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::vector, $10)
-                            RETURNING id, context_id, type, title, content, importance, confidence, source,
+                            INSERT INTO memories (context_id, type, title, content, importance, confidence, source, occurred_at, embedding, owner_user_id, client_source)
+                            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::vector, $10, $11)
+                            RETURNING id, context_id, type, title, content, importance, confidence, source, client_source,
                                       status, superseded_by, occurred_at, created_at, updated_at
                         )
                         SELECT ins.*, c.slug AS context FROM ins JOIN contexts c ON c.id = ins.context_id
@@ -1366,6 +1413,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                         changes["occurred_at"] if "occurred_at" in changes else old["occurred_at"],
                         _vector_literal(embedding),
                         old["owner_user_id"],
+                        old["client_source"],
                     )
 
                     await conn.execute(

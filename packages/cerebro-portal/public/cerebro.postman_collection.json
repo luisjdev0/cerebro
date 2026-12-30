@@ -2180,6 +2180,20 @@
                       "value": "",
                       "description": "path parameter"
                     }
+                  ],
+                  "query": [
+                    {
+                      "key": "view",
+                      "value": "full",
+                      "disabled": true,
+                      "description": "`summary` returns sizes instead of the YAML."
+                    },
+                    {
+                      "key": "version",
+                      "value": "1",
+                      "disabled": true,
+                      "description": "Return only this version number."
+                    }
                   ]
                 },
                 "description": "Every saved version of the definition, newest first."

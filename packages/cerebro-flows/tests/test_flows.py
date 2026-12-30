@@ -125,9 +125,10 @@ class TestFlowCrud:
         assert flow["yaml_content"] == MINIMAL_FLOW
 
     def test_create_with_explicit_code(self, client, auth_headers):
-        cat = _make_category(client, auth_headers)
-        flow = _make_flow(client, auth_headers, cat, code=f"CUSTOM-{uuid.uuid4().hex[:6]}")
-        assert flow["code"].startswith("CUSTOM-")
+        prefix = f"C{uuid.uuid4().hex[:8].upper()}"
+        cat = _make_category(client, auth_headers, code=prefix)
+        flow = _make_flow(client, auth_headers, cat, code=f"{prefix}-7")
+        assert flow["code"] == f"{prefix}-7"
 
     def test_sequential_codes_increment(self, client, auth_headers):
         cat = _make_category(client, auth_headers, code="SEQ")
