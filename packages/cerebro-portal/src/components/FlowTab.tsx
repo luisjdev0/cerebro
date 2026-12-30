@@ -14,6 +14,7 @@ import {
   deleteFlow,
   getFlow,
   getFlowReferences,
+  getFlowVersion,
   getFlowVersions,
   parseDocRef,
   runsOfFlowUrl,
@@ -22,6 +23,7 @@ import {
   type Flow,
   type FlowReference,
   type FlowVersion,
+  type FlowVersionSummary,
   type YamlStep,
 } from '../lib/flows';
 import { Credits } from './Credits';
@@ -148,8 +150,9 @@ export function FlowTab({ docKey, active, tabId }: { docKey: string; active: boo
 
   const [flow, setFlow] = useState<Flow | null>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
-  const [versions, setVersions] = useState<FlowVersion[]>([]);
+  const [versions, setVersions] = useState<FlowVersionSummary[]>([]);
   const [shown, setShown] = useState<number | null>(null);
+  const [opened, setOpened] = useState<FlowVersion | null>(null);
   const [runs, setRuns] = useState<number | null>(null);
   const [mode, setMode] = useState<'diagram' | 'yaml'>('diagram');
   const [editing, setEditing] = useState(() => hasDraft(draftKey));
@@ -209,7 +212,23 @@ export function FlowTab({ docKey, active, tabId }: { docKey: string; active: boo
     if (active && scroller.current) scroller.current.scrollTop = position.current;
   }, [active]);
 
-  const shownVersion = versions.find((v) => v.version_number === shown);
+  // The YAML of an old version is read when it is picked.
+  useEffect(() => {
+    if (shown === null || !flow) return;
+    let cancelled = false;
+    getFlowVersion(flow.code, shown).then(
+      (v) => !cancelled && setOpened(v),
+      (e) => {
+        if (cancelled) return;
+        setShown(null);
+        setActionError(errMsg(e));
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [flow?.code, shown]); // eslint-disable-line react-hooks/exhaustive-deps
+  const shownVersion = shown !== null && opened?.version_number === shown ? opened : undefined;
   const yaml = shownVersion?.yaml_content ?? flow?.yaml_content ?? '';
   const steps = yamlSteps(yaml);
 

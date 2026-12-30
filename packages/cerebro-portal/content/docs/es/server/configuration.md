@@ -6,11 +6,12 @@ Todo se define con variables de entorno en `.env`, junto a `compose.yaml`. `.env
 
 | Variable | Significado | Valor por defecto |
 |---|---|---|
-| `API_TOKEN` | Token raíz: acceso total | un valor de desarrollo; cámbialo |
+| `API_TOKEN` | Token raíz: acceso total. Obligatorio, mínimo 16 caracteres | ninguno: los servicios no arrancan sin él |
 | `POSTGRES_PASSWORD` | Contraseña de la base de datos | obligatoria |
 | `ADMIN_USER`, `ADMIN_PASSWORD` | Usuario maestro, con contraseña de 10 caracteres o más | vacías, desactivado |
 | `CEREBRO_PUBLIC_URL` | Dirección pública, sin barra final | se toma de la petición |
-| `OAUTH_REDIRECT_ALLOWLIST` | Prefijos de dirección de los proveedores que pueden conectarse, separados por comas | cualquiera |
+| `OAUTH_REDIRECT_ALLOWLIST` | Direcciones de los proveedores que pueden conectarse (esquema, host y ruta), separadas por comas | cualquiera |
+| `CEREBRO_TRUSTED_PROXIES` | Proxies cuya dirección de cliente reenviada conserva el gateway, como `private_ranges` | ninguno |
 
 ## Puertos {#ports}
 
@@ -32,8 +33,9 @@ Desde fuera solo se debe llegar al gateway.
 | Variable | Significado | Valor por defecto |
 |---|---|---|
 | `SESSION_TTL_HOURS` | Duración de una sesión del portal | 12 |
-| `MAX_FAILED_ATTEMPTS` | Contraseñas incorrectas antes de bloquear | 5 |
-| `LOCKOUT_MINUTES` | Cuánto dura el bloqueo | 15 |
+| `MAX_FAILED_ATTEMPTS` | Contraseñas incorrectas de una cuenta desde una dirección antes de rechazar | 5 |
+| `MAX_FAILED_ATTEMPTS_PER_ACCOUNT`, `MAX_FAILED_ATTEMPTS_PER_ADDRESS` | Lo mismo por cuenta desde cualquier lugar, y por dirección pública | 20 y 30 |
+| `LOCKOUT_MINUTES` | Cuánto dura el rechazo | 15 |
 | `FLOW_RUN_TTL_HOURS` | Tiempo sin actividad antes de que expire una ejecución | 72 |
 
 ## Embeddings {#embeddings}

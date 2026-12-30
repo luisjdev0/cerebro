@@ -114,7 +114,7 @@ async def _issue_token(
 # --------------------------------------------------------------------------- admin
 
 
-async def test_admin_ceiling_is_honored_and_module_scopes_ignored():
+async def test_admin_is_never_scoped():
     pool = await _pool()
     try:
         token = await _issue_token(
@@ -126,7 +126,7 @@ async def test_admin_ceiling_is_honored_and_module_scopes_ignored():
         resolved = await resolve_effective_scope(pool, hash_token(token))
         assert resolved is not None
         assert resolved.access_level == "admin"
-        assert resolved.allowed_modules == frozenset({"memory"})
+        assert resolved.allowed_modules == ALL_MODULES  # a stored module subset is ignored
         assert resolved.module_scopes == {}
     finally:
         await pool.close()

@@ -25,9 +25,8 @@ this module only implements the READ path over the same tables):
    (the token's own `access_level` column is NULL in this case). `user_id IS NULL` ->
    `access_level` comes from the token's own `access_level` column (a service/
    root-adjacent token).
-4. `access_level == "admin"`: effective `allowed_modules` = the token's own
-   `allowed_modules` if not NULL, else every module (`memory`, `docs`, `flows`).
-   `module_scopes` is never consulted for admin.
+4. `access_level == "admin"`: every module. Administrators are never scoped:
+   neither `allowed_modules` nor `module_scopes` is consulted.
 5. `access_level == "owner"`: effective base = the UNION of `allowed_modules`/
    `module_scopes` across every group (`cerebro_auth.group_scopes`) this user
    belongs to (`cerebro_auth.user_groups`). The token's own `allowed_modules`/
@@ -333,10 +332,8 @@ async def get_principal(
     effective_module_scopes: dict[str, Any] = {}
 
     if access_level == "admin":
-        # step 4: module_scopes never consulted for admin.
-        effective_modules: set[str] | None = (
-            set(token_allowed_modules) if token_allowed_modules is not None else set(ALL_MODULES)
-        )
+        # step 4: administrators are never scoped.
+        effective_modules: set[str] | None = set(ALL_MODULES)
     elif access_level == "owner":
         base = await _resolve_owner_group_scopes(pool, user_id)  # user_id is not None here
         base_modules, base_module_scopes = base["modules"], base["module_scopes"]

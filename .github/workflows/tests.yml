@@ -10,6 +10,9 @@ on:
   push:
     branches: [main, 'release/**']
 
+permissions:
+  contents: read
+
 jobs:
   tests:
     runs-on: ubuntu-latest
@@ -34,12 +37,15 @@ jobs:
       DATABASE_URL: postgresql://knowledgeos:knowledgeos@localhost:5432/knowledgeos
       REDIS_URL: redis://localhost:6379/0
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: "3.13"
           cache: pip
-      - uses: actions/cache@v4
+          cache-dependency-path: requirements-dev.lock
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ~/.cache/fastembed
           key: fastembed-${{ runner.os }}-v1
@@ -50,15 +56,18 @@ jobs:
           echo /usr/lib/postgresql/17/bin >> "$GITHUB_PATH"
           /usr/lib/postgresql/17/bin/pg_dump --version
       - name: Install every package (editable, with test extras)
+        # The dependencies are the pinned ones the images ship (scripts/lock_python.py).
         run: |
-          pip install \
-            -e "./packages/cerebro-auth[dev]" \
-            -e "./packages/cerebro-clients[dev]" \
-            -e "./packages/cerebro-memory[dev]" \
-            -e "./packages/cerebro-docs[dev]" \
-            -e "./packages/cerebro-flows[dev]" \
-            -e "./packages/cerebro-cli[dev]" \
-            -e "./packages/cerebro-mcp[dev]"
+          pip install --require-hashes -r requirements-dev.lock
+          pip install --no-deps --no-build-isolation \
+            -e ./packages/cerebro-auth \
+            -e ./packages/cerebro-clients \
+            -e ./packages/cerebro-memory \
+            -e ./packages/cerebro-docs \
+            -e ./packages/cerebro-flows \
+            -e ./packages/cerebro-cli \
+            -e ./packages/cerebro-mcp
+          pip check
       - name: Postman collection is up to date with the APIs
         # Generated from the services' OpenAPI documents (scripts/generate_postman.py); fails if an
         # endpoint or contract changed and docs/postman/ was not regenerated.
@@ -97,11 +106,13 @@ jobs:
       run:
         working-directory: packages/cerebro-portal
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
         with:
           package_json_file: packages/cerebro-portal/package.json
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
           cache: pnpm

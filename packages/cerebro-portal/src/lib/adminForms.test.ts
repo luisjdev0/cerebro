@@ -13,6 +13,7 @@ import {
   scopeFrom,
   scopesPayload,
   sortRows,
+  tokenReach,
   unpackScope,
 } from './adminForms';
 
@@ -20,6 +21,12 @@ const user = (patch: Partial<AdminUser>): AdminUser => ({ id: patch.name ?? 'x',
 const token = (patch: Partial<ApiToken>): ApiToken => ({ id: patch.name ?? 'x', name: 'x', user_id: null, scopes: ['read'], access_level: 'user', allowed_modules: null, module_scopes: {}, created_at: '2026-01-01', revoked_at: null, expires_at: null, disabled_at: null, ...patch });
 
 describe('scopes', () => {
+  it('limits no administrator token', () => {
+    const scope = { modules: ['docs' as const], restrictions: { docs: ['g'] } };
+    expect(tokenReach('service', 'admin', scope)).toEqual({ access_level: 'admin' });
+    expect(tokenReach('user', 'admin', scope)).toEqual({});
+    expect(tokenReach('user', 'owner', scope)).toEqual({ allowed_modules: ['docs'], module_scopes: { docs: { categories: ['g'] } } });
+  });
   it('sends only the enabled and restricted modules', () => {
     expect(scopesPayload({ modules: ['memory', 'docs'], restrictions: { memory: ['a'], docs: null, flows: ['b'] } })).toEqual({ memory: { contexts: ['a'] } });
     expect(scopeFrom(['docs'], { docs: { categories: ['g'] } })).toEqual({ modules: ['docs'], restrictions: { docs: ['g'] } });

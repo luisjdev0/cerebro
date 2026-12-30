@@ -368,7 +368,7 @@ often edited directly as files.
 | `cerebro flow category create <slug> <CODE> [--name] [--description]` | Creates a flow category; `CODE` is the short uppercase prefix used in flow ids (e.g. `INC` → `INC-1`, `INC-2`...). |
 | `cerebro flow category list` | Lists flow categories. |
 | `cerebro flow validate --yaml-file FILE` | Validates a flow YAML definition without saving it. |
-| `cerebro flow save <category> --yaml-file FILE [--code CODE]` | Saves a new flow definition. |
+| `cerebro flow save <category> --yaml-file FILE [--code CODE]` | Saves a new flow definition. A `CODE` you give must be `<category code>-<number>`; without it the next one is assigned. |
 | `cerebro flow get <code>` | Reads a flow's full YAML by its code. |
 | `cerebro flow diagram <code> [--version N]` | Prints the flow as a Mermaid flowchart (paste it into any Mermaid renderer; the portal draws it for you). |
 | `cerebro flow list [--category SLUG] [--limit N] [--offset N]` | Lists flow definitions. |
@@ -426,8 +426,8 @@ A password login creates a **session**. In the portal it lasts 12 hours. In the 
 expire**: you log in once. The stdio MCP server reuses that saved login, so it never needs
 re-authenticating either. It ends when you run `cerebro logout`, when an administrator revokes or disables
 it, or when the password changes; then the CLI tells you to log in again. Treat `~/.cerebro/config.json`
-as a secret: whoever copies it stays signed in until you revoke that session. Five wrong passwords in a row lock the
-account for 15 minutes. Users created before passwords existed keep working with
+as a secret: whoever copies it stays signed in until you revoke that session. After five wrong passwords, sign-in to that account
+from your address is refused for 15 minutes. Users created before passwords existed keep working with
 their token; an admin can give them a password with `cerebro user set-password`.
 There is deliberately no assistant/MCP tool for passwords: a secret must never
 pass through the model.
@@ -458,6 +458,8 @@ language of the browser (English for anything that is not Spanish). The sign-in 
 light, dark or system, and English (US flag), Spanish (Spain flag) or system; inside the portal, the two buttons at the top right
 (a theme icon and a flag) open the same choices. The choice is remembered in that browser.
 
+The portal loads nothing from other sites: a remote image in a document is shown as a link to it.
+
 ### Signing in
 
 The sign-in screen also shows how to connect to this instance, ready to copy: installing the CLI on
@@ -465,8 +467,8 @@ Windows or Linux, and the `/mcp` address for assistants. Its footer shows the ce
 
 Use the **username and password** an administrator gave you. The very first one is the
 *master user* of the deployment, defined by `ADMIN_USER` / `ADMIN_PASSWORD` in the server's
-`.env` (see `DEPLOY.md`); it creates everyone else. After too many wrong passwords an account
-is locked for a few minutes.
+`.env` (see `DEPLOY.md`); it creates everyone else. After too many wrong passwords, sign-in is
+refused for a few minutes.
 
 A portal session lasts 12 hours by default. When it ends — it expired, an administrator closed it, or
 you signed out in another tab — the portal takes you back to the sign-in screen with a notice,
@@ -601,7 +603,8 @@ one or more **scopes**:
 
 A token can also be scoped to specific **contexts** (for memory) or
 **categories** (for docs) — meaning it can only see/touch that slice of your
-data, rather than everything. This is how you'd set up, say, a
+data, rather than everything. An administrator's token is never scoped this
+way: it reaches everything. This is how you'd set up, say, a
 client-specific integration that shouldn't be able to read your personal
 notes.
 

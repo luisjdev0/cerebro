@@ -24,11 +24,11 @@ sequenceDiagram
     participant A as cerebro-auth
     participant P as PostgreSQL
     C->>A: POST /login/password
-    A->>P: fila de la cuenta y estado de bloqueo
-    alt cuenta bloqueada
+    A->>A: cuenta el intento (cuenta, dirección)
+    alt límite alcanzado
         A-->>C: 429 antes de revisar la contraseña
     else nombre o contraseña incorrectos
-        A->>P: cuenta la falla
+        A->>P: fila de la cuenta
         A-->>C: 401 con un mensaje genérico
     else correcto
         A->>P: bloqueo consultivo de la cuenta
@@ -39,8 +39,8 @@ sequenceDiagram
 
 - Las contraseñas tienen de 10 a 256 caracteres, se guardan con argon2id (valores por defecto de `PasswordHasher`) y se vuelven a calcular cuando cambian los parámetros (`passwords.py`).
 - Un nombre desconocido verifica un hash ficticio, así el tiempo no revela si la cuenta existe.
-- Tras `MAX_FAILED_ATTEMPTS` (5) fallas la cuenta se bloquea durante `LOCKOUT_MINUTES` (15).
-- El usuario maestro (`ADMIN_USER`, `ADMIN_PASSWORD`) vive solo en el entorno. Recibe una sesión `admin` sin fila de usuario, y sus fallas se cuentan en memoria.
+- Los inicios de sesión fallidos se limitan en memoria (`throttle.py`), durante 15 minutos (`LOCKOUT_MINUTES`): 5 por nombre y dirección del cliente, 20 por nombre desde cualquier dirección (quedan exentas las que ya entraron) y 30 por dirección pública. El intento se cuenta antes de revisar la contraseña, y los nombres desconocidos se tratan igual que los existentes. La dirección del cliente sale de `X-Forwarded-For` a través de `TRUSTED_PROXIES`; consulta [HTTPS](/docs/server/https#client-addresses).
+- El usuario maestro (`ADMIN_USER`, `ADMIN_PASSWORD`) vive solo en el entorno. Recibe una sesión `admin` sin fila de usuario. Cambiar o quitar esos valores cierra sus sesiones y conectores en el siguiente arranque (para notarlo solo se guarda un hash argon2).
 - Cambiar una contraseña revoca las sesiones y autorizaciones OAuth del usuario, no sus tokens de API.
 
 ## OAuth para conectores MCP {#oauth}
@@ -71,10 +71,10 @@ sequenceDiagram
     A-->>C: nuevo par, la sesión anterior termina
 ```
 
-- El **registro** es abierto, por eso se restringen las direcciones de redirección: `https`, `http` en loopback, esquemas de aplicación y `OAUTH_REDIRECT_ALLOWLIST`. Los clientes con más de un día que nunca obtuvieron un refresh token se purgan, y hay un límite de 1000.
+- El **registro** es abierto, por eso se restringen las direcciones de redirección: `https`, `http` en loopback, esquemas de aplicación y `OAUTH_REDIRECT_ALLOWLIST`; se rechazan las que llevan datos de usuario o un host no ASCII o codificado. Como máximo 10 direcciones de 2.000 caracteres, 16 KB por petición y 30 registros por hora y dirección pública. Los clientes con más de un día sin conexión se purgan, y pasados 1000 de ellos se descarta el más antiguo.
 - **Authorize** nunca redirige a una dirección que no haya validado. PKCE con `S256` es obligatorio. Si el navegador ya tiene una sesión del portal, ofrece confirmar con ella. Solo confirma una sesión viva cuyo `origin` sea `portal`: se rechazan los tokens de la línea de comandos, de conectores y de servicio.
 - Los **códigos** se guardan como hash y se consumen con `DELETE ... RETURNING`, con el bloqueo de la cuenta.
-- **Refresh** rota el token y conserva un `connection_id` que identifica la conexión entre renovaciones. Se rechaza si la sesión asociada fue revocada o apagada. Reusar un refresh token viejo se rechaza pero no revoca la conexión, y no hay un endpoint de revocación de OAuth: una conexión se cierra desde el portal.
+- **Refresh** rota el token y conserva un `connection_id` que identifica la conexión entre renovaciones. Se rechaza si la sesión asociada fue revocada o apagada. Volver a usar un refresh token viejo, pasados más de 30 segundos, cierra la conexión. No hay un endpoint de revocación de OAuth: una conexión se cierra desde el portal.
 
 ## Terminar sesiones {#revocation}
 

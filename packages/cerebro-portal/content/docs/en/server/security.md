@@ -5,10 +5,12 @@ What protects an instance and what you have to take care of.
 ## What the server does
 
 - Every request to the APIs and to `/mcp` needs a token. Only a hash of each token is stored.
-- Passwords are stored with argon2id. Five wrong ones lock the account for 15 minutes, and every bad login gets the same answer.
+- Passwords are stored with argon2id. Five wrong ones from one address refuse that account there for 15 minutes (there are higher limits per account and per address), and every bad login gets the same answer. Behind your own proxy, [pass the client address](/docs/server/https#client-addresses).
 - [Levels, groups and scopes](/docs/concepts/roles) limit what each token can see.
 - Memory rejects content that looks like a secret. Documents and flows are not filtered.
-- Changing a password closes the sessions of that user.
+- Changing a password closes the sessions of that user; changing `ADMIN_PASSWORD` closes those of the master user.
+- No service starts when the root token is missing, short or a placeholder.
+- The portal and this site load nothing from other origins (`Content-Security-Policy`).
 
 This documentation at `/docs`, its API reference included, and the OpenAPI document of each service are public. The data behind them is not.
 
@@ -18,7 +20,7 @@ This documentation at `/docs`, its API reference included, and the OpenAPI docum
 
 ## Tokens for daily work
 
-Give each assistant, script or person their own [token](/docs/cli/access#tokens), with only the modules it needs and only `read` if it does not write. Then you can revoke one without touching the others.
+Give each assistant, script or person their own [token](/docs/cli/access#tokens), only `read` if it does not write, and for an account that is not an administrator, only the modules it needs. Then you can revoke one without touching the others.
 
 ## Checklist
 

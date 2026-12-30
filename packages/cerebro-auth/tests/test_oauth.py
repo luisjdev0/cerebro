@@ -43,7 +43,7 @@ def env():
     settings = get_settings().model_copy(
         update={"admin_user": name, "admin_password": SecretStr(PASSWORD), "public_url": "https://cerebro.test"}
     )
-    passwords._master_failures.clear()
+    passwords.reset_throttle()
     with TestClient(create_app(settings), follow_redirects=False) as c:
         yield c, name
 
@@ -251,8 +251,10 @@ def test_unused_clients_are_purged_and_the_table_is_capped(env, monkeypatch):
     _register(c)  # registering sweeps the stale, never-used client
     assert not asyncio.run(_fetch("SELECT 1 FROM oauth_clients WHERE client_id = $1", stale))
     monkeypatch.setattr(oauth, "MAX_CLIENTS", 1)
-    r = c.post("/oauth/register", json={"redirect_uris": [REDIRECT]})
-    assert r.status_code == 503
+    older = _register(c)
+    newer = _register(c)  # full: the oldest unused client gives way
+    assert not asyncio.run(_fetch("SELECT 1 FROM oauth_clients WHERE client_id = $1", older))
+    assert asyncio.run(_fetch("SELECT 1 FROM oauth_clients WHERE client_id = $1", newer))
 
 
 async def _exec(query, *args):

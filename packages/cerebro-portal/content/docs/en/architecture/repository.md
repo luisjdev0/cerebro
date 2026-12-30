@@ -11,7 +11,8 @@ One repository holds every part. Each folder under `packages/` is an independent
 | `gateway/install/` | Install scripts of the command line, served at `/install/` |
 | `compose.yaml`, `.env.example` | The whole stack and every setting |
 | `skills/cerebro/` | The skill that teaches a model to use the MCP tools |
-| `scripts/` | `generate_postman.py`, `seed_demo.py`, `measure_responses.py` |
+| `scripts/` | `generate_postman.py`, `lock_python.py`, `seed_demo.py`, `measure_responses.py` |
+| `requirements-dev.txt`, `requirements-dev.lock` | Every package for local development, and the pinned dependencies of CI |
 | `docs/` | Manuals and the Postman collection |
 | `.github/workflows/` | `tests.yml` and `release-cli.yml` |
 

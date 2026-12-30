@@ -1,6 +1,6 @@
 # Esquema de memoria {#data-memory}
 
-Pertenece a `cerebro-memory`. Migraciones: `packages/cerebro-memory/db/migrations/` (de `001` a `007`), aplicadas por `cerebro_memory.db.apply_migrations`. Las cuatro primeras crearon las tablas en `public`; `005_schema_cerebro_memory.sql` las movió aquí. El pool de conexiones fija `search_path = cerebro_memory, public` (en `public` vive el tipo `vector`).
+Pertenece a `cerebro-memory`. Migraciones: `packages/cerebro-memory/db/migrations/` (de `001` a `008`), aplicadas por `cerebro_memory.db.apply_migrations`. Las cuatro primeras crearon las tablas en `public`; `005_schema_cerebro_memory.sql` las movió aquí. El pool de conexiones fija `search_path = cerebro_memory, public` (en `public` vive el tipo `vector`).
 
 ## Diagrama {#diagram}
 
@@ -116,7 +116,7 @@ Un hecho, evento, procedimiento o decisión, con su embedding.
 | `content` | `text` | no | ninguno | La memoria en sí. Se rechaza si parece una credencial (`security.find_credential_leak`). Al escribir, hasta 20,000 caracteres (lo revisa la API). |
 | `importance` | `real` | sí | `0.5` | De 0 a 1. Se guarda y se devuelve; no interviene en el orden. |
 | `confidence` | `real` | sí | `0.8` | De 0 a 1. Como la importancia: informativa. |
-| `source` | `text` | sí | ninguno | Agente o canal que la escribió (el nombre del token, o `X-Agent-Name` con el token root). |
+| `source` | `text` | sí | ninguno | Quién la escribió, lo fija el servidor (el nombre autenticado, o `X-Agent-Name` con el token root). |
 | `status` | `text` | sí | `'active'` | `active`, `superseded` o `archived`. No hay `CHECK`; solo el código la escribe. |
 | `superseded_by` | `uuid` | sí | ninguno | Se fija en la fila VIEJA: id de la versión que la reemplazó. |
 | `occurred_at` | `timestamptz` | sí | ninguno | Cuándo ocurrió el hecho; la línea de tiempo lo usa y, si no, `created_at`. |
@@ -124,6 +124,7 @@ Un hecho, evento, procedimiento o decisión, con su embedding.
 | `updated_at` | `timestamptz` | sí | `now()` | Último cambio de esta fila. |
 | `embedding` | `vector(384)` | sí | ninguno | Vector solo del contenido (no del título). Su tamaño sigue a `EMBEDDING_DIMENSION` en la primera migración. |
 | `owner_user_id` | `uuid` | sí | ninguno | Dueño (`cerebro_auth.users.id`, sin FK); NULL si la escribió el token root o uno de servicio, y entonces solo la ven quienes no tienen restricción. |
+| `client_source` | `text` | sí | ninguno | Lo que el cliente declaró sobre su origen. Al escribir admite hasta 500 caracteres (lo comprueba la API). |
 
 **Restricciones e índices.**
 

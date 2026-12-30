@@ -77,7 +77,8 @@ def test_context_is_modified_only_by_its_creator_or_an_admin(client, root_header
     slug = _create_context(client, creator)
 
     for headers in (mate, stranger, _service("user")):
-        assert _name(client, headers, slug) == "original"  # they can see it
+        if headers is not stranger:  # a `user` is only told about contexts they have a part in
+            assert _name(client, headers, slug) == "original"
         for body in UPDATES:
             resp = client.patch(f"/contexts/{slug}", json=body, headers=headers)
             assert resp.status_code == 403, resp.text
@@ -211,8 +212,8 @@ def test_learning_is_written_under_the_caller_and_never_shared(client, root_head
 
 
 def test_scoring_uses_only_the_preferences_the_caller_can_read(client, root_headers):
-    slug = _make_context(client, root_headers)
     (creator, creator_id), (mate, _), (stranger, _), (admin, _) = _team()
+    slug = _create_context(client, creator)  # a `user` is only offered contexts they have a part in
     term = _term()
     _run_sql(_do_prefer, slug, term, creator_id, 1000.0)
 
@@ -235,8 +236,8 @@ def test_scoring_uses_only_the_preferences_the_caller_can_read(client, root_head
 
 
 def test_the_search_log_belongs_to_the_caller(client, root_headers):
-    slug = _make_context(client, root_headers)
     creator, creator_id = _person()
+    slug = _create_context(client, creator)
     term = _term()
     _run_sql(_do_prefer, slug, term, creator_id, 1000.0)
     decision = client.get("/memories/search", params={"q": term}, headers=creator).json()["scope_decision"]

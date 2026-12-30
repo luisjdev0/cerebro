@@ -17,6 +17,7 @@ export type DocumentSummary = {
 };
 export type Doc = Omit<DocumentSummary, 'excerpt'> & { content: string; redirected_from?: { category: string; slug: string } | null };
 export type DocVersion = { version_number: number; category: string; title: string; content: string; created_at: string };
+export type DocVersionSummary = Omit<DocVersion, 'content'>;
 export type Category = { id: string; slug: string; name: string; description: string | null; hidden: boolean; locked: boolean };
 export type DocRef = { category: string; slug: string };
 
@@ -39,7 +40,9 @@ function qs(params: Record<string, string | number | undefined>): string {
 export const browseDocuments = (p: DocListParams) =>
   api<{ items: DocumentSummary[]; total: number }>(`/docs/documents/browse?${qs({ ...p })}`);
 export const getDocument = (category: string, slug: string) => api<Doc>(`/docs/documents/${encodeURIComponent(category)}/${encodeURIComponent(slug)}`);
-export const getVersions = (id: string) => api<DocVersion[]>(`/docs/documents/${id}/versions`);
+/** The history without contents: a whole history can be too large for one response. */
+export const getVersions = (id: string) => api<DocVersionSummary[]>(`/docs/documents/${id}/versions?view=summary`);
+export const getVersion = (id: string, n: number) => api<DocVersion[]>(`/docs/documents/${id}/versions?version=${n}`).then((v) => v[0]);
 
 export type DocInput = { title: string; content: string; category: string; slug?: string };
 export const createDocument = (d: DocInput) => api<Doc>('/docs/documents', { method: 'POST', json: d });

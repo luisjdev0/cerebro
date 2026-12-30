@@ -51,6 +51,9 @@ sed -i "s/^API_TOKEN=.*/API_TOKEN=$(openssl rand -hex 32)/" .env
 grep API_TOKEN .env   # save it in your password manager
 ```
 
+There is no default root token: every API refuses to start when `API_TOKEN` is empty, shorter than
+16 characters or a `change-me...` placeholder. The log says so (`docker compose logs cerebro-auth-api`).
+
 **Also change the Postgres password.** Unlike before, it is **no longer** edited in
 `compose.yaml`: it's defined once as `POSTGRES_PASSWORD` in `.env`, and `compose.yaml`
 interpolates it in the three places that need it (the `postgres` service itself and the
@@ -129,6 +132,10 @@ curl -s https://cerebro.luisjdev.com/memory/health
 curl -s https://cerebro.luisjdev.com/docs/health
 curl -s https://cerebro.luisjdev.com/flows/health
 ```
+
+Then set `CEREBRO_TRUSTED_PROXIES=private_ranges` in `.env` and recreate the gateway: sign-in limits count per client
+address, and without it every client shares the proxy's. Only do this while the gateway is bound to `127.0.0.1`, and
+with a proxy that writes `X-Forwarded-For` itself (Caddy does).
 
 With this, `CEREBRO_MEMORY_URL=https://cerebro.luisjdev.com/api/memory` (same pattern for
 `_DOCS_`/`_FLOWS_`) — `MemoryClient`/`DocsClient`/`FlowsClient` need no code changes,
@@ -270,7 +277,7 @@ set CEREBRO_TOKEN=<your root token, the API_TOKEN from .env>
 
 # CROSS-SERVICE token: a single secret (prefix cbr_), registered across the services
 # that support it in the same operation (ecosistema-cerebro.md SS13):
-cerebro token create automatizacion-x --scopes read --access-level user --modules memory --memory-contexts infraestructura
+cerebro token create automatizacion-x --scopes read --user automatizacion --modules memory --memory-contexts infraestructura
 ```
 
 (URLs above: with the gateway from step 5. If you deployed with separate subdomains
@@ -360,6 +367,10 @@ docker compose --profile full up -d --remove-orphans   # migrations apply automa
 It's safe to always leave `--remove-orphans` in: it only acts if a `git pull`
 brought in a service rename or removal in `compose.yaml` (as happened once, §6);
 otherwise it does nothing.
+
+**Upgrading to 4.0 (security).** Before updating, check that `API_TOKEN` in `.env` is your own, at
+least 16 characters: the services refuse to start otherwise. Rebuild everything, portal included, and
+recreate the gateway (its `Caddyfile` changed). Remote images in documents are now shown as links.
 
 ## Final security checklist
 

@@ -16,8 +16,8 @@ Resolution algorithm (see `get_principal`):
     3. `access_level` comes from `cerebro_auth.users` (when the token has a
        `user_id`) or from the token's own `access_level` column (service/root-
        adjacent tokens with no `user_id`).
-    4. `admin` -> full access to its own `allowed_modules` (or all modules if NULL).
-       `module_scopes` is never consulted for admin.
+    4. `admin` -> every module. Administrators are never scoped: neither
+       `allowed_modules` nor `module_scopes` is consulted.
     5. `owner` -> union of `allowed_modules`/`module_scopes` across every group the
        user belongs to (via `cerebro_auth.group_scopes`/`user_groups`), narrowed
        (never widened) by the token's own `allowed_modules`/`module_scopes` if set.
@@ -264,9 +264,7 @@ async def get_principal(
 
     # Steps 4-6: resolve effective allowed_modules / flows-categories
     if access_level == "admin":
-        effective_allowed_modules = (
-            frozenset(token_allowed_modules) if token_allowed_modules is not None else frozenset(ALL_MODULES)
-        )
+        effective_allowed_modules = frozenset(ALL_MODULES)  # administrators are never scoped
         # module_scopes is never consulted for admin - full access within the gate.
         effective_categories: frozenset[str] | None = None
 

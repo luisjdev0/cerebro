@@ -168,8 +168,10 @@ describe('previous and next', () => {
 });
 
 describe('docs.html', () => {
-  it('paints the theme before the bundle as index.html does', () => {
-    const script = (html: string) => /<script>[\s\S]*?<\/script>/.exec(html)![0];
-    expect(script(docsHtml)).toBe(script(indexHtml));
+  it('paints the theme before the bundle as index.html does, with no inline script (CSP)', () => {
+    for (const html of [docsHtml, indexHtml]) {
+      expect(html).toContain('<script src="/theme.js"></script>');
+      expect(html.match(/<script(?![^>]*\ssrc=)[^>]*>/g)).toBeNull();
+    }
   });
 });

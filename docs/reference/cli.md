@@ -4,7 +4,8 @@
 
 
 `packages/cerebro-cli/src/cerebro_cli/main.py` (console entry point `cerebro`,
-installed by `pip install -e packages/cerebro-cli`) is a thin client of both
+installed by
+`pip install ./packages/cerebro-clients ./packages/cerebro-memory ./packages/cerebro-cli`) is a thin client of both
 HTTP APIs via `cerebro_clients` -- same as the MCP server, it has no business
 logic of its own (except for orchestrating the Markdown importer, inherited from
 `cerebro_memory`, and handling partial failure of cross-cutting tokens, see

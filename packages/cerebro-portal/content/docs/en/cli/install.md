@@ -16,7 +16,7 @@ On Windows (PowerShell):
 irm https://your-domain/install/install.ps1 | iex
 ```
 
-The script downloads the latest release from GitHub. It goes to `~/.local/bin` on Linux, or `.cerebro\bin` in your user folder on Windows. `CEREBRO_INSTALL_DIR` changes the folder on Linux, and `CEREBRO_REPO` points to the releases of a fork.
+The script downloads the latest release from GitHub and installs it only if it matches the release's `SHA256SUMS`; releases before 4.0 have none, and `CEREBRO_SKIP_CHECKSUM=1` installs one anyway. It goes to `~/.local/bin` on Linux, or `.cerebro\bin` in your user folder on Windows. `CEREBRO_INSTALL_DIR` changes the folder on Linux, and `CEREBRO_REPO` points to the releases of a fork.
 
 ## From the source
 
@@ -27,6 +27,8 @@ git clone https://github.com/luisjdev0/cerebro.git
 cd cerebro
 pip install ./packages/cerebro-clients ./packages/cerebro-memory ./packages/cerebro-cli
 ```
+
+The `cerebro-*` packages are not published on PyPI: install them from a clone, with all the paths in one command.
 
 ## Log in
 

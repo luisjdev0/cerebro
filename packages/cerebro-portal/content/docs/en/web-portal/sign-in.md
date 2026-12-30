@@ -8,7 +8,7 @@ Enter your **Username** and **Password** and press **Sign in**. The portal does 
 
 A new instance has one account that can sign in, the master user defined by `ADMIN_USER` and `ADMIN_PASSWORD` on the server. See [deployment](/docs/server/deploy#the-first-account). Other accounts are created by an administrator under [Users](/docs/web-portal/administration#users).
 
-After five wrong passwords the account is locked for 15 minutes.
+After five wrong passwords from the same address, sign-in to that account is refused there for 15 minutes.
 
 ## The session
 

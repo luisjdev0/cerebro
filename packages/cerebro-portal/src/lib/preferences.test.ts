@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import indexHtml from '../../index.html?raw';
+import script from '../../public/theme.js?raw';
 import { parseLangPreference, parseThemePreference, resolveLang, resolveTheme } from './preferences';
 
 describe('preference rules', () => {
@@ -148,10 +148,8 @@ describe('preference store', () => {
   });
 });
 
-// The script in index.html runs before the bundle; it must paint what the store would.
-describe('index.html boot script', () => {
-  const script = /<script>([\s\S]*?)<\/script>/.exec(indexHtml)![1];
-
+// theme.js runs before the bundle; it must paint what the store would.
+describe('theme.js boot script', () => {
   it.each([null, 'light', 'dark', 'system'])('agrees with resolveTheme for a stored %s', (stored) => {
     for (const dark of [true, false]) {
       let applied = false;

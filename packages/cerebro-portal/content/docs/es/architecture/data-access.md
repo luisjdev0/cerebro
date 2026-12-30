@@ -1,6 +1,6 @@
 # Esquema de identidad {#data-access}
 
-Pertenece a `cerebro-auth`, el único servicio que escribe aquí; `cerebro-memory`, `cerebro-docs` y `cerebro-flows` leen `api_tokens`, `users`, `user_groups` y `group_scopes` en cada petición con una consulta entre esquemas (usan el prefijo `cerebro_auth.`). Migraciones: `packages/cerebro-auth/db/migrations/` (de `001` a `007`), aplicadas por `cerebro_auth.db.apply_migrations`.
+Pertenece a `cerebro-auth`, el único servicio que escribe aquí; `cerebro-memory`, `cerebro-docs` y `cerebro-flows` leen `api_tokens`, `users`, `user_groups` y `group_scopes` en cada petición con una consulta entre esquemas (usan el prefijo `cerebro_auth.`). Migraciones: `packages/cerebro-auth/db/migrations/` (de `001` a `009`), aplicadas por `cerebro_auth.db.apply_migrations`.
 
 ## Diagrama {#diagram}
 
@@ -70,6 +70,19 @@ erDiagram
     boolean is_master
     timestamptz expires_at
   }
+  master_credentials {
+    boolean singleton PK
+    text name
+    text password_hash
+    timestamptz updated_at
+  }
+  oauth_used_refresh_tokens {
+    text token_hash PK
+    uuid connection_id
+    text user_name
+    boolean is_master
+    timestamptz used_at
+  }
   oauth_refresh_tokens {
     text token_hash PK
     text client_id FK
@@ -99,17 +112,17 @@ Una persona que puede ser dueña de contenido e iniciar sesión. El usuario maes
 | `password_hash` | `text` | sí | ninguno | Hash argon2id. NULL = la cuenta no puede entrar con contraseña. |
 | `created_at` | `timestamptz` | no | `now()` | Momento de creación. |
 | `revoked_at` | `timestamptz` | sí | ninguno | Con valor = cuenta desactivada: ninguno de sus tokens funciona. Es reversible. |
-| `failed_attempts` | `integer` | no | `0` | Contraseñas erróneas consecutivas desde el último acierto o bloqueo. |
-| `locked_until` | `timestamptz` | sí | ninguno | Mientras sea futuro, iniciar sesión con contraseña responde 429. |
+| `failed_attempts` | `integer` | no | `0` | Ya no se usa: los límites de inicio de sesión se guardan en memoria. |
+| `locked_until` | `timestamptz` | sí | ninguno | Ya no se usa. |
 
 **Restricciones e índices.**
 
 - `CHECK access_level IN ('user','owner','admin')`; `UNIQUE (name)` (su índice sirve al inicio de sesión por nombre).
 - Borrar una fila arrastraría `api_tokens` y `user_groups`, pero ningún endpoint borra usuarios.
 
-**Ciclo de vida.** Activa (`revoked_at` NULL) o desactivada, alternando con `PATCH /users/{name}` (`active`). No se puede degradar ni desactivar al último admin activo (409). El bloqueo es aparte: tras `MAX_FAILED_ATTEMPTS` fallos, `_register_failure` fija `locked_until` y pone el contador a cero.
+**Ciclo de vida.** Activa (`revoked_at` NULL) o desactivada, alternando con `PATCH /users/{name}` (`active`). No se puede degradar ni desactivar al último admin activo (409). Los inicios de sesión fallidos se limitan en memoria (`throttle.py`), no aquí.
 
-**Código.** La escriben `api.py` (`create_user`, `update_user`), `account.py` (email propio) y `passwords.py` (`set_user_password`, bloqueo). La lee `get_principal` de los cuatro servicios.
+**Código.** La escriben `api.py` (`create_user`, `update_user`), `account.py` (email propio) y `passwords.py` (`set_user_password`). La lee `get_principal` de los cuatro servicios.
 
 ### `cerebro_auth.groups` {#groups}
 
@@ -209,7 +222,7 @@ Conectores que se registraron solos (registro dinámico de clientes). No tienen 
 
 - Clave primaria `client_id`. Su borrado arrastra códigos y refresh tokens.
 
-**Ciclo de vida.** Cada registro borra primero los clientes de más de un día que nunca obtuvieron un refresh token, y rechaza por encima de 1000 filas (`MAX_CLIENTS`).
+**Ciclo de vida.** Cada registro borra primero los clientes de más de un día que no tienen conexión, y conserva como máximo 1000 sin ella (`MAX_CLIENTS`): el más antiguo cede su lugar. Un cliente con conexión nunca se borra.
 
 **Código.** `oauth.py` (`register`; la lee `authorize`).
 
@@ -254,9 +267,44 @@ Una fila viva por conexión de un conector; renueva la sesión de acceso.
 
 - Clave primaria `token_hash`; `client_id` con `ON DELETE CASCADE`. `oauth_refresh_user_idx` sobre `user_name` sirve para cerrar las conexiones de una cuenta.
 
-**Ciclo de vida.** Rota en cada uso: se borra la fila anterior, se inserta otra y la sesión de acceso previa expira de inmediato. Se rechaza el refresco si la sesión enlazada fue revocada o desactivada. Reusar un refresh token viejo se rechaza, pero no se trata como robo (el nuevo sigue siendo válido).
+**Ciclo de vida.** Rota en cada uso: la fila vieja se borra, se anota en `oauth_used_refresh_tokens` y se inserta una nueva, y la sesión de acceso anterior vence al instante. La renovación se rechaza si la sesión enlazada fue revocada o desactivada. Volver a usar un token ya rotado, pasados más de 30 segundos, cierra la conexión.
 
 **Código.** `oauth.py`, `passwords.set_user_password`, `account.py` (cerrar conexiones).
+
+### `cerebro_auth.oauth_used_refresh_tokens` {#oauth_used_refresh_tokens}
+
+Refresh tokens ya canjeados, para notar cuando uno vuelve.
+
+| Columna | Tipo | Nulo | Por defecto | Significado |
+|---|---|---|---|---|
+| `token_hash` | `text` | no | ninguno | SHA-256 del refresh token anterior. |
+| `connection_id` | `uuid` | no | ninguno | La conexión a la que pertenecía. |
+| `user_name` | `text` | no | ninguno | Cuenta de la conexión. |
+| `is_master` | `boolean` | no | ninguno | La cuenta es el usuario maestro. |
+| `used_at` | `timestamptz` | no | `now()` | Cuándo se canjeó. |
+
+**Restricciones e índices.**
+
+- Clave primaria `token_hash`; `oauth_used_refresh_connection_idx` sobre `connection_id`.
+
+**Ciclo de vida.** Se inserta en cada rotación y se borra a los 90 días (`USED_TOKEN_RETENTION_DAYS`).
+
+**Código.** `oauth.py`.
+
+### `cerebro_auth.master_credentials` {#master_credentials}
+
+Una fila como máximo: las credenciales maestras vistas en el último arranque.
+
+| Columna | Tipo | Nulo | Por defecto | Significado |
+|---|---|---|---|---|
+| `singleton` | `boolean` | no | `true` | Clave primaria; solo admite `true`. |
+| `name` | `text` | no | ninguno | `ADMIN_USER`. |
+| `password_hash` | `text` | no | ninguno | Hash argon2id de `ADMIN_PASSWORD`. |
+| `updated_at` | `timestamptz` | no | `now()` | Cuándo se registraron. |
+
+**Ciclo de vida.** Se comparan en cada arranque: si cambiaron o se quitaron, se cierran las sesiones y conexiones del usuario maestro.
+
+**Código.** `passwords.sync_master_credentials`.
 
 ### `cerebro_auth.schema_migrations` {#schema_migrations}
 

@@ -101,7 +101,7 @@ def test_list_routes_to_client(capsys):
     client.list_flows.return_value = []
     args = argparse.Namespace(category="incident", limit=20, offset=0)
     flow_commands.cmd_list(args, client=client)
-    client.list_flows.assert_called_once_with(category="incident", limit=20, offset=0)
+    client.list_flows.assert_called_once_with(category="incident", limit=20, offset=0, view="summary")
 
 
 def test_update_reads_yaml_from_file(tmp_path, capsys):

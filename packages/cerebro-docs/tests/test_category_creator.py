@@ -50,13 +50,13 @@ def test_category_is_modified_only_by_its_creator_or_an_admin(client, root_heade
     slug = _create(client, creator)
 
     for headers in (mate, stranger):
-        assert slug in [c["slug"] for c in client.get("/categories", headers=headers).json()]
         for body in [*UPDATES, {"slug": f"{slug}-moved"}]:
             resp = client.patch(f"/categories/{slug}", json=body, headers=headers)
             assert resp.status_code == 403, resp.text
             assert resp.json()["detail"] == f"only the user who created category '{slug}', or an admin, can modify it"
         # adding content is not modifying the category
         _make_document(client, headers, slug, slug=f"doc-{uuid.uuid4().hex[:8]}")
+        assert slug in [c["slug"] for c in client.get("/categories", headers=headers).json()]
 
     for headers in (creator, admin, root_headers):
         for body in UPDATES:
@@ -73,6 +73,7 @@ def test_include_hidden_keeps_the_category_scope(client, root_headers):
     allowed = _create(client, root_headers, hidden=True)
     other = _create(client, root_headers, hidden=True)
     scoped = _person(categories=[allowed])
+    _make_document(client, scoped, allowed, slug=f"doc-{uuid.uuid4().hex[:8]}")
 
     resp = client.get("/categories", params={"include_hidden": "true"}, headers=scoped)
     assert resp.status_code == 200, resp.text

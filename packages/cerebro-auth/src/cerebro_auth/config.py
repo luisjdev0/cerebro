@@ -10,12 +10,23 @@ from functools import lru_cache
 from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+MIN_API_TOKEN_LENGTH = 16
+
+
+def require_api_token(token: str) -> None:
+    """Refuses a missing, published or short root token: it grants full administration."""
+    if len(token.strip()) < MIN_API_TOKEN_LENGTH or token.startswith("change-me"):
+        raise RuntimeError(
+            f"API_TOKEN must be set to a secret of your own, at least {MIN_API_TOKEN_LENGTH} characters long. "
+            "Generate one with `openssl rand -hex 32` and put it in .env as API_TOKEN=<value>."
+        )
+
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     database_url: str = "postgresql://knowledgeos:knowledgeos@localhost:5432/knowledgeos"
-    api_token: str = "change-me-dev-token"
+    api_token: str = ""  # required: see require_api_token
 
     app_host: str = "0.0.0.0"
     app_port: int = 8000
@@ -32,6 +43,15 @@ class Settings(BaseSettings):
     session_ttl_hours: int = 12
     max_failed_attempts: int = 5
     lockout_minutes: int = 15
+    # Failures are counted per account and client address (`max_failed_attempts`), per account
+    # across addresses (an address that has signed in to it before is exempt), and per public
+    # address across accounts. See passwords.py and throttle.py.
+    max_failed_attempts_per_account: int = 20
+    max_failed_attempts_per_address: int = 30
+    max_registrations_per_address_per_hour: int = 30
+    # Proxies whose `X-Forwarded-For` is believed: comma-separated addresses or CIDRs, or
+    # "private_ranges".
+    trusted_proxies: str = "private_ranges"
 
     # OAuth for MCP connectors (claude.ai, Claude Desktop): the sign-in page that adding the
     # connector opens. `public_url` is the externally visible base URL of the gateway (no

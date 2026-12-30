@@ -296,6 +296,11 @@ services:
         condition: service_healthy
       cerebro-mcp:
         condition: service_healthy
+    environment:
+      # Proxies in front of the gateway whose X-Forwarded-For is kept (see gateway/Caddyfile). The
+      # default is a documentation address, so none: set "private_ranges" when your own reverse
+      # proxy on this host is the only thing that reaches the gateway.
+      CEREBRO_TRUSTED_PROXIES: ${CEREBRO_TRUSTED_PROXIES:-192.0.2.1/32}
     volumes:
       - ./gateway/Caddyfile:/etc/caddy/Caddyfile:ro
       - ./gateway/install:/srv/install:ro

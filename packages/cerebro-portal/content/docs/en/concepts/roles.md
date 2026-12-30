@@ -8,7 +8,7 @@ Two questions are answered on every request: which parts you can open, and whose
 |---|---|---|
 | `user` | What the token itself states; every module if it names none | Their own, plus reading what their groups name |
 | `owner` | What their groups grant, optionally narrowed by the token | Their own and that of everyone who shares a group with them |
-| `admin` | Everything, unless the token names only some modules | Everyone's |
+| `admin` | Everything, always: an administrator's token cannot be narrowed | Everyone's |
 
 A token can narrow what a user's groups grant, never widen it. An `owner` with no group, and no access from elsewhere, can open nothing. The token's restriction applies also when the group grants a whole module.
 
@@ -33,10 +33,12 @@ Memories, documents and flows belong to whoever created them, and the table abov
 
 Contexts and categories are different: they are shared by everyone allowed to use them. Only the creator or an administrator can edit one.
 
+A person with the `user` level is only shown, in lists and as search candidates, the contexts and categories they created, hold content in, or that a group of theirs names one by one, hidden ones included. Using one by its exact slug works as for anyone else. A slug that a group names can only be given to a new or renamed context or category by an administrator, and a group can only be given names that exist.
+
 ## What only administrators do
 
 - Manage users, groups and tokens.
 - Delete contexts and categories.
 - Read the logs and download a backup.
 
-A service token that belongs to no user has no "own" content to be limited to: give it only the modules, contexts and categories it needs.
+A service token that belongs to no user is `owner` or `admin`; to limit what an assistant can do, give it a token of a `user` or `owner` account.

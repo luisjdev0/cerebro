@@ -8,7 +8,7 @@ Escribe tu **Usuario** y tu **Contraseña** y pulsa **Iniciar sesión**. Aquí e
 
 Una instancia nueva tiene una cuenta que puede entrar, el usuario maestro que definen `ADMIN_USER` y `ADMIN_PASSWORD` en el servidor. Consulta el [despliegue](/docs/server/deploy#the-first-account). Las demás cuentas las crea un administrador en [Usuarios](/docs/web-portal/administration#users).
 
-Tras cinco contraseñas incorrectas la cuenta se bloquea durante 15 minutos.
+Tras cinco contraseñas incorrectas desde la misma dirección, se rechaza allí el ingreso a esa cuenta durante 15 minutos.
 
 ## La sesión {#the-session}
 

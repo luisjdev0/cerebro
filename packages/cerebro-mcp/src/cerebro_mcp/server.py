@@ -70,6 +70,7 @@ def _compact_memory(memory: dict[str, Any]) -> dict[str, Any]:
     (`effective_date`, else `occurred_at`, else `created_at`)."""
     result = {key: value for key, value in memory.items() if value not in (None, "", [], {})}
     result.pop("source", None)
+    result.pop("client_source", None)
     result.pop("updated_at", None)
     if result.get("status") == "active":
         del result["status"]
@@ -650,7 +651,7 @@ def memory_create_context(slug: str, name: str, kind: str, description: str | No
         if exc.status_code == 401:
             return {"error": _auth_error_message("cerebro-memory", exc)}
         if exc.status_code == 409:
-            return {"error": f"A context with slug '{slug}' already exists."}
+            return {"error": str(exc.detail)}
         return {"error": _http_error_message("cerebro-memory", exc)}
 
     return {"context": context}
@@ -755,7 +756,7 @@ def docs_create_category(
         if exc.status_code == 401:
             return {"error": _auth_error_message("cerebro-docs", exc)}
         if exc.status_code == 409:
-            return {"error": f"A category with slug '{slug}' already exists."}
+            return {"error": str(exc.detail)}
         if exc.status_code == 422:
             return {"error": str(exc.detail)}
         return {"error": _http_error_message("cerebro-docs", exc)}
@@ -1152,6 +1153,8 @@ def flow_create_category(slug: str, code: str, name: str, description: str | Non
         if exc.status_code == 401:
             return {"error": _auth_error_message("cerebro-flows", exc)}
         if exc.status_code == 409:
+            if "reserved" in str(exc.detail):
+                return {"error": str(exc.detail)}
             return {"error": f"A category with slug '{slug}' or code '{code}' already exists."}
         return {"error": _http_error_message("cerebro-flows", exc)}
 
@@ -1206,7 +1209,7 @@ def flow_save(category: str, yaml_content: str, code: str | None = None) -> dict
     Args:
         category: slug of an existing category (see flow_categories).
         yaml_content: the complete YAML.
-        code: optional id; generated as "{category-code}-{n}" if omitted.
+        code: optional id, only as "{category-code}-{n}"; generated if omitted (preferred).
     """
     try:
         flow = _flows.create_flow(category, yaml_content, code=code)
@@ -1549,7 +1552,7 @@ def auth_set_group_scopes(
         allowed_modules: coarse gate, any of "memory", "docs", "flows"; a module left out is
             fully inaccessible whatever `module_scopes` says.
         module_scopes: optional fine gate within allowed modules, keyed by module, e.g.
-            {"memory": {"contexts": ["project-x"]}}.
+            {"memory": {"contexts": ["project-x"]}}. Every slug it adds must already exist.
     """
     try:
         group = _auth.set_group_scopes(group_slug, allowed_modules, module_scopes=module_scopes)
@@ -1605,14 +1608,17 @@ def auth_create_token(
     service. Read all of this before calling: wrong scoping under- or over-grants access.
 
     Pass EXACTLY ONE of `user` or `access_level` (both or neither is an error):
-    - `access_level`: token with NO user (service/root-adjacent), with the tier you give.
-      Provide `allowed_modules` explicitly: there is no group to inherit from, so without it the
-      token likely can't touch anything.
+    - `access_level`: token with NO user (service/root-adjacent), "owner" or "admin". A new
+      service token cannot be "user": pass `user` for that. For "owner", provide `allowed_modules`
+      explicitly.
     - `user`: token for an existing user, with the tier of that user. For an "owner" user, omit
       `allowed_modules`/`module_scopes` to fully inherit what their groups currently grant (the
       common case for a token that just "is" that user). If given, they may only NARROW what the
       groups allow; the API rejects any widening. For a "user" user, omitting `allowed_modules`
       gives every module: their own content, plus reading what their groups name.
+
+    Administrators (`access_level` "admin", or a `user` who is admin) are never limited: omit
+    `allowed_modules` and `module_scopes`, or the API rejects the call.
 
     `allowed_modules` is the coarse gate ("memory", "docs", "flows"): a module left out is fully
     inaccessible whatever `module_scopes` says. `module_scopes` is the fine gate within allowed

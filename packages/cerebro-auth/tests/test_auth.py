@@ -16,7 +16,7 @@ import asyncpg
 import pytest
 from fastapi.testclient import TestClient
 
-from cerebro_auth.api import create_app
+from cerebro_auth.api import create_app, pg_dump_target
 from cerebro_auth.auth import generate_token, hash_token
 from cerebro_auth.config import get_settings
 
@@ -88,12 +88,12 @@ class TestAuthGate:
         assert resp.status_code == 200, resp.text
 
     def test_non_admin_token_cannot_hit_admin_routes(self, client, root_headers):
-        # A service/root-adjacent token at access_level='user' has no admin rights
+        # A service token that is not an admin's has no admin rights
         # of its own on cerebro-auth's routes.
         name = _unique("test-user-token")
         token = client.post(
             "/tokens",
-            json={"name": name, "scopes": ["read"], "access_level": "user", "allowed_modules": ["memory"]},
+            json={"name": name, "scopes": ["read"], "access_level": "owner", "allowed_modules": ["memory"]},
             headers=root_headers,
         ).json()["token"]
         resp = client.get("/users", headers={"Authorization": f"Bearer {token}"})
@@ -216,7 +216,7 @@ class TestTokens:
         name = _unique("svc-token")
         resp = client.post(
             "/tokens",
-            json={"name": name, "scopes": ["read", "write"], "access_level": "admin", "allowed_modules": ["memory"]},
+            json={"name": name, "scopes": ["read", "write"], "access_level": "admin"},
             headers=root_headers,
         )
         assert resp.status_code == 201, resp.text
@@ -268,7 +268,7 @@ class TestTokens:
     def test_service_token_without_allowed_modules_is_422(self, client, root_headers):
         resp = client.post(
             "/tokens",
-            json={"name": _unique("bad-token-3"), "scopes": ["read"], "access_level": "admin"},
+            json={"name": _unique("bad-token-3"), "scopes": ["read"], "access_level": "owner"},
             headers=root_headers,
         )
         assert resp.status_code == 422
@@ -285,13 +285,13 @@ class TestTokens:
         name = _unique("dup-token")
         first = client.post(
             "/tokens",
-            json={"name": name, "scopes": ["read"], "access_level": "user", "allowed_modules": ["memory"]},
+            json={"name": name, "scopes": ["read"], "access_level": "owner", "allowed_modules": ["memory"]},
             headers=root_headers,
         )
         assert first.status_code == 201, first.text
         second = client.post(
             "/tokens",
-            json={"name": name, "scopes": ["read"], "access_level": "user", "allowed_modules": ["memory"]},
+            json={"name": name, "scopes": ["read"], "access_level": "owner", "allowed_modules": ["memory"]},
             headers=root_headers,
         )
         assert second.status_code == 409
@@ -316,7 +316,7 @@ class TestLogin:
         name = _unique("revoked-login")
         token = client.post(
             "/tokens",
-            json={"name": name, "scopes": ["read"], "access_level": "user", "allowed_modules": ["memory"]},
+            json={"name": name, "scopes": ["read"], "access_level": "owner", "allowed_modules": ["memory"]},
             headers=root_headers,
         ).json()["token"]
         client.delete(f"/tokens/{name}", headers=root_headers)
@@ -328,7 +328,7 @@ class TestLogin:
         name = _unique("login-svc")
         token = client.post(
             "/tokens",
-            json={"name": name, "scopes": ["read"], "access_level": "user", "allowed_modules": ["docs", "flows"]},
+            json={"name": name, "scopes": ["read"], "access_level": "owner", "allowed_modules": ["docs", "flows"]},
             headers=root_headers,
         ).json()["token"]
 
@@ -336,8 +336,8 @@ class TestLogin:
         assert resp.status_code == 200, resp.text
         body = resp.json()
         assert body["name"] == name
-        assert body["access_level"] == "user"
-        assert sorted(body["allowed_modules"]) == ["docs", "flows"]
+        assert body["access_level"] == "owner"
+        assert sorted(body["allowed_modules"]) == []
 
 
 # --------------------------------------------------------------------------- backup
@@ -359,7 +359,7 @@ class TestBackup:
         name = _unique("backup-non-admin")
         token = client.post(
             "/tokens",
-            json={"name": name, "scopes": ["read"], "access_level": "user", "allowed_modules": ["memory"]},
+            json={"name": name, "scopes": ["read"], "access_level": "owner", "allowed_modules": ["memory"]},
             headers=root_headers,
         ).json()["token"]
         resp = client.post("/backup", headers={"Authorization": f"Bearer {token}"})
@@ -394,7 +394,7 @@ class TestReadOnlyAdmin:
     def _token(self, client, root_headers):
         created = client.post(
             "/tokens",
-            json={"name": _unique("ro-admin"), "scopes": ["read"], "access_level": "admin", "allowed_modules": ["memory"]},
+            json={"name": _unique("ro-admin"), "scopes": ["read"], "access_level": "admin"},
             headers=root_headers,
         )
         assert created.status_code == 201, created.text
@@ -430,3 +430,71 @@ class TestFailedBackup:
         self._pg_dump_as(monkeypatch, "echo '-- partial'; exit 1")
         with pytest.raises(Exception, match="backup failed"):
             client.post("/backup", headers=root_headers)
+
+
+class TestGroupGrants:
+    def test_a_group_cannot_be_granted_a_category_that_does_not_exist(self, client, root_headers):
+        _run_sql_statements(
+            "CREATE SCHEMA IF NOT EXISTS cerebro_docs",
+            "CREATE TABLE IF NOT EXISTS cerebro_docs.categories (slug TEXT)",
+            "INSERT INTO cerebro_docs.categories VALUES ('real-one')",
+        )
+        slug = _unique("grants")
+        client.post("/groups", json={"slug": slug, "name": "x"}, headers=root_headers)
+
+        def grant(*categories):
+            body = {"allowed_modules": ["docs"], "module_scopes": {"docs": {"categories": list(categories)}}}
+            return client.post(f"/groups/{slug}/scopes", json=body, headers=root_headers)
+
+        refused = grant("real-one", "not-yet")
+        assert refused.status_code == 422 and "docs:not-yet" in refused.json()["detail"]
+        assert grant("real-one").status_code == 200
+        # what the group already had is kept even after the category is gone
+        _run_sql_statements("DELETE FROM cerebro_docs.categories WHERE slug = 'real-one'")
+        assert grant("real-one").status_code == 200
+        _run_sql_statements("DROP SCHEMA cerebro_docs CASCADE")
+
+
+def _run_sql_statements(*statements: str) -> None:
+    import asyncio
+
+    import asyncpg
+
+    async def run() -> None:
+        conn = await asyncpg.connect(get_settings().database_url)
+        try:
+            for statement in statements:
+                await conn.execute(statement)
+        finally:
+            await conn.close()
+
+    asyncio.run(run())
+
+
+class TestBackupPassword:
+    def test_the_database_password_is_not_on_the_command_line(self, client, root_headers, monkeypatch):
+        seen: dict = {}
+        real = asyncio.create_subprocess_exec
+
+        async def fake(*args, **kwargs):
+            seen.update(args=args, env=kwargs["env"])
+            return await real("sh", "-c", "echo dump", **kwargs)
+
+        monkeypatch.setattr(asyncio, "create_subprocess_exec", fake)
+        monkeypatch.setattr(client.app.state.settings, "database_url", "postgresql://bob:s3cr%40t@db:5432/x")
+        assert client.post("/backup", headers=root_headers).status_code == 200
+        assert seen["args"] == ("pg_dump", "postgresql://bob@db:5432/x")
+        assert seen["env"]["PGPASSWORD"] == "s3cr@t"
+
+    @pytest.mark.parametrize(
+        ("dsn", "clean", "password"),
+        [
+            ("postgresql://u:p:w@h/db", "postgresql://u@h/db", "p:w"),
+            ("postgresql://u@h/db?password=a%26b&sslmode=require", "postgresql://u@h/db?sslmode=require", "a&b"),
+            ("postgresql://h/db", "postgresql://h/db", None),
+        ],
+    )
+    def test_target(self, dsn, clean, password, monkeypatch):
+        monkeypatch.delenv("PGPASSWORD", raising=False)
+        url, env = pg_dump_target(dsn)
+        assert (url, env.get("PGPASSWORD")) == (clean, password)

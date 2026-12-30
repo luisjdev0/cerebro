@@ -69,7 +69,7 @@ Vive en la memoria del proceso y se pierde al reiniciar.
 
 | Dónde | Qué | Límite |
 |---|---|---|
-| `cerebro-auth`, `passwords._master_failures` | Intentos fallidos del usuario maestro | Por proceso |
+| `cerebro-auth`, `passwords._failures`, `oauth._registrations` | Intentos fallidos y registros por cuenta y dirección | 20.000 claves cada uno |
 | `cerebro-mcp`, `_last_disambiguation_ids` | Ambigüedad pendiente de cada quien | Una por llamante |
 | `cerebro-mcp`, `http._valid_until` | Tokens ya validados | 30 s, 512 entradas |
 | `cerebro-mcp`, `_ClientProxy` | Clientes HTTP por token | 64 por módulo |

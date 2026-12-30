@@ -4,7 +4,7 @@ Define flujos, mira sus diagramas y sigue sus ejecuciones.
 
 ## Categorías {#categories}
 
-**Flujos › Categorías** agrupa los flujos. Cada categoría tiene un código, como `OPS`, que es el prefijo de los códigos de sus flujos (`OPS-1`, `OPS-2`). El código y el identificador no se pueden cambiar después. Solo un administrador puede eliminar una categoría, junto con sus flujos y ejecuciones.
+**Flujos › Categorías** agrupa los flujos. Cada categoría tiene un código, como `OPS`, que es el prefijo de los códigos de sus flujos (`OPS-1`, `OPS-2`); un código que des al guardar un flujo tiene que tener esa forma. El código y el identificador no se pueden cambiar después. Solo un administrador puede eliminar una categoría, junto con sus flujos y ejecuciones.
 
 ## La lista de flujos {#the-flow-list}
 

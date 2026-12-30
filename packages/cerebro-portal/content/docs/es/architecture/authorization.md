@@ -8,7 +8,7 @@ Un token de un usuario toma el `access_level` del usuario. Un token sin usuario 
 
 | Nivel | Contextos y categorías | Propiedad |
 |---|---|---|
-| `admin` | Todos. Se ignoran los `module_scopes` | Ve y cambia todo |
+| `admin` | Todos: cada módulo, contexto y categoría. A un administrador nunca se le acota | Ve y cambia todo |
 | `owner` | Unión de los alcances de sus grupos, reducida por el token | El contenido de quienes comparten un grupo con él, y el suyo |
 | `user` | Los valores del propio token | Solo lo suyo, más la lectura que dan los grupos |
 
@@ -21,7 +21,7 @@ flowchart TD
     root -->|"no"| row{"¿Fila del token válida y usuario activo?"}
     row -->|"no"| e401["401"]
     row -->|"sí"| level{"Nivel del usuario o del token"}
-    level -->|"admin"| adm["Módulos del token o todos, sin límites de alcance"]
+    level -->|"admin"| adm["Todos los módulos, sin límites de alcance"]
     level -->|"owner"| own["Unión de alcances de grupos, reducida por el token"]
     level -->|"user"| usr["Módulos y alcances del token"]
     adm & own & usr --> mod{"¿Módulo permitido?"}
@@ -31,7 +31,8 @@ flowchart TD
 
 - Al combinar grupos, un permiso sin restricción gana sobre una lista: con más grupos el acceso solo crece.
 - Un token solo puede reducir lo que tiene su usuario, nunca ampliarlo. Su lista se aplica sobre la unión de los grupos, también cuando un grupo concede el módulo entero, y una lista `null` en un token nunca la amplía.
-- Para un `user` con cuenta de usuario, `allowed_modules` vacío (nulo) significa todos los módulos. Un token de servicio necesita una lista explícita.
+- Para un `user` con cuenta de usuario, `allowed_modules` vacío (nulo) significa todos los módulos. Un token de servicio es `owner` o `admin` (los `user` antiguos siguen funcionando) y necesita una lista explícita salvo que sea `admin`.
+- Una lista de módulos o unos `module_scopes` guardados en un token de administrador se ignoran, y `POST /tokens` se niega a crearlo.
 - `read` y `write` vienen de los `scopes` del token. Con nivel `admin`, memory y docs agregan el alcance `admin`; flows revisa el nivel directamente. Una acción destructiva de administrador exige además `write`, así que un token de solo lectura de un administrador lee y no cambia nada.
 
 ## Propiedad {#ownership}
@@ -63,6 +64,10 @@ Un `user` también **lee** los contextos y categorías que uno de sus grupos nom
 El control de propiedad de un elemento se hace antes que el de contexto, así un 403 nunca revela que algo existe.
 
 ## Contenedores {#containers}
+
+**Listados.** A un `user` con cuenta de usuario solo se le informa de los contenedores que creó, en los que tiene contenido o que un grupo nombra (`listed_condition`, aplicada también a los candidatos del Context Engine). Escribir por slug exacto no se limita con esto.
+
+**Slugs reservados.** Un slug nombrado en el `module_scopes` de cualquier grupo solo puede dárselo un admin a un contenedor nuevo o renombrado (`require_unreserved`), y `POST /groups/{slug}/scopes` se niega a agregar un slug que no existe (`cerebro_auth.grants`).
 
 Los contextos y las categorías tienen `created_by_user_id`. Solo ese usuario o un admin pueden modificarlos o borrarlos (`Principal.may_modify`): compartir grupo como `owner` no basta. Uno sin creador es solo para admins. Agregar contenido a un contenedor no es modificarlo.
 

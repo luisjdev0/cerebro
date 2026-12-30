@@ -3,6 +3,9 @@ import { MODULES, RESTRICTION_KEY, isSessionToken, type AccessLevel, type AdminU
 
 export const LEVELS: AccessLevel[] = ['user', 'owner', 'admin'];
 
+/** A service token cannot be `user`: a new one is `owner` or `admin`. */
+export const SERVICE_LEVELS: AccessLevel[] = ['owner', 'admin'];
+
 export type ScopeValue = { modules: ModuleId[]; restrictions: Partial<Record<ModuleId, string[] | null>> };
 
 export const emptyScope = (): ScopeValue => ({ modules: [], restrictions: {} });
@@ -28,6 +31,17 @@ export function scopesPayload(v: ScopeValue): ModuleScopes {
 
 /** True when a module is enabled but restricted to an empty list (that would grant nothing). */
 export const hasEmptyRestriction = (v: ScopeValue) => v.modules.some((m) => v.restrictions[m]?.length === 0);
+
+/**
+ * What a new token says about its reach: the level (service tokens only) and the modules.
+ * An administrator is never limited, so nothing is sent about modules for one.
+ */
+export function tokenReach(kind: 'user' | 'service', level: AccessLevel | undefined, scope: ScopeValue) {
+  return {
+    ...(kind === 'service' ? { access_level: level } : {}),
+    ...(level !== 'admin' && scope.modules.length > 0 ? { allowed_modules: scope.modules, module_scopes: scopesPayload(scope) } : {}),
+  };
+}
 
 /**
  * A scope as one string, the same for the same choices in any order: drafts hold flat values. The

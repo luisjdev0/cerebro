@@ -7,6 +7,77 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Security
+
+**Behavior changes to review before upgrading**
+
+- **Administrators are never limited by module, context or category, in every service.** Existing admin tokens that
+  stored a module subset now act as full administrators: revoke any that should not. Creating an admin token (service,
+  or of an admin user) with a module subset or `module_scopes` is refused, in the API, the CLI, the MCP tool and the
+  portal. The `write` scope is still needed to change anything.
+- **New service tokens (no user) cannot have the `user` level**: create the token for a user, or choose `owner` or
+  `admin`. Existing ones keep working. The skill changed (`references/auth.md`).
+- Token names starting with `session:` are refused (they are reserved for sign-ins).
+- Changing or removing `ADMIN_USER` / `ADMIN_PASSWORD` closes the master user's sessions and connectors at the next
+  start (migration `008`; the first start after the upgrade only records them).
+- Using an already rotated OAuth refresh token again, more than 30 seconds later, closes that connection (migration
+  `009`).
+- Failed sign-ins are limited per account and client address (5), per account (20, except from addresses that already
+  signed in) and per public address (30), for 15 minutes; unknown names answer like existing ones. The counters are in
+  memory, so a restart clears them, and `users.failed_attempts` / `locked_until` are no longer used.
+- The gateway limits request bodies: 64 KB for `cerebro-auth`, 16 MB for everything else (`413`).
+- OAuth registration accepts at most 10 redirect addresses of 2,000 characters and a 16 KB body, and 30 registrations
+  an hour per public address. When 1,000 unused clients are kept, the oldest gives way to the new one.
+- Redirect addresses with user information, non-ASCII or encoded hosts are refused; `OAUTH_REDIRECT_ALLOWLIST` entries
+  are matched by scheme, host, port and whole path segments (no longer as text prefixes) and also apply when
+  authorizing. The sign-in page names only the destination host.
+- **Lists and search candidates for the `user` level only name the contexts and categories the person created,
+  holds content in or is granted by name by a group**, hidden ones included. Writing by exact slug is unchanged.
+- **A memory's `source` is always the authenticated caller.** What the client sends is kept in the new
+  `client_source` field (migration `cerebro-memory/008_client_source.sql`). Existing rows are not changed.
+- **A category could be renamed into a slug that a group grants but that did not exist**, opening other people's
+  documents in it to the group. Such slugs can now only be taken by an admin, and a group can only be given
+  contexts and categories that exist.
+- **A flow code given by the caller must be `<category code>-<number>`**, so one category can no longer take
+  the codes of another. Flows saved before keep their code, and numbering skips codes already taken.
+- **Searches are bounded**: documents to 1000 characters and 50 words, memory to 2000 characters, and each
+  search query to 10 seconds (503).
+- **Stored text and large responses are bounded**: limits on names, descriptions, slugs, sources, notes and
+  reasons; a full list or version history of more than one item stops at 5,000,000 characters (413). The CLI
+  lists use `view=summary`, `GET /flows/{code}/versions` takes `view` and `version`, and the portal reads an old
+  version when it is picked. Deploy the portal together with the APIs.
+- **Version history of a document follows the category restriction of the token.**
+- **Renaming a category no longer takes over redirects that lead to someone else's document.**
+- The skill changed (`SKILL.md`, `references/`).
+- **Breaking: there is no default root token.** A service does not start when `API_TOKEN` is empty, shorter than 16
+  characters or a `change-me...` placeholder. Set your own, also for local development
+  (`openssl rand -hex 32`). A deployment with a long token of its own needs nothing.
+- **The portal and the documentation site send a `Content-Security-Policy`** and other security headers, and load
+  nothing from other origins: a remote image in a document is now shown as a link. The theme script moved to
+  `theme.js`.
+- **The APIs no longer serve Swagger or ReDoc** (`/docs` and `/redoc` of each service), which loaded scripts from a
+  CDN. `openapi.json` and the API reference at `/docs/api` stay.
+- **Behind your own reverse proxy OAuth discovery announces `https`** even without `CEREBRO_PUBLIC_URL`: the gateway
+  passes the forwarded scheme on. Client addresses are only taken from `CEREBRO_TRUSTED_PROXIES`.
+- **Downloads and releases are checked.** Releases publish `SHA256SUMS`, and `install.sh` and `install.ps1` install
+  only a binary that matches it (releases before 4.0 have none: `CEREBRO_SKIP_CHECKSUM=1`). GitHub Actions are
+  pinned to commits with read-only permissions, except the job that publishes.
+- **Python dependencies are pinned with hashes** (`requirements.lock` per image and for the binary,
+  `requirements-dev.lock` for CI; `python scripts/lock_python.py`).
+- **Install commands in the documentation could fetch unrelated `cerebro-*` packages from PyPI.** They now take
+  every local package together (`pip install -r requirements-dev.txt` for development).
+- A backup downloaded by the CLI is readable by its owner only from the start, and `cerebro-auth` no longer passes
+  the database password to `pg_dump` on the command line.
+- Updated dependencies with advisories (DOMPurify, KaTeX, i18next, Vite, Vitest and transitive ones).
+
+**Fixed**
+
+- Password hashing no longer blocks the authentication service.
+- Parallel sign-in attempts can no longer exceed the limit.
+- New settings: `TRUSTED_PROXIES`, `CEREBRO_TRUSTED_PROXIES` (gateway), `MAX_FAILED_ATTEMPTS_PER_ACCOUNT`,
+  `MAX_FAILED_ATTEMPTS_PER_ADDRESS`, `MAX_REGISTRATIONS_PER_ADDRESS_PER_HOUR`. Behind your own reverse proxy, set
+  `CEREBRO_TRUSTED_PROXIES=private_ranges` so the limits apply per client (see "HTTPS and reverse proxy").
+
 ### Added (web portal on phones)
 
 - **The portal and the documentation site have a phone layout** (up to 640px wide, or a phone on its side), from the

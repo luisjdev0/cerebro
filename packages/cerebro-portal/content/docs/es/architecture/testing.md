@@ -4,12 +4,12 @@
 
 ```bash
 docker compose up -d
+pip install -r requirements-dev.txt
 cd packages/<package>
-pip install -e ".[dev]"
 pytest
 ```
 
-Instala en el mismo entorno los paquetes de los que depende una suite. Las pruebas de integración usan una base llamada `cerebro_test`, nunca tus datos, y se omiten cuando no se puede alcanzar PostgreSQL o Redis, así que lee el resumen.
+Ejecuta la instalación desde la raíz del repositorio: toma todos los paquetes juntos. Dependen unos de otros por nombre y no están publicados en PyPI, así que instalar uno solo descargaría lo que haya publicado allí. Las pruebas de integración usan una base llamada `cerebro_test`, nunca tus datos, y se omiten cuando no se puede alcanzar PostgreSQL o Redis, así que lee el resumen.
 
 ## Por qué un gancho de configuración {#isolation}
 

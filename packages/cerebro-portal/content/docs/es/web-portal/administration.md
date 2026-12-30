@@ -18,7 +18,7 @@ Desde el panel de un usuario puedes cambiar el correo, el nivel y los grupos, as
 
 **Administración › Tokens** crea y controla los [tokens](/docs/concepts/users-groups-tokens#tokens).
 
-- Un token pertenece a un usuario, o es un token de **Servicio** con su propio nivel y sus módulos.
+- Un token pertenece a un usuario, o es un token de **Servicio** con su propio nivel (**owner** o **admin**) y sus módulos. El token de un administrador lo alcanza todo y no se puede acotar.
 - Sus permisos son **Lectura**, **Escritura** o ambos.
 - El secreto se muestra una sola vez. Cópialo antes de cerrar el panel.
 - El interruptor apaga y vuelve a encender un token. **Revocar** es permanente.

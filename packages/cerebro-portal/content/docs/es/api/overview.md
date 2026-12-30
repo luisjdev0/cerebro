@@ -34,6 +34,7 @@ Un error es un objeto JSON con el motivo en `detail`.
 | 404 | No existe o no es visible para ti |
 | 409 | Choca con algo que ya existe, como un nombre en uso |
 | 422 | Lo enviado no tiene el formato esperado |
+| 413 | El cuerpo de la petición es demasiado grande |
 | 429 | Demasiados inicios de sesión fallidos: espera y reintenta |
 
 ## Una primera llamada {#a-first-call}

@@ -4,7 +4,7 @@ Define flows, see their diagrams and follow their runs.
 
 ## Categories
 
-**Flows › Categories** groups the flows. Each category has a code, such as `OPS`, that prefixes the codes of its flows (`OPS-1`, `OPS-2`). The code and the identifier cannot change later. Only an administrator can delete a category, together with its flows and runs.
+**Flows › Categories** groups the flows. Each category has a code, such as `OPS`, that prefixes the codes of its flows (`OPS-1`, `OPS-2`); a code you give when saving a flow has to have that form. The code and the identifier cannot change later. Only an administrator can delete a category, together with its flows and runs.
 
 ## The flow list
 

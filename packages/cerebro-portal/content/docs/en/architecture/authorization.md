@@ -8,7 +8,7 @@ A token of a user takes the user's `access_level`. A token without a user carrie
 
 | Level | Contexts and categories | Ownership |
 |---|---|---|
-| `admin` | All. `module_scopes` are ignored | Sees and changes everything |
+| `admin` | All: every module, context and category. Administrators are never scoped | Sees and changes everything |
 | `owner` | Union of the scopes of their groups, narrowed by the token | Content of everyone who shares a group with them, and their own |
 | `user` | The token's own values | Only their own, plus the reading granted by groups |
 
@@ -21,7 +21,7 @@ flowchart TD
     root -->|"no"| row{"Token row valid and user active?"}
     row -->|"no"| e401["401"]
     row -->|"yes"| level{"Level of user or token"}
-    level -->|"admin"| adm["Modules of the token or all, no scope limits"]
+    level -->|"admin"| adm["Every module, no scope limits"]
     level -->|"owner"| own["Union of group scopes, narrowed by the token"]
     level -->|"user"| usr["Modules and scopes of the token"]
     adm & own & usr --> mod{"Module allowed?"}
@@ -31,7 +31,8 @@ flowchart TD
 
 - Combining groups, an unrestricted grant wins over a list: access only grows with groups.
 - A token can only narrow what its user has, never widen it. Its list applies on top of the group union, also when a group grants the whole module, and a `null` list in a token never widens it.
-- For a `user` with a user account, `allowed_modules` empty (null) means every module. A service token needs an explicit list.
+- For a `user` with a user account, `allowed_modules` empty (null) means every module. A service token is `owner` or `admin` (older `user` ones keep working) and needs an explicit list unless it is `admin`.
+- A module list or `module_scopes` stored on an admin token is ignored, and `POST /tokens` refuses to create one.
 - `read` and `write` come from the token's `scopes`. For an `admin` level, memory and docs add the `admin` scope; flows checks the level itself. A destructive admin action also needs `write`, so a read-only token of an admin reads and changes nothing.
 
 ## Ownership {#ownership}
@@ -63,6 +64,10 @@ A `user` also **reads** the contexts and categories that one of their groups nam
 The ownership check of a single item runs before the context check, so a 403 never reveals that something exists.
 
 ## Containers {#containers}
+
+**Listing.** A `user` with a user account is only told about the containers they created, hold content in, or that a group names (`listed_condition`, also applied to the candidates of the Context Engine). Writing by exact slug is not limited by this.
+
+**Reserved slugs.** A slug named in any group's `module_scopes` can only be given to a new or renamed container by an admin (`require_unreserved`), and `POST /groups/{slug}/scopes` refuses to add a slug that does not exist (`cerebro_auth.grants`).
 
 Contexts and categories have `created_by_user_id`. Only that user or an admin may modify or delete them (`Principal.may_modify`): being in the same group as an `owner` is not enough. One with no creator is admin only. Adding content to a container is not modifying it.
 

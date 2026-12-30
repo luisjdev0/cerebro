@@ -5,10 +5,12 @@ Qué protege una instancia y de qué tienes que ocuparte.
 ## Lo que hace el servidor {#what-the-server-does}
 
 - Cada petición a las API y a `/mcp` necesita un token. De cada token solo se guarda un hash.
-- Las contraseñas se guardan con argon2id. Cinco incorrectas bloquean la cuenta 15 minutos, y todo intento fallido recibe la misma respuesta.
+- Las contraseñas se guardan con argon2id. Cinco incorrectas desde una dirección rechazan allí esa cuenta durante 15 minutos (hay límites más altos por cuenta y por dirección), y todo intento fallido recibe la misma respuesta. Detrás de tu propio proxy, [reenvía la dirección del cliente](/docs/server/https#client-addresses).
 - Los [niveles, grupos y alcances](/docs/concepts/roles) limitan lo que ve cada token.
 - La memoria rechaza contenido que parezca un secreto. Los documentos y los flujos no se filtran.
-- Cambiar una contraseña cierra las sesiones de ese usuario.
+- Cambiar una contraseña cierra las sesiones de ese usuario; cambiar `ADMIN_PASSWORD` cierra las del usuario maestro.
+- Ningún servicio arranca si falta el token raíz, es corto o es un valor de ejemplo.
+- El portal y este sitio no cargan nada de otros orígenes (`Content-Security-Policy`).
 
 Esta documentación en `/docs`, incluida su referencia de la API, y el documento OpenAPI de cada servicio son públicos. Los datos que hay detrás no.
 
@@ -18,7 +20,7 @@ Esta documentación en `/docs`, incluida su referencia de la API, y el documento
 
 ## Tokens para el día a día {#tokens-for-daily-work}
 
-Dale a cada asistente, script o persona su propio [token](/docs/cli/access#tokens), solo con los módulos que necesita y solo con `read` si no escribe. Así puedes revocar uno sin tocar los demás.
+Dale a cada asistente, script o persona su propio [token](/docs/cli/access#tokens), solo con `read` si no escribe y, para una cuenta que no sea de administrador, solo con los módulos que necesita. Así puedes revocar uno sin tocar los demás.
 
 ## Lista de comprobación {#checklist}
 

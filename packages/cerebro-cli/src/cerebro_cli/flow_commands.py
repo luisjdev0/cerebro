@@ -135,7 +135,7 @@ def cmd_diagram(args: argparse.Namespace, *, client: FlowsClient | None = None) 
 def cmd_list(args: argparse.Namespace, *, client: FlowsClient | None = None) -> None:
     client = client or _client()
     try:
-        flows = client.list_flows(category=args.category, limit=args.limit, offset=args.offset)
+        flows = client.list_flows(category=args.category, limit=args.limit, offset=args.offset, view="summary")
     except CerebroConnectionError as exc:
         print(f"Could not connect to cerebro-flows: {exc}", file=sys.stderr)
         sys.exit(1)

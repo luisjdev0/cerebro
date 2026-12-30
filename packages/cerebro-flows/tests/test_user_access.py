@@ -193,3 +193,19 @@ def test_service_token_without_modules_cannot_exist(client):
 
     with pytest.raises(asyncpg.CheckViolationError):
         asyncio.run(create())
+
+
+def test_an_admin_token_is_never_scoped(client):
+    """A module subset or categories stored on an admin token do not limit it."""
+    async def create():
+        return await insert_token(
+            get_settings().database_url,
+            name=f"svc-{uuid.uuid4().hex[:8]}",
+            access_level="admin",
+            allowed_modules=["memory"],
+            module_scopes={"flows": {"categories": ["none-such"]}},
+        )
+
+    token = asyncio.run(create())
+    response = client.get("/categories", headers={"Authorization": f"Bearer {token}"})
+    assert response.status_code == 200, response.text

@@ -18,6 +18,7 @@ export type FlowSummary = {
 };
 export type Flow = FlowSummary & { yaml_content: string };
 export type FlowVersion = { version_number: number; yaml_content: string; created_at: string };
+export type FlowVersionSummary = Omit<FlowVersion, 'yaml_content'>;
 export type FlowCategory = { id: string; slug: string; code: string; name: string; description: string | null };
 
 export type RunSummary = {
@@ -69,7 +70,10 @@ function qs(params: Record<string, string | number | boolean | undefined>): stri
 
 export const browseFlows = (p: FlowListParams) => api<{ items: FlowSummary[]; total: number }>(`/flows/flows/browse?${qs({ ...p })}`);
 export const getFlow = (code: string) => api<Flow>(`/flows/flows/${encodeURIComponent(code)}`);
-export const getFlowVersions = (code: string) => api<FlowVersion[]>(`/flows/flows/${encodeURIComponent(code)}/versions`);
+/** The history without YAML: a whole history can be too large for one response. */
+export const getFlowVersions = (code: string) => api<FlowVersionSummary[]>(`/flows/flows/${encodeURIComponent(code)}/versions?view=summary`);
+export const getFlowVersion = (code: string, n: number) =>
+  api<FlowVersion[]>(`/flows/flows/${encodeURIComponent(code)}/versions?version=${n}`).then((v) => v[0]);
 export const listFlowCategories = () => api<FlowCategory[]>('/flows/categories');
 export const createFlowCategory = (c: { slug: string; code: string; name: string; description?: string }) =>
   api<FlowCategory>('/flows/categories', { method: 'POST', json: c });

@@ -18,7 +18,7 @@ From a user's panel you can change the email, level and groups, set or reset the
 
 **Administration › Tokens** creates and controls [tokens](/docs/concepts/users-groups-tokens#tokens).
 
-- A token belongs to a user, or is a **Service** token with its own level and modules.
+- A token belongs to a user, or is a **Service** token with its own level (**owner** or **admin**) and modules. A token of an administrator reaches everything and cannot be narrowed.
 - Its permissions are **Read**, **Write** or both.
 - The secret is shown once. Copy it before closing the panel.
 - The switch turns a token off and on again. **Revoke** is permanent.

@@ -137,7 +137,7 @@ class TestGroups:
 
 class TestTokenToggle:
     def _make(self, client, root, name=None):
-        r = client.post("/tokens", json={"name": name or _unique("tg"), "scopes": ["read"], "access_level": "user", "allowed_modules": ["docs"]}, headers=root)
+        r = client.post("/tokens", json={"name": name or _unique("tg"), "scopes": ["read"], "access_level": "owner", "allowed_modules": ["docs"]}, headers=root)
         assert r.status_code == 201, r.text
         return r.json()
 

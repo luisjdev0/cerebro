@@ -31,7 +31,13 @@ flowchart TD
 
 ## Two things to keep in mind {#caveats}
 
+- Request bodies are limited: 64 KB for `cerebro-auth` (`/api/auth`, `/auth`, OAuth discovery), 16 MB for everything else (`413`).
+- An incoming `X-Forwarded-For` is kept only from `CEREBRO_TRUSTED_PROXIES` (none by default).
 - `/docs` is both the documentation site and the old alias of the documents API. A new top-level route of `cerebro-docs` must be added to `@docs_api` to be reachable without `/api`, and no section of the site may take one of those names.
 - A new module needs its own `handle_path /api/<module>/*`, so that whoever deploys does not have to change their own proxy.
+
+## Behind your own proxy {#forwarded}
+
+The gateway passes `X-Forwarded-Proto: https` on, so OAuth discovery announces `https` behind a TLS proxy that keeps the `Host` header. The client address is different: it is kept only from [`CEREBRO_TRUSTED_PROXIES`](/docs/server/https#client-addresses).
 
 Portal routes must not start with a prefix the gateway sends to an API.

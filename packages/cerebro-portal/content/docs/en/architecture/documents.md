@@ -8,7 +8,7 @@ A document is addressed by category slug and document slug. `slugify` (`slugs.py
 
 ## Editing by section {#sections}
 
-Parsing headings takes time linear in the size of the document. A document takes up to 1,000,000 characters and a title up to 500, on create, replace and section patch (the resulting document); reads are not limited.
+Parsing headings takes time linear in the size of the document. A document takes up to 1,000,000 characters and a title up to 500, on create, replace and section patch (the resulting document). One stored document can always be read; a full listing or version history of more than one item stops at 5,000,000 characters of content (413: use `view=summary`, a smaller `limit` or `version`). A search takes up to 1000 characters and 50 words, and 10 seconds of database time (503).
 
 `PATCH` changes one section without sending the whole document. `apply_section_patch` (`sections.py`) reads the Markdown headings of levels 1 to 6, ignoring fenced code. A section runs until the next heading of the same or a higher level.
 
