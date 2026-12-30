@@ -324,6 +324,7 @@ export const es = {
     words: { create: 'crear agregar añadir', backup: 'backup respaldo copia', password: 'contraseña clave', theme: 'tema apariencia', language: 'idioma lenguaje', account: 'perfil sesiones', signOut: 'salir logout' },
   },
   account: {
+    menuSessions: 'Sesiones activas',
     title: 'Mi cuenta', signOut: 'Cerrar sesión',
     profile: 'Perfil', profileHint: 'Cómo apareces en cerebro', nameHint: 'Es tu identidad y no se cambia', since: 'Miembro desde',
     master: 'Es el usuario maestro de esta instancia: se define en el entorno del servidor, no en la base de datos.',

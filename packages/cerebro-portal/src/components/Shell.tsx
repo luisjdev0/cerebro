@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentType } from 'react';
 import { flushSync } from 'react-dom';
-import { Brain, DatabaseBackup, FileText, Folder, FolderOpen, History, KeyRound, List, ScrollText, ShieldCheck, User, Users as UsersIcon, Workflow, type LucideIcon } from 'lucide-react';
+import { Brain, MonitorSmartphone, DatabaseBackup, FileText, Folder, FolderOpen, History, KeyRound, List, ScrollText, ShieldCheck, User, Users as UsersIcon, Workflow, type LucideIcon } from 'lucide-react';
 import { LogOut, Undo2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { AppShell, TabdeckProvider, useShell, type NavCategory, type ShellState } from 'tabdeck-ui';
-import { AccountContext, getProfile, type Profile } from '../lib/account';
+import { AccountContext, getProfile, listSessions, type Profile } from '../lib/account';
 import { useAuth } from '../lib/auth';
 import { useLocale } from '../lib/i18n';
 import { docDraftKey, DocTabsContext, type DocTabs } from '../lib/docTabs';
@@ -32,7 +32,7 @@ import { FlowTab } from './FlowTab';
 import { Confirm } from './parts';
 import { TopBarControls } from './TopBarControls';
 import { allowedActions } from '../lib/commands';
-import { requestIntent } from '../lib/intents';
+import { requestIntent, type Intent } from '../lib/intents';
 import { setLangPreference, setThemePreference } from '../lib/preferences';
 import { LANGS } from '../lib/i18n';
 
@@ -191,6 +191,8 @@ export function Shell() {
   useEffect(() => {
     getProfile().then(setProfile, () => setProfileFailed(true));
   }, []);
+  // How many, for the account menu: asked again each time it opens.
+  const [openSessions, setOpenSessions] = useState<number>();
   const [leaving, setLeaving] = useState(false);
   const signOut = () => (hasDrafts() ? setLeaving(true) : void logout());
   const [closing, setClosing] = useState<string | null>(null);
@@ -248,6 +250,10 @@ export function Shell() {
     if (change.active !== active) navigate(urlFor(change.shell, change.active));
   };
 
+  const goToAccount = (intent: Intent) => {
+    requestIntent(intent);
+    navigate(PANEL_PATHS.account);
+  };
   const words = (key: string) => t(`commands.words.${key}`).split(' ');
   const where = (id: PanelId) => {
     const category = categoryOf(id);
@@ -324,8 +330,22 @@ export function Shell() {
         session={
           session && {
             name: session.name,
-            detail: profile?.email ? `${profile.email} · ${level}` : level,
+            detail: profile?.email ?? undefined,
+            badge: (
+              <span className="cb-pill" data-level={session.access_level}>
+                {level}
+              </span>
+            ),
+            profileLabel: t('account.title'),
             onProfile: () => navigate(PANEL_PATHS.account),
+            onOpen: () => void listSessions().then((list) => setOpenSessions(list.length), () => setOpenSessions(undefined)),
+            items: [
+              // The master user's password lives in the server environment.
+              ...(profile?.master
+                ? []
+                : [{ id: 'password', label: t('commands.changePassword'), icon: icon(KeyRound), run: () => goToAccount('account') }]),
+              { id: 'sessions', label: t('account.menuSessions'), icon: icon(MonitorSmartphone), meta: openSessions, run: () => goToAccount('sessions') },
+            ],
             onSignOut: signOut,
           }
         }

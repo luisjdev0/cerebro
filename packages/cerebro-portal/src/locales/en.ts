@@ -324,6 +324,7 @@ export const en = {
     words: { create: 'create add', backup: 'backup database', password: 'password key', theme: 'theme appearance', language: 'language', account: 'profile sessions', signOut: 'logout exit' },
   },
   account: {
+    menuSessions: 'Active sessions',
     title: 'My account', signOut: 'Sign out',
     profile: 'Profile', profileHint: 'How you appear in cerebro', nameHint: 'It is your identity and cannot be changed', since: 'Member since',
     master: 'The master user of this instance: it is defined in the server environment, not in the database.',
