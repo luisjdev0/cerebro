@@ -2970,7 +2970,7 @@
                 "description": "Username + password login. Returns a session token that expires after\n`session_ttl_hours`, or, with `remember`, one that does not expire\n(`expires_at` is null). Any failure (unknown user, wrong password, revoked\nuser, user with no password) answers the same 401; a locked account\nanswers 429 with `Retry-After`.",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"name\": \"string\",\n  \"password\": \"string\",\n  \"remember\": false\n}",
+                  "raw": "{\n  \"name\": \"string\",\n  \"password\": \"string\",\n  \"remember\": false,\n  \"origin\": \"portal\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -3017,6 +3017,131 @@
                   ]
                 },
                 "description": "Revoke the session token used for this request. Only session tokens\n(minted by a password login) can be logged out; any other token is\nrevoked by name with `DELETE /tokens/{name}`."
+              }
+            }
+          ]
+        },
+        {
+          "name": "me",
+          "item": [
+            {
+              "name": "Get Me",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/auth/me",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "auth",
+                    "me"
+                  ]
+                },
+                "description": "The caller's own profile."
+              }
+            },
+            {
+              "name": "Update Me",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/auth/me",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "auth",
+                    "me"
+                  ]
+                },
+                "description": "Change the caller's own email. It is contact data only: it is not used to sign in.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"string\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "List My Sessions",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/auth/me/sessions",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "auth",
+                    "me",
+                    "sessions"
+                  ]
+                },
+                "description": "The caller's open sessions and OAuth connections, the one in use marked `current`."
+              }
+            },
+            {
+              "name": "Close My Other Sessions",
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/auth/me/sessions",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "auth",
+                    "me",
+                    "sessions"
+                  ]
+                },
+                "description": "Close every session and OAuth connection of the caller except the one in use."
+              }
+            },
+            {
+              "name": "Close My Session",
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/auth/me/sessions/:session_id",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "auth",
+                    "me",
+                    "sessions",
+                    ":session_id"
+                  ],
+                  "variable": [
+                    {
+                      "key": "session_id",
+                      "value": "",
+                      "description": "path parameter"
+                    }
+                  ]
+                },
+                "description": "Close one of the caller's sessions; an OAuth connection loses its refresh token too.\nThe current one is closed with `POST /logout`. Anything else is a 404."
               }
             }
           ]
@@ -3272,7 +3397,7 @@
                     }
                   ]
                 },
-                "description": "Set a user's password. An admin may set anyone's. A non-admin may only\nchange their own, and must prove the current one (which counts toward the\nsame lockout as a login). Every session of the user is closed.",
+                "description": "Set a user's password. An admin may set anyone's. A non-admin may only\nchange their own, and must prove the current one (which counts toward the\nsame lockout as a login); an admin changing their own has it checked too when\nthey send it. Every session of the user is closed, OAuth connections included.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"password\": \"string\",\n  \"current_password\": \"string\"\n}",

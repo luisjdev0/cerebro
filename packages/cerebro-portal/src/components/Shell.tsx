@@ -5,12 +5,14 @@ import { LogOut, Undo2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { AppShell, TabdeckProvider, useShell, type NavCategory, type ShellState } from 'tabdeck-ui';
+import { AccountContext, getProfile, type Profile } from '../lib/account';
 import { useAuth } from '../lib/auth';
 import { useLocale } from '../lib/i18n';
 import { docDraftKey, DocTabsContext, type DocTabs } from '../lib/docTabs';
 import { clearDrafts, dropDraft, hasDraft, hasDrafts } from '../lib/drafts';
 import { getPaintedTheme, subscribePaint } from '../lib/preferences';
-import { activeTab, allowedPanels, cardId, CATEGORIES, categoryOf, closeDoc, docKeyOf, docTabId, fromShellState, itemFromUrl, kindOf, panelFromPath, parseShell, redirectFor, shellStorageKey, toShellState, updateDoc, urlFor, visit, type CategoryId, type PanelId, type PortalShell } from '../lib/shell';
+import { activeTab, allowedPanels, cardId, CATEGORIES, categoryOf, closeDoc, docKeyOf, docTabId, fromShellState, itemFromUrl, kindOf, panelFromPath, PANEL_PATHS, parseShell, redirectFor, shellStorageKey, toShellState, updateDoc, urlFor, visit, type CategoryId, type PanelId, type PortalShell } from '../lib/shell';
+import { Account } from '../pages/Account';
 import { ApiTokens } from '../pages/ApiTokens';
 import { Backup } from '../pages/Backup';
 import { Categories } from '../pages/Categories';
@@ -31,7 +33,7 @@ import { Confirm } from './parts';
 import { TopBarControls } from './TopBarControls';
 
 // A `flush` page lays itself out to the edges of the view and draws its own footer.
-const PANEL_UI: Record<PanelId, { label: string; icon: LucideIcon; page: ComponentType; flush?: boolean }> = {
+const PANEL_UI: Record<Exclude<PanelId, 'account'>, { label: string; icon: LucideIcon; page: ComponentType; flush?: boolean }> = {
   contexts: { label: 'nav.contexts', icon: Folder, page: Contexts, flush: true },
   memory: { label: 'nav.records', icon: List, page: Records, flush: true },
   categories: { label: 'nav.categories', icon: FolderOpen, page: Categories, flush: true },
@@ -155,7 +157,7 @@ export function Shell() {
           label: t(CATEGORY_UI[category].label),
           icon: icon(CATEGORY_UI[category].icon),
           panels: allowed
-            .filter((id) => categoryOf(id) === category)
+            .filter((id): id is Exclude<PanelId, 'account'> => categoryOf(id) === category)
             .map((id) => ({
               id,
               label: t(PANEL_UI[id].label),
@@ -179,7 +181,14 @@ export function Shell() {
       clearDrafts();
     };
   }, []);
+  // The avatar menu and the account page show what the session alone does not carry.
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [profileFailed, setProfileFailed] = useState(false);
+  useEffect(() => {
+    getProfile().then(setProfile, () => setProfileFailed(true));
+  }, []);
   const [leaving, setLeaving] = useState(false);
+  const signOut = () => (hasDrafts() ? setLeaving(true) : void logout());
   const [closing, setClosing] = useState<string | null>(null);
 
   // The router is not using transitions (main.tsx): the tabs and the URL change in one render.
@@ -213,8 +222,17 @@ export function Shell() {
   if (denied) return <Navigate to="/" replace />;
   if (redirect) return <Navigate to={redirect} replace />;
 
+  // With no category at all (no modules) the account needs one of its own to be shown in.
+  const views: NavCategory[] = navigation.length
+    ? navigation
+    : [{ id: 'account', label: t('account.title'), panels: [{ id: 'account', label: t('account.title'), cards: [] }] }];
+  // A panel of a category that is not on screen, when there is one, so that nothing is marked.
+  const shownCategory = shell.categoryId ?? views[0]!.id;
+  const host = (views.find((category) => category.id !== shownCategory) ?? views[0]!).panels[0]!.id;
+  const level = session ? t(`admin.level.${session.access_level}`, { defaultValue: session.access_level }) : '';
+
   const onStateChange = (next: ShellState) => {
-    const change = fromShellState(shell, next);
+    const change = fromShellState(shell, next, active);
     // Closing a document with unsaved changes asks first; the tab stays until the answer.
     const unsaved = Object.keys(shell.docs).find((docKey) => !change.shell.docs[docKey] && hasDraft(docDraftKey(docKey)));
     if (unsaved) {
@@ -228,13 +246,25 @@ export function Shell() {
 
   return (
     <TabdeckProvider mode={theme} locale={lang} theme={THEME}>
+      <AccountContext.Provider value={{ profile, failed: profileFailed, setProfile, signOut }}>
       <DocTabsContext.Provider value={docTabs}>
       <AppShell
-        navigation={navigation}
-        state={toShellState(shell, active)}
+        navigation={views}
+        className={active === 'account' ? 'cb-on-account' : undefined}
+        state={toShellState(shell, active, { host, title: t('account.title') })}
         onStateChange={onStateChange}
-        renderView={({ tabId, panel: view }) => <TabContent tabId={tabId} page={PANEL_UI[view.id as PanelId].page} flush={PANEL_UI[view.id as PanelId].flush} />}
+        renderView={({ tabId, panel: view }) => {
+          const ui = PANEL_UI[view.id as keyof typeof PANEL_UI];
+          return <TabContent tabId={tabId} page={ui.page} flush={ui.flush} />;
+        }}
         renderItem={({ id, tabId }) => {
+          if (id === 'account') {
+            return (
+              <div className="cb-flush">
+                <Account active={active === 'account'} />
+              </div>
+            );
+          }
           const Item = kindOf(shell.docs[id] ?? {}) === 'flow' ? FlowTab : DocumentTab;
           return (
             <div className="cb-flush">
@@ -253,12 +283,14 @@ export function Shell() {
         session={
           session && {
             name: session.name,
-            detail: t(`admin.level.${session.access_level}`, { defaultValue: session.access_level }),
-            onSignOut: () => (hasDrafts() ? setLeaving(true) : void logout()),
+            detail: profile?.email ? `${profile.email} · ${level}` : level,
+            onProfile: () => navigate(PANEL_PATHS.account),
+            onSignOut: signOut,
           }
         }
       />
       </DocTabsContext.Provider>
+      </AccountContext.Provider>
       <Confirm
         open={closing !== null}
         onOpenChange={(open) => !open && setClosing(null)}

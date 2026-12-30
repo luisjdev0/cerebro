@@ -36,16 +36,16 @@ describe('routes', () => {
     expect(panelFromPath('/memories/x')).toBeNull();
   });
   it('limits modules to the token and administration to admins', () => {
-    expect(allowedPanels((m) => m === 'docs', false)).toEqual(['categories', 'documents']);
+    expect(allowedPanels((m) => m === 'docs', false)).toEqual(['categories', 'documents', 'account']);
     expect(allowedPanels(() => true, true)).toEqual([...PANELS]);
-    expect(allowedPanels(() => true, false)).toEqual(['contexts', 'memory', 'categories', 'documents', 'flowCategories', 'workflows', 'runs']);
-    expect(allowedPanels((m) => m === 'memory', false)).toEqual(['contexts', 'memory']);
+    expect(allowedPanels(() => true, false)).toEqual(['contexts', 'memory', 'categories', 'documents', 'flowCategories', 'workflows', 'runs', 'account']);
+    expect(allowedPanels((m) => m === 'memory', false)).toEqual(['contexts', 'memory', 'account']);
   });
 });
 
 describe('categories', () => {
   it('groups panels by module, with administration apart', () => {
-    expect(PANELS.map(categoryOf)).toEqual(['memory', 'memory', 'documents', 'documents', 'flows', 'flows', 'flows', 'admin', 'admin', 'admin', 'admin', 'admin']);
+    expect(PANELS.map(categoryOf)).toEqual(['memory', 'memory', 'documents', 'documents', 'flows', 'flows', 'flows', 'admin', 'admin', 'admin', 'admin', 'admin', null]);
   });
   it('accepts what earlier versions stored: the Knowledge category, which is gone', () => {
     const old = parseShell(JSON.stringify({ tabs: ['memory'], queries: { memory: '?id=1' }, categoryId: 'knowledge' }));
@@ -213,5 +213,27 @@ describe('groups, once a tab of the users screen', () => {
     expect(old).toMatchObject({ tabs: ['groups', 'logs'], queries: { groups: '?group=eng' }, categoryId: 'admin' });
     const users = parseShell(JSON.stringify({ tabs: ['users'], queries: { users: '?user=ana' } }));
     expect(users).toMatchObject({ tabs: ['users'], queries: { users: '?user=ana' } });
+  });
+});
+
+describe('the account tab', () => {
+  const host = { host: 'users', title: 'My account' };
+
+  it('is open to everybody and moves no category', () => {
+    expect(allowedPanels(() => false, false)).toEqual(['account']);
+    const s = visit({ ...EMPTY_SHELL, categoryId: 'memory' }, 'account', '', true);
+    expect(s).toMatchObject({ tabs: ['account'], categoryId: 'memory' });
+    expect(urlFor(s, 'account')).toBe('/account');
+  });
+
+  it('is an item of the shell, which follows its host panel without moving ours', () => {
+    const s = visit({ ...EMPTY_SHELL, categoryId: 'memory' }, 'account', '', true);
+    const shown = toShellState(s, 'account', host);
+    expect(shown.tabs).toEqual([{ id: 'account', view: { type: 'item', id: 'account', panel: 'users', title: 'My account' } }]);
+    const activated = fromShellState(s, { ...shown, categoryId: 'admin' } as ShellState, null);
+    expect(activated).toMatchObject({ active: 'account', shell: { tabs: ['account'], categoryId: 'memory' } });
+    // Picking a category while on the tab is still the person's choice.
+    expect(fromShellState(s, { ...shown, categoryId: 'admin' } as ShellState, 'account').shell.categoryId).toBe('admin');
+    expect(parseShell(JSON.stringify(s)).tabs).toEqual(['account']);
   });
 });
