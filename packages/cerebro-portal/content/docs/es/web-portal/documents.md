@@ -1,0 +1,32 @@
+# Pantallas de documentos {#document-screens}
+
+Escribe, importa, lee y edita documentos y sus categorías.
+
+## Categorías {#categories}
+
+**Documentos › Categorías** muestra cada categoría con su número de documentos. Filtra por todas, visibles u ocultas.
+
+Una categoría nueva tiene un nombre, un identificador que no se puede cambiar después, una descripción y la opción **Oculta de las listas normales**. Quien la creó o un administrador puede editarla, y solo un administrador puede eliminarla, junto con sus documentos. Una [categoría bloqueada](/docs/concepts/categories#locked-categories) no se puede crear desde el portal.
+
+Archivar una categoría todavía no está disponible.
+
+## La lista de documentos {#the-document-list}
+
+**Documentos › Documentos** tiene un cuadro de búsqueda y filtros por categoría y por estado: activo, archivado o cualquiera. Al seleccionar un documento se abre en su propia pestaña.
+
+## Documento nuevo {#new-document}
+
+**Nuevo documento** abre un panel donde puedes escribir en Markdown, con vista previa. **Abrir en una pestaña** continúa en una pestaña completa y conserva lo que escribiste.
+
+También puedes arrastrar archivos `.md` o `.txt`, de hasta 2 MB cada uno:
+
+- Un archivo rellena el formulario, para que lo revises antes de crearlo.
+- Varios archivos se importan como un lote a una categoría. El título es el primer `# encabezado` o el nombre del archivo, y el identificador sale del nombre del archivo. Eliges si omitir o actualizar los que ya existen.
+
+## Leer y editar {#reading-and-editing}
+
+La pestaña de un documento muestra el texto como **Vista previa** o como **Markdown**, con botones para copiarlo o descargarlo. A un lado están su índice, sus detalles y sus versiones; al seleccionar una versión antigua se muestra.
+
+**Editar** cambia el título, la categoría y el contenido, y guarda una versión nueva. Cambiar la categoría [mueve el documento](/docs/concepts/moved-documents).
+
+**Archivar** lo saca de las listas y las búsquedas, y **Restaurar** lo devuelve. **Eliminar** lo borra con todo su historial y no se puede deshacer.

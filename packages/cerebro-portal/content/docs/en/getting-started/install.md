@@ -62,4 +62,4 @@ docker compose --profile full up -d --build --remove-orphans
 
 Database migrations run by themselves when each service starts. Back up first: an administrator can download a full copy from the portal or with `cerebro backup`.
 
-The repository's `DEPLOY.md` covers a server installation in detail.
+For a server, see [deployment](/docs/server/deploy).

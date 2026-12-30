@@ -1,0 +1,31 @@
+# Tokens y seguridad {#tokens-and-security}
+
+Qué protege una instancia y de qué tienes que ocuparte.
+
+## Lo que hace el servidor {#what-the-server-does}
+
+- Cada petición a las API y a `/mcp` necesita un token. De cada token solo se guarda un hash.
+- Las contraseñas se guardan con argon2id. Cinco incorrectas bloquean la cuenta 15 minutos, y todo intento fallido recibe la misma respuesta.
+- Los [niveles, grupos y alcances](/docs/concepts/roles) limitan lo que ve cada token.
+- La memoria rechaza contenido que parezca un secreto. Los documentos y los flujos no se filtran.
+- Cambiar una contraseña cierra las sesiones de ese usuario.
+
+Esta documentación en `/docs` y la página de referencia de la API en `/api/` son públicas. Los datos que hay detrás no.
+
+## El token raíz {#the-root-token}
+
+`API_TOKEN` abre todo y no pertenece a ningún usuario. Resérvalo para la puesta en marcha y las emergencias, en un gestor de contraseñas. Para cambiarlo, edita `.env` y ejecuta `docker compose --profile full up -d`.
+
+## Tokens para el día a día {#tokens-for-daily-work}
+
+Dale a cada asistente, script o persona su propio [token](/docs/cli/access#tokens), solo con los módulos que necesita y solo con `read` si no escribe. Así puedes revocar uno sin tocar los demás.
+
+## Lista de comprobación {#checklist}
+
+- Un `API_TOKEN` y un `POSTGRES_PASSWORD` aleatorios.
+- `.env` con permiso `600` y fuera de Git.
+- Un usuario maestro con contraseña larga; quítalo de `.env` cuando tengas otros administradores.
+- HTTPS delante del gateway, y ningún otro puerto abierto al exterior.
+- `CEREBRO_PUBLIC_URL` definida, y `OAUTH_REDIRECT_ALLOWLIST` si solo algunos proveedores deben conectarse.
+- Asistentes con tokens propios, no con el raíz.
+- Respaldos programados, guardados fuera del servidor y una restauración probada.

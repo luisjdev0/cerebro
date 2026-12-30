@@ -7,19 +7,13 @@
   .cb-toportal span { display: none; }
 }
 
-/* Sections not written yet: dimmed, and saying so on hover and focus. */
-.cb-docs .td-item:has(.cb-soonmark) { cursor: default; }
-.cb-docs .td-item:has(.cb-soonmark) .td-item__label { opacity: 0.55; }
-.cb-docs .td-item:has(.cb-soonmark):hover { background: transparent; }
-.cb-docs .td-item:has(.cb-soonmark):is(:hover, :focus-visible)::after { content: var(--cb-soon); margin-inline-start: auto; color: var(--td-muted-text); font-size: 11px; white-space: nowrap; }
-.cb-docs .td-item > span:has(> .cb-soonmark), .cb-docs .td-item > span:has(> .cb-groupmark) { display: contents; }
+.cb-docs .td-item > span:has(> .cb-groupmark) { display: contents; }
 /* A section that leads out of the site: the arrow goes after its name. */
 .cb-docs .td-item > span:has(> .cb-extmark) { order: 1; display: inline-flex; color: var(--td-muted-text); }
 
 /* Group headings of the pages list, hung above the first page of each group. */
 .cb-docs .td-item:has(.cb-groupmark) { position: relative; margin-top: 30px; }
-.cb-docs .td-item :is(.cb-soonmark, .cb-groupmark) { position: absolute; }
-.cb-docs .td-item .cb-groupmark { top: -22px; inset-inline-start: 8px; }
+.cb-docs .td-item .cb-groupmark { position: absolute; top: -22px; inset-inline-start: 8px; }
 .cb-groupmark::before { content: attr(data-group); white-space: nowrap; color: var(--td-muted-text); font-size: 11px; font-style: normal; font-weight: 600; pointer-events: none; }
 
 .cb-docpage { height: 100%; overflow: auto; }
@@ -56,3 +50,4 @@
 .cb-dochome__section a { color: var(--color-brand-soft); }
 .cb-dochome__section a:hover { text-decoration: underline; }
 .cb-dochome__groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; }
+.cb-docpage .md th, .cb-docpage .md td { min-width: 9em; }

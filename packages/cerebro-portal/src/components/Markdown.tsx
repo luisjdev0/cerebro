@@ -13,8 +13,10 @@ const textOf = (node: unknown): string => {
 /** Renders a document's markdown with the portal's own typography (see `.md` in index.css).
  *  Raw HTML in the source is not rendered (react-markdown escapes it). External links open in a
  *  new tab; `#anchor` links scroll to the heading inside this document instead of navigating. */
-export function Markdown({ children, onHeadings, onSiteLink, copyCode }: {
+export function Markdown({ children, anchors, onHeadings, onSiteLink, copyCode }: {
   children: string;
+  /** The anchor of each heading, in order, instead of one made from its words. Pass a stable array. */
+  anchors?: string[];
   /** Takes over the links that are paths of this site (`/docs/...`), instead of a new browser tab. */
   onSiteLink?: (href: string) => void;
   /** Puts a copy button on every code block. */
@@ -28,10 +30,11 @@ export function Markdown({ children, onHeadings, onSiteLink, copyCode }: {
   useLayoutEffect(() => {
     const elements = [...(ref.current?.querySelectorAll<HTMLElement>('h1,h2,h3,h4,h5,h6') ?? [])];
     const texts = elements.map((h) => h.textContent ?? '');
-    const ids = headingIds(texts);
+    const made = headingIds(texts);
+    const ids = made.map((id, i) => anchors?.[i] ?? id);
     elements.forEach((h, i) => (h.id = ids[i]!));
     onHeadings?.(elements.map((h, i) => ({ id: ids[i]!, text: texts[i]!, level: Number(h.tagName[1]) })));
-  }, [children, onHeadings]);
+  }, [children, anchors, onHeadings]);
 
   const jump = (href: string) => {
     let id = href.slice(1);
