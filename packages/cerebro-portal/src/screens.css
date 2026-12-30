@@ -39,6 +39,8 @@
 .cb-chip select { height: 20px; min-width: 0; max-width: 190px; padding: 0; line-height: 20px; border: 0; background: var(--td-background); color: var(--td-text); font: inherit; outline: none; cursor: pointer; }
 .cb-chip select:disabled { opacity: 0.5; cursor: default; }
 
+.cb-segicon { display: none; }
+.td-shell[data-phone] .cb-segicon { display: inline; }
 .cb-seg { display: flex; flex-wrap: wrap; gap: 2px; padding: 2px; border: 1px solid var(--td-line); border-radius: var(--td-radius); }
 .cb-seg button {
   padding: 5px 11px; border: 0; border-radius: var(--td-radius-small); background: transparent;
@@ -400,7 +402,13 @@ textarea.cb-input { line-height: 1.55; resize: vertical; }
 
 /* A document or a flow: a short bar above the text; while editing, its buttons wait at the bottom. */
 .td-shell[data-phone] .cb-readbar { gap: 6px; padding: 8px 14px; }
-.td-shell[data-phone] .cb-readbar__end { gap: 6px; }
+.td-shell[data-phone] .cb-readbar__end { flex-wrap: nowrap; gap: 6px; }
+/* One row of buttons: icons only. The words stay for screen readers. */
+.td-shell[data-phone] .cb-readbar:not([data-editing]) .cb-btnlabel { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.td-shell[data-phone] .cb-readbar:not([data-editing]) .cb-readbar__end :is(button) { min-width: 44px; justify-content: center; }
+.td-shell[data-phone] .cb-readbar .cb-seg { flex-wrap: nowrap; margin-inline-end: auto; }
+.td-shell[data-phone] .cb-readbar .cb-seg button { min-height: 38px; }
+.td-shell[data-phone] .cb-readbar:not([data-editing]) .cb-readbar__end { flex: 1 1 100%; }
 .td-shell[data-phone] .cb-readbar[data-editing] {
   position: sticky; order: 10; top: auto; bottom: 0; border-top: 1px solid var(--td-line); border-bottom: 0;
 }
@@ -427,8 +435,6 @@ textarea.cb-input { line-height: 1.55; resize: vertical; }
 .td-shell[data-phone] .cb-account__section { gap: 10px; }
 
 /* The pinned and most used screens, above the figures. */
-.cb-phonehome { display: flex; flex-direction: column; gap: 20px; }
-.cb-phonehome .td-home .td-view__title { display: none; }
 
 /* The top bar controls, listed in the menu: the documentation says its name. */
 .td-menu__controls a { min-height: 44px; min-width: 44px; }

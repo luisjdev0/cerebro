@@ -53,7 +53,7 @@ Al seleccionar una fila se abren sus detalles en un panel lateral. Puedes cambia
 En una pantalla angosta el portal y esta documentación toman otra forma, con las mismas pantallas y los mismos permisos.
 
 - Una barra inferior tiene **Inicio**, **Menú** y **Contenido**, con el número de pestañas abiertas.
-- **Inicio** tiene las pantallas que fijas con **Fijar aquí** y las que más usas, encima de las cifras del resumen. Arrastra una tarjeta o una sección por su asa para moverla.
+- **Inicio** es el mismo resumen que en una pantalla ancha, en una columna.
 - **Menú** muestra las secciones y luego sus pantallas, un nivel a la vez. Su campo busca en todo, acciones incluidas, y al pie están la documentación, el tema y el idioma.
 - **Contenido** muestra las pestañas abiertas en una tira que se desliza. El botón **⋮** las cierra todas.
 - Las listas se ven como tarjetas, ordenadas con el selector de arriba. **Filtros** abre los filtros desde abajo.

@@ -53,7 +53,7 @@ Selecting a row opens its details in a panel at the side. You can change the wid
 On a narrow screen the portal and this documentation take another shape, with the same screens and the same permissions.
 
 - A bar at the bottom has **Home**, **Menu** and **Content**, with the number of open tabs.
-- **Home** has the screens you pin with **Pin here** and the ones you use most, above the overview figures. Drag a card or a section by its handle to move it.
+- **Home** is the same overview as on a wide screen, in one column.
 - **Menu** shows the sections and then their screens, one level at a time. Its field searches everything, actions included, and the documentation, theme and language are at its foot.
 - **Content** shows the open tabs in a strip you can swipe. The **⋮** button closes them all.
 - Lists are shown as cards, sorted with the selector above them. **Filters** opens the filters from the bottom.

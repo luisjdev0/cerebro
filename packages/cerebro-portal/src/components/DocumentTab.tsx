@@ -1,7 +1,7 @@
 // A document in a tab of its own: what it says in a readable column and, at its side, its table of
 // contents, details and history. It is edited in the same place.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
-import { Archive, ArchiveRestore, Pencil, Trash2 } from 'lucide-react';
+import { Archive, ArchiveRestore, Code, Eye, Pencil, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Button } from 'tabdeck-ui';
 import { ApiError } from '../lib/api';
@@ -293,21 +293,24 @@ export function DocumentTab({ docKey, active, tabId }: { docKey: string; active:
                 <>
                   <div className="cb-seg" role="group" aria-label={t('docs.detail.show')}>
                     {(['preview', 'raw'] as const).map((m) => (
-                      <button key={m} type="button" aria-pressed={mode === m} onClick={() => setMode(m)}>{t(`docs.form.${m}`)}</button>
+                      <button key={m} type="button" aria-pressed={mode === m} onClick={() => setMode(m)}>
+                        {m === 'preview' ? <Eye size={16} className="cb-segicon" aria-hidden /> : <Code size={16} className="cb-segicon" aria-hidden />}
+                        <span className="cb-btnlabel">{t(`docs.form.${m}`)}</span>
+                      </button>
                     ))}
                   </div>
                   <CopyDownload text={content} filename={shownVersion ? `${doc.slug}-v${shownVersion.version_number}.md` : `${doc.slug}.md`} />
                   {archived ? (
                     <Button disabled={busy} onClick={() => setStatus(unarchiveDocument)}>
-                      <ArchiveRestore size={15} aria-hidden /> {t('docs.actions.unarchive')}
+                      <ArchiveRestore size={15} aria-hidden /> <span className="cb-btnlabel">{t('docs.actions.unarchive')}</span>
                     </Button>
                   ) : (
                     <>
                       <Button disabled={busy} onClick={() => setConfirm('archive')}>
-                        <Archive size={15} aria-hidden /> {t('docs.actions.archive')}
+                        <Archive size={15} aria-hidden /> <span className="cb-btnlabel">{t('docs.actions.archive')}</span>
                       </Button>
                       <Button variant="primary" onClick={startEdit}>
-                        <Pencil size={15} aria-hidden /> {t('docs.actions.edit')}
+                        <Pencil size={15} aria-hidden /> <span className="cb-btnlabel">{t('docs.actions.edit')}</span>
                       </Button>
                     </>
                   )}

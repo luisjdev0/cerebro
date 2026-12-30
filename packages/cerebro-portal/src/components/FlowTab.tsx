@@ -2,7 +2,7 @@
 // steps, details, related documents and history. It is edited in the same place.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowRight, Pencil, Plus, Trash2 } from 'lucide-react';
+import { ArrowRight, Code, Pencil, Plus, Trash2, Workflow } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Button } from 'tabdeck-ui';
 import { ApiError } from '../lib/api';
@@ -301,8 +301,8 @@ export function FlowTab({ docKey, active, tabId }: { docKey: string; active: boo
               ) : (
                 <>
                   <div className="cb-seg" role="group" aria-label={t('docs.detail.show')}>
-                    <button type="button" aria-pressed={mode === 'diagram'} onClick={() => setMode('diagram')}>{t('flows.detail.diagram')}</button>
-                    <button type="button" aria-pressed={mode === 'yaml'} onClick={() => setMode('yaml')}>YAML</button>
+                    <button type="button" aria-pressed={mode === 'diagram'} onClick={() => setMode('diagram')}><Workflow size={16} className="cb-segicon" aria-hidden /> <span className="cb-btnlabel">{t('flows.detail.diagram')}</span></button>
+                    <button type="button" aria-pressed={mode === 'yaml'} onClick={() => setMode('yaml')}><Code size={16} className="cb-segicon" aria-hidden /> <span className="cb-btnlabel">YAML</span></button>
                   </div>
                   {mode === 'yaml' && (
                     <CopyDownload
@@ -313,7 +313,7 @@ export function FlowTab({ docKey, active, tabId }: { docKey: string; active: boo
                     />
                   )}
                   <Button variant="primary" onClick={startEdit}>
-                    <Pencil size={15} aria-hidden /> {t('docs.actions.edit')}
+                    <Pencil size={15} aria-hidden /> <span className="cb-btnlabel">{t('docs.actions.edit')}</span>
                   </Button>
                 </>
               )}
