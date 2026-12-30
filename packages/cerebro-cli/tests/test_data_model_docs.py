@@ -31,7 +31,7 @@ SERVICES = ("cerebro_auth", "cerebro_memory", "cerebro_docs", "cerebro_flows")
 DATABASE = "cerebro_schema_docs_test"
 WORDS = {
     "en": {"yes": True, "no": False, "none": "none", "generated": "generated", "sequence": "sequence"},
-    "es": {"sí": True, "no": False, "ninguno": "none", "generada": "generated", "secuencia": "sequence"},
+    "es": {"s\u00ed": True, "no": False, "ninguno": "none", "generada": "generated", "secuencia": "sequence"},
 }
 HEADING = re.compile(r"^### `(cerebro_\w+)\.(\w+)`")
 
