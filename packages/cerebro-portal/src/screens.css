@@ -32,11 +32,11 @@
 .cb-search input { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--td-text); font: inherit; outline: none; }
 .cb-search:focus-within, .cb-chip:focus-within { outline: 2px solid var(--td-focus); outline-offset: 1px; }
 .cb-chip {
-  display: flex; align-items: center; gap: 4px; height: 36px; min-width: 0; max-width: 100%; padding-inline: 10px 4px;
+  display: flex; align-items: center; gap: 4px; height: 36px; min-width: 0; max-width: 100%; padding-inline: 12px;
   border: 1px solid var(--td-line); border-radius: var(--td-radius); white-space: nowrap;
 }
-.cb-chip > span { color: var(--td-muted-text); }
-.cb-chip select { min-width: 0; max-width: 190px; border: 0; background: var(--td-background); color: var(--td-text); font: inherit; outline: none; cursor: pointer; }
+.cb-chip > span { color: var(--td-muted-text); line-height: 20px; }
+.cb-chip select { height: 20px; min-width: 0; max-width: 190px; padding: 0; line-height: 20px; border: 0; background: var(--td-background); color: var(--td-text); font: inherit; outline: none; cursor: pointer; }
 .cb-chip select:disabled { opacity: 0.5; cursor: default; }
 
 .cb-seg { display: flex; flex-wrap: wrap; gap: 2px; padding: 2px; border: 1px solid var(--td-line); border-radius: var(--td-radius); }
