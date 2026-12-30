@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from 'react';
+import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { headingIds, type Heading } from '../lib/outline';
@@ -16,10 +16,11 @@ const langOf = (node: unknown): string => {
   return Array.isArray(names) ? String(names[0]).replace(/^language-/, '') : '';
 };
 
+/** The language a code block states, from the class of its `code` element. */
 /** Renders a document's markdown with the portal's own typography (see `.md` in index.css).
  *  Raw HTML in the source is not rendered (react-markdown escapes it). External links open in a
  *  new tab; `#anchor` links scroll to the heading inside this document instead of navigating. */
-export function Markdown({ children, anchors, onHeadings, onSiteLink, copyCode }: {
+export function Markdown({ children, anchors, onHeadings, onSiteLink, copyCode, blocks }: {
   children: string;
   /** The anchor of each heading, in order, instead of one made from its words. Pass a stable array. */
   anchors?: string[];
@@ -27,6 +28,8 @@ export function Markdown({ children, anchors, onHeadings, onSiteLink, copyCode }
   onSiteLink?: (href: string) => void;
   /** Draws code blocks colored, with a copy button. */
   copyCode?: boolean;
+  /** Draws the code blocks of these languages with a component, instead of showing their text. */
+  blocks?: Record<string, (source: string) => ReactNode>;
   /** The headings as drawn, with their anchors. Pass a stable function, such as a state setter. */
   onHeadings?: (headings: Heading[]) => void;
 }) {
@@ -58,9 +61,15 @@ export function Markdown({ children, anchors, onHeadings, onSiteLink, copyCode }
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
         components={{
-          ...(copyCode
+          ...(copyCode || blocks
             ? {
-                pre: ({ node }) => <CodeBlock code={textOf(node).replace(/\n$/, '')} lang={langOf(node)} />,
+                pre: ({ node, ...props }) => {
+                  const lang = langOf(node);
+                  const draw = blocks?.[lang];
+                  if (draw) return draw(textOf(node));
+                  if (!copyCode) return <pre {...props} />;
+                  return <CodeBlock code={textOf(node).replace(/\n$/, '')} lang={lang} />;
+                },
               }
             : {}),
           a: ({ node: _n, href, ...props }) =>

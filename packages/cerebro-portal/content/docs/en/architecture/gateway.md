@@ -1,8 +1,14 @@
 # The internal gateway
 
-A Caddy service that puts every part behind one port. Its configuration is `gateway/Caddyfile`.
+A Caddy service that puts every part behind one port, so that the proxy of your server needs a single rule. Its configuration is `gateway/Caddyfile`.
 
 ## Routes
+
+```diagram
+One port :: Gateway
+↓ by path
+To :: /api/...; the four APIs | /mcp; MCP server | /install; scripts | the rest; portal and docs
+```
 
 | Path | Goes to |
 |---|---|

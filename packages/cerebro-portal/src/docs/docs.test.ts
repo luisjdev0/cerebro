@@ -6,7 +6,8 @@ import docsApi from '../../../cerebro-docs/src/cerebro_docs/api.py?raw';
 import en from './content.en';
 import es from './content.es';
 import { loadContent, readContent } from './content';
-import { PAGES, pageById, parsePath, SECTIONS } from './manifest';
+import { parseDiagram } from './diagram';
+import { MOVED, PAGES, pageById, parsePath, SECTIONS } from './manifest';
 import { EMPTY_STATE, fromShellState, parseState, toShellState, visit } from './state';
 import { parts, readPage } from './text';
 
@@ -41,6 +42,22 @@ describe('manifest', () => {
         }
       }
     }
+  });
+
+  it('sends an old address to a page that exists', () => {
+    for (const [from, to] of Object.entries(MOVED)) {
+      expect(pageById(from), from).toBeUndefined();
+      expect(pageById(to), to).toBeDefined();
+      expect(parsePath(`/docs/${from}`)).toEqual({ kind: 'moved', to });
+    }
+  });
+
+  it('has the same diagrams in every language', () => {
+    const shape = (lang: 'en' | 'es', id: string) =>
+      [...CONTENT[lang].markdown[id]!.matchAll(/^```diagram\n([\s\S]*?)^```$/gm)].map(([, source]) =>
+        parseDiagram(source!).map((step) => (step.kind === 'arrow' ? '↓' : step.boxes.map((box) => (box.detail ? 2 : 1)))),
+      );
+    for (const page of PAGES) expect(shape('es', page.id), page.id).toEqual(shape('en', page.id));
   });
 
   it('reads an address', () => {
@@ -99,6 +116,16 @@ describe('page text', () => {
       const found = searchable.filter(({ part }) => part.text.includes('secret://')).map(({ page }) => page.id);
       expect(found, lang).toContain('concepts/memory');
     }
+  });
+});
+
+describe('diagram', () => {
+  it('reads rows, labels, details and arrows', () => {
+    expect(parseDiagram('Data :: PostgreSQL; a; b | Redis\n\n↓ down\nAlone')).toEqual([
+      { kind: 'row', label: 'Data', boxes: [{ name: 'PostgreSQL', detail: 'a; b' }, { name: 'Redis' }] },
+      { kind: 'arrow', text: 'down' },
+      { kind: 'row', boxes: [{ name: 'Alone' }] },
+    ]);
   });
 });
 

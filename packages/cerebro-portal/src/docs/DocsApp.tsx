@@ -206,6 +206,8 @@ export function DocsApp() {
     [t, lang, shell.categoryId],
   );
 
+  if (route.kind === 'moved') return <Navigate to={pageUrl(route.to) + location.hash} replace />;
+
   if (route.kind === 'section') {
     const first = route.section.groups[0]?.slugs[0];
     return <Navigate to={pageUrl(`${route.section.id}/${first}`)} replace />;
