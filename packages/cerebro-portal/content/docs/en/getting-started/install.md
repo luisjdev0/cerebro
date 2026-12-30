@@ -19,7 +19,7 @@ Edit `.env` before the first start:
 
 | Variable | What to set |
 |---|---|
-| `API_TOKEN` | A long random string, for example from `openssl rand -hex 32`. It is the root token: full access to everything. |
+| `API_TOKEN` | Required. A long random string, for example from `openssl rand -hex 32`. It is the root token: full access to everything. The services do not start if it is empty, shorter than 16 characters or a `change-me` placeholder. |
 | `POSTGRES_PASSWORD` | Another random string. Set it now: changing it later does not change it in an existing database. |
 | `ADMIN_USER`, `ADMIN_PASSWORD` | Your first account, to sign in to the portal. The password needs at least 10 characters. |
 

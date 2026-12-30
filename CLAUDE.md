@@ -63,10 +63,13 @@ gets to run). The hook drops/recreates `cerebro_test` and overrides
 reachable Postgres/Redis, suites skip cleanly (they don't fail).
 
 ```bash
+pip install -r requirements-dev.txt   # once, from the root: never one package alone
 cd packages/<package>
-pip install -e ".[dev]"
 pytest
 ```
+
+Python dependencies are pinned: after changing those of a `pyproject.toml`, run `python scripts/lock_python.py`
+(needs `uv`) and commit the locks. GitHub Actions are pinned to commit ids.
 
 ## Expected workflow (important, not just a suggestion)
 

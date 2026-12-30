@@ -23,7 +23,7 @@ from fastapi import Depends, FastAPI, Header, HTTPException, Path, Query, Reques
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from cerebro_docs.auth import Principal, get_principal, require_admin, require_scope
-from cerebro_docs.config import Settings, get_settings
+from cerebro_docs.config import Settings, get_settings, require_api_token
 from cerebro_docs.db import apply_migrations, check_health, create_pool
 from cerebro_docs.sections import (
     VALID_OPERATIONS,
@@ -371,6 +371,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
+        require_api_token(settings.api_token)
         pool = await create_pool(settings)
         applied = await apply_migrations(pool, settings)
         if applied:
@@ -383,7 +384,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         finally:
             await pool.close()
 
-    app = FastAPI(title="cerebro-docs", version="0.1.0", lifespan=lifespan)
+    # No Swagger or ReDoc pages: they load scripts from a CDN on the portal's origin. The API reference
+    # is /docs/api of the documentation site; /openapi.json stays.
+    app = FastAPI(title="cerebro-docs", version="0.1.0", lifespan=lifespan, docs_url=None, redoc_url=None)
 
     # ---------------------------------------------------------------- dependencies
 

@@ -16,7 +16,7 @@ import asyncpg
 import pytest
 from fastapi.testclient import TestClient
 
-from cerebro_auth.api import create_app
+from cerebro_auth.api import create_app, pg_dump_target
 from cerebro_auth.auth import generate_token, hash_token
 from cerebro_auth.config import get_settings
 
@@ -430,3 +430,32 @@ class TestFailedBackup:
         self._pg_dump_as(monkeypatch, "echo '-- partial'; exit 1")
         with pytest.raises(Exception, match="backup failed"):
             client.post("/backup", headers=root_headers)
+
+
+class TestBackupPassword:
+    def test_the_database_password_is_not_on_the_command_line(self, client, root_headers, monkeypatch):
+        seen: dict = {}
+        real = asyncio.create_subprocess_exec
+
+        async def fake(*args, **kwargs):
+            seen.update(args=args, env=kwargs["env"])
+            return await real("sh", "-c", "echo dump", **kwargs)
+
+        monkeypatch.setattr(asyncio, "create_subprocess_exec", fake)
+        monkeypatch.setattr(client.app.state.settings, "database_url", "postgresql://bob:s3cr%40t@db:5432/x")
+        assert client.post("/backup", headers=root_headers).status_code == 200
+        assert seen["args"] == ("pg_dump", "postgresql://bob@db:5432/x")
+        assert seen["env"]["PGPASSWORD"] == "s3cr@t"
+
+    @pytest.mark.parametrize(
+        ("dsn", "clean", "password"),
+        [
+            ("postgresql://u:p:w@h/db", "postgresql://u@h/db", "p:w"),
+            ("postgresql://u@h/db?password=a%26b&sslmode=require", "postgresql://u@h/db?sslmode=require", "a&b"),
+            ("postgresql://h/db", "postgresql://h/db", None),
+        ],
+    )
+    def test_target(self, dsn, clean, password, monkeypatch):
+        monkeypatch.delenv("PGPASSWORD", raising=False)
+        url, env = pg_dump_target(dsn)
+        assert (url, env.get("PGPASSWORD")) == (clean, password)

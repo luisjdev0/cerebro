@@ -4,12 +4,12 @@
 
 ```bash
 docker compose up -d
+pip install -r requirements-dev.txt
 cd packages/<package>
-pip install -e ".[dev]"
 pytest
 ```
 
-Install the packages a suite depends on in the same environment. Integration tests use a database called `cerebro_test`, never your data, and are skipped when PostgreSQL or Redis cannot be reached, so read the summary.
+Run the install from the repository root: it takes every package together. They depend on each other by name and are not published on PyPI, so installing one alone would fetch whatever is published there. Integration tests use a database called `cerebro_test`, never your data, and are skipped when PostgreSQL or Redis cannot be reached, so read the summary.
 
 ## Why a configure hook {#isolation}
 

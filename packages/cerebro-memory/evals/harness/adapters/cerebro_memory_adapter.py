@@ -10,7 +10,7 @@ and Postgres/pgvector to be up (`docker compose up -d`).
 Config via environment variables (same names as the MCP server, so a
 single `.env` covers everything):
     KNOWLEDGEOS_API_URL     default http://localhost:8000
-    KNOWLEDGEOS_API_TOKEN   default "change-me-dev-token" (the .env.example default)
+    KNOWLEDGEOS_API_TOKEN   default: the API_TOKEN variable
     KNOWLEDGEOS_SEARCH_SCOPE   "all" (default) | "auto" -- see below.
 
 ## Search mode: scope=all (Phase 1, control) vs scope=auto (Context Engine, Phase 2)
@@ -62,7 +62,7 @@ import httpx
 from base import MemoryAdapter
 
 API_URL = os.environ.get("KNOWLEDGEOS_API_URL", "http://localhost:8000").rstrip("/")
-API_TOKEN = os.environ.get("KNOWLEDGEOS_API_TOKEN", "change-me-dev-token")
+API_TOKEN = os.environ.get("KNOWLEDGEOS_API_TOKEN") or os.environ.get("API_TOKEN", "")
 SEARCH_SCOPE = os.environ.get("KNOWLEDGEOS_SEARCH_SCOPE", "all")
 
 # kind per corpus context (evals/memories.yaml), aligned with the table in

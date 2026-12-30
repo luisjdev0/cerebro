@@ -7,6 +7,13 @@ Four pieces: tokens with their own identity, scopes, restriction by context (or
 category in `cerebro-docs`), and backups. Everything except `GET /health` requires
 `Authorization: Bearer <token>`, in both APIs.
 
+### Transport and supply chain
+
+The portal sends a `Content-Security-Policy` that allows its own origin only, so remote images of a
+document are shown as links. `cerebro backup` writes the file readable by its owner only, and the
+server gives `pg_dump` the password in `PGPASSWORD`. Releases carry a `SHA256SUMS` that the install
+scripts verify, and Python dependencies are installed from hashed locks (`scripts/lock_python.py`).
+
 ### Tokens and scopes
 
 Two valid credential types in the same header, in each API:
@@ -16,7 +23,9 @@ Two valid credential types in the same header, in each API:
   all contexts/categories, unrestricted. Meant for yourself / initial bootstrap
   -- don't hand it out to individual agents. `cerebro-memory` and
   `cerebro-docs` each have their own `API_TOKEN` (see the "cerebro-docs" section of the
-  `.env.example`) -- **it is not the same value by default**.
+  `.env.example`). Under Docker Compose all services share the one in `.env`. There is no default:
+  a service refuses to start when it is empty, shorter than 16 characters or a `change-me...`
+  placeholder.
 - **Named tokens**, created with `cerebro token create` (one token for the whole ecosystem).
   They are stored as their SHA-256 hash -- **the plaintext
   value is shown only once, at creation time**, and cannot be recovered afterward (only

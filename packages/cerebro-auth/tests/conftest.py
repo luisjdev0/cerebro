@@ -36,6 +36,9 @@ async def _recreate_test_database(maintenance_dsn: str) -> None:
 
 
 def pytest_configure(config) -> None:  # noqa: ARG001 - pytest hook signature
+    # The services refuse to start without a root token of their own.
+    os.environ["API_TOKEN"] = "test-root-token-not-a-secret"
+
     base_dsn = os.environ.get("DATABASE_URL", _DEFAULT_DSN)
     test_dsn = _with_database(base_dsn, TEST_DB_NAME)
 

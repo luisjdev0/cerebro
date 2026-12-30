@@ -4,6 +4,10 @@
 
 El repositorio tiene una sola versión, según [Semantic Versioning](https://semver.org/). `CHANGELOG.md` reúne los cambios bajo `Unreleased` hasta la siguiente. La `version` del `package.json` del portal debe coincidir con el encabezado más nuevo, y `version.test.ts` lo revisa. La pantalla de inicio de sesión y este sitio la muestran.
 
+## Dependencias fijadas {#dependencies}
+
+Cada imagen y el binario instalan sus dependencias de Python desde un `requirements.lock` con hashes, y CI desde `requirements-dev.lock`, así que se publica lo que se probó. Después de cambiar las dependencias de un `pyproject.toml`, ejecuta `python scripts/lock_python.py` (necesita `uv`); `--upgrade` mueve todas las versiones. Una prueba falla cuando a un lock le falta una dependencia declarada. El portal queda fijado por `pnpm-lock.yaml`.
+
 ## Cómo se publica una versión {#release}
 
 ```mermaid
@@ -16,7 +20,7 @@ flowchart TD
     bin --> gh["Release y etiqueta en GitHub"]
 ```
 
-El flujo de trabajo también se puede iniciar con una etiqueta `v*` o a mano. Instala `cerebro-clients`, `cerebro-memory` y `cerebro-cli` y construye un archivo por sistema. El trabajo de la próxima versión mayor se acumula en su rama de versión antes de llegar a main.
+El flujo de trabajo también se puede iniciar con una etiqueta `v*` o a mano. Instala `cerebro-clients`, `cerebro-memory` y `cerebro-cli` y construye un archivo por sistema. Los publica con un archivo `SHA256SUMS` que los scripts de instalación comprueban. Sus acciones están fijadas a un commit, solo el trabajo que publica puede escribir y lo que entra en el binario está fijado por hash. El trabajo de la próxima versión mayor se acumula en su rama de versión antes de llegar a main.
 
 ## Instalaciones {#installations}
 

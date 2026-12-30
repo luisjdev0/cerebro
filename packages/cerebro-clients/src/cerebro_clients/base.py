@@ -11,6 +11,7 @@ pass through or, worse, swallowing it silently.
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 from typing import Any
 
@@ -111,7 +112,8 @@ class BaseClient:
         `httpx.Client.stream()` so bytes land on disk as they arrive.
         """
         # Written aside and renamed at the end: a transfer that fails leaves no file that looks
-        # complete, and does not touch one already at `dest`.
+        # complete, and does not touch one already at `dest`. Created readable by its owner only
+        # (a backup holds everything): permissions set afterwards would leave it open meanwhile.
         part = dest.with_name(dest.name + ".part")
         try:
             with self._client.stream(method, path) as resp:
@@ -124,7 +126,8 @@ class BaseClient:
                     except ValueError:
                         detail = resp.text
                     raise CerebroAPIError(resp.status_code, detail, response=resp)
-                with open(part, "wb") as fh:
+                part.unlink(missing_ok=True)  # a leftover would keep its own permissions
+                with open(os.open(part, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb") as fh:
                     for chunk in resp.iter_bytes(chunk_size):
                         fh.write(chunk)
                 part.replace(dest)

@@ -34,4 +34,8 @@ flowchart TD
 - `/docs` es a la vez el sitio de documentación y el alias antiguo de la API de documentos. Una ruta nueva de primer nivel en `cerebro-docs` debe agregarse a `@docs_api` para alcanzarse sin `/api`, y ninguna sección del sitio puede usar uno de esos nombres.
 - Un módulo nuevo necesita su propio `handle_path /api/<module>/*`, para que quien despliega no tenga que cambiar su proxy.
 
+## Detrás de tu propio proxy {#forwarded}
+
+El bloque `servers` del Caddyfile confía en las cabeceras reenviadas (`X-Forwarded-Proto`, `Host`) de un proxy que se conecta desde una dirección privada o local, como uno en el mismo servidor. Así el descubrimiento OAuth anuncia `https`. Un proxy que se conecta desde una dirección pública no es de confianza: define `CEREBRO_PUBLIC_URL`.
+
 Las rutas del portal no deben empezar con un prefijo que el gateway envíe a una API.

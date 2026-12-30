@@ -458,6 +458,8 @@ language of the browser (English for anything that is not Spanish). The sign-in 
 light, dark or system, and English (US flag), Spanish (Spain flag) or system; inside the portal, the two buttons at the top right
 (a theme icon and a flag) open the same choices. The choice is remembered in that browser.
 
+The portal loads nothing from other sites: a remote image in a document is shown as a link to it.
+
 ### Signing in
 
 The sign-in screen also shows how to connect to this instance, ready to copy: installing the CLI on

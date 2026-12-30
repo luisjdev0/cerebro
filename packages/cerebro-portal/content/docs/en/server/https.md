@@ -44,6 +44,8 @@ CEREBRO_PUBLIC_URL=https://cerebro.example.com
 docker compose --profile full up -d cerebro-auth-api cerebro-mcp
 ```
 
+Without it the address is taken from what your proxy forwards, which the gateway accepts from a proxy on a private or loopback address. Set it anyway: it does not depend on headers.
+
 Assistants that [sign in from the client](/docs/agents/connect#sign-in-from-the-client) need a certificate they trust and must be able to reach `/mcp`, `/.well-known/` and `/api/auth/oauth/`.
 
 ## Check it

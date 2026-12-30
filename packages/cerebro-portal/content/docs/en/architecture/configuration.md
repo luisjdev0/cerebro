@@ -7,7 +7,7 @@ Settings come from the environment, usually a `.env` next to `compose.yaml` (sta
 | Variable | Default | Used by |
 |---|---|---|
 | `DATABASE_URL` | A local PostgreSQL | The four APIs |
-| `API_TOKEN` | A development value: change it | The four APIs, as the root token |
+| `API_TOKEN` | None: required, at least 16 characters | The four APIs, as the root token |
 | `APP_HOST`, `APP_PORT` | `0.0.0.0` and 8000 (docs 8010, flows 8020 outside Docker) | The APIs |
 
 ## Per service {#per-service}

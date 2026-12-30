@@ -95,7 +95,7 @@ with its content when `version` is given. If `docs_get` resolves a path that was
 renamed, the response carries an `alert` asking the model to stop using the
 old path and fix it anywhere it had it saved.
 
-After installing `cerebro-mcp` (`pip install -e packages/cerebro-mcp`) the console
+After installing `cerebro-mcp` (`pip install ./packages/cerebro-clients ./packages/cerebro-mcp`) the console
 entry point `cerebro-mcp` becomes available (see `[project.scripts]` in its
 `pyproject.toml`). It requires **both** APIs to be running
 (`python -m cerebro_memory.main` and `python -m cerebro_docs.main`, or the equivalent in
@@ -151,7 +151,7 @@ claude mcp add cerebro --scope user \
   -e CEREBRO_MEMORY_URL=http://localhost:8005 \
   -e CEREBRO_DOCS_URL=http://localhost:8006 \
   -e CEREBRO_FLOWS_URL=http://localhost:8007 \
-  -e CEREBRO_TOKEN=change-me-dev-token \
+  -e CEREBRO_TOKEN="$CEREBRO_TOKEN" \
   -e CEREBRO_AGENT_NAME=claude-code \
   -- cerebro-mcp
 ```
@@ -170,7 +170,7 @@ Config):
         "CEREBRO_MEMORY_URL": "http://localhost:8005",
         "CEREBRO_DOCS_URL": "http://localhost:8006",
         "CEREBRO_FLOWS_URL": "http://localhost:8007",
-        "CEREBRO_TOKEN": "change-me-dev-token",
+        "CEREBRO_TOKEN": "<your token>",
         "CEREBRO_AGENT_NAME": "claude-desktop"
       }
     }

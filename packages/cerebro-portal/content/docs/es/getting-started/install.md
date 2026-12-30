@@ -19,7 +19,7 @@ Edita `.env` antes del primer arranque:
 
 | Variable | Qué poner |
 |---|---|
-| `API_TOKEN` | Una cadena larga y aleatoria, por ejemplo de `openssl rand -hex 32`. Es el token raíz: acceso total a todo. |
+| `API_TOKEN` | Una cadena larga y aleatoria, por ejemplo de `openssl rand -hex 32`. Es el token raíz: acceso total a todo. Obligatorio: los servicios no arrancan si está vacío, tiene menos de 16 caracteres o es un valor `change-me`. |
 | `POSTGRES_PASSWORD` | Otra cadena aleatoria. Defínela ahora: cambiarla después no la cambia en una base de datos ya creada. |
 | `ADMIN_USER`, `ADMIN_PASSWORD` | Tu primera cuenta, para entrar al portal. La contraseña necesita al menos 10 caracteres. |
 

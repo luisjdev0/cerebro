@@ -51,6 +51,9 @@ sed -i "s/^API_TOKEN=.*/API_TOKEN=$(openssl rand -hex 32)/" .env
 grep API_TOKEN .env   # save it in your password manager
 ```
 
+There is no default root token: every API refuses to start when `API_TOKEN` is empty, shorter than
+16 characters or a `change-me...` placeholder. The log says so (`docker compose logs cerebro-auth-api`).
+
 **Also change the Postgres password.** Unlike before, it is **no longer** edited in
 `compose.yaml`: it's defined once as `POSTGRES_PASSWORD` in `.env`, and `compose.yaml`
 interpolates it in the three places that need it (the `postgres` service itself and the
@@ -360,6 +363,10 @@ docker compose --profile full up -d --remove-orphans   # migrations apply automa
 It's safe to always leave `--remove-orphans` in: it only acts if a `git pull`
 brought in a service rename or removal in `compose.yaml` (as happened once, §6);
 otherwise it does nothing.
+
+**Upgrading to 4.0 (security).** Before updating, check that `API_TOKEN` in `.env` is your own, at
+least 16 characters: the services refuse to start otherwise. Rebuild everything, portal included, and
+recreate the gateway (its `Caddyfile` changed). Remote images in documents are now shown as links.
 
 ## Final security checklist
 

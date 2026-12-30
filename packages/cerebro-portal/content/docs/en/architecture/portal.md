@@ -15,6 +15,10 @@ flowchart LR
 
 In development, a middleware of `vite.config.ts` does the same rewrite as `nginx.conf`, and `VITE_GATEWAY_URL` points `/api` to a running gateway.
 
+## Security headers {#headers}
+
+`nginx.conf` sends a `Content-Security-Policy` that only allows scripts, requests, fonts and images of the same origin (images also as `data:` and `blob:`, for the diagram export) and forbids framing, plus `X-Content-Type-Options`, `X-Frame-Options` and `Referrer-Policy`. So there is no inline script, and a document's remote image is drawn as a link to it. A new external resource would be blocked.
+
 ## Portal layers {#layers}
 
 | Folder | Role |
@@ -40,7 +44,7 @@ flowchart TD
 
 Because inactive tabs unmount, unsaved text lives in `lib/drafts.ts`: maps in memory, never in storage, emptied at sign-out, with secrets held apart. Closing a tab with a draft, leaving the page or signing out asks first.
 
-Theme and language are chosen as light, dark or system and English, Spanish or system (`lib/preferences.ts`). A small inline script in the HTML applies the theme before the app loads.
+Theme and language are chosen as light, dark or system and English, Spanish or system (`lib/preferences.ts`). A small script, `public/theme.js`, applies the theme before the app loads.
 
 ## The documentation site {#docs-site}
 

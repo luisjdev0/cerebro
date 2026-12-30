@@ -5,6 +5,9 @@ class: it must NOT send this client's own `Authorization` header (see
 
 from __future__ import annotations
 
+import os
+import stat
+
 import httpx
 import pytest
 
@@ -291,3 +294,28 @@ def test_a_download_that_breaks_leaves_the_previous_file_alone(tmp_path):
         make_client(httpx.MockTransport(handler)).backup(dest)
     assert dest.read_text() == "yesterday's"
     assert list(tmp_path.iterdir()) == [dest]
+
+
+@pytest.mark.skipif(os.name == "nt", reason="POSIX permissions")
+def test_a_backup_is_readable_by_its_owner_only_from_the_first_byte(tmp_path):
+    dest = tmp_path / "backup.sql"
+    stale = tmp_path / "backup.sql.part"
+    stale.write_text("left over")
+    stale.chmod(0o644)
+    modes: list[int] = []
+
+    def handler(_request):
+        def body():
+            yield b"x" * 70000  # more than one chunk, so the file exists while the body still arrives
+            modes.append(stat.S_IMODE(stale.stat().st_mode))
+            yield b"y"
+
+        return httpx.Response(200, content=body())
+
+    previous = os.umask(0o022)
+    try:
+        make_client(httpx.MockTransport(handler)).backup(dest)
+    finally:
+        os.umask(previous)
+    assert modes == [0o600]
+    assert stat.S_IMODE(dest.stat().st_mode) == 0o600

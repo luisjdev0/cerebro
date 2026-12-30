@@ -36,6 +36,8 @@ cd cerebro
 pip install ./packages/cerebro-clients ./packages/cerebro-mcp
 ```
 
+The `cerebro-*` packages are not published on PyPI: install them from a clone, with all the paths in one command.
+
 Then add it to the client's configuration. This is the format of Claude Desktop:
 
 ```json

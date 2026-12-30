@@ -18,12 +18,15 @@ WORKDIR /app
 RUN python -m venv /opt/venv
 ENV PATH="/opt/venv/bin:${PATH}"
 
-COPY pyproject.toml ./
+COPY pyproject.toml requirements.lock ./
 COPY src ./src
 COPY db ./db
 
-RUN pip install --no-cache-dir --upgrade pip \
-    && pip install --no-cache-dir -e .
+# Every dependency pinned and checked against its hash (scripts/lock_python.py); the project itself
+# adds nothing to them.
+RUN pip install --no-cache-dir --require-hashes -r requirements.lock \
+    && pip install --no-cache-dir --no-deps --no-build-isolation -e . \
+    && pip check
 
 # ------------------------------------------------------------------------- runtime
 FROM python:3.13-slim AS runtime

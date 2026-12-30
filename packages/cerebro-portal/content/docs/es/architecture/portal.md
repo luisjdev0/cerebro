@@ -15,6 +15,10 @@ flowchart LR
 
 En desarrollo, un middleware de `vite.config.ts` hace la misma reescritura que `nginx.conf`, y `VITE_GATEWAY_URL` apunta `/api` a un gateway en funcionamiento.
 
+## Cabeceras de seguridad {#headers}
+
+`nginx.conf` envía una `Content-Security-Policy` que solo permite scripts, peticiones, fuentes e imágenes del mismo origen (las imágenes también como `data:` y `blob:`, para exportar diagramas) y prohíbe incrustar el sitio en marcos, además de `X-Content-Type-Options`, `X-Frame-Options` y `Referrer-Policy`. Por eso no hay scripts en línea, y una imagen remota de un documento se muestra como un enlace a ella. Un recurso externo nuevo quedaría bloqueado.
+
 ## Capas del portal {#layers}
 
 | Carpeta | Función |
@@ -40,7 +44,7 @@ flowchart TD
 
 Como las pestañas inactivas se desmontan, el texto sin guardar vive en `lib/drafts.ts`: mapas en memoria, nunca en el almacenamiento, que se vacían al cerrar sesión, con los secretos aparte. Cerrar una pestaña con borrador, salir de la página o cerrar sesión pregunta antes.
 
-El tema y el idioma se eligen como claro, oscuro o sistema e inglés, español o sistema (`lib/preferences.ts`). Un pequeño script en el HTML aplica el tema antes de que cargue la aplicación.
+El tema y el idioma se eligen como claro, oscuro o sistema e inglés, español o sistema (`lib/preferences.ts`). Un script pequeño, `public/theme.js`, aplica el tema antes de que cargue la aplicación.
 
 ## El sitio de documentación {#docs-site}
 
