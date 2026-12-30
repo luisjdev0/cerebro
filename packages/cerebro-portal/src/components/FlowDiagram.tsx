@@ -43,9 +43,11 @@ function Viewer({ svg, size, focus, actions }: { svg: string; size: Size; focus:
     (mode: 'all' | 'width') => {
       const { cw, ch } = dims();
       const pad = 24;
+      // The toolbar floats over the top of the canvas: the diagram starts below it.
+      const top = 48;
       const sw = (cw - pad) / size.w;
-      const s = clamp(mode === 'all' ? Math.min(sw, (ch - pad) / size.h, 1) : Math.min(sw, 1));
-      setView({ s, x: (cw - size.w * s) / 2, y: mode === 'all' ? Math.max(pad / 2, (ch - size.h * s) / 2) : pad / 2 });
+      const s = clamp(mode === 'all' ? Math.min(sw, (ch - top - pad / 2) / size.h, 1) : Math.min(sw, 1));
+      setView({ s, x: (cw - size.w * s) / 2, y: mode === 'all' ? Math.max(top, (top + ch - size.h * s) / 2) : top });
     },
     [size.w, size.h],
   );
