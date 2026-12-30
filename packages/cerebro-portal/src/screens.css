@@ -339,3 +339,8 @@ textarea.cb-input { line-height: 1.55; resize: vertical; }
 
 /* Adding to a picker (groups, members, scopes) is a field of its own, not a small tag. */
 .cb-picker .cb-add { width: 100%; min-height: 38px; padding: 7px 12px; border-style: solid; border-radius: 10px; color: var(--td-text); font-size: 13px; }
+
+/* A new document in its own tab. */
+.cb-newdoc { height: 100%; overflow: auto; font-size: 13px; color: var(--td-text); }
+.cb-newdoc__page { display: flex; flex-direction: column; gap: 14px; max-width: 920px; margin-inline: auto; padding: 20px 24px; }
+.cb-newdoc .cb-link { font: inherit; cursor: pointer; background: transparent; }

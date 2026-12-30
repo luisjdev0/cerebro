@@ -1,25 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { defaultShellState, type ShellState } from 'tabdeck-ui';
-import {
-  EMPTY_SHELL,
-  PANELS,
-  PANEL_PATHS,
-  activeTab,
-  allowedPanels,
-  closeDoc,
-  docFromUrl,
-  updateDoc,
-  cardId,
-  categoryOf,
-  fromShellState,
-  panelFromPath,
-  redirectFor,
-  parseShell,
-  toShellState,
-  urlFor,
-  visit,
-  type PortalShell,
-} from './shell';
+import { EMPTY_SHELL, PANELS, PANEL_PATHS, activeTab, allowedPanels, closeDoc, docFromUrl, updateDoc, cardId, categoryOf, fromShellState, panelFromPath, redirectFor, parseShell, toShellState, urlFor, visit, type PortalShell } from './shell';
 
 const shell = (patch: Partial<PortalShell>): PortalShell => ({ ...EMPTY_SHELL, ...patch });
 const state = (patch: Partial<ShellState>): ShellState => ({ ...defaultShellState, ...patch });
@@ -36,16 +17,16 @@ describe('routes', () => {
     expect(panelFromPath('/memories/x')).toBeNull();
   });
   it('limits modules to the token and administration to admins', () => {
-    expect(allowedPanels((m) => m === 'docs', false)).toEqual(['categories', 'documents', 'account']);
+    expect(allowedPanels((m) => m === 'docs', false)).toEqual(['categories', 'documents', 'account', 'newDocument']);
     expect(allowedPanels(() => true, true)).toEqual([...PANELS]);
-    expect(allowedPanels(() => true, false)).toEqual(['contexts', 'memory', 'categories', 'documents', 'flowCategories', 'workflows', 'runs', 'account']);
+    expect(allowedPanels(() => true, false)).toEqual(['contexts', 'memory', 'categories', 'documents', 'flowCategories', 'workflows', 'runs', 'account', 'newDocument']);
     expect(allowedPanels((m) => m === 'memory', false)).toEqual(['contexts', 'memory', 'account']);
   });
 });
 
 describe('categories', () => {
   it('groups panels by module, with administration apart', () => {
-    expect(PANELS.map(categoryOf)).toEqual(['memory', 'memory', 'documents', 'documents', 'flows', 'flows', 'flows', 'admin', 'admin', 'admin', 'admin', 'admin', null]);
+    expect(PANELS.map(categoryOf)).toEqual(['memory', 'memory', 'documents', 'documents', 'flows', 'flows', 'flows', 'admin', 'admin', 'admin', 'admin', 'admin', null, 'documents']);
   });
   it('accepts what earlier versions stored: the Knowledge category, which is gone', () => {
     const old = parseShell(JSON.stringify({ tabs: ['memory'], queries: { memory: '?id=1' }, categoryId: 'knowledge' }));
@@ -235,5 +216,15 @@ describe('the account tab', () => {
     // Picking a category while on the tab is still the person's choice.
     expect(fromShellState(s, { ...shown, categoryId: 'admin' } as ShellState, 'account').shell.categoryId).toBe('admin');
     expect(parseShell(JSON.stringify(s)).tabs).toEqual(['account']);
+  });
+});
+
+describe('the tab of a new document', () => {
+  it('has an address, belongs to Documents and keeps out of the sidebar list', () => {
+    expect(panelFromPath('/documents/new')).toBe('newDocument');
+    expect(categoryOf('newDocument')).toBe('documents');
+    const shell = visit(EMPTY_SHELL, 'newDocument', '', true);
+    const state = toShellState(shell, 'newDocument', { host: 'contexts', title: '', newDocument: 'New document' });
+    expect(state.tabs![0]!.view).toMatchObject({ type: 'item', id: 'newDocument', panel: 'documents', title: 'New document' });
   });
 });

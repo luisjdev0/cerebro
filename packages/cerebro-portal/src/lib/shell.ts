@@ -7,7 +7,7 @@ import { flowUrl } from './flows';
 
 // `memory` is the Records panel: the id predates Contexts and is what browsers have stored.
 // `workflows` is the Flows list: the id predates the three flows panels and is what browsers have stored.
-export const PANELS = ['contexts', 'memory', 'categories', 'documents', 'flowCategories', 'workflows', 'runs', 'users', 'groups', 'tokens', 'logs', 'backup', 'account'] as const;
+export const PANELS = ['contexts', 'memory', 'categories', 'documents', 'flowCategories', 'workflows', 'runs', 'users', 'groups', 'tokens', 'logs', 'backup', 'account', 'newDocument'] as const;
 export type PanelId = (typeof PANELS)[number];
 export const CATEGORIES = ['memory', 'documents', 'flows', 'admin'] as const;
 export type CategoryId = (typeof CATEGORIES)[number];
@@ -28,10 +28,16 @@ export const PANEL_PATHS: Record<PanelId, string> = {
   logs: '/admin/logs',
   backup: '/admin/backup',
   account: '/account',
+  newDocument: '/documents/new',
 };
 
-const MODULE_OF: Partial<Record<PanelId, Module>> = { contexts: 'memory', memory: 'memory', categories: 'docs', documents: 'docs', flowCategories: 'flows', workflows: 'flows', runs: 'flows' };
+const MODULE_OF: Partial<Record<PanelId, Module>> = { contexts: 'memory', memory: 'memory', categories: 'docs', documents: 'docs', newDocument: 'docs', flowCategories: 'flows', workflows: 'flows', runs: 'flows' };
 const CATEGORY_OF_MODULE: Record<Module, CategoryId> = { memory: 'memory', docs: 'documents', flows: 'flows' };
+
+/** Screens with a tab but no entry in the sidebar or the search: opened from somewhere else. */
+export const UNLISTED = ['account', 'newDocument'] as const;
+export type UnlistedPanel = (typeof UNLISTED)[number];
+const asUnlisted = (id: string): UnlistedPanel | undefined => UNLISTED.find((panel) => panel === id);
 
 /** `null` for the account page, which is in no category: the avatar menu leads there. */
 export const categoryOf = (panel: PanelId): CategoryId | null => {
@@ -238,15 +244,16 @@ export function urlFor(shell: PortalShell, tab: TabId | null): string {
 }
 
 /**
- * The account tab is drawn by the shell as an item, so that it has no sidebar entry nor search
- * result. An item still needs a panel of the navigation (`host`) to be shown.
+ * Unlisted screens are drawn by the shell as items, so that they have no sidebar entry nor search
+ * result. An item still needs a panel of the navigation: `host` for the account.
  */
-export type AccountTab = { host: string; title: string };
+export type AccountTab = { host: string; title: string; newDocument?: string };
 
 export function toShellState(shell: PortalShell, active: TabId | null, account: AccountTab = { host: 'contexts', title: '' }): Partial<ShellState> {
   return {
     tabs: shell.tabs.map((tab): ShellTab => {
       if (tab === 'account') return { id: tab, view: { type: 'item', id: tab, panel: account.host, title: account.title } };
+      if (tab === 'newDocument') return { id: tab, view: { type: 'item', id: tab, panel: 'documents', title: account.newDocument } };
       const key = docKeyOf(tab);
       return key === null
         ? { id: tab, view: { type: 'card', id: cardId(tab as PanelId) } }
@@ -269,8 +276,9 @@ export function fromShellState(shell: PortalShell, next: ShellState, wasActive: 
   let active: TabId | null = null;
   for (const tab of next.tabs) {
     let id: TabId;
-    if (tab.view.type === 'item' && tab.view.id === 'account') {
-      id = 'account';
+    const unlisted = tab.view.type === 'item' ? asUnlisted(tab.view.id) : undefined;
+    if (unlisted) {
+      id = unlisted;
     } else if (tab.view.type === 'item') {
       const doc = shell.docs[tab.view.id];
       if (!doc) continue;

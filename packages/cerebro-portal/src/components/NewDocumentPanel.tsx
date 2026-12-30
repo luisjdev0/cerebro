@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
-import { Plus, X } from 'lucide-react';
+import { Maximize2, Plus, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Button } from 'tabdeck-ui';
 import { createDocument, type Category, type Doc } from '../lib/documents';
@@ -40,7 +40,7 @@ export const clearImport = () => {
 };
 
 /** Side panel to create a document: write it, or drop one or several .md/.txt files to import. */
-export function NewDocumentPanel({ categories, defaultCategory, onClose, onCancel, onCreated, onImported, onNewCategory }: {
+export function NewDocumentPanel({ categories, defaultCategory, onClose, onCancel, onCreated, onImported, onNewCategory, onExpand, page }: {
   categories: Category[];
   defaultCategory?: string;
   /** Leaving by the close button: the screen asks first if something would be lost. */
@@ -49,6 +49,10 @@ export function NewDocumentPanel({ categories, defaultCategory, onClose, onCance
   onCreated: (d: Doc) => void;
   onImported: () => void;
   onNewCategory: () => void;
+  /** In the side panel: go on writing in a tab of its own. What was typed goes along. */
+  onExpand?: () => void;
+  /** Drawn as a whole tab instead of a side panel. */
+  page?: boolean;
 }) {
   const { t } = useTranslation();
   const errMsg = useErrorMessage();
@@ -130,21 +134,18 @@ export function NewDocumentPanel({ categories, defaultCategory, onClose, onCance
   const failed = results?.filter((o) => o.status === 'failed') ?? [];
   const canSubmit = batch ? batch.items.length > 0 : !!title.trim() && !!content.trim();
 
-  return (
-    <PanelFrame
-      title={t('docs.form.newTitle')}
-      onClose={() => !busy && onClose()}
-      footer={
-        <>
-          <Button variant="secondary" disabled={busy} onClick={onCancel}>{results ? t('docs.import.close') : t('docs.actions.cancel')}</Button>
-          {!results && (
-            <Button variant="primary" type="submit" form="new-doc-form" disabled={busy || !category || !canSubmit}>
-              {busy ? t('docs.actions.creating') : batch ? t('docs.import.importN', { count: batch.items.length }) : t('docs.actions.create')}
-            </Button>
-          )}
-        </>
-      }
-    >
+  const actions = (
+    <>
+      <Button variant="secondary" disabled={busy} onClick={onCancel}>{results ? t('docs.import.close') : t('docs.actions.cancel')}</Button>
+      {!results && (
+        <Button variant="primary" type="submit" form="new-doc-form" disabled={busy || !category || !canSubmit}>
+          {busy ? t('docs.actions.creating') : batch ? t('docs.import.importN', { count: batch.items.length }) : t('docs.actions.create')}
+        </Button>
+      )}
+    </>
+  );
+  const body = (
+    <>
       <p className="cb-muted">{t('docs.form.newDesc')}</p>
       <form id="new-doc-form" className="cb-form" onSubmit={(e) => void submit(e)}>
         <FileDrop onFiles={addFiles} disabled={busy} />
@@ -217,13 +218,47 @@ export function NewDocumentPanel({ categories, defaultCategory, onClose, onCance
               <small>{t('docs.form.slugHint')}</small>
             </label>
             <div className="cb-field">
-              <span>{t('docs.form.content')}</span>
-              <MarkdownEditor value={content} onChange={(value) => update({ content: value })} rows={12} filename={`${slug.trim() || slugify(title) || 'documento'}.md`} />
+              <div className="cb-row">
+                <span>{t('docs.form.content')}</span>
+                {onExpand && (
+                  <button
+                    type="button"
+                    className="cb-link"
+                    onClick={() => {
+                      // The category on screen goes too, even if it was only the default.
+                      update({ category });
+                      onExpand();
+                    }}
+                  >
+                    <Maximize2 size={13} aria-hidden /> {t('docs.form.openInTab')}
+                  </button>
+                )}
+              </div>
+              <MarkdownEditor value={content} onChange={(value) => update({ content: value })} rows={page ? 28 : 12} filename={`${slug.trim() || slugify(title) || 'documento'}.md`} />
             </div>
           </>
         )}
         {error && <p role="alert" className="cb-error">{error}</p>}
       </form>
+    </>
+  );
+
+  if (page) {
+    return (
+      <div className="cb-newdoc">
+        <div className="cb-newdoc__page">
+          <header className="cb-head">
+            <h1 tabIndex={-1}>{t('docs.form.newTitle')}</h1>
+            <div className="cb-head__end">{actions}</div>
+          </header>
+          {body}
+        </div>
+      </div>
+    );
+  }
+  return (
+    <PanelFrame title={t('docs.form.newTitle')} onClose={() => !busy && onClose()} footer={actions}>
+      {body}
     </PanelFrame>
   );
 }

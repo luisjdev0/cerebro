@@ -11,7 +11,7 @@ import { useLocale } from '../lib/i18n';
 import { docDraftKey, DocTabsContext, type DocTabs } from '../lib/docTabs';
 import { clearDrafts, dropDraft, hasDraft, hasDrafts } from '../lib/drafts';
 import { getPaintedTheme, subscribePaint } from '../lib/preferences';
-import { activeTab, allowedPanels, cardId, CATEGORIES, categoryOf, closeDoc, docKeyOf, docTabId, fromShellState, itemFromUrl, kindOf, panelFromPath, PANEL_PATHS, parseShell, redirectFor, shellStorageKey, toShellState, updateDoc, urlFor, visit, type CategoryId, type PanelId, type PortalShell } from '../lib/shell';
+import { activeTab, allowedPanels, cardId, CATEGORIES, categoryOf, closeDoc, docKeyOf, docTabId, fromShellState, itemFromUrl, kindOf, panelFromPath, PANEL_PATHS, parseShell, redirectFor, shellStorageKey, toShellState, UNLISTED, updateDoc, urlFor, visit, type UnlistedPanel, type CategoryId, type PanelId, type PortalShell } from '../lib/shell';
 import { Account } from '../pages/Account';
 import { ApiTokens } from '../pages/ApiTokens';
 import { Backup } from '../pages/Backup';
@@ -28,6 +28,8 @@ import { Runs } from '../pages/Runs';
 import { Users } from '../pages/Users';
 import { Credits } from './Credits';
 import { DocumentTab } from './DocumentTab';
+import { NewDocumentTab } from './NewDocumentTab';
+import { docUrl } from '../lib/documents';
 import { FlowTab } from './FlowTab';
 import { Confirm } from './parts';
 import { TopBarControls } from './TopBarControls';
@@ -37,7 +39,7 @@ import { setLangPreference, setThemePreference } from '../lib/preferences';
 import { LANGS } from '../lib/i18n';
 
 // A `flush` page lays itself out to the edges of the view and draws its own footer.
-const PANEL_UI: Record<Exclude<PanelId, 'account'>, { label: string; icon: LucideIcon; page: ComponentType; flush?: boolean }> = {
+const PANEL_UI: Record<Exclude<PanelId, UnlistedPanel>, { label: string; icon: LucideIcon; page: ComponentType; flush?: boolean }> = {
   contexts: { label: 'nav.contexts', icon: Folder, page: Contexts, flush: true },
   memory: { label: 'nav.records', icon: List, page: Records, flush: true },
   categories: { label: 'nav.categories', icon: FolderOpen, page: Categories, flush: true },
@@ -161,7 +163,7 @@ export function Shell() {
           label: t(CATEGORY_UI[category].label),
           icon: icon(CATEGORY_UI[category].icon),
           panels: allowed
-            .filter((id): id is Exclude<PanelId, 'account'> => categoryOf(id) === category)
+            .filter((id): id is Exclude<PanelId, UnlistedPanel> => categoryOf(id) === category && !(UNLISTED as readonly PanelId[]).includes(id))
             .map((id) => ({
               id,
               label: t(PANEL_UI[id].label),
@@ -210,6 +212,12 @@ export function Shell() {
     apply(closed.shell);
     if (current.active === docTabId(docKey)) navigate(urlFor(closed.shell, closed.left), { replace: true });
   };
+  // The tab of a new document gives way to what comes next: the document, or the list.
+  const closeNewDocument = (to: string, docTitle?: string) => {
+    const current = latest.current.shell;
+    apply({ ...current, tabs: current.tabs.filter((tab) => tab !== 'newDocument') });
+    navigate(to, { replace: true, state: docTitle ? { docTitle } : undefined });
+  };
   const docTabs: DocTabs = {
     docs: shell.docs,
     close: closeDocTab,
@@ -257,7 +265,7 @@ export function Shell() {
   const words = (key: string) => t(`commands.words.${key}`).split(' ');
   const where = (id: PanelId) => {
     const category = categoryOf(id);
-    if (id === 'account' || !category) return t('account.title');
+    if (id === 'account' || id === 'newDocument' || !category) return t('account.title');
     // Once, when the screen is named like its category.
     return [...new Set([t(CATEGORY_UI[category].label), t(PANEL_UI[id].label)])].join(' › ');
   };
@@ -297,7 +305,7 @@ export function Shell() {
       <AppShell
         navigation={views}
         className={active === 'account' ? 'cb-on-account' : undefined}
-        state={toShellState(shell, active, { host, title: t('account.title') })}
+        state={toShellState(shell, active, { host, title: t('account.title'), newDocument: t('docs.form.newTitle') })}
         onStateChange={onStateChange}
         renderView={({ tabId, panel: view }) => {
           const ui = PANEL_UI[view.id as keyof typeof PANEL_UI];
@@ -308,6 +316,17 @@ export function Shell() {
             return (
               <div className="cb-flush">
                 <Account active={active === 'account'} />
+              </div>
+            );
+          }
+          if (id === 'newDocument') {
+            if (active !== 'newDocument') return null;
+            return (
+              <div className="cb-flush">
+                <NewDocumentTab
+                  onClose={() => closeNewDocument(PANEL_PATHS.documents)}
+                  onCreated={(d) => closeNewDocument(docUrl(d.category, d.slug), d.title)}
+                />
               </div>
             );
           }
