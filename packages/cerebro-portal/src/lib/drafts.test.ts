@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { clearDrafts, getDraft, getOpen, hasDraft, hasDrafts, saveDraft, setOpen } from './drafts';
+import { clearDrafts, dropDraft, getDraft, getOpen, hasDraft, hasDrafts, holdUnsaved, saveDraft, setOpen } from './drafts';
 
 beforeEach(clearDrafts);
 
@@ -20,5 +20,12 @@ describe('drafts', () => {
     clearDrafts();
     expect(hasDrafts()).toBe(false);
     expect(getOpen('records')).toBeNull();
+  });
+  it('knows there is something to lose without keeping it', () => {
+    holdUnsaved('p', true);
+    expect(hasDraft('p')).toBe(true);
+    expect(getDraft('p')).toBeUndefined();
+    dropDraft('p');
+    expect(hasDrafts()).toBe(false);
   });
 });

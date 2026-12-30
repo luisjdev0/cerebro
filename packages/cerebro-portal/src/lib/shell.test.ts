@@ -45,7 +45,7 @@ describe('routes', () => {
 
 describe('categories', () => {
   it('groups panels by module, with administration apart', () => {
-    expect(PANELS.map(categoryOf)).toEqual(['memory', 'memory', 'documents', 'documents', 'flows', 'flows', 'flows', 'admin', 'admin', 'admin', 'admin']);
+    expect(PANELS.map(categoryOf)).toEqual(['memory', 'memory', 'documents', 'documents', 'flows', 'flows', 'flows', 'admin', 'admin', 'admin', 'admin', 'admin']);
   });
   it('accepts what earlier versions stored: the Knowledge category, which is gone', () => {
     const old = parseShell(JSON.stringify({ tabs: ['memory'], queries: { memory: '?id=1' }, categoryId: 'knowledge' }));
@@ -196,5 +196,22 @@ describe('flows', () => {
     expect(runs).toMatchObject({ tabs: ['runs'], queries: {}, categoryId: 'flows' });
     const flow = parseShell(JSON.stringify({ tabs: ['workflows'], queries: { workflows: '?flow=INC-1' } }));
     expect(flow).toMatchObject({ tabs: ['workflows'], queries: {} });
+  });
+});
+
+describe('groups, once a tab of the users screen', () => {
+  it('sends the old addresses to their own screen', () => {
+    expect(redirectFor('/admin', '?tab=groups')).toBe('/admin/groups');
+    expect(redirectFor('/admin/', '?tab=groups&group=eng')).toBe('/admin/groups?group=eng');
+    expect(redirectFor('/admin', '?group=eng')).toBe('/admin/groups?group=eng');
+    expect(redirectFor('/admin', '?user=ana')).toBeNull();
+    expect(redirectFor('/admin', '')).toBeNull();
+    expect(redirectFor('/admin/groups', '?group=eng')).toBeNull();
+  });
+  it('moves a saved users tab that was showing them', () => {
+    const old = parseShell(JSON.stringify({ tabs: ['users', 'logs'], queries: { users: '?tab=groups&group=eng' }, categoryId: 'admin' }));
+    expect(old).toMatchObject({ tabs: ['groups', 'logs'], queries: { groups: '?group=eng' }, categoryId: 'admin' });
+    const users = parseShell(JSON.stringify({ tabs: ['users'], queries: { users: '?user=ana' } }));
+    expect(users).toMatchObject({ tabs: ['users'], queries: { users: '?user=ana' } });
   });
 });

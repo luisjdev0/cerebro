@@ -476,7 +476,8 @@ is allowed to use.
 The top bar has the search field (`Ctrl+K`, or `⌘K` on a Mac, finds any screen), the theme and
 language buttons and your account menu (name, access level, sign out). The sidebar has three
 categories, **Memory** (Contexts and Records), **Documents** (Categories and Documents), **Flows**
-(Categories, Flows and Runs) and **Administration** (administrators only): pick one and then a screen below it. Every screen opens in its own **tab**, once: choosing it again takes you to that tab.
+(Categories, Flows and Runs) and **Administration** (Users, Groups, Tokens, Logs and Backup;
+administrators only): pick one and then a screen below it. Every screen opens in its own **tab**, once: choosing it again takes you to that tab.
 A document or a flow also opens in a tab of its own. Switching tabs brings back what was open in the screen (a memory, a category, a run), but not
 what you had typed in its filters (the context filter of Records, which is part of the address, is
 kept). **Home** is always the first tab. Each screen keeps its own address,
@@ -546,16 +547,25 @@ sidebar sizes are remembered per user in that browser.
 
   The tables of Flows and Runs have resizable and movable columns too, as described above.
 
-Administrators also see an **Administration** group:
+Administrators also see an **Administration** category. Its lists work like the others above:
+filters and search on top, **Clear filters** and **Reset columns** next to the main button, and a
+panel at the side to read, create or edit (click the open row again to close it; unsaved changes are
+asked about first). The tables of Users, Groups and Tokens have resizable and movable columns.
 
-- **Users & access** — create users and groups, set passwords, choose what each one may see
-  (modules, contexts, categories) and their level (`user`, `owner`, `admin`). Users are
-  deactivated, not deleted, and the last active admin cannot be removed.
-- **API tokens** — create tokens for agents (the secret is shown **once**; copy it then), switch
-  them on and off without losing them, or revoke them for good. Sign-in sessions are hidden by
-  default.
-- **Logs** — what each module has recorded, as raw lines, newest first, with a filter, a live
-  mode and download. Only memory and flows record logs today; more tabs appear as other modules do.
+- **Users** — name, email, level, groups, how they sign in and creation date, filtered by level and
+  by active or inactive. The panel changes email, level (`user`, `owner`, `admin`) and groups with
+  one **Save**, sets or resets the password on its own, and deactivates or reactivates the user.
+  Users are deactivated, not deleted, and the last active admin cannot be removed or demoted.
+- **Groups** — cards or a table. The panel sets the name (the slug is fixed once created), the
+  members and, per module, whether the group reaches it and everything in it or only some contexts
+  or categories. Groups can be deleted; their members stay.
+- **Tokens** — tokens for agents, the CLI and integrations, owned by a user or a service. A new one
+  shows its secret **once**, in the panel: copy it then, it is not kept anywhere. The **Active**
+  switch in the row turns a token off and on without losing it; **Revoke**, in the panel, removes it
+  for good. Sign-in sessions are hidden unless you check **Show sessions**.
+- **Logs** — what each module has recorded, as raw lines, newest first, with a filter over the
+  loaded lines, a live mode, copy, download and loading older lines. Only memory and flows record
+  logs today; more sources appear as other modules do.
 - **Backup** — downloads a full copy of the database as a `.sql` file. It contains token and
   password hashes, so keep it private. There is no restore from the portal.
 

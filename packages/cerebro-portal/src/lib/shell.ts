@@ -7,7 +7,7 @@ import { flowUrl } from './flows';
 
 // `memory` is the Records panel: the id predates Contexts and is what browsers have stored.
 // `workflows` is the Flows list: the id predates the three flows panels and is what browsers have stored.
-export const PANELS = ['contexts', 'memory', 'categories', 'documents', 'flowCategories', 'workflows', 'runs', 'users', 'tokens', 'logs', 'backup'] as const;
+export const PANELS = ['contexts', 'memory', 'categories', 'documents', 'flowCategories', 'workflows', 'runs', 'users', 'groups', 'tokens', 'logs', 'backup'] as const;
 export type PanelId = (typeof PANELS)[number];
 export const CATEGORIES = ['memory', 'documents', 'flows', 'admin'] as const;
 export type CategoryId = (typeof CATEGORIES)[number];
@@ -23,6 +23,7 @@ export const PANEL_PATHS: Record<PanelId, string> = {
   workflows: '/workflows',
   runs: '/workflows/runs',
   users: '/admin',
+  groups: '/admin/groups',
   tokens: '/admin/tokens',
   logs: '/admin/logs',
   backup: '/admin/backup',
@@ -86,13 +87,19 @@ export function itemFromUrl(panel: PanelId | null, search: string): { kind: Item
   return code ? { kind: 'flow', ref: code } : null;
 }
 
-/** Where an address of the earlier Flows screen leads now; `null` if it is still good as it is. */
+/** Where an address of an earlier screen leads now; `null` if it is still good as it is. */
 export function redirectFor(pathname: string, search: string): string | null {
-  if (panelFromPath(pathname) !== 'workflows') return null;
+  const panel = panelFromPath(pathname);
   const params = new URLSearchParams(search);
-  if (params.get('tab') !== 'runs') return null;
+  let to: PanelId;
+  // Runs were a tab of the Flows screen, and groups one of the users screen.
+  if (panel === 'workflows' && params.get('tab') === 'runs') to = 'runs';
+  else if (panel === 'users' && (params.get('tab') === 'groups' || params.has('group'))) {
+    to = 'groups';
+    params.delete('user');
+  } else return null;
   params.delete('tab');
-  return PANEL_PATHS.runs + (params.size ? `?${params}` : '');
+  return PANEL_PATHS[to] + (params.size ? `?${params}` : '');
 }
 
 export type PortalShell = {
@@ -127,12 +134,21 @@ export function parseShell(raw: string | null): PortalShell {
   const savedDocs = (saved.docs && typeof saved.docs === 'object' ? saved.docs : {}) as Record<string, unknown>;
   const docs: PortalShell['docs'] = {};
   const tabs: TabId[] = [];
-  const savedQueries = (saved.queries && typeof saved.queries === 'object' ? saved.queries : {}) as Record<string, unknown>;
-  // The one Flows screen of earlier versions, left on its Runs tab, is the Runs screen now.
-  const old = savedQueries.workflows;
-  const onRuns = typeof old === 'string' && new URLSearchParams(old).get('tab') === 'runs';
+  const savedQueries = { ...((saved.queries && typeof saved.queries === 'object' ? saved.queries : {}) as Record<string, unknown>) };
+  // A screen left on what is now a screen of its own moves there, with what it was showing.
+  const moved = new Map<unknown, PanelId>();
+  for (const panel of PANELS) {
+    const query = savedQueries[panel];
+    const to = typeof query === 'string' ? redirectFor(PANEL_PATHS[panel], query) : null;
+    if (!to) continue;
+    const [path = '', rest] = to.split('?');
+    const target = panelFromPath(path)!;
+    moved.set(panel, target);
+    delete savedQueries[panel];
+    if (rest) savedQueries[target] = `?${rest}`;
+  }
   for (const saveEntry of Array.isArray(saved.tabs) ? saved.tabs : []) {
-    const entry = onRuns && saveEntry === 'workflows' ? 'runs' : saveEntry;
+    const entry = moved.get(saveEntry) ?? saveEntry;
     if (tabs.includes(entry as TabId)) continue;
     const panel = PANELS.find((p) => p === entry);
     if (panel) tabs.push(panel);
@@ -146,19 +162,17 @@ export function parseShell(raw: string | null): PortalShell {
     }
   }
   const queries: PortalShell['queries'] = {};
-  if (saved.queries && typeof saved.queries === 'object') {
-    for (const panel of PANELS.filter((p) => tabs.includes(p))) {
-      let query = (saved.queries as Record<string, unknown>)[panel];
-      if (typeof query !== 'string' || !query.startsWith('?')) continue;
-      // Earlier versions showed a document or a flow over the list: each is a tab of its own now.
-      if (panel === 'documents' || panel === 'workflows') {
-        const params = new URLSearchParams(query);
-        params.delete(panel === 'documents' ? 'doc' : 'flow');
-        params.delete('tab');
-        query = params.size ? `?${params}` : '';
-      }
-      if (query) queries[panel] = query as string;
+  for (const panel of PANELS.filter((p) => tabs.includes(p))) {
+    let query = savedQueries[panel];
+    if (typeof query !== 'string' || !query.startsWith('?')) continue;
+    // Earlier versions showed a document or a flow over the list: each is a tab of its own now.
+    if (panel === 'documents' || panel === 'workflows') {
+      const params = new URLSearchParams(query);
+      params.delete(panel === 'documents' ? 'doc' : 'flow');
+      params.delete('tab');
+      query = params.size ? `?${params}` : '';
     }
+    if (query) queries[panel] = query as string;
   }
   const size = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) ? value : undefined);
   return {

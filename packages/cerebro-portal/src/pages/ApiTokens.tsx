@@ -1,183 +1,204 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Plus, Search, Trash2 } from 'lucide-react';
-import { Badge, Button, ConfirmDialog, PageHeader, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@alquimias/ixchel';
+import { useCallback, useEffect, useState } from 'react';
+import { Plus, Search, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { LevelBadge, ModuleChips, ToggleSwitch, useAdminError } from '../components/adminUi';
-import { FilterField, SELECT } from '../components/flowUi';
-import { useDateTime } from '../components/dates';
-import { NewTokenPanel } from '../components/TokenPanels';
-import { MODULES, RESTRICTION_KEY, isSessionToken, listTokens, listUsers, revokeToken, setTokenActive, type AdminUser, type ApiToken } from '../lib/admin';
+import { Button } from 'tabdeck-ui';
+import { Table, type TableColumn } from 'tabdeck-ui/data';
+import { ModuleTags, Switch, Tags, useAdminError } from '../components/adminUi';
+import { useShortDate } from '../components/dates';
+import { Filter, Skeleton } from '../components/listParts';
+import { Badge } from '../components/parts';
+import { SplitView, type Panel } from '../components/SplitView';
+import { NEW_TOKEN, NewTokenPanel, TokenPanel } from '../components/TokenPanels';
+import { useColumnLayout } from '../components/useColumnLayout';
+import { useListPanel } from '../components/useListPanel';
+import { listTokens, listUsers, revokeToken, setTokenActive, type AdminUser, type ApiToken } from '../lib/admin';
+import { filterTokens, restrictedModules, sortRows, tokenState, type Sort, type TokenState } from '../lib/adminForms';
+import { useLocale } from '../lib/i18n';
 
-const tokenState = (tk: ApiToken): 'on' | 'off' | 'revoked' => (tk.revoked_at ? 'revoked' : tk.disabled_at ? 'off' : 'on');
+const STATES: TokenState[] = ['on', 'off', 'revoked'];
+const STATE_LABEL: Record<TokenState, string> = { on: 'admin.tokens.statusOnPlural', off: 'admin.tokens.statusOffPlural', revoked: 'admin.tokens.statusRevokedPlural' };
 
 export function ApiTokens() {
   const { t } = useTranslation();
-  const dt = useDateTime();
+  const { lang } = useLocale();
+  const date = useShortDate();
   const errMsg = useAdminError();
   const [tokens, setTokens] = useState<ApiToken[] | null>(null);
   const [users, setUsers] = useState<AdminUser[]>([]);
-  const [error, setError] = useState<string>();
-  const [q, setQ] = useState('');
-  const [status, setStatus] = useState<'on' | 'off' | 'revoked' | 'all'>('all');
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [actionError, setActionError] = useState<string>();
+  const [search, setSearch] = useState('');
+  const [state, setState] = useState<TokenState | 'all'>('all');
   const [sessions, setSessions] = useState(false);
-  const [creating, setCreating] = useState(false);
+  const [sort, setSort] = useState<Sort>({ key: 'created', direction: 'descending' });
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [toRevoke, setToRevoke] = useState<ApiToken | null>(null);
+  // Leaving the panel while it shows a secret loses it for good: the question says so.
+  const [secretShown, setSecretShown] = useState(false);
+  const side = useListPanel(
+    'token',
+    'tokens.new',
+    { create: NEW_TOKEN, edit: () => null },
+    secretShown ? { title: t('admin.tokens.leaveTitle'), description: t('admin.tokens.leaveDesc') } : undefined,
+  );
+  const layout = useColumnLayout('cerebro.admin.tokensColumns');
+  if (secretShown && !side.creating) setSecretShown(false);
 
   const reload = useCallback(() => {
     Promise.all([listTokens(), listUsers()]).then(
       ([tk, us]) => {
         setTokens(tk);
         setUsers(us);
-        setError(undefined);
+        setLoadFailed(false);
       },
-      () => setError(t('admin.loadError')),
+      () => setLoadFailed(true),
     );
-  }, [t]);
+  }, []);
   useEffect(reload, [reload]);
 
-  const owner = (tk: ApiToken) => (tk.user_id ? users.find((u) => u.id === tk.user_id) ?? null : null);
-  const shown = useMemo(() => {
-    const needle = q.trim().toLowerCase();
-    return (tokens ?? [])
-      .filter((tk) => (sessions || !isSessionToken(tk)) && (status === 'all' || tokenState(tk) === status))
-      .filter((tk) => !needle || tk.name.toLowerCase().includes(needle) || (owner(tk)?.name ?? '').toLowerCase().includes(needle))
-      .sort((a, b) => b.created_at.localeCompare(a.created_at));
-  }, [tokens, users, q, status, sessions]); // eslint-disable-line react-hooks/exhaustive-deps
+  const owner = (tk: ApiToken) => (tk.user_id ? (users.find((u) => u.id === tk.user_id) ?? null) : null);
+  const ownerName = (tk: ApiToken) => (tk.user_id ? (owner(tk)?.name ?? t('admin.tokens.unknownUser')) : t('admin.tokens.service'));
+  const shown = sortRows(filterTokens(tokens ?? [], search, state, sessions, ownerName), sort, { name: (tk) => tk.name, owner: ownerName, created: (tk) => tk.created_at }, lang);
+  const selected = tokens?.find((tk) => tk.id === side.openId);
+  const filtered = search !== '' || state !== 'all' || sessions;
 
-  const toggle = async (tk: ApiToken, active: boolean) => {
+  const change = async (tk: ApiToken, action: () => Promise<ApiToken>) => {
     setBusyId(tk.id);
-    setError(undefined);
+    setActionError(undefined);
     try {
-      const updated = await setTokenActive(tk.id, active);
-      setTokens((list) => (list ? list.map((x) => (x.id === updated.id ? updated : x)) : list));
+      const updated = await action();
+      setTokens((list) => list && list.map((x) => (x.id === updated.id ? { ...x, ...updated } : x)));
     } catch (e) {
-      setError(errMsg(e));
+      setActionError(errMsg(e));
     } finally {
       setBusyId(null);
     }
   };
+  const toggle = (tk: ApiToken, active: boolean) => void change(tk, () => setTokenActive(tk.id, active));
 
-  const doRevoke = async () => {
-    if (!toRevoke) return;
-    setBusyId(toRevoke.id);
-    try {
-      const updated = await revokeToken(toRevoke.name);
-      setTokens((list) => (list ? list.map((x) => (x.id === updated.id ? { ...x, ...updated } : x)) : list));
-    } catch (e) {
-      setError(errMsg(e));
-    } finally {
-      setBusyId(null);
-      setToRevoke(null);
-    }
-  };
+  const panel: Panel | null = side.creating
+    ? {
+        key: NEW_TOKEN,
+        label: t('admin.tokens.newTitle'),
+        content: (
+          <NewTokenPanel
+            users={users}
+            onClose={side.close}
+            onCancel={side.cancel}
+            onDone={side.closeNow}
+            onCreated={() => {
+              setSecretShown(true);
+              side.forgetNew();
+              reload();
+            }}
+          />
+        ),
+      }
+    : selected
+      ? {
+          key: selected.id,
+          label: selected.name,
+          content: (
+            <TokenPanel
+              key={selected.id}
+              token={selected}
+              owner={owner(selected)}
+              busy={busyId === selected.id}
+              error={actionError}
+              onToggle={(active) => toggle(selected, active)}
+              onRevoke={() => void change(selected, () => revokeToken(selected.name))}
+              onClose={side.close}
+            />
+          ),
+        }
+      : null;
+
+  const columns: TableColumn<ApiToken>[] = [
+    { key: 'name', header: t('admin.tokens.token'), flexible: true, sortable: true, fixed: true, minWidth: 200, render: (tk) => <b className="cb-strong">{tk.name}</b> },
+    { key: 'owner', header: t('admin.tokens.owner'), sortable: true, minWidth: 120, render: (tk) => <span className="cb-muted">{ownerName(tk)}</span> },
+    { key: 'permissions', header: t('admin.tokens.permissions'), minWidth: 110, render: (tk) => <Tags items={tk.scopes} /> },
+    {
+      key: 'scope',
+      header: t('admin.tokens.scope'),
+      minWidth: 130,
+      render: (tk) => <ModuleTags modules={tk.allowed_modules} restricted={restrictedModules(tk.module_scopes)} none={t('admin.tokens.allOfUser')} />,
+    },
+    { key: 'created', header: t('admin.tokens.createdCol'), sortable: true, minWidth: 110, render: (tk) => <span className="cb-muted">{date(tk.created_at)}</span> },
+    {
+      key: 'active',
+      header: t('admin.tokens.active'),
+      minWidth: 100,
+      render: (tk) =>
+        tk.revoked_at ? (
+          <Badge>{t('admin.tokens.statusRevoked')}</Badge>
+        ) : (
+          <Switch
+            checked={tokenState(tk) === 'on'}
+            disabled={busyId === tk.id}
+            label={t(tk.disabled_at === null ? 'admin.tokens.turnOff' : 'admin.tokens.turnOn', { name: tk.name })}
+            onChange={(next) => toggle(tk, next)}
+          />
+        ),
+    },
+  ];
 
   return (
-    <>
-      <PageHeader title={t('admin.tokens.title')} description={t('admin.tokens.description')} />
-      <div className="flex justify-end">
-        <Button variant="primary" leadingIcon={Plus} onClick={() => setCreating(true)}>{t('admin.tokens.new')}</Button>
-      </div>
-      {error && <p role="alert" className="text-sm text-destructive-text">{error}</p>}
-      <div className="space-y-4 rounded-2xl border bg-card p-4">
-        <div className="flex flex-wrap items-end gap-3">
-          <label className="relative block min-w-56 flex-1">
-            <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-            <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('admin.tokens.search')} className="h-9 w-full rounded-lg border bg-background pr-3 pl-9 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring" />
-          </label>
-          <div className="w-44">
-            <FilterField label={t('admin.status')}>
-              <select className={SELECT} value={status} onChange={(e) => setStatus(e.target.value as typeof status)}>
-                <option value="all">{t('admin.all')}</option>
-                <option value="on">{t('admin.tokens.statusOnPlural')}</option>
-                <option value="off">{t('admin.tokens.statusOffPlural')}</option>
-                <option value="revoked">{t('admin.tokens.statusRevokedPlural')}</option>
-              </select>
-            </FilterField>
-          </div>
-          <label className="flex h-9 items-center gap-2 text-sm">
-            <input type="checkbox" checked={sessions} onChange={(e) => setSessions(e.target.checked)} />
-            {t('admin.tokens.showSessions')}
-          </label>
+    <SplitView panel={panel} onClose={side.close}>
+      <header className="cb-head">
+        <div>
+          <h1 tabIndex={-1}>{t('nav.tokens')}</h1>
+          <p>{t('admin.tokens.description')}</p>
         </div>
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>{t('admin.tokens.name')}</TableHead>
-              <TableHead>{t('admin.tokens.owner')}</TableHead>
-              <TableHead>{t('admin.tokens.permissions')}</TableHead>
-              <TableHead>{t('admin.tokens.modules')}</TableHead>
-              <TableHead>{t('admin.tokens.createdCol')}</TableHead>
-              <TableHead>{t('admin.status')}</TableHead>
-              <TableHead className="w-28" />
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {tokens === null ? (
-              <TableRow><TableCell colSpan={7} className="py-10 text-center text-sm text-muted-foreground">…</TableCell></TableRow>
-            ) : shown.length === 0 ? (
-              <TableRow><TableCell colSpan={7} className="py-10 text-center text-sm text-muted-foreground">{t('admin.tokens.empty')}</TableCell></TableRow>
-            ) : (
-              shown.map((tk) => {
-                const o = owner(tk);
-                return (
-                  <TableRow key={tk.id}>
-                    <TableCell>
-                      <p className="font-medium break-all">{tk.name}</p>
-                      {tk.revoked_at ? <p className="text-xs text-muted-foreground">{t('admin.tokens.revokedOn', { date: dt(tk.revoked_at) })}</p> : tk.disabled_at && <p className="text-xs text-muted-foreground">{t('admin.tokens.offSince', { date: dt(tk.disabled_at) })}</p>}
-                      {!tk.revoked_at && tk.expires_at && <p className="text-xs text-muted-foreground">{t('admin.tokens.expires', { date: dt(tk.expires_at) })}</p>}
-                    </TableCell>
-                    <TableCell>
-                      {tk.user_id ? (
-                        <span className="flex flex-wrap items-center gap-1.5 text-sm">{o?.name ?? t('admin.tokens.unknownUser')}{o && <LevelBadge level={o.access_level} />}</span>
-                      ) : (
-                        <span className="flex flex-wrap items-center gap-1.5 text-sm">{t('admin.tokens.service')}<LevelBadge level={tk.access_level} /></span>
-                      )}
-                    </TableCell>
-                    <TableCell><span className="flex gap-1">{tk.scopes.map((s) => <Badge key={s} variant="outline">{s}</Badge>)}</span></TableCell>
-                    <TableCell>
-                      <ModuleChips modules={tk.allowed_modules} restricted={Object.fromEntries(MODULES.map((m) => [m, Array.isArray(tk.module_scopes[m]?.[RESTRICTION_KEY[m]])]))} />
-                    </TableCell>
-                    <TableCell className="text-sm text-muted-foreground">{dt(tk.created_at)}</TableCell>
-                    <TableCell>
-                      {tk.revoked_at ? (
-                        <Badge variant="outline">{t('admin.tokens.statusRevoked')}</Badge>
-                      ) : (
-                        <span className="flex items-center gap-2">
-                          <ToggleSwitch
-                            checked={tk.disabled_at === null}
-                            disabled={busyId === tk.id}
-                            label={tk.disabled_at === null ? t('admin.tokens.turnOff', { name: tk.name }) : t('admin.tokens.turnOn', { name: tk.name })}
-                            onChange={(next) => void toggle(tk, next)}
-                          />
-                          <span className="text-xs text-muted-foreground">{tk.disabled_at === null ? t('admin.tokens.statusOn') : t('admin.tokens.statusOff')}</span>
-                        </span>
-                      )}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      {!tk.revoked_at && (
-                        <Button size="sm" variant="ghost" className="text-destructive-text" leadingIcon={Trash2} disabled={busyId === tk.id} onClick={() => setToRevoke(tk)}>{t('admin.tokens.revoke')}</Button>
-                      )}
-                    </TableCell>
-                  </TableRow>
-                );
-              })
-            )}
-          </TableBody>
-        </Table>
-        <p className="text-xs text-muted-foreground">{t('admin.tokens.legend')}</p>
+        <div className="cb-head__end">
+          {filtered && (
+            <Button variant="ghost" onClick={() => { setSearch(''); setState('all'); setSessions(false); }}>
+              <X size={15} aria-hidden /> {t('admin.clearFilters')}
+            </Button>
+          )}
+          {layout.resetButton}
+          <Button variant="primary" onClick={side.startCreating}>
+            <Plus size={15} aria-hidden /> {t('admin.tokens.new')}
+          </Button>
+        </div>
+      </header>
+
+      <div className="cb-toolbar">
+        <label className="cb-search cb-search--grow">
+          <Search size={15} aria-hidden />
+          <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t('admin.tokens.search')} aria-label={t('admin.tokens.search')} />
+        </label>
+        <Filter label={t('admin.status')} value={state} onChange={(v) => setState(v as TokenState | 'all')}>
+          <option value="all">{t('admin.all')}</option>
+          {STATES.map((s) => (
+            <option key={s} value={s}>{t(STATE_LABEL[s])}</option>
+          ))}
+        </Filter>
+        <label className="cb-check">
+          <input type="checkbox" checked={sessions} onChange={(e) => setSessions(e.target.checked)} />
+          {t('admin.tokens.showSessions')}
+        </label>
       </div>
-      <ConfirmDialog
-        open={toRevoke !== null}
-        onOpenChange={(o) => !o && setToRevoke(null)}
-        title={t('admin.tokens.revokeTitle', { name: toRevoke?.name })}
-        description={t('admin.tokens.revokeDesc')}
-        confirmLabel={t('admin.tokens.revoke')}
-        cancelLabel={t('admin.cancel')}
-        isPending={busyId !== null}
-        onConfirm={() => void doRevoke()}
+
+      {loadFailed && <p role="alert" className="cb-error">{t('admin.loadError')}</p>}
+      {actionError && <p role="alert" className="cb-error">{actionError}</p>}
+
+      <Table
+        className="cb-table"
+        label={t('nav.tokens')}
+        rows={shown}
+        getRowKey={(tk) => tk.id}
+        selectedKey={side.creating ? null : side.openId}
+        onRowSelect={(tk) => {
+          setActionError(undefined);
+          side.toggle(tk.id);
+        }}
+        empty={tokens === null && !loadFailed ? <Skeleton rows={4} /> : t(loadFailed ? 'admin.loadError' : 'admin.tokens.empty')}
+        sort={sort}
+        onSortChange={setSort}
+        columns={columns}
+        {...layout.tableProps(columns.map((column) => column.key))}
       />
-      <NewTokenPanel open={creating} users={users} onClose={() => setCreating(false)} onCreated={reload} />
-    </>
+      <p className="cb-muted cb-legend">{t('admin.tokens.legend')}</p>
+      {side.dialog}
+    </SplitView>
   );
 }
