@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Archive, ArrowRight, Pencil, Plus, Search } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Button } from 'tabdeck-ui';
-import { Card, CardGrid, Table, ViewSwitch, type TableColumn } from 'tabdeck-ui/data';
+import { FilterBar, Card, CardGrid, Table, ViewSwitch, type TableColumn } from 'tabdeck-ui/data';
 import { ContextPanel, contextDraftKey } from '../components/ContextPanel';
 import { Filter, useDataView } from '../components/listParts';
 import { Badge, Bar, ComingSoon, useDiscardGuard } from '../components/parts';
@@ -74,6 +74,8 @@ export function Contexts() {
       ? {
           key: draftKey!,
           label: open.slug === null ? t('memory.form.newContextTitle') : t('memory.contexts.editTitle'),
+          form: true,
+          onBack: () => show(null),
           content: (
             <ContextPanel
               key={draftKey}
@@ -110,14 +112,14 @@ export function Contexts() {
       minWidth: 180,
       render: (c) => <b className="cb-clip">{c.name}</b>,
     },
-    { key: 'slug', header: t('memory.form.slug'), minWidth: 120, render: (c) => <code>{c.slug}</code> },
-    { key: 'description', header: t('memory.form.description'), flexible: true, minWidth: 220, render: (c) => <span className="cb-long">{c.description || '\u2014'}</span> },
-    { key: 'kind', header: t('memory.form.kind'), sortable: true, minWidth: 120, render: (c) => <Badge>{kindName(c.kind)}</Badge> },
+    { key: 'slug', card: 'meta', header: t('memory.form.slug'), minWidth: 120, render: (c) => <code>{c.slug}</code> },
+    { key: 'description', card: 'text', header: t('memory.form.description'), flexible: true, minWidth: 220, render: (c) => <span className="cb-long">{c.description || '\u2014'}</span> },
+    { key: 'kind', card: 'badge', header: t('memory.form.kind'), sortable: true, minWidth: 120, render: (c) => <Badge>{kindName(c.kind)}</Badge> },
     { key: 'active', header: t('memory.contexts.active'), sortable: true, minWidth: 110, align: 'end', render: (c) => c.active },
-    { key: 'weight', header: t('memory.contexts.weight'), minWidth: 100, render: (c) => <Bar value={c.active / largest} className="cb-bar--wide" /> },
-    { key: 'created', header: t('memory.contexts.created'), sortable: true, minWidth: 130, render: (c) => <span className="cb-muted">{date(c.created_at)}</span> },
+    { key: 'weight', card: 'hidden', header: t('memory.contexts.weight'), minWidth: 100, render: (c) => <Bar value={c.active / largest} className="cb-bar--wide" /> },
+    { key: 'created', card: 'hidden', header: t('memory.contexts.created'), sortable: true, minWidth: 130, render: (c) => <span className="cb-muted">{date(c.created_at)}</span> },
     {
-      key: 'actions',
+      key: 'actions', card: 'actions',
       label: t('memory.contexts.actions'),
       fixed: true,
       resizable: false,
@@ -162,16 +164,24 @@ export function Contexts() {
       </header>
 
       <div className="cb-toolbar">
-        <label className="cb-search">
-          <Search size={15} aria-hidden />
-          <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t('memory.contexts.search')} aria-label={t('memory.contexts.search')} />
-        </label>
-        <Filter label={t('memory.contexts.kindFilter')} value={kind} onChange={setKind}>
-          <option value="">{t('memory.contexts.allKinds')}</option>
-          {kindsOf(rows ?? []).map((k) => (
-            <option key={k} value={k}>{kindName(k)}</option>
-          ))}
-        </Filter>
+        <FilterBar
+          search={
+            <label className="cb-search">
+              <Search size={15} aria-hidden />
+              <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t('memory.contexts.search')} aria-label={t('memory.contexts.search')} />
+            </label>
+          }
+          active={kind ? 1 : 0}
+          onClear={() => setKind('')}
+          sheetClassName="cb-phonefilters"
+        >
+          <Filter label={t('memory.contexts.kindFilter')} value={kind} onChange={setKind}>
+            <option value="">{t('memory.contexts.allKinds')}</option>
+            {kindsOf(rows ?? []).map((k) => (
+              <option key={k} value={k}>{kindName(k)}</option>
+            ))}
+          </Filter>
+        </FilterBar>
         <div className="cb-toolbar__end">
           <ViewSwitch value={view} onChange={setView} />
         </div>

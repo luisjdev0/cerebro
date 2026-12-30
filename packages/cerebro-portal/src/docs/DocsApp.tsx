@@ -46,7 +46,7 @@ const TOGGLE = 'api/+';
  * those of a closed service.
  */
 function apiPanels(services: ServiceState[], wanted: string[], name: (service: string) => string): NavPanel[] {
-  const panel = (id: string, label: string, icon: ReactNode): NavPanel => ({ id, label, icon, cards: [{ id: cardId(id), label, hideHeader: true }] });
+  const panel = (id: string, label: string, icon: ReactNode): NavPanel => ({ id, label, icon, keepsMenu: id.startsWith(TOGGLE), cards: [{ id: cardId(id), label, hideHeader: true }] });
   const labels = services.flatMap((s) => s.endpoints.map((e) => `${e.method} ${e.path}`));
   const repeated = new Set(labels.filter((label, i) => labels.indexOf(label) !== i));
   const panels = services.flatMap((service) => {
@@ -201,6 +201,8 @@ export function DocsApp() {
         'search.label': t('site.search'),
         'search.goTo': t('site.searchPages'),
         'search.actions': t('site.searchContent'),
+        'menu.onePanel': t('site.menuOnePage'),
+        'menu.panels': t('site.menuPages'),
       },
     }),
     [t, lang, shell.categoryId],

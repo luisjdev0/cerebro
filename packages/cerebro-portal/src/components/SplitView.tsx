@@ -1,8 +1,9 @@
 // The layout of the Memory and Documents screens: the page and, docked at its side, the panel of what is selected.
 // Where there is no room to dock it, the same panel is drawn over the page.
-import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore, type KeyboardEvent, type PointerEvent as RPointerEvent, type ReactNode } from 'react';
-import { X } from 'lucide-react';
+import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, useSyncExternalStore, type KeyboardEvent, type PointerEvent as RPointerEvent, type ReactNode } from 'react';
+import { ArrowLeft, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { Sheet, usePhone } from 'tabdeck-ui';
 import { Credits } from './Credits';
 
 const WIDTH_KEY = 'cerebro.sidePanelWidth';
@@ -115,14 +116,27 @@ export type Panel = {
   key: string;
   label: string;
   content: ReactNode;
+  /** A form: on a phone it takes the whole screen instead of coming up as a sheet. */
+  form?: boolean;
+  /** What the phone's Back button does to a form. It keeps what was typed. */
+  onBack?: () => void;
+  /** It is named by the address, so the router already answers to Back. */
+  url?: boolean;
 };
+
+/** Set in a panel that fills a phone screen: its header offers going back instead of closing. */
+const PhoneBack = createContext<(() => void) | null>(null);
 
 export function SplitView({ panel, onClose, children }: { panel: Panel | null; onClose: () => void; children: ReactNode }) {
   const [root, setRoot] = useState<HTMLDivElement | null>(null);
   const mainRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLElement>(null);
   const opener = useRef<HTMLElement | null>(null);
-  const { overlay, width, resizer } = useSidePanel(root);
+  const phone = usePhone();
+  const side = useSidePanel(root);
+  const { width } = side;
+  const overlay = side.overlay || phone;
+  const resizer = phone ? null : side.resizer;
   const key = panel?.key;
 
   // Focus goes into the panel when it opens and back to what opened it when it closes.
@@ -137,7 +151,8 @@ export function SplitView({ panel, onClose, children }: { panel: Panel | null; o
     }
     wasOpen.current = true;
     const el = panelRef.current;
-    if (el && !el.querySelector('[data-autofocus]:focus')) (el.querySelector<HTMLElement>('[data-autofocus]') ?? el).focus();
+    // On a phone focusing a field would open the keyboard over the panel that just came up.
+    if (el && !el.querySelector('[data-autofocus]:focus')) ((!phone && el.querySelector<HTMLElement>('[data-autofocus]')) || el).focus();
   }, [key]);
 
   const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {
@@ -173,7 +188,21 @@ export function SplitView({ panel, onClose, children }: { panel: Panel | null; o
           <Credits className="cb-credits" />
         </div>
       </div>
-      {panel && (
+      {panel && phone && (
+        <Sheet
+          key={panel.form ? 'screen' : 'sheet'}
+          mode={panel.form ? 'screen' : 'sheet'}
+          label={panel.label}
+          onClose={onClose}
+          onBack={panel.url ? false : (panel.onBack ?? onClose)}
+          initialFocus={panelRef}
+        >
+          <div ref={panelRef as React.RefObject<HTMLDivElement>} className="cb-split cb-drawer cb-phonepanel" tabIndex={-1}>
+            <PhoneBack.Provider value={panel.form ? (panel.onBack ?? onClose) : null}>{panel.content}</PhoneBack.Provider>
+          </div>
+        </Sheet>
+      )}
+      {panel && !phone && (
         <aside
           ref={panelRef}
           className="cb-drawer"
@@ -203,13 +232,21 @@ export function PanelFrame({ title, heading, onClose, footer, children }: {
 }) {
   const { t } = useTranslation();
   const id = useId();
+  const back = useContext(PhoneBack);
   return (
     <>
-      <header className="cb-drawer__head">
+      <header className="cb-drawer__head" data-td-sheet-drag>
+        {back && (
+          <button type="button" className="cb-icon" aria-label={t('ui.back')} title={t('ui.back')} onClick={back}>
+            <ArrowLeft size={18} className="rtl:-scale-x-100" aria-hidden />
+          </button>
+        )}
         {heading ?? <h2 id={id}>{title}</h2>}
-        <button type="button" className="cb-icon" aria-label={t('ui.closePanel')} title={t('ui.closePanel')} onClick={onClose}>
-          <X size={16} aria-hidden />
-        </button>
+        {!back && (
+          <button type="button" className="cb-icon" aria-label={t('ui.closePanel')} title={t('ui.closePanel')} onClick={onClose}>
+            <X size={16} aria-hidden />
+          </button>
+        )}
       </header>
       <div className="cb-drawer__body">{children}</div>
       {footer && <footer className="cb-drawer__foot">{footer}</footer>}

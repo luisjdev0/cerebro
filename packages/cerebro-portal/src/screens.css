@@ -344,3 +344,95 @@ textarea.cb-input { line-height: 1.55; resize: vertical; }
 .cb-newdoc { height: 100%; overflow: auto; font-size: 13px; color: var(--td-text); }
 .cb-newdoc__page { display: flex; flex-direction: column; gap: 14px; max-width: 920px; margin-inline: auto; padding: 20px 24px; }
 .cb-newdoc .cb-link { font: inherit; cursor: pointer; background: transparent; }
+
+/* Phones: the shell marks itself with `data-phone` (tabdeck-ui). Lists are cards, filters and side panels
+   are sheets, and whatever is tapped is at least 44px. Nothing here applies to wider screens. */
+.td-shell[data-phone] .cb-main { --cb-pad: 14px; }
+.td-shell[data-phone] .cb-page { gap: 12px; padding-top: 12px; }
+.td-shell[data-phone] .cb-head h1 { font-size: 18px; }
+.td-shell[data-phone] .cb-head p, .td-shell[data-phone] .cb-reset { display: none; }
+.td-shell[data-phone] .cb-toolbar > .td-filterbar { flex: 1 1 100%; }
+.td-shell[data-phone] .cb-search { flex: 1 1 auto; min-width: 0; height: 44px; }
+.td-shell[data-phone] .cb-toolbar > .cb-search { flex-basis: 100%; }
+.td-shell[data-phone] .cb-chip { height: 44px; }
+.td-shell[data-phone] .cb-chip select { height: 40px; }
+.td-shell[data-phone] .cb-icon { width: 44px; height: 44px; }
+.td-shell[data-phone] :is(.cb-outline, .cb-link, .cb-seg button, .cb-add) { min-height: 44px; }
+.td-shell[data-phone] :is(.cb-seg button, .cb-outline) { font-size: 13px; }
+.td-shell[data-phone] .cb-check { min-height: 44px; }
+.td-shell[data-phone] .cb-check input[type='checkbox'] { width: 20px; height: 20px; }
+/* The switch keeps its look and gets a larger place to tap. */
+.td-shell[data-phone] .cb-switch { margin: 13px 8px; }
+.td-shell[data-phone] .cb-switch::after { content: ''; position: absolute; inset: -14px -8px; }
+.td-shell[data-phone] .cb-link--tight { margin-top: 0; }
+
+/* The filters, in their sheet. */
+.cb-phonefilters .cb-chip { justify-content: space-between; height: 48px; font-size: 14px; }
+.cb-phonefilters .cb-chip select { flex: 1; max-width: none; height: 44px; text-align: end; }
+.cb-phonefilters .cb-seg button { flex: 1; min-height: 44px; }
+.cb-phonefilters .cb-check { min-height: 44px; }
+
+/* Lists as cards. */
+.td-shell[data-phone] .cb-tablebox { margin-inline: 0; }
+.td-shell[data-phone] .td-stack .cb-clip { max-width: none; white-space: normal; }
+.td-shell[data-phone] .td-stack__text .cb-long, .td-shell[data-phone] .td-stack__title .cb-long {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal;
+}
+.td-shell[data-phone] .td-stack__title b.cb-long { color: var(--td-text); }
+.td-shell[data-phone] .td-stack .cb-tags { flex-wrap: wrap; }
+.td-shell[data-phone] .cb-pager { justify-content: center; }
+.td-shell[data-phone] .cb-pager .cb-push { flex-basis: 100%; margin: 0; text-align: center; }
+.td-shell[data-phone] .cb-pager:not(:has(.cb-chip)) .cb-push:empty { display: none; }
+.td-shell[data-phone] .cb-card { min-height: 0; }
+
+/* A side panel inside its sheet. */
+.td-shell[data-phone] .cb-split.cb-phonepanel {
+  display: flex; flex: 1 1 auto; flex-direction: column; position: static; width: 100%; height: auto; min-height: 0; border: 0;
+}
+.td-shell[data-phone] .td-sheet--screen > .cb-phonepanel { height: 100%; }
+.td-shell[data-phone] .cb-phonepanel .cb-drawer__head { gap: 6px; padding: 4px 8px 4px 16px; }
+.td-shell[data-phone] .cb-phonepanel .cb-drawer__head > :first-child:is(button) { margin-inline-start: -12px; }
+.td-shell[data-phone] .cb-phonepanel .cb-drawer__head h2 { margin-inline-end: auto; }
+.td-shell[data-phone] .cb-phonepanel .cb-drawer__body { padding-inline: 16px; overscroll-behavior: contain; }
+.td-shell[data-phone] .cb-phonepanel .cb-drawer__body > h3 { margin-inline: -16px; padding-inline: 16px; }
+.td-shell[data-phone] .cb-phonepanel .cb-drawer__foot { margin-inline: 16px; }
+.td-shell[data-phone] .cb-phonepanel .cb-drawer__foot > button { flex: 1 1 auto; }
+
+/* A document or a flow: a short bar above the text; while editing, its buttons wait at the bottom. */
+.td-shell[data-phone] .cb-readbar { gap: 6px; padding: 8px 14px; }
+.td-shell[data-phone] .cb-readbar__end { gap: 6px; }
+.td-shell[data-phone] .cb-readbar[data-editing] {
+  position: sticky; order: 10; top: auto; bottom: 0; border-top: 1px solid var(--td-line); border-bottom: 0;
+}
+.td-shell[data-phone] .cb-readbar[data-editing] .cb-readbar__end { flex: 1 1 100%; }
+.td-shell[data-phone] .cb-readbar[data-editing] .cb-readbar__end > button { flex: 1; }
+.td-shell[data-phone] .cb-column { padding-block: 16px; }
+.td-shell[data-phone] :is(.cb-toc button, .cb-versions button) { min-height: 44px; font-size: 13px; }
+.td-shell[data-phone] .cb-related button { min-height: 44px; }
+.td-shell[data-phone] .cb-canvas__box { height: max(320px, 60dvh); }
+.td-shell[data-phone] .cb-canvas--full { height: 100dvh; padding: 8px; }
+.td-shell[data-phone] .cb-canvas--full .cb-canvas__box { height: auto; }
+.td-shell[data-phone] .cb-canvas__tools button { min-width: 44px; min-height: 44px; }
+
+/* A new document in its own tab: its buttons stay at the bottom. */
+.td-shell[data-phone] .cb-newdoc__page { padding: 14px; }
+.td-shell[data-phone] .cb-newdoc .cb-head { display: contents; }
+.td-shell[data-phone] .cb-newdoc .cb-head__end {
+  position: sticky; order: 10; bottom: 0; margin: 0 -14px -14px; padding: 10px 14px; border-top: 1px solid var(--td-line); background: var(--td-background);
+}
+.td-shell[data-phone] .cb-newdoc .cb-head__end > button { flex: 1 1 auto; }
+
+.td-shell[data-phone] .cb-console { font-size: 11px; }
+.td-shell[data-phone] .cb-page:has(> .cb-console) { min-height: 360px; }
+.td-shell[data-phone] .cb-account__section { gap: 10px; }
+
+/* The pinned and most used screens, above the figures. */
+.cb-phonehome { display: flex; flex-direction: column; gap: 20px; }
+.cb-phonehome .td-home .td-view__title { display: none; }
+
+/* The top bar controls, listed in the menu: the documentation says its name. */
+.td-menu__controls a { min-height: 44px; min-width: 44px; }
+.td-menu__controls a span { display: inline; }
+.td-menu__controls button { min-height: 44px; min-width: 44px; }
+
+.td-shell[data-phone] .td-view__content:has(> .cb-flush) { padding: 0; }

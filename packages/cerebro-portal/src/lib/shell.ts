@@ -1,7 +1,7 @@
 // The portal's side of the Tabdeck shell, as pure functions: which panel, document or flow each URL is, and
 // what the shell remembers. The URL is the source of truth for the active tab (no active tab on the
 // Home, at `/`); this state only keeps what a URL cannot carry.
-import type { ShellState, ShellTab } from 'tabdeck-ui';
+import { defaultShellState, type ShellState, type ShellTab } from 'tabdeck-ui';
 import { docUrl, parseDocParam } from './documents';
 import { flowUrl } from './flows';
 
@@ -122,6 +122,9 @@ export type PortalShell = {
   categoryId: CategoryId | null;
   sidebarWidth?: number;
   categoriesHeight?: number;
+  /** The cards pinned to the Home, and how often each was opened: the Home of a phone shows them. */
+  home?: ShellState['home'];
+  usage?: ShellState['usage'];
 };
 
 export const EMPTY_SHELL: PortalShell = { tabs: [], docs: {}, queries: {}, categoryId: null };
@@ -185,7 +188,13 @@ export function parseShell(raw: string | null): PortalShell {
     if (query) queries[panel] = query as string;
   }
   const size = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) ? value : undefined);
+  const home = saved.home as PortalShell['home'];
+  const usage = Object.entries((saved.usage && typeof saved.usage === 'object' ? saved.usage : {}) as Record<string, unknown>).filter(
+    (entry): entry is [string, number] => size(entry[1]) !== undefined,
+  );
   return {
+    ...(home && typeof home === 'object' && Array.isArray(home.blocks) ? { home } : {}),
+    ...(usage.length ? { usage: Object.fromEntries(usage) } : {}),
     tabs,
     docs,
     queries,
@@ -263,6 +272,8 @@ export function toShellState(shell: PortalShell, active: TabId | null, account: 
     categoryId: shell.categoryId,
     ...(shell.sidebarWidth === undefined ? {} : { sidebarWidth: shell.sidebarWidth }),
     ...(shell.categoriesHeight === undefined ? {} : { categoriesHeight: shell.categoriesHeight }),
+    ...(shell.home === undefined ? {} : { home: shell.home }),
+    ...(shell.usage === undefined ? {} : { usage: shell.usage }),
   };
 }
 
@@ -304,6 +315,8 @@ export function fromShellState(shell: PortalShell, next: ShellState, wasActive: 
       categoryId: active === 'account' && wasActive !== 'account' ? shell.categoryId : asCategory(next.categoryId),
       sidebarWidth: next.sidebarWidth,
       categoriesHeight: next.categoriesHeight,
+      ...(next.home && next.home !== defaultShellState.home ? { home: next.home } : {}),
+      ...(next.usage && Object.keys(next.usage).length ? { usage: next.usage } : {}),
     },
     active,
   };

@@ -3,13 +3,14 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Search, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Button } from 'tabdeck-ui';
-import { Table, type TableColumn } from 'tabdeck-ui/data';
+import { FilterBar, Table, type TableColumn } from 'tabdeck-ui/data';
 import { useDateTime } from '../components/dates';
 import { FlowCode, RunStatus } from '../components/flowParts';
 import { Filter, Pager, Skeleton, useDebounced, useKeptList, useLeftList, usePageSize } from '../components/listParts';
 import { RunPanel } from '../components/RunPanel';
 import { SplitView, type Panel } from '../components/SplitView';
 import { useColumnLayout } from '../components/useColumnLayout';
+import { useSheetParam } from '../components/useSheetParam';
 import { useTableAnchor } from '../components/useTableAnchor';
 import {
   browseRuns,
@@ -29,10 +30,10 @@ export function Runs() {
   const when = useDateTime();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
-  const openId = params.get('run');
+  const [openId, setOpenId] = useSheetParam('run');
   /** The runs of one flow only, as linked from it. */
   const flow = params.get('flow') ?? '';
-  const setParam = (name: 'run' | 'flow', value: string | null, replace = false) =>
+  const setParam = (name: 'flow', value: string | null, replace = false) =>
     setParams(
       (p) => {
         const n = new URLSearchParams(p);
@@ -150,18 +151,19 @@ export function Runs() {
   const pages = Math.max(1, Math.ceil(total / pageSize));
   const from = total === 0 ? 0 : (page - 1) * pageSize + 1;
   const to = Math.min(total, page * pageSize);
-  const close = () => setParam('run', null);
+  const close = () => setOpenId(null);
   // A second click on the open run closes its panel.
   const toggle = (r: RunSummary) => {
     if (r.run_id === openId) return close();
     setFound({ id: r.run_id, run: r });
-    setParam('run', r.run_id);
+    setOpenId(r.run_id);
   };
 
   const panel: Panel | null = openId
     ? {
         key: openId,
         label: t('flows.run.title'),
+        url: true,
         content: (
           <RunPanel
             key={openId}
@@ -180,13 +182,13 @@ export function Runs() {
   const sortable = !awaiting;
 
   const columns: TableColumn<RunSummary>[] = [
-    { key: 'flow_code', header: t('flows.cat.code'), sortable, fixed: true, minWidth: 100, render: (r) => <FlowCode code={r.flow_code} /> },
-    { key: 'flow', header: t('flows.flow'), flexible: true, fixed: true, minWidth: 220, render: (r) => <b className="cb-long">{r.flow_name}</b> },
-    { key: 'run_id', header: t('flows.run.id'), minWidth: 110, render: (r) => <span className="cb-muted cb-mono">{r.run_id}</span> },
-    { key: 'status', header: t('docs.status'), sortable, minWidth: 130, render: (r) => <RunStatus run={r} /> },
-    { key: 'step', header: t('flows.runs.step'), minWidth: 130, render: (r) => <span className="cb-muted cb-mono">{r.current_step_id ?? '\u2014'}</span> },
-    { key: 'started_at', header: t('flows.runs.started'), sortable, minWidth: 140, render: (r) => <span className="cb-muted">{when(r.started_at)}</span> },
-    { key: 'duration', header: t('flows.runs.duration'), minWidth: 110, render: (r) => <span className="cb-muted">{runDuration(r)}</span> },
+    { key: 'flow_code', card: 'meta', header: t('flows.cat.code'), sortable, fixed: true, minWidth: 100, render: (r) => <FlowCode code={r.flow_code} /> },
+    { key: 'flow', card: 'title', header: t('flows.flow'), flexible: true, fixed: true, minWidth: 220, render: (r) => <b className="cb-long">{r.flow_name}</b> },
+    { key: 'run_id', card: 'meta', header: t('flows.run.id'), minWidth: 110, render: (r) => <span className="cb-muted cb-mono">{r.run_id}</span> },
+    { key: 'status', card: 'badge', header: t('docs.status'), sortable, minWidth: 130, render: (r) => <RunStatus run={r} /> },
+    { key: 'step', card: 'meta', header: t('flows.runs.step'), minWidth: 130, render: (r) => <span className="cb-muted cb-mono">{r.current_step_id ?? '\u2014'}</span> },
+    { key: 'started_at', card: 'meta', header: t('flows.runs.started'), sortable, minWidth: 140, render: (r) => <span className="cb-muted">{when(r.started_at)}</span> },
+    { key: 'duration', card: 'meta', header: t('flows.runs.duration'), minWidth: 110, render: (r) => <span className="cb-muted">{runDuration(r)}</span> },
   ];
 
   return (
@@ -213,26 +215,34 @@ export function Runs() {
         </header>
 
         <div className="cb-toolbar">
-          <label className="cb-search cb-search--grow">
-            <Search size={15} aria-hidden />
-            <input type="search" value={q} onChange={(e) => reset(setQ)(e.target.value)} placeholder={t('flows.runs.searchPlaceholder')} aria-label={t('flows.runs.searchPlaceholder')} />
-          </label>
-          <Filter label={t('docs.category')} value={category} onChange={reset(setCategory)}>
-            <option value="">{t('docs.allCategories')}</option>
-            {categories.map((c) => (
-              <option key={c.slug} value={c.slug}>{c.name}</option>
-            ))}
-          </Filter>
-          <Filter label={t('docs.status')} value={awaiting ? 'in_progress' : status} disabled={awaiting} onChange={(v) => reset(setStatus)(v as Status | 'all')}>
-            <option value="all">{t('flows.runStatus.all')}</option>
-            <option value="in_progress">{t('flows.runStatus.in_progress')}</option>
-            <option value="completed">{t('flows.runStatus.completed')}</option>
-            <option value="aborted">{t('flows.runStatus.aborted')}</option>
-          </Filter>
-          <div className="cb-seg" role="group" aria-label={t('flows.runs.show')}>
-            <button type="button" aria-pressed={!awaiting} onClick={() => reset(setAwaiting)(false)}>{t('flows.runs.all')}</button>
-            <button type="button" aria-pressed={awaiting} onClick={() => reset(setAwaiting)(true)}>{t('flows.runs.awaiting')}</button>
-          </div>
+          <FilterBar
+            search={
+              <label className="cb-search cb-search--grow">
+                <Search size={15} aria-hidden />
+                <input type="search" value={q} onChange={(e) => reset(setQ)(e.target.value)} placeholder={t('flows.runs.searchPlaceholder')} aria-label={t('flows.runs.searchPlaceholder')} />
+              </label>
+            }
+            active={(category ? 1 : 0) + (status !== 'all' ? 1 : 0) + (awaiting ? 1 : 0)}
+            onClear={() => { reset(setCategory)(''); reset(setStatus)('all'); reset(setAwaiting)(false); }}
+            sheetClassName="cb-phonefilters"
+          >
+            <Filter label={t('docs.category')} value={category} onChange={reset(setCategory)}>
+              <option value="">{t('docs.allCategories')}</option>
+              {categories.map((c) => (
+                <option key={c.slug} value={c.slug}>{c.name}</option>
+              ))}
+            </Filter>
+            <Filter label={t('docs.status')} value={awaiting ? 'in_progress' : status} disabled={awaiting} onChange={(v) => reset(setStatus)(v as Status | 'all')}>
+              <option value="all">{t('flows.runStatus.all')}</option>
+              <option value="in_progress">{t('flows.runStatus.in_progress')}</option>
+              <option value="completed">{t('flows.runStatus.completed')}</option>
+              <option value="aborted">{t('flows.runStatus.aborted')}</option>
+            </Filter>
+            <div className="cb-seg" role="group" aria-label={t('flows.runs.show')}>
+              <button type="button" aria-pressed={!awaiting} onClick={() => reset(setAwaiting)(false)}>{t('flows.runs.all')}</button>
+              <button type="button" aria-pressed={awaiting} onClick={() => reset(setAwaiting)(true)}>{t('flows.runs.awaiting')}</button>
+            </div>
+          </FilterBar>
         </div>
 
         <div ref={tableRef} className="cb-tablebox" data-loading={loading || undefined} aria-busy={loading}>

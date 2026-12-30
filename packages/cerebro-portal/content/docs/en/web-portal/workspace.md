@@ -47,3 +47,17 @@ It offers only what your user is allowed to do. To search inside your memories, 
 Lists can be sorted by some of their columns, and you can change column widths; **Reset columns** undoes it. Contexts, categories and groups can also be shown as cards.
 
 Selecting a row opens its details in a panel at the side. You can change the width of the panel; on a narrow window it covers the page.
+
+## On a phone
+
+On a narrow screen the portal and this documentation take another shape, with the same screens and the same permissions.
+
+- A bar at the bottom has **Home**, **Menu** and **Content**, with the number of open tabs.
+- **Home** has the screens you pin with **Pin here** and the ones you use most, above the overview figures. Drag a card or a section by its handle to move it.
+- **Menu** shows the sections and then their screens, one level at a time. Its field searches everything, actions included, and the documentation, theme and language are at its foot.
+- **Content** shows the open tabs in a strip you can swipe. The **⋮** button closes them all.
+- Lists are shown as cards, sorted with the selector above them. **Filters** opens the filters from the bottom.
+- Details open in a panel from the bottom: drag its handle up to fill the screen, or down to close it. Forms fill the screen, with their buttons at the bottom.
+- The **Back** button of the phone closes the panel or goes up a level. Going back from a form keeps what you typed.
+
+In the API reference, **Try it** and **On this page** are a fourth button of the bottom bar.

@@ -47,3 +47,17 @@ Solo ofrece lo que tu usuario tiene permitido hacer. Para buscar dentro de tus m
 Las listas se pueden ordenar por algunas de sus columnas y puedes cambiar el ancho de las columnas; **Restablecer columnas** lo deshace. Los contextos, las categorías y los grupos también se pueden ver como tarjetas.
 
 Al seleccionar una fila se abren sus detalles en un panel lateral. Puedes cambiar el ancho del panel; en una ventana angosta cubre la página.
+
+## En el teléfono {#on-a-phone}
+
+En una pantalla angosta el portal y esta documentación toman otra forma, con las mismas pantallas y los mismos permisos.
+
+- Una barra inferior tiene **Inicio**, **Menú** y **Contenido**, con el número de pestañas abiertas.
+- **Inicio** tiene las pantallas que fijas con **Fijar aquí** y las que más usas, encima de las cifras del resumen. Arrastra una tarjeta o una sección por su asa para moverla.
+- **Menú** muestra las secciones y luego sus pantallas, un nivel a la vez. Su campo busca en todo, acciones incluidas, y al pie están la documentación, el tema y el idioma.
+- **Contenido** muestra las pestañas abiertas en una tira que se desliza. El botón **⋮** las cierra todas.
+- Las listas se ven como tarjetas, ordenadas con el selector de arriba. **Filtros** abre los filtros desde abajo.
+- Los detalles se abren en un panel desde abajo: arrastra su asa hacia arriba para llenar la pantalla, o hacia abajo para cerrarlo. Los formularios llenan la pantalla, con sus botones abajo.
+- El botón **Atrás** del teléfono cierra el panel o sube un nivel. Volver desde un formulario conserva lo escrito.
+
+En la referencia de la API, **Probar** y **En esta página** son un cuarto botón de la barra inferior.

@@ -30,7 +30,7 @@ export function CopyButton({ text, label: customLabel }: { text: string; label?:
   );
 }
 
-const ICON_BTN = 'inline-flex size-7 items-center justify-center rounded-md border text-muted-foreground transition-colors hover:bg-muted hover:text-foreground';
+const ICON_BTN = 'inline-flex size-7 max-sm:size-11 items-center justify-center rounded-md border text-muted-foreground transition-colors hover:bg-muted hover:text-foreground';
 
 /** Icon button that saves the markdown as a `.md` file. */
 export function DownloadButton({ text, filename, label: customLabel, mime = 'text/markdown;charset=utf-8' }: { text: string; filename: string; label?: string; mime?: string }) {
@@ -77,7 +77,7 @@ export function ViewTabs({ items, value, onChange }: { items: { id: string; labe
           key={i.id}
           type="button"
           onClick={() => onChange(i.id)}
-          className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${value === i.id ? 'bg-foreground text-background' : 'text-muted-foreground hover:text-foreground'}`}
+          className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors max-sm:min-h-11 max-sm:px-3.5 ${value === i.id ? 'bg-foreground text-background' : 'text-muted-foreground hover:text-foreground'}`}
         >
           {i.label}
         </button>

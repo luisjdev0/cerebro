@@ -56,6 +56,9 @@ export function Groups() {
       ? {
           key: groupDraftKey(side.creating ? null : selected!.slug),
           label: t(side.creating ? 'admin.groups.newTitle' : 'admin.groups.editTitle'),
+          form: true,
+          onBack: side.closeNow,
+          url: !side.creating,
           content: (
             <GroupPanel
               key={groupDraftKey(side.creating ? null : selected!.slug)}
@@ -73,10 +76,10 @@ export function Groups() {
 
   const columns: TableColumn<Group>[] = [
     { key: 'name', header: t('admin.groups.name'), flexible: true, sortable: true, fixed: true, minWidth: 180, render: (g) => <b className="cb-strong">{g.name}</b> },
-    { key: 'slug', header: t('admin.groups.slug'), sortable: true, minWidth: 140, render: (g) => <code>{g.slug}</code> },
+    { key: 'slug', card: 'meta', header: t('admin.groups.slug'), sortable: true, minWidth: 140, render: (g) => <code>{g.slug}</code> },
     { key: 'members', header: t('admin.groups.members'), sortable: true, minWidth: 100, align: 'end', render: (g) => g.members.length },
     { key: 'grants', header: t('admin.groups.grants'), minWidth: 140, render: grants },
-    { key: 'created', header: t('admin.users.createdCol'), sortable: true, minWidth: 110, render: (g) => <span className="cb-muted">{date(g.created_at)}</span> },
+    { key: 'created', card: 'hidden', header: t('admin.users.createdCol'), sortable: true, minWidth: 110, render: (g) => <span className="cb-muted">{date(g.created_at)}</span> },
   ];
 
   return (

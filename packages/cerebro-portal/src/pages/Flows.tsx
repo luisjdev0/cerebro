@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Plus, Search, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Button } from 'tabdeck-ui';
-import { Table, type TableColumn } from 'tabdeck-ui/data';
+import { FilterBar, Table, type TableColumn } from 'tabdeck-ui/data';
 import { useShortDate } from '../components/dates';
 import { FlowCode } from '../components/flowParts';
 import { Filter, Pager, Skeleton, useDebounced, useKeptList, useLeftList, usePageSize } from '../components/listParts';
@@ -130,6 +130,8 @@ export function Flows() {
     ? {
         key: NEW_FLOW,
         label: t('flows.form.newTitle'),
+        form: true,
+        onBack: () => setCreating(false),
         content: (
           <NewFlowPanel
             categories={categories}
@@ -155,19 +157,19 @@ export function Flows() {
   const emptyContent = loading ? <Skeleton rows={pageSize} /> : error ? t('flows.loadError') : query ? t('flows.emptySearch') : t('flows.empty');
 
   const columns: TableColumn<FlowSummary>[] = [
-    { key: 'code', header: t('flows.cat.code'), fixed: true, minWidth: 100, render: (f) => <FlowCode code={f.code} /> },
+    { key: 'code', card: 'meta', header: t('flows.cat.code'), fixed: true, minWidth: 100, render: (f) => <FlowCode code={f.code} /> },
     {
-      key: 'name',
+      key: 'name', card: 'title',
       header: t('flows.flow'),
       sortable: true,
       fixed: true,
       minWidth: 200,
       render: (f) => <b className="cb-clip">{f.name}</b>,
     },
-    { key: 'description', header: t('docs.cat.description'), flexible: true, minWidth: 220, render: (f) => <span className="cb-long">{f.description || '\u2014'}</span> },
-    { key: 'category', header: t('docs.category'), sortable: true, minWidth: 140, render: (f) => <Badge>{f.category}</Badge> },
-    { key: 'version', header: t('flows.version'), minWidth: 90, render: (f) => <span className="cb-muted">v{f.current_version}</span> },
-    { key: 'updated_at', header: t('docs.updated'), sortable: true, minWidth: 130, render: (f) => <span className="cb-muted">{date(f.updated_at)}</span> },
+    { key: 'description', card: 'text', header: t('docs.cat.description'), flexible: true, minWidth: 220, render: (f) => <span className="cb-long">{f.description || '\u2014'}</span> },
+    { key: 'category', card: 'badge', header: t('docs.category'), sortable: true, minWidth: 140, render: (f) => <Badge>{f.category}</Badge> },
+    { key: 'version', card: 'meta', header: t('flows.version'), minWidth: 90, render: (f) => <span className="cb-muted">v{f.current_version}</span> },
+    { key: 'updated_at', card: 'meta', header: t('docs.updated'), sortable: true, minWidth: 130, render: (f) => <span className="cb-muted">{date(f.updated_at)}</span> },
   ];
 
   return (
@@ -192,24 +194,32 @@ export function Flows() {
         </header>
 
         <div className="cb-toolbar">
-          <label className="cb-search cb-search--grow">
-            <Search size={15} aria-hidden />
-            <input
-              type="search"
-              value={q}
-              onChange={(e) => { resetTableHeight(); setQ(e.target.value); setPage(1); }}
-              placeholder={t('flows.searchPlaceholder')}
-              aria-label={t('flows.searchPlaceholder')}
-            />
-          </label>
-          <Filter label={t('docs.category')} value={category} onChange={(v) => { resetTableHeight(); setCategory(v); }}>
-            <option value="">{t('docs.allCategories')}</option>
-            {categories.map((c) => (
-              <option key={c.slug} value={c.slug}>{c.name}</option>
-            ))}
-            {/* Until the list arrives, or for a category this token cannot list. */}
-            {category && !categories.some((c) => c.slug === category) && <option value={category}>{category}</option>}
-          </Filter>
+          <FilterBar
+            search={
+              <label className="cb-search cb-search--grow">
+                <Search size={15} aria-hidden />
+                <input
+                  type="search"
+                  value={q}
+                  onChange={(e) => { resetTableHeight(); setQ(e.target.value); setPage(1); }}
+                  placeholder={t('flows.searchPlaceholder')}
+                  aria-label={t('flows.searchPlaceholder')}
+                />
+              </label>
+            }
+            active={category ? 1 : 0}
+            onClear={clearFilters}
+            sheetClassName="cb-phonefilters"
+          >
+            <Filter label={t('docs.category')} value={category} onChange={(v) => { resetTableHeight(); setCategory(v); }}>
+              <option value="">{t('docs.allCategories')}</option>
+              {categories.map((c) => (
+                <option key={c.slug} value={c.slug}>{c.name}</option>
+              ))}
+              {/* Until the list arrives, or for a category this token cannot list. */}
+              {category && !categories.some((c) => c.slug === category) && <option value={category}>{category}</option>}
+            </Filter>
+          </FilterBar>
         </div>
 
         <div ref={tableRef} className="cb-tablebox" data-loading={loading || undefined} aria-busy={loading}>
