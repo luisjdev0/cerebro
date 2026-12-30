@@ -1,4 +1,5 @@
 // "Try it": sends the call to this instance, with the token the reader types.
+import { CodeBlock } from '../../components/CodeBlock';
 import { useEffect, useRef, useState } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -215,7 +216,7 @@ export function TryPanel({ endpoint, state }: { endpoint: Endpoint; state: State
                 · {result.ms} ms · {size(result.size)}
               </span>
             </h4>
-            {result.text !== undefined && result.text !== '' && <pre tabIndex={0}>{result.text}</pre>}
+            {result.text !== undefined && result.text !== '' && <CodeBlock code={result.text} lang={result.type.includes('json') ? 'json' : ''} />}
             {result.text === '' && <p className="cb-apinote">{t('site.api.empty')}</p>}
             {result.text === undefined && <p className="cb-apinote">{t('site.api.binary', { type: result.type || '?' })}</p>}
             {result.truncated && <p className="cb-apinote">{t('site.api.truncated')}</p>}

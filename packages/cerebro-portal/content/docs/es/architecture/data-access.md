@@ -1,4 +1,4 @@
-# Modelo de datos: identidad (`cerebro_auth`) {#data-access}
+# Esquema de identidad {#data-access}
 
 Pertenece a `cerebro-auth`, el único servicio que escribe aquí; `cerebro-memory`, `cerebro-docs` y `cerebro-flows` leen `api_tokens`, `users`, `user_groups` y `group_scopes` en cada petición con una consulta entre esquemas (usan el prefijo `cerebro_auth.`). Migraciones: `packages/cerebro-auth/db/migrations/` (de `001` a `007`), aplicadas por `cerebro_auth.db.apply_migrations`.
 

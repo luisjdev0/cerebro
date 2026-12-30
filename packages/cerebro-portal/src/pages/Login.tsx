@@ -1,3 +1,4 @@
+import { BookOpen } from 'lucide-react';
 import { useState, type FormEvent, type InputHTMLAttributes } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { ArrowRight, Eye, EyeOff, FileText, Lock, User, Workflow, type LucideIcon } from 'lucide-react';
@@ -156,7 +157,18 @@ export function Login() {
             <img src="/logo.svg" alt="" className="size-[34px] sm:size-10" />
             {t('appName')}
           </div>
-          <PreferenceSelectors />
+          <div className="flex items-center gap-3">
+            {/* A plain link: the documentation is another page of the build. */}
+            <a
+              href="/docs"
+              aria-label={t('login.docs')}
+              className="flex items-center gap-1.5 rounded-[7px] px-2 py-1 text-[13px] font-semibold text-[#64748b] hover:text-[#0f172a] focus-visible:outline-2 focus-visible:outline-[#2563eb] dark:text-[#8b9bb4] dark:hover:text-white"
+            >
+              <BookOpen className="size-4" aria-hidden />
+              <span className="hidden sm:inline">{t('login.docs')}</span>
+            </a>
+            <PreferenceSelectors />
+          </div>
         </header>
 
         <main className={`${CELL} flex flex-col justify-center px-5 py-[26px] lg:row-span-2 lg:row-start-2 lg:py-10 ${canvas ? 'lg:px-14' : 'lg:px-[clamp(32px,3.5vw,56px)]'} ${SHORT.form}`}>

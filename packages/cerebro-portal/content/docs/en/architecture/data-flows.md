@@ -1,4 +1,4 @@
-# Data model: flows (`cerebro_flows`) {#data-flows}
+# Flows schema {#data-flows}
 
 Owned by `cerebro-flows`. Migrations: `packages/cerebro-flows/db/migrations/` (`001` to `006`), applied by `cerebro_flows.db.apply_migrations`. The current step of a run is not here but in [Redis](/docs/architecture/data-model#redis).
 

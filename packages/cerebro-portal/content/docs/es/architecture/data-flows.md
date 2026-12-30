@@ -1,4 +1,4 @@
-# Modelo de datos: flujos (`cerebro_flows`) {#data-flows}
+# Esquema de flujos {#data-flows}
 
 Pertenece a `cerebro-flows`. Migraciones: `packages/cerebro-flows/db/migrations/` (de `001` a `006`), aplicadas por `cerebro_flows.db.apply_migrations`. El paso actual de una ejecución no está aquí sino en [Redis](/docs/architecture/data-model#redis).
 

@@ -1,4 +1,4 @@
-# Data model: memory (`cerebro_memory`) {#data-memory}
+# Memory schema {#data-memory}
 
 Owned by `cerebro-memory`. Migrations: `packages/cerebro-memory/db/migrations/` (`001` to `007`), applied by `cerebro_memory.db.apply_migrations`. The first four created the tables in `public`; `005_schema_cerebro_memory.sql` moved them here. The connection pool sets `search_path = cerebro_memory, public` (`public` holds the `vector` type).
 

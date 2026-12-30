@@ -1,4 +1,4 @@
-# Data model: documents (`cerebro_docs`) {#data-documents}
+# Documents schema {#data-documents}
 
 Owned by `cerebro-docs`. Migrations: `packages/cerebro-docs/db/migrations/` (`001` to `005`), applied by `cerebro_docs.db.apply_migrations`. `004_search.sql` creates the `unaccent` extension and the text search configuration `cerebro_docs.search` (`simple` plus accent folding and Spanish stemming) that the search vector and the queries use.
 

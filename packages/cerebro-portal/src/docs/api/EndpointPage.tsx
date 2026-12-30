@@ -1,4 +1,5 @@
 // One endpoint in its tab. While it is the active one, "Try it" takes the shell's side panel.
+import { CodeBlock } from '../../components/CodeBlock';
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
@@ -93,10 +94,7 @@ function Responses({ endpoint }: { endpoint: Endpoint }) {
       ) : json === undefined ? (
         <p className="cb-apinote">{t('site.api.undescribed')}</p>
       ) : (
-        <div className="cb-apicode">
-          <pre tabIndex={0}>{json}</pre>
-          <CopyButton text={json} />
-        </div>
+        <CodeBlock code={json} lang="json" />
       )}
     </section>
   );

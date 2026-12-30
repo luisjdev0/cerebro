@@ -14,15 +14,25 @@ Una instancia de PostgreSQL 17 con pgvector, una base de datos y un esquema por 
 Ninguna clave foránea cruza esquemas. La propiedad es un `cerebro_auth.users.id` copiado en las filas de contenido y la comprueba la aplicación. Así cada esquema se migra por separado, y nada en la base impide que un id de dueño sobreviva a su usuario (los usuarios se desactivan, no se borran).
 
 ```mermaid
-erDiagram
-  users |o..o{ memories : "owner_user_id"
-  users |o..o{ contexts : "created_by_user_id"
-  users |o..o{ context_preferences : "owner_user_id"
-  users |o..o{ disambiguation_log : "owner_user_id"
-  users |o..o{ documents : "owner_user_id"
-  users |o..o{ categories : "created_by_user_id"
-  users |o..o{ flow_definitions : "owner_user_id"
-  users |o..o{ flow_categories : "created_by_user_id"
+flowchart LR
+  U["cerebro_auth.users.id"]
+  subgraph memory["cerebro_memory"]
+    m1["memories.owner_user_id"]
+    m2["contexts.created_by_user_id"]
+    m3["context_preferences.owner_user_id"]
+    m4["disambiguation_log.owner_user_id"]
+  end
+  subgraph docs["cerebro_docs"]
+    d1["documents.owner_user_id"]
+    d2["categories.created_by_user_id"]
+  end
+  subgraph flows["cerebro_flows"]
+    f1["flow_definitions.owner_user_id"]
+    f2["flow_categories.created_by_user_id"]
+  end
+  U -.-> m1 & m2 & m3 & m4
+  U -.-> d1 & d2
+  U -.-> f1 & f2
 ```
 
 También hay referencias por texto que cruzan esquemas: las listas `contexts` y `categories` dentro de `group_scopes.module_scopes` y `api_tokens.module_scopes` son slugs, así que renombrar una categoría deja esas listas apuntando al slug anterior.

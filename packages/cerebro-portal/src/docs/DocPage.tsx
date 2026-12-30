@@ -1,7 +1,7 @@
 // One page in its tab. Its headings are listed in the shell's side panel while it is the active one.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowLeft, ArrowRight } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Download } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useLocale } from '../lib/i18n';
@@ -156,6 +156,13 @@ export function DocPage({ id, active, side, onStep }: { id: string; active: bool
         <Markdown anchors={content.anchors[id]} onHeadings={setHeadings} onSiteLink={navigate} copyCode blocks={BLOCKS}>
           {markdown}
         </Markdown>
+        {id === 'api/overview' && (
+          // Generated with the rest of the API description: scripts/generate_postman.py.
+          <a className="cb-download" href="/cerebro.postman_collection.json" download>
+            <Download size={15} aria-hidden />
+            {t('site.api.collection')}
+          </a>
+        )}
         <nav className="cb-pager-links" aria-label={t('site.pager')}>
           {previous && <PageLink id={previous.id} title={content.titles[previous.id] ?? ''} back onGo={() => onStep(id, previous.id)} />}
           {next && <PageLink id={next.id} title={content.titles[next.id] ?? ''} onGo={() => onStep(id, next.id)} />}

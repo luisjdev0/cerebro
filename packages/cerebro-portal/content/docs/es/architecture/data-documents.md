@@ -1,4 +1,4 @@
-# Modelo de datos: documentos (`cerebro_docs`) {#data-documents}
+# Esquema de documentos {#data-documents}
 
 Pertenece a `cerebro-docs`. Migraciones: `packages/cerebro-docs/db/migrations/` (de `001` a `005`), aplicadas por `cerebro_docs.db.apply_migrations`. `004_search.sql` crea la extensión `unaccent` y la configuración de texto `cerebro_docs.search` (`simple` más eliminación de acentos y raíces del español) que usan el vector de búsqueda y las consultas.
 

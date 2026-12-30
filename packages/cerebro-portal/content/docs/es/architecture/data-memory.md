@@ -1,4 +1,4 @@
-# Modelo de datos: memoria (`cerebro_memory`) {#data-memory}
+# Esquema de memoria {#data-memory}
 
 Pertenece a `cerebro-memory`. Migraciones: `packages/cerebro-memory/db/migrations/` (de `001` a `007`), aplicadas por `cerebro_memory.db.apply_migrations`. Las cuatro primeras crearon las tablas en `public`; `005_schema_cerebro_memory.sql` las movió aquí. El pool de conexiones fija `search_path = cerebro_memory, public` (en `public` vive el tipo `vector`).
 

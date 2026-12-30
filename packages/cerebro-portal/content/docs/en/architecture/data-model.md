@@ -14,15 +14,25 @@ One PostgreSQL 17 instance with pgvector, one database, one schema per service; 
 No foreign key crosses a schema. Ownership is a `cerebro_auth.users.id` copied into the content rows, and the application checks it. So a schema can be migrated on its own, and nothing in the database stops an owner id from outliving its user (users are deactivated, not deleted).
 
 ```mermaid
-erDiagram
-  users |o..o{ memories : "owner_user_id"
-  users |o..o{ contexts : "created_by_user_id"
-  users |o..o{ context_preferences : "owner_user_id"
-  users |o..o{ disambiguation_log : "owner_user_id"
-  users |o..o{ documents : "owner_user_id"
-  users |o..o{ categories : "created_by_user_id"
-  users |o..o{ flow_definitions : "owner_user_id"
-  users |o..o{ flow_categories : "created_by_user_id"
+flowchart LR
+  U["cerebro_auth.users.id"]
+  subgraph memory["cerebro_memory"]
+    m1["memories.owner_user_id"]
+    m2["contexts.created_by_user_id"]
+    m3["context_preferences.owner_user_id"]
+    m4["disambiguation_log.owner_user_id"]
+  end
+  subgraph docs["cerebro_docs"]
+    d1["documents.owner_user_id"]
+    d2["categories.created_by_user_id"]
+  end
+  subgraph flows["cerebro_flows"]
+    f1["flow_definitions.owner_user_id"]
+    f2["flow_categories.created_by_user_id"]
+  end
+  U -.-> m1 & m2 & m3 & m4
+  U -.-> d1 & d2
+  U -.-> f1 & f2
 ```
 
 Text references also cross schemas: the `contexts` and `categories` lists inside `group_scopes.module_scopes` and `api_tokens.module_scopes` are slugs, so renaming a category leaves those lists pointing at the old slug.
