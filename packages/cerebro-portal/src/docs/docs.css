@@ -164,7 +164,7 @@
 .cb-mermaid__drawing { margin-inline: auto; user-select: none; }
 .cb-mermaid__drawing svg { display: block; width: 100% !important; height: 100% !important; max-width: none !important; }
 /* The page's own paragraph and list spacing must not reach the labels, which are measured without it. */
-.md .cb-mermaid__drawing p { margin: 0; line-height: 1.5; }
+.md .cb-mermaid__drawing p { margin: 0; line-height: 1.5; overflow-wrap: normal; word-break: normal; }
 .cb-mermaid__wait { height: 160px; }
 .md .cb-mermaid:fullscreen { display: flex; flex-direction: column; margin: 0; }
 .cb-mermaid:fullscreen .cb-mermaid__box { flex: 1; max-height: none; }
