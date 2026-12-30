@@ -1356,7 +1356,7 @@ def flow_start(code: str) -> dict[str, Any]:
        those tools (ToolSearch if deferred). If one is missing, tell the user and do NOT continue.
     3. Advance with flow_next. After a `step` of type "decision", pass `decision`.
     4. A step with a `checkpoint` blocks until flow_approve_checkpoint or flow_reject_checkpoint.
-    5. `status: "completed"` (`step: null`) is the successful end.
+    5. `status: "completed"` is the successful end; its `step` is the closing one: carry out what it says.
 
     Args:
         code: flow id, e.g. "INC-22".

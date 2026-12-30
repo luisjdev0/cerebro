@@ -43,9 +43,10 @@ it", a design problem, not a matter of your discipline.
      irreversible action.
    - Rejecting does not stop the flow: it redirects it to the definition's
      `checkpoint.on_reject` step (e.g. back to review an earlier step).
-5. `status: "completed"` (with `step: null`) marks the successful end. There is
-   no need to recognize any free text like "end of flow" — it is a structured
-   field.
+5. `status: "completed"` marks the successful end. Its `step` is the closing
+   (terminal) step: carry out what it says, then stop — there is no `flow_next`
+   after it. There is no need to recognize any free text like "end of flow" —
+   the status is a structured field.
 6. If the user explicitly decides not to continue with a process that has
    already started, use **`flow_abort(run_id, reason?)`** — it is different
    from a rejected checkpoint (which reroutes, it does not end) and it is

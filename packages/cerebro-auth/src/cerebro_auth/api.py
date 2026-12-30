@@ -37,6 +37,7 @@ from cerebro_auth.auth import (
     get_principal,
     list_api_tokens,
     require_admin,
+    require_write,
     resolve_login,
     revoke_api_token,
 )
@@ -509,6 +510,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         change their own, and must prove the current one (which counts toward the
         same lockout as a login); an admin changing their own has it checked too when
         they send it. Every session of the user is closed, OAuth connections included."""
+        require_write(principal)
         own = not principal.is_root and principal.name == name
         if not principal.is_admin:
             if not own:
@@ -856,21 +858,41 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 detail="pg_dump is not available in this deployment",
             ) from exc
 
+        assert proc.stdout is not None and proc.stderr is not None
+        # Read while dumping: a full stderr pipe would stall pg_dump.
+        errors = asyncio.create_task(proc.stderr.read())
+
+        async def failure() -> str | None:
+            """What went wrong, once pg_dump is over; None when the dump is complete."""
+            if await proc.wait() == 0:
+                await errors
+                return None
+            message = (await errors).decode(errors="replace")
+            logger.error("pg_dump exited with status %s: %s", proc.returncode, message)
+            return message
+
+        # Fail with a status while one can still be sent: before the first byte.
+        first = await proc.stdout.read(65536)
+        if not first and await failure() is not None:
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail="the backup failed; see the service log",
+            )
+
         async def stream() -> AsyncIterator[bytes]:
             assert proc.stdout is not None
+            chunk = first
             try:
-                while chunk := await proc.stdout.read(65536):
+                while chunk:
                     yield chunk
+                    chunk = await proc.stdout.read(65536)
+                if await failure() is not None:
+                    # Break the response: ending it normally would pass a truncated file as a backup.
+                    raise RuntimeError("the backup failed after it started")
             finally:
-                await proc.wait()
-                if proc.returncode != 0:
-                    assert proc.stderr is not None
-                    stderr = await proc.stderr.read()
-                    logger.error(
-                        "pg_dump exited with status %s: %s",
-                        proc.returncode,
-                        stderr.decode(errors="replace"),
-                    )
+                if proc.returncode is None:
+                    proc.kill()
+                    await proc.wait()
 
         filename = f"cerebro-backup-{datetime.now(UTC):%Y%m%dT%H%M%SZ}.sql"
         return StreamingResponse(

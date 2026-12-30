@@ -1,5 +1,5 @@
 import { Menu } from '@base-ui/react/menu';
-import { Check, Monitor, Moon, Sun } from 'lucide-react';
+import { BookOpen, Check, Monitor, Moon, Sun } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LANGS, useLocale } from '../lib/i18n';
@@ -53,7 +53,7 @@ const ICON = 'size-[17px]';
 const THEME_ICONS = { light: Sun, dark: Moon, system: Monitor };
 const FLAGS = { en: UsFlag, es: EsFlag };
 
-/** Theme and language of the portal, at the end of the shell's top bar. */
+/** The documentation, theme and language, at the end of the shell's top bar. */
 export function TopBarControls() {
   const { t } = useTranslation();
   const theme = useThemePreference();
@@ -63,6 +63,18 @@ export function TopBarControls() {
   const Flag = FLAGS[lang];
   return (
     <>
+      {/* A plain link: the documentation is another page of the build. In a new tab, to read it next to the work. */}
+      <a
+        href="/docs"
+        target="_blank"
+        rel="noreferrer"
+        title={t('login.docs')}
+        aria-label={t('login.docs')}
+        className="flex h-8 items-center gap-1.5 rounded-lg px-2 text-[13px] font-semibold text-muted-foreground hover:bg-[var(--td-selection)] hover:text-foreground focus-visible:outline-2 focus-visible:outline-[var(--td-focus)]"
+      >
+        <BookOpen className={ICON} aria-hidden />
+        <span className="hidden sm:inline">{t('login.docs')}</span>
+      </a>
       <ChoiceMenu<ThemePreference>
         label={t('theme')}
         trigger={<ThemeIcon className={ICON} aria-hidden />}

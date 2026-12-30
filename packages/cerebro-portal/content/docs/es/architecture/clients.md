@@ -17,7 +17,7 @@ flowchart TD
     s -->|"no"| local["Puerto local por defecto"]
 ```
 
-El token es `CEREBRO_TOKEN` y, si no, el guardado. El nombre del agente es `CEREBRO_AGENT_NAME` y, si no, `cerebro-client`. Las variables antiguas `KNOWLEDGEOS_*` siguen funcionando para memory. Los puertos locales por defecto son 8005 para memory, 8010 docs, 8020 flows y 8030 auth; los que publica `compose.yaml` para docs, flows y auth son distintos, así que contra Docker define las URL o inicia sesión con la URL del gateway.
+El token es `CEREBRO_TOKEN` y, si no, el guardado. El nombre del agente es `CEREBRO_AGENT_NAME` y, si no, `cerebro-client`. Las variables antiguas `KNOWLEDGEOS_*` siguen funcionando para memory. Los puertos locales por defecto son los que publica `compose.yaml`: 8005 para memory, 8006 docs, 8007 flows y 8008 auth. Una descarga (`backup`) se escribe aparte y se renombra cuando está completa.
 
 ## Sesión guardada {#sign-in}
 

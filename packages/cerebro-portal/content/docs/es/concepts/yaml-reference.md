@@ -65,7 +65,7 @@ Los campos desconocidos se rechazan.
 | `terminal` | Termina la ejecución. Un paso terminal no tiene `next` ni `branches` |
 | `tools_allowed` | Herramientas que el paso puede usar |
 
-> Llegar a un paso terminal completa la ejecución sin entregar ese paso, así que no pongas trabajo en él.
+> Llegar a un paso terminal completa la ejecución. El paso se entrega con `status: "completed"` y no hay `next` después, así que úsalo para las instrucciones de cierre.
 
 ## Reglas de un flujo válido {#rules-of-a-valid-flow}
 

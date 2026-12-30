@@ -71,12 +71,12 @@ sequenceDiagram
 
 - Cuando el flujo lista `tools`, el primer paso es el sintético `__prerequisites__`, que pide confirmar que se tienen.
 - Un paso `decision` necesita una de sus `branches`, o responde 422.
-- Llegar a un paso terminal completa la ejecución, borra el puntero y no devuelve ningún paso, así que el contenido de un paso terminal no se entrega.
+- Llegar a un paso terminal completa la ejecución, borra el puntero y devuelve ese paso con `status: "completed"`.
 - Un paso con `parallel_group` devuelve todos los pasos del grupo a la vez; el puntero conserva el que era el destino.
 - Leer una ejecución (`get_run_state`) devuelve un solo paso, también dentro de un grupo paralelo.
 - Rechazar un punto de control registra el motivo y entra en `on_reject`.
 - El motor revela los pasos; quien llama los ejecuta. Aprobar es otra llamada con el mismo token, así que lo que hace cumplir una decisión humana es que el cliente le pregunte a la persona.
-- No hay bloqueo sobre el puntero: dos avances simultáneos de una ejecución pueden aceptarse los dos.
+- Un solo cambio de una ejecución a la vez: avanzar, aprobar, rechazar y abortar toman un bloqueo en Redis (`flow_lock:<run_id>`, `_exclusive` en `engine.py`). Una segunda llamada mientras está tomado recibe 409; no se encola, porque actuaría sobre un paso que quien llama nunca vio.
 
 ## Códigos y diagrama {#codes}
 

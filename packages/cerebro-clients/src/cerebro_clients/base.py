@@ -110,6 +110,9 @@ class BaseClient:
         `CerebroAPIError`/`CerebroConnectionError`), just backed by
         `httpx.Client.stream()` so bytes land on disk as they arrive.
         """
+        # Written aside and renamed at the end: a transfer that fails leaves no file that looks
+        # complete, and does not touch one already at `dest`.
+        part = dest.with_name(dest.name + ".part")
         try:
             with self._client.stream(method, path) as resp:
                 if resp.status_code >= 400:
@@ -121,8 +124,11 @@ class BaseClient:
                     except ValueError:
                         detail = resp.text
                     raise CerebroAPIError(resp.status_code, detail, response=resp)
-                with open(dest, "wb") as fh:
+                with open(part, "wb") as fh:
                     for chunk in resp.iter_bytes(chunk_size):
                         fh.write(chunk)
+                part.replace(dest)
         except httpx.RequestError as exc:
             raise CerebroConnectionError(self.base_url, exc) from exc
+        finally:
+            part.unlink(missing_ok=True)

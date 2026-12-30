@@ -32,7 +32,7 @@ flowchart TD
 - Al combinar grupos, un permiso sin restricción gana sobre una lista: con más grupos el acceso solo crece.
 - Un token solo puede reducir lo que tiene su usuario, nunca ampliarlo.
 - Para un `user` con cuenta de usuario, `allowed_modules` vacío (nulo) significa todos los módulos. Un token de servicio necesita una lista explícita.
-- `read` y `write` vienen de los `scopes` del token. Con nivel `admin`, memory y docs agregan el alcance `admin`; flows revisa el nivel directamente.
+- `read` y `write` vienen de los `scopes` del token. Con nivel `admin`, memory y docs agregan el alcance `admin`; flows revisa el nivel directamente. Una acción destructiva de administrador exige además `write`, así que un token de solo lectura de un administrador lee y no cambia nada.
 
 ## Propiedad {#ownership}
 
@@ -68,4 +68,4 @@ Los contextos y las categorías tienen `created_by_user_id`. Solo ese usuario o 
 
 ## Administración {#administration}
 
-Usuarios, grupos, tokens y respaldo solo los sirve `cerebro-auth`, y exigen el nivel `admin` (su `require_admin` revisa el nivel, no los alcances `read`/`write`). La cuenta propia está en `/me`, donde escribir requiere un token de sesión.
+Usuarios, grupos, tokens y respaldo solo los sirve `cerebro-auth`, y exigen el nivel `admin` (su `require_admin` exige además `write` en todo lo que no sea una lectura; cambiar una contraseña también). La cuenta propia está en `/me`, donde escribir requiere un token de sesión.

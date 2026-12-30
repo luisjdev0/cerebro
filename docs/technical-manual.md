@@ -501,8 +501,8 @@ on purpose (see §4).
 | Variable | Applies to | Fallback |
 |---|---|---|
 | `CEREBRO_MEMORY_URL` | memory | `KNOWLEDGEOS_API_URL` → `http://localhost:8005` |
-| `CEREBRO_DOCS_URL` | docs | → `http://localhost:8010` |
-| `CEREBRO_FLOWS_URL` | flows | → `http://localhost:8020` |
+| `CEREBRO_DOCS_URL` | docs | → `http://localhost:8006` |
+| `CEREBRO_FLOWS_URL` | flows | → `http://localhost:8007` |
 | `CEREBRO_TOKEN` | all three | `KNOWLEDGEOS_API_TOKEN` (memory only) → empty (no auth) |
 | `CEREBRO_AGENT_NAME` | all three | `KNOWLEDGEOS_AGENT_NAME` (memory only) → `cerebro-client` |
 
