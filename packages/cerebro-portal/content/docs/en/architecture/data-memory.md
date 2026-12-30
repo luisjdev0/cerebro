@@ -112,8 +112,8 @@ One fact, event, procedure or decision, with its embedding.
 | `id` | `uuid` | no | `gen_random_uuid()` | Primary key. A new version of the content has a new id. |
 | `context_id` | `uuid` | no | none | The context it belongs to; it never changes on update. |
 | `type` | `text` | no | none | `semantic`, `episodic`, `procedural` or `decision` (checked by the API, not by the database). |
-| `title` | `text` | no | none | Short title; defaults to the start of the content (80 characters). Part of the full-text index. |
-| `content` | `text` | no | none | The memory itself. Rejected if it looks like a credential (`security.find_credential_leak`). |
+| `title` | `text` | no | none | Short title; defaults to the start of the content (80 characters). Part of the full-text index. Writes take up to 500 characters. |
+| `content` | `text` | no | none | The memory itself. Rejected if it looks like a credential (`security.find_credential_leak`). Writes take up to 20,000 characters (checked by the API). |
 | `importance` | `real` | yes | `0.5` | 0 to 1. Stored and returned; it does not take part in ranking. |
 | `confidence` | `real` | yes | `0.8` | 0 to 1. Same as importance: informative. |
 | `source` | `text` | yes | none | Agent or channel that wrote it (the token name, or `X-Agent-Name` with the root token). |

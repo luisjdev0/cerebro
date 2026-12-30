@@ -205,13 +205,42 @@ class FlowDefinitionSchema(StrictModel):
         raise KeyError(step_id)
 
 
+# Limits on submitted YAML. They are not applied when a stored definition is read back.
+MAX_YAML_BYTES = 256 * 1024
+MAX_YAML_DEPTH = 64
+
+
+def validate_submitted_flow_yaml(text: str) -> FlowDefinitionSchema:
+    """`validate_flow_yaml` for YAML sent by a caller (validate/create/update): first
+    bounds its size and nesting and rejects anchors and aliases, which can expand a
+    small document without limit."""
+    if len(text.encode("utf-8", errors="replace")) > MAX_YAML_BYTES:
+        raise InvalidFlowSchemaError(f"the YAML is larger than the limit of {MAX_YAML_BYTES // 1024} KB")
+    depth = 0
+    try:
+        # events are produced lazily, so this stops at the first offending one
+        for event in yaml.parse(text, Loader=_FlowYamlLoader):
+            if isinstance(event, yaml.AliasEvent) or getattr(event, "anchor", None) is not None:
+                line = event.start_mark.line + 1
+                raise InvalidFlowSchemaError(f"YAML anchors and aliases ('&', '*') are not allowed (line {line})")
+            if isinstance(event, yaml.CollectionStartEvent):
+                depth += 1
+                if depth > MAX_YAML_DEPTH:
+                    raise InvalidFlowSchemaError(f"the YAML is nested more than {MAX_YAML_DEPTH} levels deep")
+            elif isinstance(event, yaml.CollectionEndEvent):
+                depth -= 1
+    except yaml.YAMLError as exc:
+        raise InvalidFlowSchemaError(f"invalid YAML: {exc}") from exc
+    return validate_flow_yaml(text)
+
+
 def validate_flow_yaml(text: str) -> FlowDefinitionSchema:
     """Parses and validates a complete flow YAML. Never guesses: any problem
     (malformed YAML, missing/unknown field, broken reference) becomes an
     `InvalidFlowSchemaError` with the specific detail."""
     try:
         raw: Any = yaml.load(text, Loader=_FlowYamlLoader)
-    except yaml.YAMLError as exc:
+    except (yaml.YAMLError, ValueError) as exc:  # ValueError: e.g. an impossible date
         raise InvalidFlowSchemaError(f"invalid YAML: {exc}") from exc
 
     if not isinstance(raw, dict):

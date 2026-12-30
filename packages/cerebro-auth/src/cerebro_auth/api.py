@@ -215,10 +215,10 @@ class PasswordLoginIn(StrictIn):
     password: SecretStr = Field(min_length=1, max_length=MAX_PASSWORD_LENGTH, description="Password of the user.")
     # True for the CLI: a session with no expiry, ended only by revoking it.
     remember: bool = Field(default=False, description="Make a session that does not expire, ended only by revoking it.")
-    # Where the session is opened from, shown in the person's list of sessions.
+    # Where the session is opened from. Only "portal" sessions can confirm an OAuth connection.
     origin: Literal["portal", "cli"] | None = Field(
         default=None,
-        description="Where the session is opened from, shown in the session list.",
+        description="Where the session is opened from, shown in the session list. Only a `portal` session can confirm an MCP connection.",
     )
 
 

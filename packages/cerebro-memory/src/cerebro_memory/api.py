@@ -59,6 +59,11 @@ TITLE_TRUNCATE_LEN = 80
 # --------------------------------------------------------------------------- models
 
 
+# Limits on what can be written; stored rows are returned whatever their size.
+MAX_CONTENT_CHARS = 20_000
+MAX_TITLE_CHARS = 500
+
+
 class ContextCreate(BaseModel):
     slug: str = Field(
         min_length=1,
@@ -97,10 +102,10 @@ class ContextOut(BaseModel):
 
 
 class MemoryCreate(BaseModel):
-    content: str = Field(min_length=1, description="The memory itself, best in one to three sentences.")
+    content: str = Field(min_length=1, max_length=MAX_CONTENT_CHARS, description="The memory itself, best in one to three sentences.")
     context: str = Field(min_length=1, description="Slug of an existing context.")
     type: MemoryType = Field(description="Kind of memory.")
-    title: str | None = Field(default=None, description="Short title. Taken from the content when missing.")
+    title: str | None = Field(default=None, max_length=MAX_TITLE_CHARS, description="Short title. Taken from the content when missing.")
     importance: float | None = Field(default=None, ge=0.0, le=1.0, description="Weight from 0 to 1; 0.5 when missing.")
     source: str | None = Field(default=None, description="Where it came from. The calling agent when missing.")
     occurred_at: datetime | None = Field(default=None, description="When the event happened.")
@@ -114,9 +119,10 @@ class MemoryUpdate(BaseModel):
     content: str | None = Field(
         default=None,
         min_length=1,
+        max_length=MAX_CONTENT_CHARS,
         description="New content. Creates a new version of the memory.",
     )
-    title: str | None = Field(default=None, min_length=1, description="New title.")
+    title: str | None = Field(default=None, min_length=1, max_length=MAX_TITLE_CHARS, description="New title.")
     type: MemoryType | None = Field(default=None, description="New kind of memory.")
     importance: float | None = Field(default=None, ge=0.0, le=1.0, description="New weight from 0 to 1.")
     confidence: float | None = Field(default=None, ge=0.0, le=1.0, description="How certain it is, from 0 to 1.")
@@ -1311,7 +1317,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                             detail=f"token '{principal.name}' is not allowed to write to context '{ctx_slug}'",
                         )
 
-                if body.content is None or body.content == old["content"]:
+                metadata_only = body.content is None or body.content == old["content"]
+                if metadata_only:
                     # Metadata-only edit: same knowledge, so no new version (an importance
                     # tweak must not fill the history with superseded rows).
                     meta = {k: v for k, v in changes.items() if k != "content"}
@@ -1334,47 +1341,44 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                         memory_id,
                         *meta.values(),
                     )
-                    await log_audit(
-                        pool,
-                        agent=agent,
-                        action="update",
-                        memory_id=memory_id,
-                        detail={"fields": sorted(meta)},
+                else:
+                    embedding = await provider.embed_passage(body.content)
+
+                    # owner_user_id carries over to the superseding row - an update() is
+                    # a new version of the same memory, not a change of ownership.
+                    new_row = await conn.fetchrow(
+                        f"""
+                        WITH ins AS (
+                            INSERT INTO memories (context_id, type, title, content, importance, confidence, source, occurred_at, embedding, owner_user_id)
+                            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::vector, $10)
+                            RETURNING id, context_id, type, title, content, importance, confidence, source,
+                                      status, superseded_by, occurred_at, created_at, updated_at
+                        )
+                        SELECT ins.*, c.slug AS context FROM ins JOIN contexts c ON c.id = ins.context_id
+                        """,
+                        old["context_id"],
+                        changes.get("type", old["type"]),
+                        changes.get("title", old["title"]),
+                        body.content,
+                        changes.get("importance", old["importance"]),
+                        changes.get("confidence", old["confidence"]),
+                        old["source"],
+                        changes["occurred_at"] if "occurred_at" in changes else old["occurred_at"],
+                        _vector_literal(embedding),
+                        old["owner_user_id"],
                     )
-                    return row_to_memory_out(updated)
 
-                embedding = await provider.embed_passage(body.content)
-
-                # owner_user_id carries over to the superseding row - an update() is
-                # a new version of the same memory, not a change of ownership.
-                new_row = await conn.fetchrow(
-                    f"""
-                    WITH ins AS (
-                        INSERT INTO memories (context_id, type, title, content, importance, confidence, source, occurred_at, embedding, owner_user_id)
-                        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::vector, $10)
-                        RETURNING id, context_id, type, title, content, importance, confidence, source,
-                                  status, superseded_by, occurred_at, created_at, updated_at
+                    await conn.execute(
+                        "UPDATE memories SET status = 'superseded', superseded_by = $1, updated_at = now() WHERE id = $2",
+                        new_row["id"],
+                        memory_id,
                     )
-                    SELECT ins.*, c.slug AS context FROM ins JOIN contexts c ON c.id = ins.context_id
-                    """,
-                    old["context_id"],
-                    changes.get("type", old["type"]),
-                    changes.get("title", old["title"]),
-                    body.content,
-                    changes.get("importance", old["importance"]),
-                    changes.get("confidence", old["confidence"]),
-                    old["source"],
-                    changes["occurred_at"] if "occurred_at" in changes else old["occurred_at"],
-                    _vector_literal(embedding),
-                    old["owner_user_id"],
-                )
 
-                await conn.execute(
-                    "UPDATE memories SET status = 'superseded', superseded_by = $1, updated_at = now() WHERE id = $2",
-                    new_row["id"],
-                    memory_id,
-                )
-
+        # The audit row is written after the connection is back in the pool: log_audit takes
+        # one of its own, and holding two at once can exhaust the pool under concurrency.
+        if metadata_only:
+            await log_audit(pool, agent=agent, action="update", memory_id=memory_id, detail={"fields": sorted(meta)})
+            return row_to_memory_out(updated)
         await log_audit(
             pool,
             agent=agent,

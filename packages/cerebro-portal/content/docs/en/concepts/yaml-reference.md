@@ -73,6 +73,7 @@ Unknown fields are rejected.
 - At least one step is terminal.
 - All steps of a parallel group share the same `next`.
 - Branch names such as `yes` and `no` are read as text, not as booleans.
+- Anchors and aliases (`&`, `*`) are not accepted, and the file takes at most 256 KB.
 
 The flow's code, such as `REL-3`, and its version number are assigned by the server and are not written in the YAML. Check a file before saving it with `cerebro flow validate --yaml-file FILE`, or in the editor of the portal.
 

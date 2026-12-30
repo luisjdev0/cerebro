@@ -164,8 +164,11 @@ def _merge_module_scopes(a: dict[str, Any], b: dict[str, Any]) -> dict[str, Any]
 
 
 def _narrow_scope_value(base: Any, narrow: Any) -> Any:
-    if isinstance(base, list) and isinstance(narrow, list):
-        return [item for item in base if item in narrow]
+    if narrow is None:  # "nothing to narrow with", not "unrestricted"
+        return base
+    if isinstance(base, list):
+        # anything but a list here is malformed: grant nothing rather than guess
+        return [item for item in base if item in narrow] if isinstance(narrow, list) else []
     if isinstance(base, dict) and isinstance(narrow, dict):
         return _narrow_module_scopes(base, narrow)
     return narrow

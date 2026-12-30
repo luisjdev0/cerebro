@@ -129,7 +129,8 @@ ways to get that token there:
   client discovers the OAuth sign-in from the `401` of `/mcp`, opens the cerebro sign-in page and,
   once you confirm, registers the token itself. If you already have the portal open in that
   browser the page shows your user with a **Confirm connection** button; otherwise it asks for
-  username and password (the same as the portal, master user included). The access token is a
+  username and password (the same as the portal, master user included). Only a portal session
+  can confirm; CLI and connector tokens are refused. The access token is a
   normal 12-hour session; the client renews it with a refresh token (no expiry, rotated on every use).
   Disabling the user ends the connection at the next renewal; revoking the connection's access token, logging out its session or changing the password
   ends it at once (the refresh token is tied to the session it was issued with). It is plain OAuth 2.1 (discovery, dynamic client registration, PKCE), so it works with any provider that supports remote MCP, not only Claude. Set `CEREBRO_PUBLIC_URL` in `.env` to the public address (see DEPLOY).

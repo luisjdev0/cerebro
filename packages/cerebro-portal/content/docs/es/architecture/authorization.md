@@ -30,7 +30,7 @@ flowchart TD
 ```
 
 - Al combinar grupos, un permiso sin restricción gana sobre una lista: con más grupos el acceso solo crece.
-- Un token solo puede reducir lo que tiene su usuario, nunca ampliarlo.
+- Un token solo puede reducir lo que tiene su usuario, nunca ampliarlo. Su lista se aplica sobre la unión de los grupos, también cuando un grupo concede el módulo entero, y una lista `null` en un token nunca la amplía.
 - Para un `user` con cuenta de usuario, `allowed_modules` vacío (nulo) significa todos los módulos. Un token de servicio necesita una lista explícita.
 - `read` y `write` vienen de los `scopes` del token. Con nivel `admin`, memory y docs agregan el alcance `admin`; flows revisa el nivel directamente. Una acción destructiva de administrador exige además `write`, así que un token de solo lectura de un administrador lee y no cambia nada.
 

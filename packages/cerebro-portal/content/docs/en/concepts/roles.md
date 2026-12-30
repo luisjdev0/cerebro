@@ -10,7 +10,7 @@ Two questions are answered on every request: which parts you can open, and whose
 | `owner` | What their groups grant, optionally narrowed by the token | Their own and that of everyone who shares a group with them |
 | `admin` | Everything, unless the token names only some modules | Everyone's |
 
-A token can narrow what a user's groups grant, never widen it. An `owner` with no group, and no access from elsewhere, can open nothing.
+A token can narrow what a user's groups grant, never widen it. An `owner` with no group, and no access from elsewhere, can open nothing. The token's restriction applies also when the group grants a whole module.
 
 ## Passwords and the `user` level
 

@@ -12,7 +12,7 @@ For claude.ai, ChatGPT, Cursor and other clients that add a connector by URL, ad
 https://your-domain/mcp
 ```
 
-The client opens a cerebro page. Sign in with your user, or confirm the connection if you are already signed in to the portal in that browser. The client gets a session token of your user and renews it by itself until you [close that session](/docs/web-portal/account#sessions-and-access).
+The client opens a cerebro page. Sign in with your user, or confirm the connection if you are already signed in to the portal in that browser. The client gets a session token of your user and renews it by itself until you [close that session](/docs/web-portal/account#sessions-and-access). Only a sign-in made in the portal can confirm; a command line or connector token cannot.
 
 This works through OAuth with PKCE. Hosted clients require HTTPS, and the server should have `CEREBRO_PUBLIC_URL` set; see [HTTPS](/docs/server/https). An administrator can limit which providers may register with `OAUTH_REDIRECT_ALLOWLIST`.
 

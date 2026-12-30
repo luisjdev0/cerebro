@@ -12,7 +12,7 @@ En claude.ai, ChatGPT, Cursor y otros clientes que agregan un conector por URL, 
 https://tu-dominio/mcp
 ```
 
-El cliente abre una página de cerebro. Entra con tu usuario o, si ya tienes la sesión del portal abierta en ese navegador, confirma la conexión. El cliente recibe un token de sesión de tu usuario y lo renueva solo hasta que [cierras esa sesión](/docs/web-portal/account#sessions-and-access).
+El cliente abre una página de cerebro. Entra con tu usuario o, si ya tienes la sesión del portal abierta en ese navegador, confirma la conexión. El cliente recibe un token de sesión de tu usuario y lo renueva solo hasta que [cierras esa sesión](/docs/web-portal/account#sessions-and-access). Solo puede confirmar una sesión abierta en el portal; un token de la línea de comandos o de un conector no.
 
 Funciona con OAuth y PKCE. Los clientes alojados exigen HTTPS, y el servidor debe tener `CEREBRO_PUBLIC_URL` definida; consulta [HTTPS](/docs/server/https). Un administrador puede limitar qué proveedores pueden registrarse con `OAUTH_REDIRECT_ALLOWLIST`.
 

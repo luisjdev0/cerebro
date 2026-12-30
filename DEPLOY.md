@@ -191,6 +191,11 @@ rewrites the `documents` table once to reindex it. Back up first, as for any mig
 only admin/root can edit existing contexts and categories, and the context preferences learned
 so far only help admin/root; other users learn their own from then on.
 
+**Upgrading to 3.1.1 (security).** Rebuild all services and the portal together. `cerebro-auth`
+applies `007_session_origin.sql` on startup. Portal sessions opened before the upgrade cannot
+confirm an MCP connection: the sign-in page asks for the password once. Flow diagrams, sessions,
+connectors and stored content are otherwise unaffected.
+
 ## 6. Update an existing VPS to this version (monorepo + schemas)
 
 **Only applies if your VPS is running a version prior to the monorepo** (a single

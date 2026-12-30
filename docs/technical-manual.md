@@ -264,7 +264,8 @@ retrieval fuses over.
   credentials) and reject (422) anything that matches, pointing the caller at
   the sanctioned `secret://<env>/<name>` reference convention instead. This is
   `cerebro-memory`-only; `cerebro-docs` deliberately does *not* filter content
-  (§2.2).
+  (§2.2). Content is capped at 20,000 characters and titles at 500 on create and
+  update; reads return stored rows whatever their size.
 - **Embedding provider is an abstraction, not a hardcoded model call**
   (`embeddings.py`): `EmbeddingProvider` is an ABC with separate
   `embed_query`/`embed_passage` methods (kept distinct because some model
@@ -384,6 +385,10 @@ slug redirects.
   instead of `body` in a section patch) would silently fall through to a
   field's default and could wipe content — the same "never guess, always
   error" philosophy as slug collisions and ambiguous headings.
+
+**Write limits.** `content` up to 1,000,000 characters and `title` up to 500 on create,
+replace and section patch (checked on the resulting document). Reads are not limited. Section
+parsing is linear in the document size.
 
 ### 2.3 `cerebro-flows`
 
@@ -792,7 +797,8 @@ across all three services:
 
 **`allowed_contexts`/`allowed_categories` enforcement**, applied consistently
 per service (three places in memory; write/read-by-exact-route + listing
-narrowing in docs/flows):
+narrowing in docs/flows). A token's own list applies on top of what the groups grant, also
+when a group grants the whole module, and a `null` list in a token never widens it:
 
 - An **explicit** out-of-scope target (e.g. `GET /memories/search?context=x`
   where `x` isn't allowed) is a hard `403`.
@@ -977,6 +983,11 @@ service tokens have no account (`403`).
 `lib/auth.tsx` ends the session in three ways: a timer at `expires_at`, the unauthorized handler (any authenticated request answering 401, set from `lib/api.ts`), and a `storage` event when another tab clears or replaces `cerebro.session`. All three set `sessionEnded`, which the login screen shows as a notice; `logout()` clears it. `RequireAuth` redirects to `/login` with the current path in router state and `Login` returns there after sign-in (in-app paths only, never `/login` or `//…`). Login's own 401 is excluded (`auth: false`), so a wrong password is not reported as an expiry.
 
 ## 5. `cerebro-flows`: YAML schema and execution protocol
+
+Submitted YAML (`validate`, create, update) may not use anchors or aliases, exceed 256 KB or
+nest more than 64 levels (`validate_submitted_flow_yaml`); stored definitions are read without
+these limits. Flow text is escaped as Mermaid entities in the diagram, and the portal allows
+only text formatting in its labels (`lib/mermaidConfig.ts`).
 
 ### 5.1 Top-level YAML shape
 
@@ -1179,8 +1190,10 @@ flows and auth validate it with no change and revoking/disabling it works as for
 Codes and refresh tokens are stored hashed; a refresh re-checks that the user is still active (or
 that the master is still configured), and refuses when the session token issued with it
 (`oauth_refresh_tokens.session_token_hash`, migration `005`) was revoked or disabled. Registration is
-bounded (unused clients purged after a day, 1000 kept). "Confirm connection" accepts only live *session* tokens, so a
-service token cannot be turned into a login. `cerebro-mcp` additionally asks `POST /login` of
+bounded (unused clients purged after a day, 1000 kept). "Confirm connection" accepts only live session tokens
+opened in the portal (`api_tokens.origin = 'portal'`, migration `007`; the portal sends
+`origin: "portal"` to `/login/password`, a `remember` login defaults to `cli` and connector tokens are
+`mcp`), so no CLI, connector or service token can be turned into a new connection. `cerebro-mcp` additionally asks `POST /login` of
 `cerebro-auth` (cached 30 s) whether the bearer is still valid, because an expired token must be an
 HTTP `401` for the connector to use its refresh token; if the auth service is unreachable the
 request goes on and the APIs decide. The external address in the metadata is `CEREBRO_PUBLIC_URL`

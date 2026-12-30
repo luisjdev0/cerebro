@@ -47,7 +47,9 @@ CREDENTIAL_PATTERNS: list[CredentialPattern] = [
     ),
     CredentialPattern(
         "connection_string_with_password",
-        re.compile(r"(?i)\b[a-z][a-z0-9+.-]*://[^:@/\s]+:[^@/\s]+@[^\s/]+"),
+        # Anchored on "://" with one scheme character looked behind: matching the whole
+        # scheme from every word boundary takes quadratic time.
+        re.compile(r"(?i)(?<=[a-z0-9+.-])://[^:@/\s]+:[^@/\s]+@[^\s/]+"),
         "connection string with embedded credentials",
     ),
 ]

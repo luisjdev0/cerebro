@@ -73,6 +73,7 @@ Los campos desconocidos se rechazan.
 - Al menos un paso es terminal.
 - Todos los pasos de un grupo paralelo comparten el mismo `next`.
 - Los nombres de rama como `yes` y `no` se leen como texto, no como booleanos.
+- No se aceptan anclas ni alias (`&`, `*`), y el archivo admite como máximo 256 KB.
 
 El código del flujo, como `REL-3`, y su número de versión los asigna el servidor y no se escriben en el YAML. Revisa un archivo antes de guardarlo con `cerebro flow validate --yaml-file FILE`, o en el editor del portal.
 

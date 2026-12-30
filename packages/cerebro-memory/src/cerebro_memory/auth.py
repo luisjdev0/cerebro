@@ -204,9 +204,13 @@ def _narrow_module_scopes(base: dict[str, Any], token_scopes: dict[str, Any] | N
     """Narrow `base` (the group union) with a token's own `module_scopes`, per module
     and, within `contexts`, by intersection -- never widening what the base grants
     (step 5, "narrow the base with those (never widen)"). A module the token doesn't
-    mention at all is left as-is (nothing to narrow it with)."""
+    mention at all is left as-is (nothing to narrow it with). A module the base has no
+    entry for is unrestricted there, so the token's own restriction applies to it."""
     token_scopes = token_scopes or {}
     result: dict[str, Any] = {}
+    for module, token_scope in token_scopes.items():
+        if module not in base and token_scope:
+            result[module] = dict(token_scope)
     for module, base_scope in base.items():
         if module not in token_scopes:
             result[module] = base_scope

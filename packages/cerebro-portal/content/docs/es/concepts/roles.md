@@ -10,7 +10,7 @@ En cada petición se responden dos preguntas: qué partes puedes abrir y de qui�
 | `owner` | Lo que conceden sus grupos, con la posibilidad de que el token lo acote | El suyo y el de todos los que comparten un grupo con él |
 | `admin` | Todo, salvo que el token nombre solo algunos módulos | El de todos |
 
-Un token puede acotar lo que conceden los grupos de un usuario, nunca ampliarlo. Un `owner` sin grupo, y sin acceso de otra fuente, no puede abrir nada.
+Un token puede acotar lo que conceden los grupos de un usuario, nunca ampliarlo. Un `owner` sin grupo, y sin acceso de otra fuente, no puede abrir nada. La restricción del token se aplica también cuando el grupo concede un módulo entero.
 
 ## Contraseñas y el nivel `user` {#passwords-and-the-user-level}
 

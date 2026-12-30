@@ -89,8 +89,8 @@ El estado actual de un documento Markdown, guardado completo.
 | `id` | `uuid` | no | `gen_random_uuid()` | Clave primaria; las ediciones la usan, así que sobrevive a los movimientos. |
 | `category_id` | `uuid` | no | ninguno | Categoría. |
 | `slug` | `text` | no | ninguno | Segundo segmento de la dirección, único en su categoría; por defecto `slugify(título)`. |
-| `title` | `text` | no | ninguno | Título. |
-| `content` | `text` | no | ninguno | El Markdown. Aquí no se filtran credenciales, a propósito. |
+| `title` | `text` | no | ninguno | Título. Al escribir, hasta 500 caracteres. |
+| `content` | `text` | no | ninguno | El Markdown. Aquí no se filtran credenciales, a propósito. Al escribir, hasta 1,000,000 de caracteres (lo revisa la API). |
 | `created_by` | `text` | sí | ninguno | Nombre registrado como autor (el del usuario, o el del token). |
 | `created_at` | `timestamptz` | no | `now()` | Momento de creación. |
 | `updated_at` | `timestamptz` | no | `now()` | Último cambio de contenido o estado; orden por defecto de los listados. |

@@ -112,8 +112,8 @@ Un hecho, evento, procedimiento o decisión, con su embedding.
 | `id` | `uuid` | no | `gen_random_uuid()` | Clave primaria. Una versión nueva del contenido tiene un id nuevo. |
 | `context_id` | `uuid` | no | ninguno | El contexto al que pertenece; no cambia al actualizar. |
 | `type` | `text` | no | ninguno | `semantic`, `episodic`, `procedural` o `decision` (lo comprueba la API, no la base). |
-| `title` | `text` | no | ninguno | Título corto; por defecto el inicio del contenido (80 caracteres). Entra en el índice de texto. |
-| `content` | `text` | no | ninguno | La memoria en sí. Se rechaza si parece una credencial (`security.find_credential_leak`). |
+| `title` | `text` | no | ninguno | Título corto; por defecto el inicio del contenido (80 caracteres). Entra en el índice de texto. Al escribir, hasta 500 caracteres. |
+| `content` | `text` | no | ninguno | La memoria en sí. Se rechaza si parece una credencial (`security.find_credential_leak`). Al escribir, hasta 20,000 caracteres (lo revisa la API). |
 | `importance` | `real` | sí | `0.5` | De 0 a 1. Se guarda y se devuelve; no interviene en el orden. |
 | `confidence` | `real` | sí | `0.8` | De 0 a 1. Como la importancia: informativa. |
 | `source` | `text` | sí | ninguno | Agente o canal que la escribió (el nombre del token, o `X-Agent-Name` con el token root). |

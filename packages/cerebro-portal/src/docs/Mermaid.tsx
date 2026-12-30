@@ -3,6 +3,8 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Focus, Maximize, Minimize, ZoomIn, ZoomOut } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import type { MermaidConfig } from 'mermaid';
+import { mermaidConfig } from '../lib/mermaidConfig';
 import { getPaintedTheme } from '../lib/preferences';
 import { subscribeTheme } from '../lib/theme';
 
@@ -21,13 +23,12 @@ const COLORS = {
   dark: { bg: '#0f172a', surface: '#16213a', alt: '#1b2842', text: '#e2e8f0', muted: '#cbd5e1', line: '#94a3b8', border: '#475569', accent: '#1e3a8a' },
 };
 
-const config = (theme: 'light' | 'dark') => {
+const config = (theme: 'light' | 'dark'): MermaidConfig => {
   const c = COLORS[theme];
   const fontFamily = "'IBM Plex Sans', system-ui, sans-serif";
-  return {
-    startOnLoad: false,
-    securityLevel: 'strict' as const,
-    theme: 'base' as const,
+  // Mermaid keeps one configuration for the whole portal, so this one goes through the shared settings too.
+  return mermaidConfig({
+    theme: 'base',
     fontFamily,
     themeVariables: {
       darkMode: theme === 'dark',
@@ -83,7 +84,7 @@ const config = (theme: 'light' | 'dark') => {
     sequence: { useMaxWidth: false, mirrorActors: false, wrap: true, width: 130, actorMargin: 30 },
     state: { useMaxWidth: false },
     er: { useMaxWidth: false },
-  };
+  });
 };
 
 // A diagram already drawn is not drawn again: a page keeps its height when it is shown a second time.
