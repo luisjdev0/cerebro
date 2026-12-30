@@ -5,9 +5,11 @@
 ## Contexts
 
 ```bash
-cerebro memory context list
+cerebro memory context list [--include-archived]
 cerebro memory context create <slug> <name> <kind> [--description TEXT]
 cerebro memory context update <slug> [--name TEXT] [--kind KIND] [--description TEXT]
+cerebro memory context archive <slug>
+cerebro memory context unarchive <slug>
 cerebro memory context delete <slug> [--force]
 ```
 

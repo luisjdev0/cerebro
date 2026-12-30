@@ -92,7 +92,12 @@ to define a new process:
    Use it to review, explain or document a flow — NEVER to execute one: running a flow is
    `flow_start`/`flow_next`, one step at a time. Omit `version` for the current one; a
    wrong code or version returns `error`.
-6. `flow_delete(code)` is irreversible (it also deletes the run history) —
+6. `flow_archive(code=...)` retires a flow, or `flow_archive(category=...)` a whole
+   category (creator or admin in both cases), only when the user asks; `restore=True` brings it
+   back. Archived flows leave `flow_list` (`include_archived=True` shows them),
+   cannot start or be edited; runs in progress can continue or be aborted. Prefer
+   it to deleting.
+7. `flow_delete(code)` is irreversible (it also deletes the run history) —
    confirm with the user if in doubt.
 
 ## YAML format

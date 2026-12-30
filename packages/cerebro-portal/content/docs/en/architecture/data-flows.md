@@ -20,6 +20,7 @@ erDiagram
     timestamptz created_at
     timestamptz updated_at
     uuid created_by_user_id
+    timestamptz archived_at
   }
   flow_definitions {
     uuid id PK
@@ -78,12 +79,13 @@ Groups flows and gives their codes a prefix.
 | `created_at` | `timestamptz` | no | `now()` | Creation time. |
 | `updated_at` | `timestamptz` | no | `now()` | Last change. |
 | `created_by_user_id` | `uuid` | yes | none | Creator (no FK). Only they or an admin change it. |
+| `archived_at` | `timestamptz` | yes | none | Set when the category is archived; NULL = not. |
 
 **Constraints and indexes.**
 
 - `UNIQUE (slug)` and `UNIQUE (code)`.
 
-**Lifecycle.** Deleting is for admins and cascades to definitions, versions, runs and events.
+**Lifecycle.** Deleting is for admins and cascades to definitions, versions, runs and events. Archiving sets `archived_at`: the category and its flows leave listings and no flow in it is created, edited or started. A single flow is archived with `flow_definitions.status`.
 
 **Code.** `api.py` (`/categories`).
 
@@ -98,7 +100,7 @@ A flow. Its content is in the versions table.
 | `code` | `text` | no | none | Public identifier, such as `OPS-1`: category code and next number. |
 | `name` | `text` | no | none | From `metadata.name` of the YAML. |
 | `description` | `text` | yes | none | From `metadata.description`. |
-| `status` | `text` | no | `'active'` | `active` or `archived`. No endpoint sets `archived`, and starting a run does not check it. |
+| `status` | `text` | no | `'active'` | `active` or `archived`, set by the archive endpoints. An archived flow is left out of listings and cannot start new runs or take new versions. |
 | `current_version` | `integer` | no | `1` | Version new runs will use. |
 | `created_by` | `text` | yes | none | Name recorded as author. |
 | `created_at` | `timestamptz` | no | `now()` | Creation time. |

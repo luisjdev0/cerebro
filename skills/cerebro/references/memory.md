@@ -12,7 +12,7 @@ reconstruct the full conversation.
 | `memory_search` | Retrieve facts/decisions/events before answering. First call by default. |
 | `memory_contexts` | See the existing contexts and their descriptions (a `user`-level account only sees those it has a part in; see `SKILL.md`). |
 | `memory_create_context` | Create a new context ONLY if no existing one fits. |
-| `memory_update_context` | Edit a context's name, kind or description (the slug never changes). Keep descriptions clear: the Context Engine uses them. Only the context's creator or an admin can; on that error, tell the user. |
+| `memory_update_context` | Edit a context's name, kind or description (the slug never changes). Keep descriptions clear: the Context Engine uses them. Only the context's creator or an admin can; on that error, tell the user. `archived=true` archives a finished context and `false` restores it, only when the user asks: it leaves listings, searches that don't name it and stats, takes no new or changed memories, and still returns its memories when named (`memory_contexts(include_archived=True)` lists them). |
 | `memory_delete_context` | Permanently delete a context (admin-only, irreversible). Without `force` it fails if the context still has memories; use `force=true` only if the user explicitly asked, after confirming how many memories it holds. |
 | `memory_remember` | Save something new that is worth keeping long-term. |
 | `memory_update` | A stored fact changed (new version, keeps history). |

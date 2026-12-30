@@ -12,6 +12,7 @@ Las herramientas `flow_*`, para definir flujos y ejecutarlos.
 | `flow_validate` | Revisa una definición en [YAML](/docs/concepts/yaml-reference) y lista lo que está mal |
 | `flow_save` | Crea un flujo en una `category` |
 | `flow_update` | Guarda una versión nueva de un flujo |
+| `flow_archive` | Archiva un flujo (`code`) o una `category` entera; `restore` lo devuelve (creador o admin) |
 | `flow_delete` | Elimina un flujo con sus versiones y ejecuciones |
 | `flow_categories` | Lista las categorías |
 | `flow_create_category` | Crea una: `slug`, `code`, `name` y, opcionalmente, `description` |

@@ -54,7 +54,15 @@ def _add_memory_subparser(sub: argparse._SubParsersAction) -> None:
     p_ctx = memory_sub.add_parser("context", help="Manage contexts")
     ctx_sub = p_ctx.add_subparsers(dest="context_command", required=True)
     p_ctx_list = ctx_sub.add_parser("list", help="List contexts")
+    p_ctx_list.add_argument("--include-archived", action="store_true", help="also list archived contexts")
     p_ctx_list.set_defaults(func=memory_commands.cmd_context_list)
+    for name, func, text in (
+        ("archive", memory_commands.cmd_context_archive, "Archive a context (nothing is deleted)"),
+        ("unarchive", memory_commands.cmd_context_unarchive, "Restore an archived context"),
+    ):
+        p_archive_ctx = ctx_sub.add_parser(name, help=text)
+        p_archive_ctx.add_argument("slug")
+        p_archive_ctx.set_defaults(func=func)
     p_ctx_create = ctx_sub.add_parser("create", help="Create a context")
     p_ctx_create.add_argument("slug")
     p_ctx_create.add_argument("name")
@@ -111,7 +119,15 @@ def _add_docs_subparser(sub: argparse._SubParsersAction) -> None:
     p_cat_create.set_defaults(func=docs_commands.cmd_category_create)
 
     p_cat_list = category_sub.add_parser("list", help="List categories")
+    p_cat_list.add_argument("--include-archived", action="store_true", help="also list archived categories")
     p_cat_list.set_defaults(func=docs_commands.cmd_category_list)
+    for name, func, text in (
+        ("archive", docs_commands.cmd_category_archive, "Archive a category and its documents (nothing is deleted)"),
+        ("unarchive", docs_commands.cmd_category_unarchive, "Restore an archived category"),
+    ):
+        p_archive_cat = category_sub.add_parser(name, help=text)
+        p_archive_cat.add_argument("slug")
+        p_archive_cat.set_defaults(func=func)
 
     p_cat_rename = category_sub.add_parser(
         "rename", help="Rename/edit a category (current slug == new slug to only touch name/description/hidden)"
@@ -223,7 +239,15 @@ def _add_flows_subparser(sub: argparse._SubParsersAction) -> None:
     p_cat_create.set_defaults(func=flow_commands.cmd_category_create)
 
     p_cat_list = category_sub.add_parser("list", help="List categories")
+    p_cat_list.add_argument("--include-archived", action="store_true", help="also list archived categories")
     p_cat_list.set_defaults(func=flow_commands.cmd_category_list)
+    for name, func, text in (
+        ("archive", flow_commands.cmd_category_archive, "Archive a category and its flows (nothing is deleted)"),
+        ("unarchive", flow_commands.cmd_category_unarchive, "Restore an archived category"),
+    ):
+        p_archive_cat = category_sub.add_parser(name, help=text)
+        p_archive_cat.add_argument("slug")
+        p_archive_cat.set_defaults(func=func)
 
     p_validate = flow_sub.add_parser("validate", help="Validate a flow YAML without saving it")
     p_validate.add_argument("--yaml-file", required=True, help="path to the flow's YAML file")
@@ -248,7 +272,15 @@ def _add_flows_subparser(sub: argparse._SubParsersAction) -> None:
     p_list.add_argument("--category", default=None)
     p_list.add_argument("--limit", type=int, default=20)
     p_list.add_argument("--offset", type=int, default=0)
+    p_list.add_argument("--include-archived", action="store_true", help="also list archived flows")
     p_list.set_defaults(func=flow_commands.cmd_list)
+    for name, func, text in (
+        ("archive", flow_commands.cmd_archive, "Archive a flow (nothing is deleted)"),
+        ("unarchive", flow_commands.cmd_unarchive, "Restore an archived flow"),
+    ):
+        p_archive_flow = flow_sub.add_parser(name, help=text)
+        p_archive_flow.add_argument("code")
+        p_archive_flow.set_defaults(func=func)
 
     p_update = flow_sub.add_parser("update", help="Replace a flow's YAML (new version)")
     p_update.add_argument("code")

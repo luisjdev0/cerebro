@@ -5,7 +5,9 @@
 ## Categories
 
 ```bash
-cerebro flow category list
+cerebro flow category list [--include-archived]
+cerebro flow category archive <slug>
+cerebro flow category unarchive <slug>
 cerebro flow category create <slug> <code> [--name TEXT] [--description TEXT]
 ```
 
@@ -14,10 +16,12 @@ cerebro flow category create <slug> <code> [--name TEXT] [--description TEXT]
 ```bash
 cerebro flow validate --yaml-file flow.yaml
 cerebro flow save <category> --yaml-file flow.yaml [--code CODE]
-cerebro flow list [--category SLUG] [--limit N] [--offset N]
+cerebro flow list [--category SLUG] [--limit N] [--offset N] [--include-archived]
 cerebro flow get <code>
 cerebro flow diagram <code> [--version N]
 cerebro flow update <code> --yaml-file flow.yaml
+cerebro flow archive <code>
+cerebro flow unarchive <code>
 cerebro flow delete <code> [--yes]
 cerebro flow stats
 ```

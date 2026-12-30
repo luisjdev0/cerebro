@@ -532,7 +532,7 @@ The full tool list:
 |---|---|
 | `memory_*` | `memory_search`, `memory_remember`, `memory_update`, `memory_forget`, `memory_contexts`, `memory_create_context`, `memory_update_context`, `memory_delete_context`, `memory_stats`, `memory_link`, `memory_related`, `memory_timeline` |
 | `docs_*` | `docs_create_category`, `docs_categories`, `docs_save`, `docs_get`, `docs_search`, `docs_list`, `docs_update`, `docs_patch_section`, `docs_delete`, `docs_archive`, `docs_unarchive`, `docs_list_archived`, `docs_history` |
-| `flow_*` | `flow_create_category`, `flow_categories`, `flow_validate`, `flow_save`, `flow_get`, `flow_diagram`, `flow_list`, `flow_update`, `flow_delete`, `flow_start`, `flow_next`, `flow_approve_checkpoint`, `flow_reject_checkpoint`, `flow_abort` |
+| `flow_*` | `flow_create_category`, `flow_categories`, `flow_validate`, `flow_save`, `flow_get`, `flow_diagram`, `flow_list`, `flow_update`, `flow_delete`, `flow_start`, `flow_next`, `flow_approve_checkpoint`, `flow_reject_checkpoint`, `flow_abort`, `flow_archive` |
 | (cross-module) | `content_size` |
 
 Notable behavior beyond a pure pass-through:
@@ -683,6 +683,7 @@ the route; `admin` does **not** imply `read`/`write`.
 | POST | `/contexts` | write | create a context (`slug`, `name`, `kind`, `description?`) |
 | GET | `/contexts` | read | list contexts (filtered to `allowed_contexts`) |
 | DELETE | `/contexts/{slug}` | admin | delete a context; 409 if it has memories unless `?force=true` (cascades hard-delete of its memories + their edges) |
+| POST | `/contexts/{slug}/archive`, `/unarchive` | write | creator or admin; an archived context takes no new or changed memories or edges (409) and is left out of listings, unnamed searches and stats (`include_archived`) |
 | POST | `/memories` | write | create a memory; rejects credential-looking content (422) |
 | GET | `/memories/search` | read | hybrid retrieval: `q`, `context?`, `scope?` (`auto`\|`all`\|`<slug>`, default `auto`), `type?`, `limit?` (1–50, default 5), `include_superseded?`, `expand?` |
 | PATCH | `/memories/{id}` | write | creates a new version and supersedes the old one (never edits in place) |
@@ -710,6 +711,7 @@ the route; `admin` does **not** imply `read`/`write`.
 | GET | `/categories` | read | list categories (filtered to `allowed_categories`); `hidden` ones only with `include_hidden=true` (default `false`) |
 | PATCH | `/categories/{slug}` | write | creator or admin only (403); rename/edit (incl. `hidden`); registers slug redirects for its documents if the slug changes; 409 if `locked` and trying `hidden=false` |
 | DELETE | `/categories/{slug}` | admin | 409 if it has documents unless `?force=true` (cascades documents + their versions) |
+| POST | `/categories/{slug}/archive`, `/unarchive` | write | creator or admin; no document can be created or edited in it (409); naming it still lists its documents |
 | POST | `/documents` | write | create a document (`title`, `content`, `category`, `slug?`); 409 on slug collision in that category |
 | GET | `/documents/{id}/versions` | read | full version history, most recent first, read-only; `view?` (`summary`: `size_chars` instead of `content`), `version?` (only that one) (registered before the `{category}/{slug}` route to avoid ambiguity) |
 | GET | `/documents/{category}/{slug}` | read | read by exact route; falls back to `slug_redirects` if no direct match; `view?=outline` (headings and sizes, no `content`) or `section?` (only that section; 404 missing, 409 duplicated) |
@@ -735,6 +737,8 @@ the route; `admin` does **not** imply `read`/`write`.
 | GET | `/categories` | read | list categories |
 | PATCH | `/categories/{slug}` | write | creator or admin only (403); portal-only: edit `name`/`description` (slug and code are immutable; empty description clears it) |
 | DELETE | `/categories/{slug}` | admin | portal-only: 409 while the category has flows unless `?force=true`, which cascades to its flows, versions and runs |
+| POST | `/categories/{slug}/archive`, `/unarchive` | write | creator or admin; archives a flow category (409 on new or changed flows and new runs) |
+| POST | `/flows/{code}/archive`, `/unarchive` | write | creator or admin; archive or restore one flow (`flow_definitions.status`); runs in progress continue or abort |
 | POST | `/flows/validate` | write | validate YAML without saving it — returns the specific error |
 | POST | `/flows` | write | create a definition (`category`, `yaml_content`, `code?`, auto-generated if omitted) |
 | GET | `/flows/{code}` | read | full current-version YAML |

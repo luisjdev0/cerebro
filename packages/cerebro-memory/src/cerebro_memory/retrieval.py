@@ -120,6 +120,8 @@ async def hybrid_search(
         elif allowed_contexts is not None:
             params.append(list(allowed_contexts))
             filters.append(f"c.slug = ANY(${len(params)}::text[])")
+        if context_id is None:  # an archived context is searched only when it is named
+            filters.append("c.archived_at IS NULL")
         if type_:
             params.append(type_)
             filters.append(f"m.type = ${len(params)}")

@@ -77,7 +77,8 @@ def cmd_category_create(args: argparse.Namespace, *, client: DocsClient | None =
 def cmd_category_list(args: argparse.Namespace, *, client: DocsClient | None = None) -> None:
     client = client or _client()
     try:
-        categories = client.list_categories()
+        include_archived = getattr(args, "include_archived", False)
+        categories = client.list_categories(include_archived=True) if include_archived else client.list_categories()
     except CerebroConnectionError as exc:
         print(f"Could not connect to cerebro-docs: {exc}", file=sys.stderr)
         sys.exit(1)
@@ -91,7 +92,30 @@ def cmd_category_list(args: argparse.Namespace, *, client: DocsClient | None = N
     print(f"{'slug':<25} {'name':<30} description")
     print("-" * 90)
     for c in categories:
-        print(f"{c['slug']:<25} {c['name']:<30} {c.get('description') or ''}")
+        mark = "[archived] " if c.get("archived_at") else ""
+        print(f"{c['slug']:<25} {c['name']:<30} {mark}{c.get('description') or ''}")
+
+
+def _set_category_archived(args: argparse.Namespace, client: DocsClient | None, archived: bool) -> None:
+    client = client or _client()
+    try:
+        change = client.archive_category if archived else client.unarchive_category
+        category = change(args.slug)
+    except CerebroConnectionError as exc:
+        print(f"Could not connect to cerebro-docs: {exc}", file=sys.stderr)
+        sys.exit(1)
+    except CerebroAPIError as exc:
+        print(f"The API returned {exc.status_code}: {exc.detail}", file=sys.stderr)
+        sys.exit(1)
+    print(f"Category '{category['slug']}' {'archived' if archived else 'restored'}.")
+
+
+def cmd_category_archive(args: argparse.Namespace, *, client: DocsClient | None = None) -> None:
+    _set_category_archived(args, client, True)
+
+
+def cmd_category_unarchive(args: argparse.Namespace, *, client: DocsClient | None = None) -> None:
+    _set_category_archived(args, client, False)
 
 
 def cmd_category_rename(args: argparse.Namespace, *, client: DocsClient | None = None) -> None:

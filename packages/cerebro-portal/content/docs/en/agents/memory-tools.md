@@ -28,7 +28,7 @@ When a search without a context is [ambiguous](/docs/concepts/contexts#searching
 | Tool | What it does |
 |---|---|
 | `memory_create_context` | Creates a context: `slug`, `name`, `kind` and optionally `description` |
-| `memory_update_context` | Changes name, kind or description. Creator or administrator |
+| `memory_update_context` | Changes name, kind or description; `archived` archives or restores it. Its creator or an administrator |
 | `memory_delete_context` | Deletes a context. Administrators only; `force` is needed if it holds memories |
 
 ## content_size

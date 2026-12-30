@@ -258,6 +258,11 @@ the document.
   you (or the assistant) know its exact path. This is mostly used for
   internal/reference material that isn't meant to clutter your normal view,
   not something you'd typically ask for yourself.
+- **A finished project** can be archived as a whole: ask to archive its
+  memory context, its document category, its flow category or a single flow.
+  It stops showing up and takes no changes, nothing is deleted, and you can
+  still ask for it by name or restore it. Only its creator or an administrator
+  can (a single flow: whoever can edit it).
 - **Locked** additionally means a hidden category can never be made visible
   again. This is rare and deliberate — if the assistant is about to lock a
   category, it should be sure, since there's no tool to undo it.
@@ -346,7 +351,8 @@ often edited directly as files.
 | Command | What it does |
 |---|---|
 | `cerebro docs category create <slug> [--name NAME] [--description TEXT] [--hidden] [--locked]` | Creates a category. `--locked` requires `--hidden` and is permanent. |
-| `cerebro docs category list` | Lists categories. |
+| `cerebro docs category list [--include-archived]` | Lists categories. |
+| `cerebro docs category archive <slug>` / `unarchive <slug>` | Archives or restores a whole category. |
 | `cerebro docs category rename <slug> <new_slug> [--name] [--description] [--hidden \| --visible]` | Renames/edits a category (pass the same slug twice to only change name/description/visibility). |
 | `cerebro docs category delete <slug> [--force]` | Deletes a category; fails if it has documents unless `--force` (cascades). |
 | `cerebro docs save <category> <title> [--content-file FILE] [--slug SLUG]` | Saves a brand-new document (reads content from stdin if no `--content-file`). Fails if the slug already exists in that category. |
@@ -366,7 +372,9 @@ often edited directly as files.
 | Command | What it does |
 |---|---|
 | `cerebro flow category create <slug> <CODE> [--name] [--description]` | Creates a flow category; `CODE` is the short uppercase prefix used in flow ids (e.g. `INC` → `INC-1`, `INC-2`...). |
-| `cerebro flow category list` | Lists flow categories. |
+| `cerebro flow category list [--include-archived]` | Lists flow categories. |
+| `cerebro flow category archive <slug>` / `unarchive <slug>` | Archives or restores a flow category. |
+| `cerebro flow archive <code>` / `unarchive <code>` | Archives or restores one flow (its creator or an admin). |
 | `cerebro flow validate --yaml-file FILE` | Validates a flow YAML definition without saving it. |
 | `cerebro flow save <category> --yaml-file FILE [--code CODE]` | Saves a new flow definition. A `CODE` you give must be `<category code>-<number>`; without it the next one is assigned. |
 | `cerebro flow get <code>` | Reads a flow's full YAML by its code. |

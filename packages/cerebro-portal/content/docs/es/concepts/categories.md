@@ -8,7 +8,11 @@ Una categoría tiene un slug, un nombre y una descripción. Cualquiera que tenga
 
 ## Documentos archivados {#archived-documents}
 
-Archivado es un estado de un documento, no de una categoría. Un documento archivado sale de las listas y las búsquedas, pero se puede abrir por su dirección y desarchivar en cualquier momento.
+Un documento archivado sale de las listas y las búsquedas, pero se puede abrir por su dirección y desarchivar en cualquier momento.
+
+## Categorías y flujos archivados {#archived-categories-and-flows}
+
+Se puede archivar una categoría entera, de documentos o de flujos, y también un flujo suelto. Lo archivado sale de las listas, las búsquedas y las estadísticas, y no se puede crear ni editar dentro, pero se abre igual por su dirección, y nombrar la categoría sigue mostrando lo que contiene. Un flujo archivado no admite ejecuciones nuevas; las que están en curso se pueden terminar o abortar. Una categoría la archiva y restaura quien la creó o un administrador; un flujo suelto, quien pueda editarlo.
 
 ## Categorías ocultas {#hidden-categories}
 

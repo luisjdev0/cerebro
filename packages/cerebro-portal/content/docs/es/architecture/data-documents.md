@@ -20,6 +20,7 @@ erDiagram
     boolean hidden
     boolean locked
     uuid created_by_user_id
+    timestamptz archived_at
   }
   documents {
     uuid id PK
@@ -71,12 +72,13 @@ El primer nivel de la dirección de un documento.
 | `hidden` | `boolean` | no | `false` | Queda fuera de listados y búsquedas generales; sigue accesible por su ruta. |
 | `locked` | `boolean` | no | `false` | Una categoría bloqueada nunca se puede mostrar: `hidden=false` responde 409. La API no tiene forma de activarlo. |
 | `created_by_user_id` | `uuid` | sí | ninguno | Creador (sin FK). Solo él o un admin cambian la categoría. |
+| `archived_at` | `timestamptz` | sí | ninguno | Fecha en que se archivó la categoría; NULL = no está archivada. |
 
 **Restricciones e índices.**
 
 - `UNIQUE (slug)`. `categories_locked_requires_hidden`: `NOT locked OR hidden`.
 
-**Ciclo de vida.** Renombrar el slug registra una redirección por cada documento. Borrar es de admins y arrastra documentos, versiones y redirecciones.
+**Ciclo de vida.** Renombrar el slug registra una redirección por cada documento. Borrar es de admins y arrastra documentos, versiones y redirecciones. Archivar (`/categories/{slug}/archive`) pone `archived_at`: la categoría y sus documentos salen de las listas y la búsqueda, y no se crea ni edita nada en ella.
 
 **Código.** `api.py` (`create_category`, `update_category`, `delete_category`, `list_categories`).
 

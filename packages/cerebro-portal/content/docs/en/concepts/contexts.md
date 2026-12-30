@@ -8,6 +8,10 @@ A context has a fixed identifier (the slug), a name, a kind such as `project`, `
 
 Anyone who can see a context can add memories to it. Only the person who created it, or an administrator, can edit it. Only an administrator can delete it, and deleting one that holds memories deletes them too.
 
+## Archiving a context {#archiving-a-context}
+
+A finished project's context can be archived instead of deleted. It leaves the list, the searches that do not name it, the timeline and the statistics, and nothing new can be saved or changed in it. Nothing is lost: naming it in a search still returns its memories, and it can be restored at any time. Only its creator or an administrator can archive or restore it.
+
 ## Searching without naming a context
 
 When a search does not say which context to look in, the server does a first broad search and scores the contexts found. It does not call a language model to do it.

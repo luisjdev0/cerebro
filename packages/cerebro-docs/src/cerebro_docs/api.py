@@ -180,6 +180,7 @@ class CategoryOut(BaseModel):
     locked: bool
     created_at: datetime
     updated_at: datetime
+    archived_at: datetime | None = None
 
 
 class CategoryDeleteOut(BaseModel):
@@ -519,6 +520,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 detail=f"category slug '{slug}' is reserved by a group's access - only an admin can use it",
             )
 
+    def refuse_archived(slug: str) -> None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=(
+                f"category '{slug}' is archived - nothing can be created or edited in it until it is "
+                "restored (POST /categories/{slug}/unarchive)"
+            ),
+        )
+
     async def require_response_size(pool: asyncpg.Pool, sql: str, params: list[Any], advice: str) -> None:
         """413 when the `content` of the rows of `sql` is too much for one response."""
         row = await pool.fetchrow(
@@ -547,7 +557,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         apply_read_filter(filters, params, principal)
         row = await db.fetchrow(
             f"""
-            SELECT d.*, c.slug AS category
+            SELECT d.*, c.slug AS category, c.archived_at AS category_archived_at
             FROM documents d JOIN categories c ON c.id = d.category_id
             WHERE {' AND '.join(filters)}
             {'FOR UPDATE OF d' if for_update else ''}
@@ -590,6 +600,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def get_stats(
         pool: Annotated[asyncpg.Pool, Depends(get_pool)],
         principal: Annotated[Principal, Depends(require_scope("read"))],
+        include_archived: Annotated[bool, Query(description="Also count archived categories.")] = False,
     ):
         """Counts of categories/documents/versions (minimal mirror of cerebro-memory's
         GET /stats). Counts only what's visible to the caller (category scope and
@@ -599,6 +610,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         # category scope and ownership gate as the listings.
         params: list[Any] = []
         filters: list[str] = []
+        if not include_archived:
+            filters.append("c.archived_at IS NULL")
         if principal.allowed_categories is not None:
             params.append(list(principal.allowed_categories))
             filters.append(f"c.slug = ANY(${len(params)}::text[])")
@@ -651,6 +664,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         principal: Annotated[Principal, Depends(require_scope("read"))],
         category: Annotated[str | None, Query(description="Only this category (slug).")] = None,
         top: Annotated[int, Query(ge=1, le=50, description="How many of the largest items to list.")] = 10,
+        include_archived: Annotated[bool, Query(description="Also count archived categories.")] = False,
     ):
         """Size in characters of the stored documents, per category (largest first) and in
         total, plus the `top` largest active documents. Same visibility as `GET /documents`:
@@ -665,6 +679,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             filters.append(f"c.slug = ${len(params)}")
         else:
             filters.append("c.hidden = false")
+            if not include_archived:
+                filters.append("c.archived_at IS NULL")
             if principal.allowed_categories is not None:
                 params.append(list(principal.allowed_categories))
                 filters.append(f"c.slug = ANY(${len(params)}::text[])")
@@ -741,7 +757,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             start = end - timedelta(days=days + 1)
 
         def scope(params: list[Any]) -> str:
-            filters: list[str] = []
+            filters: list[str] = ["c.archived_at IS NULL"]
             if principal.allowed_categories is not None:
                 params.append(list(principal.allowed_categories))
                 filters.append(f"c.slug = ANY(${len(params)}::text[])")
@@ -808,7 +824,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 """
                 INSERT INTO categories (slug, name, description, hidden, locked, created_by_user_id)
                 VALUES ($1, $2, $3, $4, $5, $6)
-                RETURNING id, slug, name, description, hidden, locked, created_at, updated_at
+                RETURNING id, slug, name, description, hidden, locked, created_at, updated_at, archived_at
                 """,
                 body.slug,
                 body.name,
@@ -835,18 +851,19 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         pool: Annotated[asyncpg.Pool, Depends(get_pool)],
         principal: Annotated[Principal, Depends(require_scope("read"))],
         include_hidden: Annotated[bool, Query(description="Also list hidden categories.")] = False,
+        include_archived: Annotated[bool, Query(description="Also list archived categories.")] = False,
     ):
         """`hidden` categories are left out unless `include_hidden=true`, which the
         portal uses to manage them (locked ones included, though they can never be
         revealed). Without it a hidden category is only reachable by knowing its
         exact slug in advance (create_document/get_document don't filter by
         `hidden`, only listings do). The category scope applies either way."""
-        params: list[Any] = [include_hidden]
+        params: list[Any] = [include_hidden, include_archived]
         listed = listed_condition(principal, params)
         rows = await pool.fetch(
             f"""
-            SELECT c.id, c.slug, c.name, c.description, c.hidden, c.locked, c.created_at, c.updated_at
-            FROM categories c WHERE (c.hidden = false OR $1) {f"AND {listed}" if listed else ""}
+            SELECT c.id, c.slug, c.name, c.description, c.hidden, c.locked, c.created_at, c.updated_at, c.archived_at
+            FROM categories c WHERE (c.hidden = false OR $1) AND (c.archived_at IS NULL OR $2) {f"AND {listed}" if listed else ""}
             ORDER BY c.created_at
             """,
             *params,
@@ -920,7 +937,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
                 if not fields:
                     row = await conn.fetchrow(
-                        "SELECT id, slug, name, description, hidden, locked, created_at, updated_at "
+                        "SELECT id, slug, name, description, hidden, locked, created_at, updated_at, archived_at "
                         "FROM categories WHERE id = $1",
                         old["id"],
                     )
@@ -933,7 +950,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 params.append(old["id"])
                 sql = (
                     f"UPDATE categories SET {', '.join(fields)} WHERE id = ${len(params)} "
-                    "RETURNING id, slug, name, description, hidden, locked, created_at, updated_at"
+                    "RETURNING id, slug, name, description, hidden, locked, created_at, updated_at, archived_at"
                 )
                 try:
                     row = await conn.fetchrow(sql, *params)
@@ -962,6 +979,62 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     )
 
         return dict(row)
+
+    async def set_category_archived(
+        pool: asyncpg.Pool, principal: Principal, slug: str, archived: bool
+    ) -> dict[str, Any]:
+        require_category_allowed(principal, slug)
+        async with pool.acquire() as conn:
+            async with conn.transaction():
+                old = await conn.fetchrow("SELECT created_by_user_id FROM categories WHERE slug = $1 FOR UPDATE", slug)
+                if old is None:
+                    raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"category '{slug}' not found")
+                if not principal.may_modify(old["created_by_user_id"]):
+                    raise HTTPException(
+                        status_code=status.HTTP_403_FORBIDDEN,
+                        detail=f"only the user who created category '{slug}', or an admin, can modify it",
+                    )
+                # Archiving twice keeps the first date.
+                row = await conn.fetchrow(
+                    "UPDATE categories SET archived_at = CASE WHEN $2 THEN coalesce(archived_at, now()) END, "
+                    "updated_at = now() WHERE slug = $1 "
+                    "RETURNING id, slug, name, description, hidden, locked, created_at, updated_at, archived_at",
+                    slug,
+                    archived,
+                )
+        return dict(row)
+
+    @app.post(
+        "/categories/{slug}/archive",
+        response_model=CategoryOut,
+        tags=["Categories"],
+        summary="Archive a category",
+        description=(
+            "Takes a category and its documents out of listings and search, and refuses new or edited "
+            "documents in it. Nothing is deleted: its documents are still read by path, and naming it "
+            "lists and searches them. Only its creator or an admin can."
+        ),
+    )
+    async def archive_category(
+        slug: Annotated[str, Path(description="Slug of the category.")],
+        pool: Annotated[asyncpg.Pool, Depends(get_pool)],
+        principal: Annotated[Principal, Depends(require_scope("write"))],
+    ):
+        return await set_category_archived(pool, principal, slug, True)
+
+    @app.post(
+        "/categories/{slug}/unarchive",
+        response_model=CategoryOut,
+        tags=["Categories"],
+        summary="Restore a category",
+        description="Brings an archived category back. Only its creator or an admin can.",
+    )
+    async def unarchive_category(
+        slug: Annotated[str, Path(description="Slug of the category.")],
+        pool: Annotated[asyncpg.Pool, Depends(get_pool)],
+        principal: Annotated[Principal, Depends(require_scope("write"))],
+    ):
+        return await set_category_archived(pool, principal, slug, False)
 
     @app.delete(
         "/categories/{slug}",
@@ -1022,12 +1095,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     ):
         require_category_allowed(principal, body.category)
 
-        category_row = await pool.fetchrow("SELECT id, slug FROM categories WHERE slug = $1", body.category)
+        category_row = await pool.fetchrow(
+            "SELECT id, slug, archived_at FROM categories WHERE slug = $1", body.category
+        )
         if category_row is None:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail=f"category '{body.category}' does not exist - create it first with docs_create_category",
             )
+
+        if category_row["archived_at"] is not None:
+            refuse_archived(category_row["slug"])
 
         slug = body.slug or slugify(body.title)
 
@@ -1217,6 +1295,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         limit: int,
         offset: int,
         view: str,
+        include_archived: bool = False,
     ) -> list[dict[str, Any]]:
         """Shared between `GET /documents` (`doc_status='active'`) and
         `GET /documents/archived` (`doc_status='archived'`). Without `q`: listed by
@@ -1242,6 +1321,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             filters.append(f"c.slug = ${len(params)}")
         else:
             filters.append("c.hidden = false")
+            if not include_archived:
+                filters.append("c.archived_at IS NULL")
             if principal.allowed_categories is not None:
                 params.append(list(principal.allowed_categories))
                 filters.append(f"c.slug = ANY(${len(params)}::text[])")
@@ -1302,6 +1383,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         limit: Annotated[int, Query(ge=1, le=100, description="Maximum number of items to return.")] = 20,
         offset: Annotated[int, Query(ge=0, description="Number of items to skip, for pagination.")] = 0,
         view: Annotated[Literal["full", "summary"], Query(description="`summary` returns an excerpt and the size instead of the content.")] = "full",
+        include_archived: Annotated[bool, Query(description="Also include archived categories. Naming one in `category` includes it anyway.")] = False,
     ):
         """`view=summary` omits `content` and adds `size_chars` and `excerpt` (the first
         characters, or fragments around the match when `q` is given).
@@ -1313,7 +1395,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if category is not None:
             require_category_allowed(principal, category)
         return await _query_documents(
-            pool, principal, doc_status="active", category=category, q=q, limit=limit, offset=offset, view=view
+            pool, principal, doc_status="active", category=category, q=q, limit=limit, offset=offset, view=view,
+            include_archived=include_archived,
         )
 
     @app.get(
@@ -1336,6 +1419,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         order: Annotated[Literal["asc", "desc"], Query(description="Sort direction.")] = "desc",
         limit: Annotated[int, Query(ge=1, le=100, description="Maximum number of items to return.")] = 25,
         offset: Annotated[int, Query(ge=0, description="Number of items to skip, for pagination.")] = 0,
+        include_archived: Annotated[bool, Query(description="Also include archived categories. Naming one in `category` includes it anyway.")] = False,
     ):
         """Paginated browse for the portal's table (active, archived or both, sortable, with
         a total). Same visibility rules as `GET /documents`: an explicit `category` is taken
@@ -1356,6 +1440,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             filters.append(f"c.slug = ${len(params)}")
         else:
             filters.append("c.hidden = false")
+            if not include_archived:
+                filters.append("c.archived_at IS NULL")
             if principal.allowed_categories is not None:
                 params.append(list(principal.allowed_categories))
                 filters.append(f"c.slug = ANY(${len(params)}::text[])")
@@ -1416,6 +1502,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         limit: Annotated[int, Query(ge=1, le=100, description="Maximum number of items to return.")] = 20,
         offset: Annotated[int, Query(ge=0, description="Number of items to skip, for pagination.")] = 0,
         view: Annotated[Literal["full", "summary"], Query(description="`summary` returns an excerpt and the size instead of the content.")] = "full",
+        include_archived: Annotated[bool, Query(description="Also include archived categories. Naming one in `category` includes it anyway.")] = False,
     ):
         """Dedicated listing of archived documents (never mixed with
         `GET /documents`) - see luisjdev-pendientes/ecosistema-cerebro, "Archiving".
@@ -1423,7 +1510,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if category is not None:
             require_category_allowed(principal, category)
         return await _query_documents(
-            pool, principal, doc_status="archived", category=category, q=None, limit=limit, offset=offset, view=view
+            pool, principal, doc_status="archived", category=category, q=None, limit=limit, offset=offset, view=view,
+            include_archived=include_archived,
         )
 
     # ---------------------------------------------------------------- documents: write (versioned)
@@ -1450,12 +1538,19 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 old = await require_document(conn, principal, document_id, for_update=True)
                 require_category_allowed(principal, body.category)
 
-                new_category = await conn.fetchrow("SELECT id, slug FROM categories WHERE slug = $1", body.category)
+                if old["category_archived_at"] is not None:
+                    refuse_archived(old["category"])
+                new_category = await conn.fetchrow(
+                    "SELECT id, slug, archived_at FROM categories WHERE slug = $1", body.category
+                )
                 if new_category is None:
                     raise HTTPException(
                         status_code=status.HTTP_404_NOT_FOUND,
                         detail=f"category '{body.category}' does not exist - create it first with docs_create_category",
                     )
+
+                if new_category["archived_at"] is not None:
+                    refuse_archived(new_category["slug"])
 
                 new_slug = body.slug or old["slug"]
 
@@ -1537,6 +1632,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         async with pool.acquire() as conn:
             async with conn.transaction():
                 old = await require_document(conn, principal, document_id, for_update=True)
+                if old["category_archived_at"] is not None:
+                    refuse_archived(old["category"])
 
                 try:
                     new_content = apply_section_patch(
@@ -1603,6 +1700,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         content edit, so -unlike replace_document/
         patch_document_section- it doesn't touch `document_versions`."""
         row = await require_document(pool, principal, document_id)
+        if row["category_archived_at"] is not None:
+            refuse_archived(row["category"])
 
         new_row = await pool.fetchrow(
             """
