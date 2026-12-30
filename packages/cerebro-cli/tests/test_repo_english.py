@@ -2,8 +2,8 @@
 
 Spanish is allowed only where it is *data*, never prose or messages: the Spanish
 evaluation datasets, test fixtures that exercise Spanish text handling, the
-Context Engine's accent-folding table, the corpus context descriptions and the
-author's name. Anything else that looks Spanish fails here.
+Context Engine's accent-folding table, the corpus context descriptions, the Spanish
+edition of the documentation site and the author's name. Anything else that looks Spanish fails here.
 
 Skipped when the repo checkout is not available (e.g. a PyInstaller build).
 """
@@ -36,6 +36,7 @@ DATA_PATHS = (
     "packages/cerebro-docs/evals/queries.yaml",
     "packages/cerebro-cli/tests/test_repo_english.py",
     "packages/cerebro-cli/tests/test_english_only.py",
+    "packages/cerebro-portal/content/docs/es/",  # the Spanish edition of the documentation site
     "LICENSE",
 )
 ALLOWED_ACCENT_LINES = (

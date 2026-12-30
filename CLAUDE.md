@@ -82,7 +82,7 @@ pytest
   (`packages/cerebro-portal/content/docs/`) are written by hand, in English
   (`content/docs/en/`) and Spanish (`content/docs/es/`), an exception to "everything is in English".
   Update both in the same change that alters what they describe. A Spanish heading keeps the English
-  anchor (`## Título {#english-anchor}`), and `src/docs/docs.test.ts` fails when the two drift. They
+  anchor (`## Heading in Spanish {#english-anchor}`), and `src/docs/docs.test.ts` fails when the two drift. They
   are public: no real hostnames, addresses or personal data.
 - **The skill must follow the MCP tools.** `skills/cerebro/` (`SKILL.md` + `references/*.md`) is
   what teaches a model to use the MCP tools, and it is not generated. Whenever you add, remove,
