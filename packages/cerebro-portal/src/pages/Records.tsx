@@ -152,7 +152,8 @@ export function Records() {
   };
   const close = () => guard(draftKey, closePanel);
   const openMemory = (id: string) => {
-    if (id === openId && !creating) return;
+    // A second click on the open record closes its panel.
+    if (id === openId && !creating) return close();
     guard(draftKey, () => {
       setCreating(false);
       setParam('id', id);
