@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Plus, Search, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Button } from 'tabdeck-ui';
-import { Table, type TableColumn } from 'tabdeck-ui/data';
+import { FilterBar, Table, type TableColumn } from 'tabdeck-ui/data';
 import { ModuleTags, Switch, Tags, useAdminError } from '../components/adminUi';
 import { useShortDate } from '../components/dates';
 import { Filter, Skeleton } from '../components/listParts';
@@ -81,6 +81,9 @@ export function ApiTokens() {
     ? {
         key: NEW_TOKEN,
         label: t('admin.tokens.newTitle'),
+        form: true,
+        // A secret on screen cannot be shown again, so leaving it asks first.
+        onBack: secretShown ? side.close : side.closeNow,
         content: (
           <NewTokenPanel
             users={users}
@@ -99,6 +102,7 @@ export function ApiTokens() {
       ? {
           key: selected.id,
           label: selected.name,
+          url: true,
           content: (
             <TokenPanel
               key={selected.id}
@@ -116,7 +120,7 @@ export function ApiTokens() {
 
   const columns: TableColumn<ApiToken>[] = [
     { key: 'name', header: t('admin.tokens.token'), flexible: true, sortable: true, fixed: true, minWidth: 200, render: (tk) => <b className="cb-strong">{tk.name}</b> },
-    { key: 'owner', header: t('admin.tokens.owner'), sortable: true, minWidth: 120, render: (tk) => <span className="cb-muted">{ownerName(tk)}</span> },
+    { key: 'owner', card: 'meta', header: t('admin.tokens.owner'), sortable: true, minWidth: 120, render: (tk) => <span className="cb-muted">{ownerName(tk)}</span> },
     { key: 'permissions', header: t('admin.tokens.permissions'), minWidth: 110, render: (tk) => <Tags items={tk.scopes} /> },
     {
       key: 'scope',
@@ -124,9 +128,9 @@ export function ApiTokens() {
       minWidth: 130,
       render: (tk) => <ModuleTags modules={tk.allowed_modules} restricted={restrictedModules(tk.module_scopes)} none={t('admin.tokens.allOfUser')} />,
     },
-    { key: 'created', header: t('admin.tokens.createdCol'), sortable: true, minWidth: 110, render: (tk) => <span className="cb-muted">{date(tk.created_at)}</span> },
+    { key: 'created', card: 'meta', header: t('admin.tokens.createdCol'), sortable: true, minWidth: 110, render: (tk) => <span className="cb-muted">{date(tk.created_at)}</span> },
     {
-      key: 'active',
+      key: 'active', card: 'actions',
       header: t('admin.tokens.active'),
       minWidth: 100,
       render: (tk) =>
@@ -164,20 +168,28 @@ export function ApiTokens() {
       </header>
 
       <div className="cb-toolbar">
-        <label className="cb-search cb-search--grow">
-          <Search size={15} aria-hidden />
-          <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t('admin.tokens.search')} aria-label={t('admin.tokens.search')} />
-        </label>
-        <Filter label={t('admin.status')} value={state} onChange={(v) => setState(v as TokenState | 'all')}>
-          <option value="all">{t('admin.all')}</option>
-          {STATES.map((s) => (
-            <option key={s} value={s}>{t(STATE_LABEL[s])}</option>
-          ))}
-        </Filter>
-        <label className="cb-check">
-          <input type="checkbox" checked={sessions} onChange={(e) => setSessions(e.target.checked)} />
-          {t('admin.tokens.showSessions')}
-        </label>
+        <FilterBar
+          search={
+            <label className="cb-search cb-search--grow">
+              <Search size={15} aria-hidden />
+              <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t('admin.tokens.search')} aria-label={t('admin.tokens.search')} />
+            </label>
+          }
+          active={(state !== 'all' ? 1 : 0) + (sessions ? 1 : 0)}
+          onClear={() => { setState('all'); setSessions(false); }}
+          sheetClassName="cb-phonefilters"
+        >
+          <Filter label={t('admin.status')} value={state} onChange={(v) => setState(v as TokenState | 'all')}>
+            <option value="all">{t('admin.all')}</option>
+            {STATES.map((s) => (
+              <option key={s} value={s}>{t(STATE_LABEL[s])}</option>
+            ))}
+          </Filter>
+          <label className="cb-check">
+            <input type="checkbox" checked={sessions} onChange={(e) => setSessions(e.target.checked)} />
+            {t('admin.tokens.showSessions')}
+          </label>
+        </FilterBar>
       </div>
 
       {loadFailed && <p role="alert" className="cb-error">{t('admin.loadError')}</p>}

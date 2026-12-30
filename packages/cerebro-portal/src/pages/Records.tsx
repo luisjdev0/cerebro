@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Plus, Search, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Button } from 'tabdeck-ui';
-import { Table, type TableColumn } from 'tabdeck-ui/data';
+import { FilterBar, Table, type TableColumn } from 'tabdeck-ui/data';
 import { MemoryDetail, memoryDraftKey } from '../components/MemoryDetail';
 import { Filter, Pager, Skeleton, useDebounced, usePageSize } from '../components/listParts';
 import { TypePill } from '../components/memoryParts';
@@ -12,6 +12,7 @@ import { useShortDate } from '../components/dates';
 import { NEW_MEMORY, NewMemoryPanel } from '../components/NewMemoryPanel';
 import { focusHeading, SplitView, type Panel } from '../components/SplitView';
 import { useColumnLayout } from '../components/useColumnLayout';
+import { useSheetParam } from '../components/useSheetParam';
 import { useTableAnchor } from '../components/useTableAnchor';
 import { dropDraft, getOpen, setOpen } from '../lib/drafts';
 import { listContexts, listMemories, MEMORY_STATUSES, MEMORY_TYPES, searchMemories, type Context, type Memory, type SortKey } from '../lib/memories';
@@ -23,9 +24,9 @@ export function Records() {
   const date = useShortDate();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
-  const openId = params.get('id');
+  const [openId, setOpenId] = useSheetParam('id');
   const context = params.get('context') ?? '';
-  const setParam = (name: 'id' | 'context', value: string | null, replace = false) =>
+  const setParam = (name: 'context', value: string | null, replace = false) =>
     setParams(
       (p) => {
         const n = new URLSearchParams(p);
@@ -149,7 +150,7 @@ export function Records() {
   const draftKey = creating ? NEW_MEMORY : openId ? memoryDraftKey(openId) : null;
   const closePanel = () => {
     setCreating(false);
-    if (openId) setParam('id', null);
+    if (openId) setOpenId(null);
   };
   const close = () => guard(draftKey, closePanel);
   const openMemory = (id: string) => {
@@ -157,13 +158,13 @@ export function Records() {
     if (id === openId && !creating) return close();
     guard(draftKey, () => {
       setCreating(false);
-      setParam('id', id);
+      setOpenId(id);
     });
   };
   const startCreating = () => {
     if (creating) return;
     guard(draftKey, () => {
-      if (openId) setParam('id', null);
+      if (openId) setOpenId(null);
       setCreating(true);
     });
   };
@@ -177,6 +178,8 @@ export function Records() {
     ? {
         key: NEW_MEMORY,
         label: t('memory.form.newMemoryTitle'),
+        form: true,
+        onBack: closePanel,
         content: (
           <NewMemoryPanel
             contexts={contexts}
@@ -189,7 +192,7 @@ export function Records() {
             onCreated={(m) => {
               setCreating(false);
               refresh();
-              setParam('id', m.id);
+              setOpenId(m.id);
             }}
             onNewContext={newContext}
           />
@@ -199,11 +202,12 @@ export function Records() {
       ? {
           key: openId,
           label: t('memory.memory'),
+          url: true,
           content: (
             <MemoryDetail
               key={openId}
               id={openId}
-              onOpen={(id) => setParam('id', id)}
+              onOpen={(id) => setOpenId(id)}
               onClose={close}
               onChanged={refresh}
               onForgotten={() => {
@@ -227,13 +231,13 @@ export function Records() {
       minWidth: 200,
       render: (m) => <b className="cb-clip">{m.title}</b>,
     },
-    { key: 'content', header: t('memory.form.content'), flexible: true, minWidth: 220, render: (m) => <span className="cb-long">{m.content}</span> },
+    { key: 'content', card: 'hidden', header: t('memory.form.content'), flexible: true, minWidth: 220, render: (m) => <span className="cb-long">{m.content}</span> },
     // Only when the list mixes states: in the other views every row has the same one.
-    ...(status === 'all' ? [{ key: 'status', header: t('memory.status'), minWidth: 120, render: (m: Memory) => <span className="cb-muted">{t(`memory.statuses.${m.status}`, { defaultValue: m.status })}</span> }] : []),
-    { key: 'context', header: t('memory.context'), sortable: true, minWidth: 140, render: (m) => <Badge>{m.context}</Badge> },
-    { key: 'type', header: t('memory.type'), sortable: true, minWidth: 130, render: (m) => <TypePill type={m.type} /> },
+    ...(status === 'all' ? [{ key: 'status', card: 'meta' as const, header: t('memory.status'), minWidth: 120, render: (m: Memory) => <span className="cb-muted">{t(`memory.statuses.${m.status}`, { defaultValue: m.status })}</span> }] : []),
+    { key: 'context', card: 'meta', header: t('memory.context'), sortable: true, minWidth: 140, render: (m) => <Badge>{m.context}</Badge> },
+    { key: 'type', card: 'badge', header: t('memory.type'), sortable: true, minWidth: 130, render: (m) => <TypePill type={m.type} /> },
     {
-      key: 'importance',
+      key: 'importance', card: 'hidden',
       header: t('memory.importance'),
       sortable: true,
       minWidth: 140,
@@ -246,8 +250,8 @@ export function Records() {
     },
     // One key for both, so the column keeps its place and width while searching.
     searching
-      ? { key: 'updated_at', header: t('memory.relevance'), minWidth: 130, render: (m) => <span className="cb-muted">{`${Math.round((m.score ?? 0) * 100)}%`}</span> }
-      : { key: 'updated_at', header: t('memory.updated'), sortable: true, minWidth: 130, render: (m) => <span className="cb-muted">{date(m.updated_at)}</span> },
+      ? { key: 'updated_at', card: 'meta', header: t('memory.relevance'), minWidth: 130, render: (m) => <span className="cb-muted">{`${Math.round((m.score ?? 0) * 100)}%`}</span> }
+      : { key: 'updated_at', card: 'meta', header: t('memory.updated'), sortable: true, minWidth: 130, render: (m) => <span className="cb-muted">{date(m.updated_at)}</span> },
   ];
 
   return (
@@ -271,30 +275,38 @@ export function Records() {
       </header>
 
       <div className="cb-toolbar">
-        <label className="cb-search cb-search--grow">
-          <Search size={15} aria-hidden />
-          <input type="search" value={q} onChange={(e) => reset(setQ)(e.target.value)} placeholder={t('memory.searchPlaceholder')} aria-label={t('memory.searchPlaceholder')} />
-        </label>
-        <Filter label={t('memory.context')} value={context} onChange={(v) => { resetTableHeight(); setParam('context', v, true); }}>
-          <option value="">{t('memory.allContexts')}</option>
-          {contexts.map((c) => (
-            <option key={c.slug} value={c.slug}>{c.name}</option>
-          ))}
-          {/* Until the list arrives, or for a context this token cannot list. */}
-          {context && !contexts.some((c) => c.slug === context) && <option value={context}>{context}</option>}
-        </Filter>
-        <Filter label={t('memory.type')} value={type} onChange={reset(setType)}>
-          <option value="">{t('memory.allTypes')}</option>
-          {MEMORY_TYPES.map((x) => (
-            <option key={x} value={x}>{t(`memory.types.${x}`)}</option>
-          ))}
-        </Filter>
-        <Filter label={t('memory.status')} value={status} disabled={searching} onChange={(v) => reset(setStatus)(v as typeof status)}>
-          {MEMORY_STATUSES.map((x) => (
-            <option key={x} value={x}>{t(`memory.statuses.${x}`)}</option>
-          ))}
-          <option value="all">{t('memory.allStatuses')}</option>
-        </Filter>
+        <FilterBar
+          search={
+            <label className="cb-search cb-search--grow">
+              <Search size={15} aria-hidden />
+              <input type="search" value={q} onChange={(e) => reset(setQ)(e.target.value)} placeholder={t('memory.searchPlaceholder')} aria-label={t('memory.searchPlaceholder')} />
+            </label>
+          }
+          active={(context ? 1 : 0) + (type ? 1 : 0) + (status !== 'active' ? 1 : 0)}
+          onClear={clearFilters}
+          sheetClassName="cb-phonefilters"
+        >
+          <Filter label={t('memory.context')} value={context} onChange={(v) => { resetTableHeight(); setParam('context', v, true); }}>
+            <option value="">{t('memory.allContexts')}</option>
+            {contexts.map((c) => (
+              <option key={c.slug} value={c.slug}>{c.name}</option>
+            ))}
+            {/* Until the list arrives, or for a context this token cannot list. */}
+            {context && !contexts.some((c) => c.slug === context) && <option value={context}>{context}</option>}
+          </Filter>
+          <Filter label={t('memory.type')} value={type} onChange={reset(setType)}>
+            <option value="">{t('memory.allTypes')}</option>
+            {MEMORY_TYPES.map((x) => (
+              <option key={x} value={x}>{t(`memory.types.${x}`)}</option>
+            ))}
+          </Filter>
+          <Filter label={t('memory.status')} value={status} disabled={searching} onChange={(v) => reset(setStatus)(v as typeof status)}>
+            {MEMORY_STATUSES.map((x) => (
+              <option key={x} value={x}>{t(`memory.statuses.${x}`)}</option>
+            ))}
+            <option value="all">{t('memory.allStatuses')}</option>
+          </Filter>
+        </FilterBar>
       </div>
 
       <div ref={tableRef} className="cb-tablebox" data-loading={loading || undefined} aria-busy={loading}>

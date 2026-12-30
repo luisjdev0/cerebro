@@ -1,20 +1,12 @@
 // What the administration lists share about their side panel: which row is open (it is in the address),
 // whether the form for a new one is, and asking before unsaved changes are left.
 import { useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
 import { dropDraft, getOpen, setOpen } from '../lib/drafts';
 import { useDiscardGuard } from './parts';
+import { useSheetParam } from './useSheetParam';
 
 export function useListPanel(param: string, screen: string, keys: { create: string; edit: (id: string) => string | null }, texts?: { title?: string; description?: string }) {
-  const [params, setParams] = useSearchParams();
-  const openId = params.get(param);
-  const setOpenId = (id: string | null) =>
-    setParams((p) => {
-      const n = new URLSearchParams(p);
-      if (id) n.set(param, id);
-      else n.delete(param);
-      return n;
-    });
+  const [openId, setOpenId] = useSheetParam(param);
   const [creating, setCreatingState] = useState(() => !openId && getOpen<boolean>(screen) === true);
   const setCreating = (value: boolean) => {
     setOpen(screen, value || null);

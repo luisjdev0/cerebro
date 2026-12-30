@@ -286,7 +286,7 @@ export function FlowTab({ docKey, active, tabId }: { docKey: string; active: boo
     <div ref={attach} className="cb-split cb-reader" data-overlay={overlay || undefined} onScroll={() => active && scroller.current && (position.current = scroller.current.scrollTop)}>
       <div className="cb-reader__body">
         <article className="cb-reader__main" aria-label={flow.name}>
-          <div className="cb-readbar">
+          <div className="cb-readbar" data-editing={editing || undefined}>
             <FlowCode code={flow.code} />
             <Badge>{flow.category}</Badge>
             <span className="cb-muted">{editing ? t('flows.form.editTitle') : `v${flow.current_version} · ${t('docs.detail.updatedOn', { date: day(flow.updated_at) })}`}</span>

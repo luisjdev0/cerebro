@@ -85,6 +85,8 @@ export function FlowCategories() {
       ? {
           key: draftKey!,
           label: open.slug === null ? t('flows.cat.newTitle') : t('flows.cat.editTitle'),
+          form: true,
+          onBack: () => show(null),
           content: (
             <FlowCategoryPanel
               key={draftKey}
@@ -123,14 +125,14 @@ export function FlowCategories() {
       minWidth: 180,
       render: (c) => <b className="cb-clip">{c.name}</b>,
     },
-    { key: 'code', header: t('flows.cat.code'), minWidth: 120, render: (c) => <code>{c.code}</code> },
-    { key: 'slug', header: t('flows.cat.slug'), minWidth: 120, render: (c) => <code>{c.slug}</code> },
-    { key: 'description', header: t('docs.cat.description'), flexible: true, minWidth: 220, render: (c) => <span className="cb-long">{c.description || '\u2014'}</span> },
+    { key: 'code', card: 'badge', header: t('flows.cat.code'), minWidth: 120, render: (c) => <code>{c.code}</code> },
+    { key: 'slug', card: 'meta', header: t('flows.cat.slug'), minWidth: 120, render: (c) => <code>{c.slug}</code> },
+    { key: 'description', card: 'text', header: t('docs.cat.description'), flexible: true, minWidth: 220, render: (c) => <span className="cb-long">{c.description || '\u2014'}</span> },
     { key: 'flows', header: t('flows.cat.flows'), sortable: true, minWidth: 100, align: 'end', render: (c) => c.flows },
-    { key: 'weight', header: t('docs.cat.weight'), minWidth: 100, render: (c) => <Bar value={c.flows / largest} className="cb-bar--wide" /> },
-    { key: 'updated', header: t('docs.updated'), sortable: true, minWidth: 130, render: (c) => <span className="cb-muted">{c.updated ? date(c.updated) : '\u2014'}</span> },
+    { key: 'weight', card: 'hidden', header: t('docs.cat.weight'), minWidth: 100, render: (c) => <Bar value={c.flows / largest} className="cb-bar--wide" /> },
+    { key: 'updated', card: 'meta', header: t('docs.updated'), sortable: true, minWidth: 130, render: (c) => <span className="cb-muted">{c.updated ? date(c.updated) : '\u2014'}</span> },
     {
-      key: 'actions',
+      key: 'actions', card: 'actions',
       label: t('docs.cat.actions'),
       fixed: true,
       resizable: false,

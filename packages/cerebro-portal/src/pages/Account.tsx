@@ -221,14 +221,14 @@ function SessionsSection({ active }: { active: boolean }) {
   const columns: TableColumn<AccountSession>[] = [
     { key: 'origin', header: t('account.from'), flexible: true, render: (s) => <b className="cb-strong">{origin(s)}</b> },
     {
-      key: 'status',
+      key: 'status', card: 'badge',
       header: t('admin.status'),
       render: (s) => (s.current ? <span className="cb-pill" data-status="completed">{t('account.thisSession')}</span> : <span className="cb-muted">{t('account.open')}</span>),
     },
-    { key: 'started', header: t('account.started'), render: (s) => <span className="cb-muted">{dateTime(s.created_at)}</span> },
-    { key: 'expires', header: t('account.expires'), render: (s) => <span className="cb-muted">{s.expires_at ? t('account.expiresIn', { time: timeLeft(s.expires_at, lang) }) : t('account.never')}</span> },
+    { key: 'started', card: 'meta', header: t('account.started'), render: (s) => <span className="cb-muted">{dateTime(s.created_at)}</span> },
+    { key: 'expires', card: 'meta', header: t('account.expires'), render: (s) => <span className="cb-muted">{s.expires_at ? t('account.expiresIn', { time: timeLeft(s.expires_at, lang) }) : t('account.never')}</span> },
     {
-      key: 'close',
+      key: 'close', card: 'actions',
       header: <span className="sr-only">{t('account.close')}</span>,
       label: t('account.close'),
       render: (s) =>

@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Archive, ArrowRight, Pencil, Plus, Search } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Button } from 'tabdeck-ui';
-import { Card, CardGrid, Table, ViewSwitch, type TableColumn } from 'tabdeck-ui/data';
+import { FilterBar, Card, CardGrid, Table, ViewSwitch, type TableColumn } from 'tabdeck-ui/data';
 import { CategoryPanel, categoryDraftKey } from '../components/CategoryPanel';
 import { useShortDate } from '../components/dates';
 import { useDataView } from '../components/listParts';
@@ -95,6 +95,8 @@ export function Categories() {
       ? {
           key: draftKey!,
           label: open.slug === null ? t('docs.cat.newTitle') : t('docs.cat.editTitle'),
+          form: true,
+          onBack: () => show(null),
           content: (
             <CategoryPanel
               key={draftKey}
@@ -135,14 +137,14 @@ export function Categories() {
       minWidth: 180,
       render: (c) => <b className="cb-clip">{c.name}</b>,
     },
-    { key: 'slug', header: t('docs.cat.slug'), minWidth: 120, render: (c) => <code>{c.slug}</code> },
-    { key: 'description', header: t('docs.cat.description'), flexible: true, minWidth: 220, render: (c) => <span className="cb-long">{c.description || '\u2014'}</span> },
+    { key: 'slug', card: 'meta', header: t('docs.cat.slug'), minWidth: 120, render: (c) => <code>{c.slug}</code> },
+    { key: 'description', card: 'text', header: t('docs.cat.description'), flexible: true, minWidth: 220, render: (c) => <span className="cb-long">{c.description || '\u2014'}</span> },
     { key: 'documents', header: t('docs.cat.documents'), sortable: true, minWidth: 110, align: 'end', render: (c) => c.documents },
-    { key: 'weight', header: t('docs.cat.weight'), minWidth: 100, render: (c) => <Bar value={c.documents / largest} className="cb-bar--wide" /> },
-    { key: 'updated', header: t('docs.updated'), sortable: true, minWidth: 130, render: (c) => <span className="cb-muted">{c.updated ? date(c.updated) : '—'}</span> },
-    { key: 'visibility', header: t('docs.cat.visibility'), minWidth: 110, render: (c) => <Badge>{state(c)}</Badge> },
+    { key: 'weight', card: 'hidden', header: t('docs.cat.weight'), minWidth: 100, render: (c) => <Bar value={c.documents / largest} className="cb-bar--wide" /> },
+    { key: 'updated', card: 'meta', header: t('docs.updated'), sortable: true, minWidth: 130, render: (c) => <span className="cb-muted">{c.updated ? date(c.updated) : '—'}</span> },
+    { key: 'visibility', card: 'badge', header: t('docs.cat.visibility'), minWidth: 110, render: (c) => <Badge>{state(c)}</Badge> },
     {
-      key: 'actions',
+      key: 'actions', card: 'actions',
       label: t('docs.cat.actions'),
       fixed: true,
       resizable: false,
@@ -187,17 +189,25 @@ export function Categories() {
       </header>
 
       <div className="cb-toolbar">
-        <label className="cb-search">
-          <Search size={15} aria-hidden />
-          <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t('docs.cat.search')} aria-label={t('docs.cat.search')} />
-        </label>
-        <div className="cb-seg" role="group" aria-label={t('docs.cat.visibility')}>
-          {VISIBILITY.map((v) => (
-            <button key={v} type="button" aria-pressed={visibility === v} onClick={() => setVisibility(v)}>
-              {t(`docs.cat.filters.${v || 'all'}`)}
-            </button>
-          ))}
-        </div>
+        <FilterBar
+          search={
+            <label className="cb-search">
+              <Search size={15} aria-hidden />
+              <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t('docs.cat.search')} aria-label={t('docs.cat.search')} />
+            </label>
+          }
+          active={visibility ? 1 : 0}
+          onClear={() => setVisibility('')}
+          sheetClassName="cb-phonefilters"
+        >
+          <div className="cb-seg" role="group" aria-label={t('docs.cat.visibility')}>
+            {VISIBILITY.map((v) => (
+              <button key={v} type="button" aria-pressed={visibility === v} onClick={() => setVisibility(v)}>
+                {t(`docs.cat.filters.${v || 'all'}`)}
+              </button>
+            ))}
+          </div>
+        </FilterBar>
         <div className="cb-toolbar__end">
           <ViewSwitch value={view} onChange={setView} />
         </div>

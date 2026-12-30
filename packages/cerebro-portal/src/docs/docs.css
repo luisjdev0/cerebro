@@ -169,3 +169,24 @@
 .md .cb-mermaid:fullscreen { display: flex; flex-direction: column; margin: 0; }
 .cb-mermaid:fullscreen .cb-mermaid__box { flex: 1; max-height: none; }
 .md .cb-mermaid--error { padding: 12px; }
+
+/* Phones: the shell marks itself with `data-phone` (tabdeck-ui). */
+.td-shell[data-phone] .cb-docpage__column { padding: 16px 14px 12px; }
+.td-shell[data-phone] .cb-toportal { gap: 8px; min-height: 44px; }
+.td-shell[data-phone] .td-menu__controls .cb-toportal span { display: inline; }
+/* A service in the menu opens its list in place: it leads nowhere. */
+.cb-docs .td-menu__row:has(.cb-svc) .td-menu__chevron { display: none; }
+.cb-docs .td-menu__list li:has(> .cb-navpending) { display: none; }
+/* The fields of an endpoint, one block each instead of a table. */
+.td-shell[data-phone] .cb-apitable :is(table, tbody, tr, td) { display: block; }
+.td-shell[data-phone] .cb-apitable thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.td-shell[data-phone] .cb-apitable tr { padding: 10px 12px; border-block-end: 1px solid var(--td-line); }
+.td-shell[data-phone] .cb-apitable tr:last-child { border-block-end: 0; }
+.td-shell[data-phone] .cb-apitable td { min-width: 0; padding: 2px 0; border: 0; overflow-wrap: anywhere; }
+.td-shell[data-phone] .cb-apitable td:last-child { min-width: 0; }
+.td-shell[data-phone] .cb-apitable td code { white-space: normal; }
+.td-shell[data-phone] .cb-apitable td[data-label]::before { content: attr(data-label) ': '; color: var(--td-muted-text); font-size: 11px; }
+.td-shell[data-phone] .cb-apitable td[data-label]:empty { display: none; }
+.td-shell[data-phone] .cb-try input, .td-shell[data-phone] .cb-try select, .td-shell[data-phone] .cb-try textarea { font-size: 16px; }
+.td-shell[data-phone] :is(.cb-apibutton, .cb-try__token button) { min-height: 44px; min-width: 44px; align-items: center; }
+.td-shell[data-phone] .cb-docpage .md th, .td-shell[data-phone] .cb-docpage .md td { min-width: 6.5em; }

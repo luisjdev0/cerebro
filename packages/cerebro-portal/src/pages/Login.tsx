@@ -152,17 +152,17 @@ export function Login() {
           canvas ? 'shrink-0 lg:grid-cols-[520px_repeat(3,minmax(0,1fr))]' : 'min-h-svh lg:grid-cols-[clamp(380px,32.5vw,520px)_repeat(3,minmax(0,1fr))]'
         }`}
       >
-        <header className="col-span-full flex items-center justify-between gap-2 px-0.5 py-1 lg:px-2.5 lg:py-0">
+        <header className="col-span-full flex items-center justify-between gap-2 px-0.5 py-1 max-sm:flex-wrap lg:px-2.5 lg:py-0">
           <div className="flex items-center gap-2 text-[19px] font-bold tracking-[-0.4px] sm:gap-3 sm:text-2xl">
             <img src="/logo.svg" alt="" className="size-[34px] sm:size-10" />
             {t('appName')}
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 max-sm:contents">
             {/* A plain link: the documentation is another page of the build. */}
             <a
               href="/docs"
               aria-label={t('login.docs')}
-              className="flex items-center gap-1.5 rounded-[7px] px-2 py-1 text-[13px] font-semibold text-[#64748b] hover:text-[#0f172a] focus-visible:outline-2 focus-visible:outline-[#2563eb] dark:text-[#8b9bb4] dark:hover:text-white"
+              className="flex items-center gap-1.5 rounded-[7px] px-2 py-1 max-sm:size-11 max-sm:justify-center text-[13px] font-semibold text-[#64748b] hover:text-[#0f172a] focus-visible:outline-2 focus-visible:outline-[#2563eb] dark:text-[#8b9bb4] dark:hover:text-white"
             >
               <BookOpen className="size-4" aria-hidden />
               <span className="hidden sm:inline">{t('login.docs')}</span>

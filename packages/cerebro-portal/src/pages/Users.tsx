@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Plus, Search, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Button } from 'tabdeck-ui';
-import { Table, type TableColumn } from 'tabdeck-ui/data';
+import { FilterBar, Table, type TableColumn } from 'tabdeck-ui/data';
 import { LevelPill, Tags } from '../components/adminUi';
 import { useShortDate } from '../components/dates';
 import { Filter, Skeleton } from '../components/listParts';
@@ -61,6 +61,8 @@ export function Users() {
     ? {
         key: userDraftKey(null),
         label: t('admin.users.newTitle'),
+        form: true,
+        onBack: side.closeNow,
         content: (
           <NewUserPanel
             groups={groups}
@@ -77,6 +79,9 @@ export function Users() {
       ? {
           key: userDraftKey(selected.name),
           label: selected.name,
+          form: true,
+          onBack: side.closeNow,
+          url: true,
           content: (
             <UserPanel
               key={selected.name}
@@ -98,11 +103,11 @@ export function Users() {
 
   const columns: TableColumn<AdminUser>[] = [
     { key: 'name', header: t('admin.users.user'), flexible: true, sortable: true, fixed: true, minWidth: 180, render: (u) => <b className="cb-strong">{u.name}</b> },
-    { key: 'email', header: t('admin.users.email'), sortable: true, minWidth: 190, render: (u) => <span className="cb-muted">{u.email ?? '—'}</span> },
-    { key: 'level', header: t('admin.users.levelCol'), sortable: true, minWidth: 110, render: (u) => <LevelPill level={u.access_level} /> },
+    { key: 'email', card: 'meta', header: t('admin.users.email'), sortable: true, minWidth: 190, render: (u) => <span className="cb-muted">{u.email ?? '—'}</span> },
+    { key: 'level', card: 'badge', header: t('admin.users.levelCol'), sortable: true, minWidth: 110, render: (u) => <LevelPill level={u.access_level} /> },
     { key: 'groups', header: t('admin.users.groups'), minWidth: 130, render: (u) => <Tags items={u.groups.map(groupName)} /> },
-    { key: 'access', header: t('admin.users.login'), minWidth: 110, render: (u) => <span className="cb-muted">{access(u)}</span> },
-    { key: 'created', header: t('admin.users.createdCol'), sortable: true, minWidth: 110, render: (u) => <span className="cb-muted">{date(u.created_at)}</span> },
+    { key: 'access', card: 'meta', header: t('admin.users.login'), minWidth: 110, render: (u) => <span className="cb-muted">{access(u)}</span> },
+    { key: 'created', card: 'hidden', header: t('admin.users.createdCol'), sortable: true, minWidth: 110, render: (u) => <span className="cb-muted">{date(u.created_at)}</span> },
   ];
 
   return (
@@ -126,23 +131,31 @@ export function Users() {
       </header>
 
       <div className="cb-toolbar">
-        <label className="cb-search cb-search--grow">
-          <Search size={15} aria-hidden />
-          <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t('admin.users.search')} aria-label={t('admin.users.search')} />
-        </label>
-        <Filter label={t('admin.users.levelCol')} value={level} onChange={(v) => setLevel(v as AccessLevel | '')}>
-          <option value="">{t('admin.all')}</option>
-          {LEVELS.map((l) => (
-            <option key={l} value={l}>{t(`admin.level.${l}`)}</option>
-          ))}
-        </Filter>
-        <div className="cb-seg" role="group" aria-label={t('admin.status')}>
-          {STATUSES.map((s) => (
-            <button key={s} type="button" aria-pressed={status === s} onClick={() => setStatus(s)}>
-              {t(`admin.users.filters.${s}`)}
-            </button>
-          ))}
-        </div>
+        <FilterBar
+          search={
+            <label className="cb-search cb-search--grow">
+              <Search size={15} aria-hidden />
+              <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t('admin.users.search')} aria-label={t('admin.users.search')} />
+            </label>
+          }
+          active={(level ? 1 : 0) + (status !== 'active' ? 1 : 0)}
+          onClear={() => { setLevel(''); setStatus('active'); }}
+          sheetClassName="cb-phonefilters"
+        >
+          <Filter label={t('admin.users.levelCol')} value={level} onChange={(v) => setLevel(v as AccessLevel | '')}>
+            <option value="">{t('admin.all')}</option>
+            {LEVELS.map((l) => (
+              <option key={l} value={l}>{t(`admin.level.${l}`)}</option>
+            ))}
+          </Filter>
+          <div className="cb-seg" role="group" aria-label={t('admin.status')}>
+            {STATUSES.map((s) => (
+              <button key={s} type="button" aria-pressed={status === s} onClick={() => setStatus(s)}>
+                {t(`admin.users.filters.${s}`)}
+              </button>
+            ))}
+          </div>
+        </FilterBar>
       </div>
 
       {error && <p role="alert" className="cb-error">{t('admin.loadError')}</p>}

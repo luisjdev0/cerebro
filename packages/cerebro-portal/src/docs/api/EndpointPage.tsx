@@ -58,9 +58,9 @@ function FieldTable({ title, column, rows }: { title: string; column: string; ro
                 <td>
                   <code style={{ paddingInlineStart: row.depth * 14 }}>{row.name}</code>
                 </td>
-                <td>{label(row.type)}</td>
-                <td>{t(row.required ? 'site.api.yes' : 'site.api.no')}</td>
-                {defaults && <td>{row.fallback !== undefined && <code>{row.fallback}</code>}</td>}
+                <td data-label={t('site.api.type')}>{label(row.type)}</td>
+                <td data-label={t('site.api.required')}>{t(row.required ? 'site.api.yes' : 'site.api.no')}</td>
+                {defaults && <td data-label={t('site.api.default')}>{row.fallback !== undefined && <code>{row.fallback}</code>}</td>}
                 <td>
                   <Text>{row.description}</Text>
                 </td>

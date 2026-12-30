@@ -3,7 +3,7 @@ import { Brain, MonitorSmartphone, DatabaseBackup, FileText, Folder, FolderOpen,
 import { LogOut, Undo2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
-import { AppShell, TabdeckProvider, useShell, type NavCategory, type ShellState } from 'tabdeck-ui';
+import { AppShell, defaultShellState, Home, TabdeckProvider, usePhone, useShell, type NavCategory, type ShellState } from 'tabdeck-ui';
 import { AccountContext, getProfile, listSessions, type Profile } from '../lib/account';
 import { useAuth } from '../lib/auth';
 import { useLocale } from '../lib/i18n';
@@ -91,12 +91,26 @@ function TabContent({ tabId, page: Page, flush }: { tabId: string | null; page: 
   );
 }
 
+/** Until it is arranged by hand, the Home of a phone leads with the most used screens. */
+const PHONE_BLOCKS = { blocks: [...defaultShellState.home.blocks].sort((a, b) => Number(b.type === 'top') - Number(a.type === 'top')) };
+
+/** On a phone the pinned and most used screens come before the figures. */
+function PhoneHome() {
+  return (
+    <div className="cb-phonehome">
+      <Home />
+      <Dashboard />
+    </div>
+  );
+}
+
 /** The signed-in portal. Keyed by user in App, so nothing of one user's tabs reaches another. */
 export function Shell() {
   const { t } = useTranslation();
   const { lang } = useLocale();
   const theme = useSyncExternalStore(subscribeTheme, getPaintedTheme);
   const { session, logout, canSee, isAdmin } = useAuth();
+  const phone = usePhone();
   const location = useLocation();
   const navigate = useNavigate();
   // An address of an earlier version: nothing is opened for it, only for where it leads.
@@ -238,6 +252,11 @@ export function Shell() {
 
   const onStateChange = (next: ShellState) => {
     const change = fromShellState(shell, next, active);
+    // A card opened from the Home was counted by the shell; the sidebar and the menu pick a panel.
+    const opened = change.active !== active && change.active !== null && docKeyOf(change.active) === null ? cardId(change.active as PanelId) : null;
+    if (opened && (next.usage?.[opened] ?? 0) === (shell.usage?.[opened] ?? 0)) {
+      change.shell = { ...change.shell, usage: { ...change.shell.usage, [opened]: (shell.usage?.[opened] ?? 0) + 1 } };
+    }
     // Closing a document with unsaved changes asks first; the tab stays until the answer.
     const unsaved = Object.keys(shell.docs).find((docKey) => !change.shell.docs[docKey] && hasDraft(docDraftKey(docKey)));
     if (unsaved) {
@@ -264,6 +283,7 @@ export function Shell() {
     ...allowedActions(allowed, profile?.master ?? false).map((action) => ({
       id: action.id,
       label: t(`commands.${action.id}`),
+      category: categoryOf(action.panel) ?? undefined,
       path: where(action.panel),
       keywords: words(action.words),
       run: () => {
@@ -296,7 +316,7 @@ export function Shell() {
       <AppShell
         navigation={views}
         className={active === 'account' ? 'cb-on-account' : undefined}
-        state={toShellState(shell, active, { host, title: t('account.title'), newDocument: t('docs.form.newTitle') })}
+        state={toShellState(phone && !shell.home ? { ...shell, home: PHONE_BLOCKS } : shell, active, { host, title: t('account.title'), newDocument: t('docs.form.newTitle') })}
         onStateChange={onStateChange}
         renderView={({ tabId, panel: view }) => {
           const ui = PANEL_UI[view.id as keyof typeof PANEL_UI];
@@ -328,7 +348,8 @@ export function Shell() {
             </div>
           );
         }}
-        home={<TabContent tabId={null} page={Dashboard} />}
+        home={<TabContent tabId={null} page={phone ? PhoneHome : Dashboard} />}
+        pinning={phone}
         brand={
           <span className="flex items-center gap-2 text-[15px]">
             <img src="/logo.svg" alt="" className="size-6" />

@@ -277,7 +277,7 @@ export function DocumentTab({ docKey, active, tabId }: { docKey: string; active:
     >
       <div className="cb-reader__body">
         <article className="cb-reader__main" aria-label={doc.title}>
-          <div ref={bar} className="cb-readbar">
+          <div ref={bar} className="cb-readbar" data-editing={editing || undefined}>
             <Badge>{doc.category}</Badge>
             {archived && <span className="cb-pill" data-type="superseded">{t('docs.statuses.archived')}</span>}
             <span className="cb-muted">{editing ? t('docs.form.editTitle') : t('docs.detail.updatedOn', { date: day(doc.updated_at) })}</span>

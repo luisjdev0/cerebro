@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Plus, Search, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Button } from 'tabdeck-ui';
-import { Table, type TableColumn } from 'tabdeck-ui/data';
+import { FilterBar, Table, type TableColumn } from 'tabdeck-ui/data';
 import { useShortDate } from '../components/dates';
 import { Filter, Pager, Skeleton, useDebounced, useKeptList, useLeftList, usePageSize } from '../components/listParts';
 import { clearImport, NEW_DOC, NewDocumentPanel } from '../components/NewDocumentPanel';
@@ -151,6 +151,8 @@ export function Documents() {
     ? {
         key: NEW_DOC,
         label: t('docs.form.newTitle'),
+        form: true,
+        onBack: () => setCreating(false),
         content: (
           <NewDocumentPanel
             categories={categories}
@@ -193,14 +195,14 @@ export function Documents() {
       minWidth: 200,
       render: (d) => <b className="cb-clip">{d.title}</b>,
     },
-    { key: 'excerpt', header: t('memory.form.content'), flexible: true, minWidth: 220, render: (d) => <span className="cb-long">{bodyExcerpt(d)}</span> },
+    { key: 'excerpt', card: 'text', header: t('memory.form.content'), flexible: true, minWidth: 220, render: (d) => <span className="cb-long">{bodyExcerpt(d)}</span> },
     // Only when the list mixes states: in the other views every row has the same one.
-    ...(status === 'all' ? [{ key: 'status', header: t('docs.status'), minWidth: 120, render: (d: DocumentSummary) => <span className="cb-muted">{t(`docs.statuses.${d.status}`)}</span> }] : []),
-    { key: 'category', header: t('docs.category'), sortable: !searching, minWidth: 140, render: (d) => <Badge>{d.category}</Badge> },
+    ...(status === 'all' ? [{ key: 'status', card: 'meta' as const, header: t('docs.status'), minWidth: 120, render: (d: DocumentSummary) => <span className="cb-muted">{t(`docs.statuses.${d.status}`)}</span> }] : []),
+    { key: 'category', card: 'badge', header: t('docs.category'), sortable: !searching, minWidth: 140, render: (d) => <Badge>{d.category}</Badge> },
     // One key for both, so the column keeps its place and width while searching.
     searching
-      ? { key: 'updated_at', header: t('docs.relevance'), minWidth: 130, render: (d) => <span className="cb-muted">{`${Math.round(Math.min(1, d.score ?? 0) * 100)}%`}</span> }
-      : { key: 'updated_at', header: t('docs.updated'), sortable: true, minWidth: 130, render: (d) => <span className="cb-muted">{date(d.updated_at)}</span> },
+      ? { key: 'updated_at', card: 'meta', header: t('docs.relevance'), minWidth: 130, render: (d) => <span className="cb-muted">{`${Math.round(Math.min(1, d.score ?? 0) * 100)}%`}</span> }
+      : { key: 'updated_at', card: 'meta', header: t('docs.updated'), sortable: true, minWidth: 130, render: (d) => <span className="cb-muted">{date(d.updated_at)}</span> },
   ];
 
   return (
@@ -225,23 +227,31 @@ export function Documents() {
         </header>
 
         <div className="cb-toolbar">
-          <label className="cb-search cb-search--grow">
-            <Search size={15} aria-hidden />
-            <input type="search" value={q} onChange={(e) => reset(setQ)(e.target.value)} placeholder={t('docs.searchPlaceholder')} aria-label={t('docs.searchPlaceholder')} />
-          </label>
-          <Filter label={t('docs.category')} value={category} onChange={(v) => { resetTableHeight(); setCategory(v); }}>
-            <option value="">{t('docs.allCategories')}</option>
-            {categories.filter((c) => !c.hidden || c.slug === category).map((c) => (
-              <option key={c.slug} value={c.slug}>{c.name}</option>
-            ))}
-            {/* Until the list arrives, or for a category this token cannot list. */}
-            {category && !categories.some((c) => c.slug === category) && <option value={category}>{category}</option>}
-          </Filter>
-          <Filter label={t('docs.status')} value={status} onChange={(v) => reset(setStatus)(v as Status)}>
-            <option value="active">{t('docs.statuses.active')}</option>
-            <option value="archived">{t('docs.statuses.archived')}</option>
-            <option value="all">{t('docs.statuses.all')}</option>
-          </Filter>
+          <FilterBar
+            search={
+              <label className="cb-search cb-search--grow">
+                <Search size={15} aria-hidden />
+                <input type="search" value={q} onChange={(e) => reset(setQ)(e.target.value)} placeholder={t('docs.searchPlaceholder')} aria-label={t('docs.searchPlaceholder')} />
+              </label>
+            }
+            active={(category ? 1 : 0) + (status !== 'active' ? 1 : 0)}
+            onClear={clearFilters}
+            sheetClassName="cb-phonefilters"
+          >
+            <Filter label={t('docs.category')} value={category} onChange={(v) => { resetTableHeight(); setCategory(v); }}>
+              <option value="">{t('docs.allCategories')}</option>
+              {categories.filter((c) => !c.hidden || c.slug === category).map((c) => (
+                <option key={c.slug} value={c.slug}>{c.name}</option>
+              ))}
+              {/* Until the list arrives, or for a category this token cannot list. */}
+              {category && !categories.some((c) => c.slug === category) && <option value={category}>{category}</option>}
+            </Filter>
+            <Filter label={t('docs.status')} value={status} onChange={(v) => reset(setStatus)(v as Status)}>
+              <option value="active">{t('docs.statuses.active')}</option>
+              <option value="archived">{t('docs.statuses.archived')}</option>
+              <option value="all">{t('docs.statuses.all')}</option>
+            </Filter>
+          </FilterBar>
         </div>
 
         <div ref={tableRef} className="cb-tablebox" data-loading={loading || undefined} aria-busy={loading}>

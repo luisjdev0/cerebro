@@ -18,7 +18,7 @@ function Segmented({ label, options }: { label: string; options: Option[] }) {
           title={o.label}
           aria-pressed={o.selected}
           onClick={o.select}
-          className={`flex h-[26px] min-w-7 cursor-pointer items-center justify-center rounded-[7px] px-[7px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#2563eb] sm:min-w-8 sm:px-2 ${
+          className={`flex h-[26px] min-w-7 max-sm:h-10 max-sm:min-w-11 cursor-pointer items-center justify-center rounded-[7px] px-[7px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#2563eb] sm:min-w-8 sm:px-2 ${
             o.selected ? 'bg-[#0f172a] text-white dark:bg-[#2563eb]' : 'text-[#64748b] hover:text-[#0f172a] dark:text-[#8b9bb4] dark:hover:text-white'
           }`}
         >
@@ -43,7 +43,7 @@ export function PreferenceSelectors() {
     { value: 'system', icon: Monitor },
   ] as const;
   return (
-    <div className="flex gap-[5px] sm:gap-2">
+    <div className="flex gap-[5px] max-sm:w-full max-sm:justify-between sm:gap-2">
       <Segmented
         label={t('theme')}
         options={themes.map(({ value, icon: Icon }) => ({
