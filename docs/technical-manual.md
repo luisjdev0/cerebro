@@ -874,8 +874,8 @@ same rationale as the portal-only endpoints of the other services):
 (rename), `DELETE /groups/{slug}` (memberships and scopes cascade; users stay) and
 `DELETE /groups/{slug}/members/{user}`, and `PATCH /tokens/{id}` (`{active}`: sets or clears the reversible `disabled_at`, same secret; revoking via `DELETE /tokens/{name}` stays permanent and a revoked token answers `409`). Every service that reads `cerebro_auth.api_tokens` must also check `AND disabled_at IS NULL`. `GET /users` also returns each user's `groups`.
 Users are never hard-deleted from the portal, only deactivated. The portal's
-"Users & access" screen (users and groups) and "API tokens" screen (create with
-the secret shown once, revoke; password-login session tokens hidden by default)
+Users, Groups and Tokens screens (tokens: create with the secret shown once,
+switch off, revoke; password-login session tokens hidden by default)
 are built on these and on the existing `/users`, `/groups`, `/tokens` endpoints.
 
 ### 4.3 Password login (Phase 1A)
@@ -1229,6 +1229,15 @@ guard and `useSidePanel` with documents. The old `/workflows?tab=runs` redirects
 `cerebro.flows.pageSize`, `cerebro.runs.listColumns` and `cerebro.runs.pageSize`. Archiving a flow
 category has no API yet.
 
+The Administration screens are `src/pages/Users.tsx` (`/admin`, `?user=<name>`), `src/pages/Groups.tsx`
+(`/admin/groups`, `?group=<slug>`), `src/pages/ApiTokens.tsx` (`/admin/tokens`, `?token=<id>`),
+`src/pages/Logs.tsx` and `src/pages/Backup.tsx`, with the same `SplitView` and table parts;
+`src/components/useListPanel.tsx` holds the selection in the URL and the unsaved-changes guard, and
+`src/lib/adminForms.ts` the form and filter logic. The old `/admin?tab=groups` and `/admin?group=<slug>`
+redirect to `/admin/groups` (`redirectFor`). Passwords and new token secrets live only in component
+state, never in drafts or storage; `holdUnsaved` (`lib/drafts.ts`) still makes leaving ask first.
+`localStorage` keeps `cerebro.admin.groupsView` and the column layout of the three tables.
+
 Theme and language preferences have one owner, `src/lib/preferences.ts`: `localStorage`
 `cerebro.themePreference` (`light`, `dark`, `system`) and `cerebro.langPreference` (`en`, `es`,
 `system`), where a missing value means `system`. The older `cerebro.theme` and `cerebro.lang` held
@@ -1249,8 +1258,8 @@ Vite (its Docker build context is only that folder); `version.test.ts` fails whe
 newest release heading in `CHANGELOG.md`. The portal's fonts (IBM Plex) come from the
 `@fontsource` packages, so they are part of the build.
 
-Tabdeck UI (the React library of the portal's shell, Home, Memory, Documents and Flows screens; the
-administration screens still use Ixchel) is not
+Tabdeck UI (the React library of the portal's shell and of all its screens; Ixchel is left only in a
+confirmation dialog and the sign-in check) is not
 published to npm, so its built package is committed as
 `packages/cerebro-portal/vendor/tabdeck-ui-<version>.tgz` and referenced with a `file:`
 dependency; the Dockerfile copies `vendor/` before installing. To update it, replace the tarball

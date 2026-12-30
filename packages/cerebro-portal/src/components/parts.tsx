@@ -3,7 +3,7 @@ import { useEffect, useId, useRef, useState, type ComponentProps, type ReactNode
 import { ConfirmDialog } from '@alquimias/ixchel';
 import { Undo2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { dropDraft, hasDraft, getDraft, saveDraft } from '../lib/drafts';
+import { dropDraft, hasDraft, getDraft, holdUnsaved, saveDraft } from '../lib/drafts';
 
 export function Bar({ value, className = '' }: { value: number; className?: string }) {
   return (
@@ -59,6 +59,17 @@ export function useDraft<T extends object>(draftKey: string, initial: T) {
   return [value, update] as const;
 }
 
+/**
+ * Makes the guard ask before leaving while `unsaved`, for what a draft must not keep: the value
+ * stays in the component and is lost with it.
+ */
+export function useUnsaved(key: string, unsaved: boolean) {
+  useEffect(() => {
+    holdUnsaved(key, unsaved);
+    return () => holdUnsaved(key, false);
+  }, [key, unsaved]);
+}
+
 /** The library's confirmation, giving focus back when it closes (it would be left on the page body). */
 export function Confirm(props: ComponentProps<typeof ConfirmDialog>) {
   const from = useRef<HTMLElement | null>(null);
@@ -81,7 +92,8 @@ export function Confirm(props: ComponentProps<typeof ConfirmDialog>) {
 }
 
 /** Runs an action that would leave a form, asking first when it has unsaved changes. */
-export function useDiscardGuard() {
+/** `texts` says something more precise than "unsaved changes". */
+export function useDiscardGuard(texts?: { title?: string; description?: string }) {
   const { t } = useTranslation();
   const [pending, setPending] = useState<{ key: string; action: () => void } | null>(null);
   const guard = (key: string | null, action: () => void) => {
@@ -92,8 +104,8 @@ export function useDiscardGuard() {
     <Confirm
       open={pending !== null}
       onOpenChange={(o) => !o && setPending(null)}
-      title={t('ui.discardTitle')}
-      description={t('ui.discardDesc')}
+      title={texts?.title ?? t('ui.discardTitle')}
+      description={texts?.description ?? t('ui.discardDesc')}
       confirmLabel={t('ui.discard')}
       cancelLabel={t('ui.keep')}
       icon={Undo2}

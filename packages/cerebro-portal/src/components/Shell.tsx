@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentType } from 'react';
 import { flushSync } from 'react-dom';
-import { Brain, DatabaseBackup, FileText, Folder, FolderOpen, History, KeyRound, List, ScrollText, ShieldCheck, Users, Workflow, type LucideIcon } from 'lucide-react';
+import { Brain, DatabaseBackup, FileText, Folder, FolderOpen, History, KeyRound, List, ScrollText, ShieldCheck, User, Users as UsersIcon, Workflow, type LucideIcon } from 'lucide-react';
 import { LogOut, Undo2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
@@ -11,7 +11,6 @@ import { docDraftKey, DocTabsContext, type DocTabs } from '../lib/docTabs';
 import { clearDrafts, dropDraft, hasDraft, hasDrafts } from '../lib/drafts';
 import { getPaintedTheme, subscribePaint } from '../lib/preferences';
 import { activeTab, allowedPanels, cardId, CATEGORIES, categoryOf, closeDoc, docKeyOf, docTabId, fromShellState, itemFromUrl, kindOf, panelFromPath, parseShell, redirectFor, shellStorageKey, toShellState, updateDoc, urlFor, visit, type CategoryId, type PanelId, type PortalShell } from '../lib/shell';
-import { Access } from '../pages/Access';
 import { ApiTokens } from '../pages/ApiTokens';
 import { Backup } from '../pages/Backup';
 import { Categories } from '../pages/Categories';
@@ -20,9 +19,11 @@ import { Dashboard } from '../pages/Dashboard';
 import { Documents } from '../pages/Documents';
 import { FlowCategories } from '../pages/FlowCategories';
 import { Flows } from '../pages/Flows';
+import { Groups } from '../pages/Groups';
 import { Logs } from '../pages/Logs';
 import { Records } from '../pages/Records';
 import { Runs } from '../pages/Runs';
+import { Users } from '../pages/Users';
 import { Credits } from './Credits';
 import { DocumentTab } from './DocumentTab';
 import { FlowTab } from './FlowTab';
@@ -38,10 +39,11 @@ const PANEL_UI: Record<PanelId, { label: string; icon: LucideIcon; page: Compone
   flowCategories: { label: 'nav.categories', icon: FolderOpen, page: FlowCategories, flush: true },
   workflows: { label: 'nav.workflows', icon: Workflow, page: Flows, flush: true },
   runs: { label: 'nav.runs', icon: History, page: Runs, flush: true },
-  users: { label: 'nav.admin', icon: Users, page: Access },
-  tokens: { label: 'nav.tokens', icon: KeyRound, page: ApiTokens },
-  logs: { label: 'nav.logs', icon: ScrollText, page: Logs },
-  backup: { label: 'nav.backup', icon: DatabaseBackup, page: Backup },
+  users: { label: 'nav.users', icon: User, page: Users, flush: true },
+  groups: { label: 'nav.groups', icon: UsersIcon, page: Groups, flush: true },
+  tokens: { label: 'nav.tokens', icon: KeyRound, page: ApiTokens, flush: true },
+  logs: { label: 'nav.logs', icon: ScrollText, page: Logs, flush: true },
+  backup: { label: 'nav.backup', icon: DatabaseBackup, page: Backup, flush: true },
 };
 const CATEGORY_UI: Record<CategoryId, { label: string; icon: LucideIcon }> = {
   memory: { label: 'nav.memory', icon: Brain },

@@ -1,32 +1,11 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { MODULES, RESTRICTION_KEY, type ModuleId, type ModuleScopes } from '../lib/admin';
+import { MODULES, type ModuleId } from '../lib/admin';
+import type { ScopeValue } from '../lib/adminForms';
 import { listCategories as listDocCategories } from '../lib/documents';
 import { listFlowCategories } from '../lib/flows';
 import { listContexts } from '../lib/memories';
-
-export type ScopeValue = { modules: ModuleId[]; restrictions: Partial<Record<ModuleId, string[] | null>> };
-
-export const emptyScope = (): ScopeValue => ({ modules: [], restrictions: {} });
-
-export function scopeFrom(allowed: ModuleId[] | null | undefined, scopes: ModuleScopes | undefined): ScopeValue {
-  const restrictions: ScopeValue['restrictions'] = {};
-  for (const m of MODULES) {
-    const list = scopes?.[m]?.[RESTRICTION_KEY[m]];
-    if (Array.isArray(list)) restrictions[m] = list;
-  }
-  return { modules: allowed ?? [], restrictions };
-}
-
-/** The `module_scopes` payload: only modules that are enabled AND restricted to a list. */
-export function scopesPayload(v: ScopeValue): ModuleScopes {
-  const out: ModuleScopes = {};
-  for (const m of v.modules) {
-    const list = v.restrictions[m];
-    if (list) out[m] = { [RESTRICTION_KEY[m]]: list };
-  }
-  return out;
-}
+import { Picker, Switch } from './adminUi';
 
 type Option = { slug: string; name: string };
 
@@ -55,49 +34,42 @@ export function ScopeEditor({ value, onChange, disabled }: { value: ScopeValue; 
   const setRestriction = (m: ModuleId, list: string[] | null) => onChange({ ...value, restrictions: { ...value.restrictions, [m]: list } });
 
   return (
-    <div className="space-y-3">
+    <div className="cb-scopes">
       {MODULES.map((m) => {
         const on = value.modules.includes(m);
-        const restricted = value.restrictions[m] != null;
-        const list = value.restrictions[m] ?? [];
+        const list = value.restrictions[m];
         const opt = options[m];
-        const known = new Set((opt ?? []).map((o) => o.slug));
-        const extras = list.filter((s) => !known.has(s)); // already granted but not visible here (e.g. hidden categories)
+        const name = t(`admin.modules.${m}`);
         return (
-          <div key={m} className="rounded-xl border p-3">
-            <label className="flex items-center gap-2 text-sm font-medium">
-              <input type="checkbox" checked={on} disabled={disabled} onChange={() => toggleModule(m)} />
-              {t(`admin.modules.${m}`)}
-            </label>
-            {on && (
-              <div className="mt-3 space-y-2 pl-6 text-sm">
-                <label className="flex items-center gap-2">
-                  <input type="radio" name={`r-${m}`} checked={!restricted} disabled={disabled} onChange={() => setRestriction(m, null)} />
-                  {t(`admin.scope.all.${m}`)}
-                </label>
-                <label className="flex items-center gap-2">
-                  <input type="radio" name={`r-${m}`} checked={restricted} disabled={disabled} onChange={() => setRestriction(m, list)} />
-                  {t(`admin.scope.only.${m}`)}
-                </label>
-                {restricted && (
-                  <div className="ml-6 space-y-1.5 rounded-lg bg-muted/50 p-2.5">
-                    {opt === null && <p className="text-xs text-muted-foreground">…</p>}
-                    {opt !== null && opt.length + extras.length === 0 && <p className="text-xs text-muted-foreground">{t('admin.scope.none')}</p>}
-                    {[...(opt ?? []), ...extras.map((s) => ({ slug: s, name: s }))].map((o) => (
-                      <label key={o.slug} className="flex items-center gap-2 text-xs">
-                        <input
-                          type="checkbox"
-                          disabled={disabled}
-                          checked={list.includes(o.slug)}
-                          onChange={(e) => setRestriction(m, e.target.checked ? [...list, o.slug] : list.filter((s) => s !== o.slug))}
-                        />
-                        <span>{o.name}</span>
-                        <span className="font-mono text-muted-foreground">{o.slug}</span>
-                      </label>
-                    ))}
-                  </div>
-                )}
-              </div>
+          <div key={m} className="cb-scope">
+            <div className="cb-scope__head">
+              <Switch checked={on} disabled={disabled} label={name} onChange={() => toggleModule(m)} />
+              <b>{name}</b>
+              {on && (
+                <div className="cb-seg" role="group" aria-label={name}>
+                  <button type="button" aria-pressed={!list} disabled={disabled} title={t(`admin.scope.all.${m}`)} onClick={() => setRestriction(m, null)}>
+                    {t('admin.scope.everything')}
+                  </button>
+                  <button type="button" aria-pressed={!!list} disabled={disabled} title={t(`admin.scope.only.${m}`)} onClick={() => setRestriction(m, list ?? [])}>
+                    {t('admin.scope.some')}
+                  </button>
+                </div>
+              )}
+            </div>
+            {on && list && (
+              <>
+                {opt === null && <p className="cb-muted">…</p>}
+                {opt !== null && opt.length + list.length === 0 && <p className="cb-muted">{t('admin.scope.none')}</p>}
+                {/* What is granted but not listed here (a hidden category) shows by its identifier. */}
+                <Picker
+                  chosen={list}
+                  options={(opt ?? []).map((o) => ({ value: o.slug, label: o.name }))}
+                  add={t(`admin.scope.pick.${m}`)}
+                  removeLabel={(label) => t('admin.scope.remove', { name: label })}
+                  disabled={disabled}
+                  onChange={(next) => setRestriction(m, next)}
+                />
+              </>
             )}
           </div>
         );
@@ -105,6 +77,3 @@ export function ScopeEditor({ value, onChange, disabled }: { value: ScopeValue; 
     </div>
   );
 }
-
-/** True when a module is enabled but restricted to an empty list (that would grant nothing). */
-export const hasEmptyRestriction = (v: ScopeValue) => v.modules.some((m) => Array.isArray(v.restrictions[m]) && v.restrictions[m]!.length === 0);
