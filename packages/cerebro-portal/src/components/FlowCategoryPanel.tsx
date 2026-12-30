@@ -91,7 +91,7 @@ export function FlowCategoryPanel({ category, onClose, onCancel, onSaved, onDele
         <label className="cb-field">
           <span>{t('flows.cat.name')}</span>
           <input
-            data-autofocus
+            data-autofocus={category ? undefined : true}
             required
             className="cb-input"
             value={form.name}
@@ -125,7 +125,7 @@ export function FlowCategoryPanel({ category, onClose, onCancel, onSaved, onDele
         </label>
         <label className="cb-field">
           <span>{t('flows.cat.description')}</span>
-          <textarea rows={3} className="cb-input" value={form.description} onChange={(e) => update({ description: e.target.value })} />
+          <textarea rows={7} className="cb-input" value={form.description} onChange={(e) => update({ description: e.target.value })} />
         </label>
       </form>
       {error && <p role="alert" className="cb-error">{error}</p>}

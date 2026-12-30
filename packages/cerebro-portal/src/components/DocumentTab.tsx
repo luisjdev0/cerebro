@@ -63,7 +63,7 @@ function EditForm({ formId, draftKey, doc, categories, error, onSubmit, onState 
     >
       <label className="cb-field">
         <span>{t('docs.form.title')}</span>
-        <input autoFocus required className="cb-input" value={form.title} onChange={(e) => update({ title: e.target.value })} />
+        <input required className="cb-input" value={form.title} onChange={(e) => update({ title: e.target.value })} />
       </label>
       <label className="cb-field">
         <span>{t('docs.form.category')}</span>

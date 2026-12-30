@@ -24,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - **Portal: Tabdeck UI added as a dependency**, as a built package committed in `packages/cerebro-portal/vendor/`, until the library is published to npm. It draws the shell, the Overview, the Memory, Documents, Flows and Administration screens.
 
 ### Changed
+- Portal: tabs can be dragged and closed all at once, closing one returns to the previous one, drop-downs follow the theme, edit forms no longer take the focus, descriptions are taller and groups can be chosen when creating a user.
 - The account menu of the portal shows the email and level, and leads to My account, the password and the open sessions.
 - Portal tables hold one value per column: names, identifiers, descriptions, content and run ids that were stacked in one cell are now separate columns, and the status of records and documents is a column when the list mixes states.
 - **Portal: the Overview is the Home tab, redesigned.** Figures with links to each module, the activity calendar with its module filter and a period selector (replacing the Years card), and line/donut chart cards, all with animated entrances (not with reduced motion). Block handles show only after "Reorder blocks"; the saved order is kept. The sidebar no longer has an Overview entry.
