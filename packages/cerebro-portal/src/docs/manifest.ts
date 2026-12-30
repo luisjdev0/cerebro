@@ -5,8 +5,8 @@
 
 // A section id is a path segment under /docs, where the gateway also has the legacy alias of the docs
 // API: none may be one of that API's top-level routes (health, stats, documents…).
-export type SectionId = 'getting-started' | 'concepts' | 'web-portal' | 'agents' | 'cli' | 'api' | 'server';
-export type GroupId = 'memory' | 'documents' | 'flows' | 'access' | 'connecting' | 'tools' | 'operate' | 'internals';
+export type SectionId = 'getting-started' | 'concepts' | 'web-portal' | 'agents' | 'cli' | 'api' | 'architecture' | 'server';
+export type GroupId = 'memory' | 'documents' | 'flows' | 'access' | 'connecting' | 'tools' | 'system' | 'modules' | 'project';
 
 export type Section = {
   id: SectionId;
@@ -36,12 +36,14 @@ export const SECTIONS: Section[] = [
   { id: 'cli', groups: [{ slugs: ['install', 'memory', 'documents', 'flows', 'access', 'maintenance'] }] },
   { id: 'api', groups: [{ slugs: ['overview'] }] },
   {
-    id: 'server',
+    id: 'architecture',
     groups: [
-      { id: 'operate', slugs: ['deploy', 'configuration', 'https', 'backups', 'updates', 'security'] },
-      { id: 'internals', slugs: ['architecture', 'gateway', 'testing', 'extending'] },
+      { id: 'system', slugs: ['overview', 'repository', 'four-layers', 'request-path', 'authentication', 'data-model'] },
+      { id: 'modules', slugs: ['memory-retrieval', 'documents', 'flows-engine', 'portal'] },
+      { id: 'project', slugs: ['gateway', 'testing', 'releases', 'extending'] },
     ],
   },
+  { id: 'server', groups: [{ slugs: ['deploy', 'configuration', 'https', 'backups', 'updates', 'security'] }] },
 ];
 
 export type Page = { id: string; section: SectionId; group?: GroupId };
@@ -67,13 +69,24 @@ export type Route =
   | { kind: 'home' }
   | { kind: 'page'; page: Page }
   | { kind: 'section'; section: Section }
+  | { kind: 'moved'; to: string }
   | { kind: 'missing' };
+
+/** Pages that changed address, so that saved links keep working. */
+export const MOVED: Record<string, string> = {
+  'server/architecture': 'architecture/overview',
+  'server/gateway': 'architecture/gateway',
+  'server/testing': 'architecture/testing',
+  'server/extending': 'architecture/extending',
+};
 
 /** What an address of the site shows. */
 export function parsePath(pathname: string): Route {
   const [base, ...rest] = pathname.split('/').filter(Boolean);
   if (base !== 'docs') return { kind: 'missing' };
   if (!rest.length) return { kind: 'home' };
+  const moved = MOVED[rest.join('/')];
+  if (moved) return { kind: 'moved', to: moved };
   const page = pageById(rest.join('/'));
   if (page) return { kind: 'page', page };
   const section = rest.length === 1 ? sectionById(rest[0]!) : undefined;
