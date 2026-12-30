@@ -1,6 +1,6 @@
 # Memory schema {#data-memory}
 
-Owned by `cerebro-memory`. Migrations: `packages/cerebro-memory/db/migrations/` (`001` to `008`), applied by `cerebro_memory.db.apply_migrations`. The first four created the tables in `public`; `005_schema_cerebro_memory.sql` moved them here. The connection pool sets `search_path = cerebro_memory, public` (`public` holds the `vector` type).
+Owned by `cerebro-memory`. Migrations: `packages/cerebro-memory/db/migrations/` (`001` to `010`), applied by `cerebro_memory.db.apply_migrations`. The first four created the tables in `public`; `005_schema_cerebro_memory.sql` moved them here. The connection pool sets `search_path = cerebro_memory, public` (`public` holds the `vector` type).
 
 ## Diagram {#diagram}
 
@@ -9,6 +9,8 @@ erDiagram
   contexts ||--o{ memories : "contains"
   contexts ||--o{ context_preferences : "learned terms"
   memories |o--o{ memories : "superseded_by"
+  compactions |o--o{ memories : "compaction_id"
+  contexts ||--o{ compactions : "compacted"
   memories ||--o{ memory_edges : "from_memory"
   memories ||--o{ memory_edges : "to_memory"
   memories |o..o{ audit_log : "no FK"
@@ -39,6 +41,15 @@ erDiagram
     timestamptz updated_at
     vector_384 embedding
     uuid owner_user_id
+    uuid compaction_id FK
+  }
+  compactions {
+    uuid id PK
+    uuid context_id FK
+    uuid owner_user_id
+    text created_by
+    timestamptz created_at
+    timestamptz undone_at
   }
   memory_edges {
     uuid id PK
@@ -127,6 +138,7 @@ One fact, event, procedure or decision, with its embedding.
 | `embedding` | `vector(384)` | yes | none | Vector of the content only (not the title). Its width follows `EMBEDDING_DIMENSION` at the first migration. |
 | `owner_user_id` | `uuid` | yes | none | Owner (`cerebro_auth.users.id`, no FK); NULL if written by the root or a service token, and then only unrestricted callers see it. |
 | `client_source` | `text` | yes | none | What the client said about where it came from. Writes take up to 500 characters (checked by the API). |
+| `compaction_id` | `uuid` | yes | none | Set on a summary written by a compaction: the compaction that created it. |
 
 **Constraints and indexes.**
 
@@ -136,6 +148,27 @@ One fact, event, procedure or decision, with its embedding.
 **Lifecycle.** `active` → `superseded` when `PATCH` changes the content (new row inserted in the same transaction, the old one locked `FOR UPDATE`). `active` → `archived` on forget; no endpoint brings it back. `?hard=true` deletes the row. Changing only metadata edits in place. Only `active` rows can be updated (409).
 
 **Code.** `api.py` (`create_memory`, `update_memory`, `delete_memory`); read by `retrieval.hybrid_search`, `graph.get_timeline`, `graph.get_related`, `/stats`, `/size`, `/activity`.
+
+### `cerebro_memory.compactions` {#compactions}
+
+One compaction of a context: a model replaced several memories with a few summaries. It exists so that it can be undone.
+
+| Column | Type | Null | Default | Meaning |
+|---|---|---|---|---|
+| `id` | `uuid` | no | `gen_random_uuid()` | Primary key. |
+| `context_id` | `uuid` | no | none | The compacted context. |
+| `owner_user_id` | `uuid` | yes | none | Who ran it (`cerebro_auth.users.id`, no FK); NULL for the root or a service token. |
+| `created_by` | `text` | no | none | Authenticated name of the caller. |
+| `created_at` | `timestamptz` | no | `now()` | When it was applied. |
+| `undone_at` | `timestamptz` | yes | none | When it was undone; NULL = in effect. |
+
+**Constraints and indexes.**
+
+- `context_id` cascades. `memories.compaction_id` points here (`ON DELETE SET NULL`). Index on `(context_id, created_at DESC)`.
+
+**Lifecycle.** `POST /contexts/{slug}/compaction` inserts the row, the summaries and marks the replaced memories `superseded` in one transaction. `.../undo` makes them `active` again, archives the summaries and sets `undone_at`.
+
+**Code.** `api.py` (`apply_compaction`, `undo_compaction`, `read_compaction_batch`).
 
 ### `cerebro_memory.memory_edges` {#memory_edges}
 

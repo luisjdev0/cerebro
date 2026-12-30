@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added (compaction)
+
+- **A memory context can be compacted by the calling model**: read its active memories in batches, preview,
+  and apply summaries that each replace a list of memories (superseded, not deleted), in one transaction, with
+  undo. Only memories the caller may write. New endpoints `GET`/`POST /contexts/{slug}/compaction` and
+  `POST .../compaction/{id}/undo`, MCP tool `memory_compact` (only when the user asks, with their confirmation),
+  `cerebro memory compact`, one new migration. The skill changed: upload it again.
+
 ### Added (archive)
 
 - **Memory contexts, document categories, flow categories and single flows can be archived and restored**

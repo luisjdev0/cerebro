@@ -207,6 +207,9 @@ searches are scoped.
   permanent/hard delete if you specifically need something sensitive
   (accidentally stored) gone for good, and expect the assistant to confirm
   before doing that.
+- **A context has grown long** → ask the assistant to compact it. It writes a
+  few summaries that replace many memories, shows you before and after, and
+  applies them only when you confirm. Nothing is deleted and it can be undone.
 - **Two memories are related** (a decision and the event that caused it, a
   procedure and the project it belongs to) — the assistant can link them so
   that browsing one surfaces the other.

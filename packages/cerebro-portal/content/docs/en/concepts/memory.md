@@ -23,6 +23,10 @@ Search combines meaning and words: a vector search and a full-text search run se
 
 Changing the content of a memory does not overwrite it. A new memory is created and the old one is marked as superseded: the history stays, and searches leave the old version out. Changing only the title, type, importance or date edits it in place.
 
+## Compacting a context
+
+A context that has grown long can be compacted: you ask the assistant, it reads the memories and writes a few summaries that replace them, shows you before and after, and applies the change only when you confirm. Nothing is deleted: the replaced memories stay as old versions, and a compaction can be undone while its summaries are untouched. Only memories you can change are compacted.
+
 ## Forgetting
 
 Forgetting archives the memory, so it no longer appears in searches. A permanent deletion is a separate request, for something that should never have been saved.

@@ -530,7 +530,7 @@ The full tool list:
 
 | Family | Tools |
 |---|---|
-| `memory_*` | `memory_search`, `memory_remember`, `memory_update`, `memory_forget`, `memory_contexts`, `memory_create_context`, `memory_update_context`, `memory_delete_context`, `memory_stats`, `memory_link`, `memory_related`, `memory_timeline` |
+| `memory_*` | `memory_search`, `memory_remember`, `memory_update`, `memory_forget`, `memory_contexts`, `memory_create_context`, `memory_update_context`, `memory_delete_context`, `memory_stats`, `memory_link`, `memory_related`, `memory_timeline`, `memory_compact` |
 | `docs_*` | `docs_create_category`, `docs_categories`, `docs_save`, `docs_get`, `docs_search`, `docs_list`, `docs_update`, `docs_patch_section`, `docs_delete`, `docs_archive`, `docs_unarchive`, `docs_list_archived`, `docs_history` |
 | `flow_*` | `flow_create_category`, `flow_categories`, `flow_validate`, `flow_save`, `flow_get`, `flow_diagram`, `flow_list`, `flow_update`, `flow_delete`, `flow_start`, `flow_next`, `flow_approve_checkpoint`, `flow_reject_checkpoint`, `flow_abort`, `flow_archive` |
 | (cross-module) | `content_size` |
@@ -688,6 +688,9 @@ the route; `admin` does **not** imply `read`/`write`.
 | GET | `/memories/search` | read | hybrid retrieval: `q`, `context?`, `scope?` (`auto`\|`all`\|`<slug>`, default `auto`), `type?`, `limit?` (1–50, default 5), `include_superseded?`, `expand?` |
 | PATCH | `/memories/{id}` | write | creates a new version and supersedes the old one (never edits in place) |
 | DELETE | `/memories/{id}` | write | `?hard=false` (default) archives; `?hard=true` hard-deletes (cascades edges) |
+| GET | `/contexts/{slug}/compaction` | read | active memories the caller may write, oldest first, in batches (`limit`, `after`, at most 12,000 characters); the first one lists compactions that can be undone |
+| POST | `/contexts/{slug}/compaction` | write | `{summaries:[{content,type,title?,importance?,replaces}], dry_run}`: summaries replace memories in one transaction (originals `superseded`); one owner per summary |
+| POST | `/contexts/{slug}/compaction/{id}/undo` | write | restores the originals and archives the summaries; 409 if already undone or a summary changed |
 | POST | `/memories/{id}/edges` | write | create an edge `{to_memory, relation, note?}`; 422 bad relation/self-link, 404 missing endpoint, 409 duplicate triple |
 | DELETE | `/memories/{id}/edges/{edge_id}` | write | delete an edge (must touch `{id}`) |
 | GET | `/memories/{id}/related` | read | 1-hop neighbors (both directions) + virtual supersedence chain; `relation?` filter |

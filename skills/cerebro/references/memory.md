@@ -13,6 +13,7 @@ reconstruct the full conversation.
 | `memory_contexts` | See the existing contexts and their descriptions (a `user`-level account only sees those it has a part in; see `SKILL.md`). |
 | `memory_create_context` | Create a new context ONLY if no existing one fits. |
 | `memory_update_context` | Edit a context's name, kind or description (the slug never changes). Keep descriptions clear: the Context Engine uses them. Only the context's creator or an admin can; on that error, tell the user. `archived=true` archives a finished context and `false` restores it, only when the user asks: it leaves listings, searches that don't name it and stats, takes no new or changed memories, and still returns its memories when named (`memory_contexts(include_archived=True)` lists them). |
+| `memory_compact` | Replace many memories of a context with summaries you write. Only when the user asks (see below). |
 | `memory_delete_context` | Permanently delete a context (admin-only, irreversible). Without `force` it fails if the context still has memories; use `force=true` only if the user explicitly asked, after confirming how many memories it holds. |
 | `memory_remember` | Save something new that is worth keeping long-term. |
 | `memory_update` | A stored fact changed (new version, keeps history). |
@@ -86,6 +87,20 @@ Writing rules:
   rejects them; save a `secret://environment/name` reference if needed).
 - If you saved something, tell the user in one line ("saved in `<context>`").
   The memory belongs to the user, not to you: no silent writes.
+
+## Compacting a context: `memory_compact`
+
+Only when the user asks to compact, condense or tidy a context's memories.
+
+1. `memory_compact(context)` reads the active memories you may change, in batches (`after=next`).
+2. Write the summaries: group by subject, keep every fact and decision (with its reason) that still
+   holds, drop only what is obsolete or repeated, and leave alone what does not gain from it.
+3. Preview with `memory_compact(context, summaries=[...])`, show the user before and after (which
+   memories each summary replaces) and ask for confirmation.
+4. Only then repeat with `apply=true`, and give them the `compaction_id`: `undo=<id>` reverts it.
+
+Replaced memories are kept as superseded, not deleted. A summary cannot mix owners (`owner` in the
+batch), and relations (`memory_link`) stay on the replaced memories.
 
 ## Updating, linking or forgetting: choose well
 

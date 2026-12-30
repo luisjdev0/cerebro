@@ -247,6 +247,136 @@
               }
             },
             {
+              "name": "Read memories to compact",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/memory/contexts/:slug/compaction",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "memory",
+                    "contexts",
+                    ":slug",
+                    "compaction"
+                  ],
+                  "variable": [
+                    {
+                      "key": "slug",
+                      "value": "",
+                      "description": "path parameter"
+                    }
+                  ],
+                  "query": [
+                    {
+                      "key": "limit",
+                      "value": "50",
+                      "disabled": true,
+                      "description": "Maximum number of memories in the batch."
+                    },
+                    {
+                      "key": "after",
+                      "value": "00000000-0000-0000-0000-000000000000",
+                      "disabled": true,
+                      "description": "The `next` of the previous batch."
+                    }
+                  ]
+                },
+                "description": "The active memories of a context that the caller may change, oldest first, in batches small enough for a model to summarize."
+              }
+            },
+            {
+              "name": "Compact memories",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "x-agent-name",
+                    "value": "string",
+                    "disabled": true
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/memory/contexts/:slug/compaction",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "memory",
+                    "contexts",
+                    ":slug",
+                    "compaction"
+                  ],
+                  "variable": [
+                    {
+                      "key": "slug",
+                      "value": "",
+                      "description": "path parameter"
+                    }
+                  ]
+                },
+                "description": "Creates summary memories that each replace a list of active memories of the context. The replaced ones become superseded, not deleted, all in one step. With `dry_run` nothing is written. The caller must be able to change every replaced memory.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"summaries\": [\n    {\n      \"content\": \"string\",\n      \"type\": \"semantic\",\n      \"title\": \"string\",\n      \"importance\": 0.0,\n      \"replaces\": [\n        \"00000000-0000-0000-0000-000000000000\"\n      ]\n    }\n  ],\n  \"dry_run\": false\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Undo a compaction",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "x-agent-name",
+                    "value": "string",
+                    "disabled": true
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/memory/contexts/:slug/compaction/:compaction_id/undo",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "memory",
+                    "contexts",
+                    ":slug",
+                    "compaction",
+                    ":compaction_id",
+                    "undo"
+                  ],
+                  "variable": [
+                    {
+                      "key": "slug",
+                      "value": "",
+                      "description": "path parameter"
+                    },
+                    {
+                      "key": "compaction_id",
+                      "value": "",
+                      "description": "path parameter"
+                    }
+                  ]
+                },
+                "description": "Brings the replaced memories back and archives the summaries. It fails with 409 if it was already undone or a summary has since been changed or forgotten."
+              }
+            },
+            {
               "name": "Restore a context",
               "request": {
                 "method": "POST",

@@ -170,6 +170,17 @@ class MemoryClient(BaseClient):
 
     # --------------------------------------------------------------------- contexts
 
+    def compaction_batch(self, slug: str, *, limit: int | None = None, after: str | None = None) -> dict[str, Any]:
+        params = {k: v for k, v in {"limit": limit, "after": after}.items() if v is not None}
+        return self._request("GET", f"/contexts/{slug}/compaction", params=params).json()
+
+    def compact(self, slug: str, summaries: list[dict[str, Any]], *, dry_run: bool = False) -> dict[str, Any]:
+        body = {"summaries": summaries, "dry_run": dry_run}
+        return self._request("POST", f"/contexts/{slug}/compaction", json=body).json()
+
+    def undo_compaction(self, slug: str, compaction_id: str) -> dict[str, Any]:
+        return self._request("POST", f"/contexts/{slug}/compaction/{compaction_id}/undo").json()
+
     def list_contexts(self, *, include_archived: bool = False) -> list[dict[str, Any]]:
         params = {"include_archived": True} if include_archived else None
         return self._request("GET", "/contexts", params=params).json()

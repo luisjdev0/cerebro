@@ -732,6 +732,56 @@ def memory_delete_context(slug: str, force: bool = False) -> dict[str, Any]:
         return {"error": _http_error_message("cerebro-memory", exc)}
 
 
+def _compaction_item(item: dict[str, Any]) -> dict[str, Any]:
+    out = {k: item[k] for k in ("id", "type", "title", "content", "importance", "owner") if item.get(k) is not None}
+    if item["content"].startswith(out.get("title", "").rstrip("…")):
+        out.pop("title", None)  # derived from the content
+    out["date"] = (item.get("occurred_at") or item["created_at"])[:10]
+    return out
+
+
+@_tool
+def memory_compact(
+    context: str,
+    summaries: list[dict[str, Any]] | None = None,
+    apply: bool = False,
+    undo: str | None = None,
+    after: str | None = None,
+) -> dict[str, Any]:
+    """Compacts a context: you write a few summary memories that replace many. ONLY when the user
+    asks. Call with just `context` to read the active memories you may change, in batches; call
+    with `summaries` for a preview; show the user before/after and, after they confirm, repeat
+    with `apply=true`. Replaced memories are kept as superseded; `undo` reverts one compaction.
+
+    Args:
+        context: context slug.
+        summaries: [{content, type, replaces: [ids], title?, importance?}]. Keep every fact and
+            decision (with its reason) that still holds.
+        apply: false (default) only previews.
+        undo: compaction_id to revert.
+        after: `next` of the previous batch.
+    """
+    try:
+        if undo:
+            return _memory.undo_compaction(context, undo)
+        if summaries:
+            return _memory.compact(context, summaries, dry_run=not apply)
+        batch = _memory.compaction_batch(context, after=after)
+    except CerebroConnectionError as exc:
+        return {"error": _connection_error_message("cerebro-memory", exc)}
+    except CerebroAPIError as exc:
+        if exc.status_code == 401:
+            return {"error": _auth_error_message("cerebro-memory", exc)}
+        return {"error": _http_error_message("cerebro-memory", exc)}
+
+    out = {"total": batch["total"], "chars": batch["chars"], "items": [_compaction_item(i) for i in batch["items"]]}
+    if batch.get("next"):
+        out["next"] = batch["next"]
+    if batch.get("compactions"):
+        out["compactions"] = batch["compactions"]
+    return out
+
+
 @_tool
 def memory_stats() -> dict[str, Any]:
     """Counts of memories per context, how ambiguous searches got resolved, and the learned
