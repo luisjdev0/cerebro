@@ -252,7 +252,8 @@ export function Shell() {
   const where = (id: PanelId) => {
     const category = categoryOf(id);
     if (id === 'account' || !category) return t('account.title');
-    return `${t(CATEGORY_UI[category].label)} › ${t(PANEL_UI[id].label)}`;
+    // Once, when the screen is named like its category.
+    return [...new Set([t(CATEGORY_UI[category].label), t(PANEL_UI[id].label)])].join(' › ');
   };
   const commands = [
     ...allowedActions(allowed, profile?.master ?? false).map((action) => ({
