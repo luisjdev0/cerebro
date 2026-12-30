@@ -184,6 +184,12 @@ export function Flows() {
             <p>{t('flows.description')}</p>
           </div>
           <div className="cb-head__end">
+            {filtered && (
+              <Button variant="ghost" onClick={clearFilters}>
+                <X size={15} aria-hidden /> {t('docs.actions.clearFilters')}
+              </Button>
+            )}
+            {layout.resetButton}
             <Button variant="primary" onClick={() => setCreating(true)}>
               <Plus size={15} aria-hidden /> {t('flows.actions.newFlow')}
             </Button>
@@ -209,12 +215,6 @@ export function Flows() {
             {/* Until the list arrives, or for a category this token cannot list. */}
             {category && !categories.some((c) => c.slug === category) && <option value={category}>{category}</option>}
           </Filter>
-          {filtered && (
-            <Button variant="ghost" onClick={clearFilters}>
-              <X size={15} aria-hidden /> {t('docs.actions.clearFilters')}
-            </Button>
-          )}
-          {layout.resetButton && <div className="cb-toolbar__end">{layout.resetButton}</div>}
         </div>
 
         <div ref={tableRef} className="cb-tablebox" data-loading={loading || undefined} aria-busy={loading}>

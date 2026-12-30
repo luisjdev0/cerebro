@@ -211,6 +211,19 @@ export function Runs() {
             <h1 tabIndex={-1}>{t('nav.runs')}</h1>
             <p>{counts ? `${t('flows.runs.count', { count: counts.all })} · ${t('flows.runs.awaitingCount', { count: counts.awaiting })}` : '\u00a0'}</p>
           </div>
+          <div className="cb-head__end">
+            {flow && (
+              <button type="button" className="cb-outline" aria-label={t('flows.runs.clearFlow', { code: flow })} onClick={() => { resetTableHeight(); setParam('flow', null, true); }}>
+                <FlowCode code={flow} /> <X size={14} aria-hidden />
+              </button>
+            )}
+            {filtered && (
+              <Button variant="ghost" onClick={clearFilters}>
+                <X size={15} aria-hidden /> {t('docs.actions.clearFilters')}
+              </Button>
+            )}
+            {layout.resetButton}
+          </div>
         </header>
 
         <div className="cb-toolbar">
@@ -234,17 +247,6 @@ export function Runs() {
             <button type="button" aria-pressed={!awaiting} onClick={() => reset(setAwaiting)(false)}>{t('flows.runs.all')}</button>
             <button type="button" aria-pressed={awaiting} onClick={() => reset(setAwaiting)(true)}>{t('flows.runs.awaiting')}</button>
           </div>
-          {flow && (
-            <button type="button" className="cb-outline" aria-label={t('flows.runs.clearFlow', { code: flow })} onClick={() => { resetTableHeight(); setParam('flow', null, true); }}>
-              <FlowCode code={flow} /> <X size={14} aria-hidden />
-            </button>
-          )}
-          {filtered && (
-            <Button variant="ghost" onClick={clearFilters}>
-              <X size={15} aria-hidden /> {t('docs.actions.clearFilters')}
-            </Button>
-          )}
-          {layout.resetButton && <div className="cb-toolbar__end">{layout.resetButton}</div>}
         </div>
 
         <div ref={tableRef} className="cb-tablebox" data-loading={loading || undefined} aria-busy={loading}>
