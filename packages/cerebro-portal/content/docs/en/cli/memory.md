@@ -25,6 +25,16 @@ cerebro memory update <memory_id> [--content TEXT] [--title TEXT] [--type TYPE]
 
 Types are `semantic`, `episodic`, `procedural` and `decision`. To search and add memories, use the portal or an assistant.
 
+## Compact
+
+```bash
+cerebro memory compact <slug>
+cerebro memory compact <slug> --plan plan.json [--apply]
+cerebro memory compact <slug> --undo <compaction_id>
+```
+
+Without options it prints a batch of memories as JSON. `--plan` takes a list of `{content, type, replaces}` and only previews it; `--apply` writes it. An assistant does the same with [`memory_compact`](/docs/agents/memory-tools#write).
+
 ## Import Markdown
 
 ```bash

@@ -22,6 +22,7 @@ When a search without a context is [ambiguous](/docs/concepts/contexts#searching
 | `memory_update` | Changes content, title, type, importance, confidence or date |
 | `memory_forget` | Archives a memory. With `hard` it deletes it for good |
 | `memory_link` | Links two memories: `caused_by`, `part_of`, `follows`, `contradicts` or `relates_to` |
+| `memory_compact` | [Replaces many memories of a `context` with summaries](/docs/concepts/memory#compacting-a-context): read, preview, `apply`, `undo` |
 
 ## Contexts
 

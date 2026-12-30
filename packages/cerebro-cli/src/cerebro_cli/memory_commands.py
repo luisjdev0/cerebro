@@ -130,6 +130,47 @@ def cmd_context_delete(args: argparse.Namespace, *, client: MemoryClient | None 
     print(f"Context '{args.slug}' deleted (memories deleted: {result.get('memories_deleted', 0)}).")
 
 
+# --------------------------------------------------------------------------- compact
+
+
+def cmd_compact(args: argparse.Namespace, *, client: MemoryClient | None = None) -> None:
+    """Without --plan or --undo prints a batch as JSON; with --plan previews it, and --apply writes."""
+    client = client or _client()
+    summaries = None
+    if args.plan:
+        try:
+            summaries = json.loads(Path(args.plan).read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            print(f"Error: could not read the plan '{args.plan}': {exc}", file=sys.stderr)
+            sys.exit(1)
+        if isinstance(summaries, dict):
+            summaries = summaries.get("summaries")
+    try:
+        if args.undo:
+            done = client.undo_compaction(args.slug, args.undo)
+            print(f"Compaction undone: {done['restored']} memories restored, {done['archived']} summaries archived.")
+            return
+        if args.plan is None:
+            print(json.dumps(client.compaction_batch(args.slug, after=args.after), indent=2, ensure_ascii=False))
+            return
+        result = client.compact(args.slug, summaries, dry_run=not args.apply)
+    except (CerebroConnectionError, CerebroAPIError) as exc:
+        _fail(exc)
+        return
+    for summary in result["summaries"]:
+        print(f"{summary['title']}")
+        for replaced in summary["replaces"]:
+            print(f"    - {replaced['id']}  {replaced['title']}")
+    totals = (
+        f"{result['replaced']} memories into {result['created']} "
+        f"({result['chars_before']} -> {result['chars_after']} characters)"
+    )
+    if result["dry_run"]:
+        print(f"Preview: {totals}. Nothing was written; repeat with --apply.")
+    else:
+        print(f"Compacted {totals}. Undo with --undo {result['compaction_id']}")
+
+
 # --------------------------------------------------------------------------- stats
 
 

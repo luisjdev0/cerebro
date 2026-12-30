@@ -23,6 +23,10 @@ La búsqueda combina significado y palabras: se hace una búsqueda vectorial y o
 
 Cambiar el contenido de una memoria no la sobrescribe. Se crea una nueva y la anterior queda marcada como reemplazada: el historial se conserva y las búsquedas dejan fuera la versión vieja. Cambiar solo el título, el tipo, la importancia o la fecha edita la misma memoria.
 
+## Compactar un contexto {#compacting-a-context}
+
+Un contexto que se ha hecho largo se puede compactar: se lo pides al asistente, él lee las memorias y escribe unos pocos resúmenes que las reemplazan, te muestra el antes y el después, y aplica el cambio solo cuando confirmas. No se borra nada: las memorias reemplazadas quedan como versiones anteriores, y una compactación se puede deshacer mientras sus resúmenes no se hayan tocado. Solo se compactan memorias que puedas cambiar.
+
 ## Olvidar {#forgetting}
 
 Olvidar archiva la memoria, así que deja de aparecer en las búsquedas. El borrado permanente se pide aparte, para algo que nunca debió guardarse.

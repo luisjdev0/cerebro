@@ -223,6 +223,35 @@
           "x-agent-name": "Nombre del agente que llama, para registrarlo como autor. Solo se usa con el token raíz; cualquier otro token queda registrado con su propio nombre.",
           "authorization": "`Bearer <token>`: un token de API o de sesión."
         }
+      },
+      "read_compaction_batch_contexts__slug__compaction_get": {
+        "summary": "Leer memorias para compactar",
+        "description": "Las memorias activas de un contexto que quien llama puede cambiar, de la más antigua a la más reciente, en lotes lo bastante pequeños para que un modelo las resuma.",
+        "params": {
+          "slug": "Slug del contexto.",
+          "limit": "Máximo de memorias en el lote.",
+          "after": "El `next` del lote anterior.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "apply_compaction_contexts__slug__compaction_post": {
+        "summary": "Compactar memorias",
+        "description": "Crea memorias resumen que reemplazan cada una una lista de memorias activas del contexto. Las reemplazadas quedan marcadas como tales, no se borran, todo en un solo paso. Con `dry_run` no se escribe nada. Quien llama debe poder cambiar todas las reemplazadas.",
+        "params": {
+          "slug": "Slug del contexto.",
+          "x-agent-name": "Nombre del agente que llama, para registrarlo como autor. Solo se usa con el token raíz; cualquier otro token queda registrado con su propio nombre.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "undo_compaction_contexts__slug__compaction__compaction_id__undo_post": {
+        "summary": "Deshacer una compactación",
+        "description": "Recupera las memorias reemplazadas y archiva los resúmenes. Falla con 409 si ya se deshizo o si un resumen se cambió o se olvidó después.",
+        "params": {
+          "slug": "Slug del contexto.",
+          "compaction_id": "El `compaction_id` de la compactación.",
+          "x-agent-name": "Nombre del agente que llama, para registrarlo como autor. Solo se usa con el token raíz; cualquier otro token queda registrado con su propio nombre.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
       }
     },
     "fields": {
@@ -249,7 +278,9 @@
       "MemoryUpdate.occurred_at": "Nueva fecha del hecho; null la borra.",
       "EdgeCreate.to_memory": "Id de la memoria a vincular.",
       "EdgeCreate.relation": "Tipo de relación.",
-      "EdgeCreate.note": "Por qué están relacionadas."
+      "EdgeCreate.note": "Por qué están relacionadas.",
+      "CompactionApply.summaries": "Resúmenes que crear.",
+      "CompactionApply.dry_run": "Solo comprobar y mostrar lo que pasaría; no se escribe nada."
     }
   },
   "docs": {

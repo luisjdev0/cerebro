@@ -107,6 +107,8 @@ const DESTRUCTIVE = new Set([
   'auth POST /users/{name}/password',
   'auth POST /groups/{slug}/scopes',
   'flows POST /runs/{run_id}/abort',
+  'memory POST /contexts/{slug}/compaction',
+  'memory POST /contexts/{slug}/compaction/{compaction_id}/undo',
 ]);
 
 export const isDestructive = (endpoint: Pick<Endpoint, 'service' | 'method' | 'path'>): boolean =>

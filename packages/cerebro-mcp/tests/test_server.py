@@ -1089,3 +1089,24 @@ def test_archiving_goes_through_the_existing_tools(fake_clients):
     assert server.flow_archive(category="c", restore=True) == {"category": {"slug": "c"}}
     flows.archive_category.side_effect = _api_error(403, "only the creator")
     assert server.flow_archive(category="c") == {"error": "only the creator"}
+
+
+def test_compaction_reads_previews_applies_and_undoes(fake_clients):
+    memory, _, _, _ = fake_clients
+    memory.compaction_batch.return_value = {
+        "total": 1, "chars": 4, "next": None, "compactions": [],
+        "items": [{"id": "1", "type": "semantic", "title": "fact", "content": "fact", "importance": 0.5,
+                   "owner": None, "occurred_at": None, "created_at": "2026-01-02T00:00:00Z"}],
+    }
+    assert server.memory_compact("a")["items"] == [
+        {"id": "1", "type": "semantic", "content": "fact", "importance": 0.5, "date": "2026-01-02"}
+    ]
+    plan = [{"content": "s", "type": "semantic", "replaces": ["1"]}]
+    server.memory_compact("a", summaries=plan)
+    memory.compact.assert_called_with("a", plan, dry_run=True)
+    server.memory_compact("a", summaries=plan, apply=True)
+    memory.compact.assert_called_with("a", plan, dry_run=False)
+    server.memory_compact("a", undo="k")
+    memory.undo_compaction.assert_called_with("a", "k")
+    memory.compact.side_effect = _api_error(409, "not active")
+    assert "not active" in server.memory_compact("a", summaries=plan)["error"]

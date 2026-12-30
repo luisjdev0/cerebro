@@ -51,6 +51,16 @@ def _add_memory_subparser(sub: argparse._SubParsersAction) -> None:
     p_mem_update.add_argument("--occurred-at", default=None, help="ISO 8601 date or datetime")
     p_mem_update.set_defaults(func=memory_commands.cmd_update)
 
+    p_compact = memory_sub.add_parser(
+        "compact", help="Replace memories of a context with summaries (preview unless --apply)"
+    )
+    p_compact.add_argument("slug")
+    p_compact.add_argument("--plan", default=None, help="JSON file: [{content, type, replaces: [ids]}]")
+    p_compact.add_argument("--apply", action="store_true", help="write the plan")
+    p_compact.add_argument("--undo", default=None, metavar="COMPACTION_ID", help="revert one compaction")
+    p_compact.add_argument("--after", default=None, help="`next` of the previous batch")
+    p_compact.set_defaults(func=memory_commands.cmd_compact)
+
     p_ctx = memory_sub.add_parser("context", help="Manage contexts")
     ctx_sub = p_ctx.add_subparsers(dest="context_command", required=True)
     p_ctx_list = ctx_sub.add_parser("list", help="List contexts")

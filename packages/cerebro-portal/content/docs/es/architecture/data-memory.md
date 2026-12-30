@@ -1,6 +1,6 @@
 # Esquema de memoria {#data-memory}
 
-Pertenece a `cerebro-memory`. Migraciones: `packages/cerebro-memory/db/migrations/` (de `001` a `008`), aplicadas por `cerebro_memory.db.apply_migrations`. Las cuatro primeras crearon las tablas en `public`; `005_schema_cerebro_memory.sql` las movió aquí. El pool de conexiones fija `search_path = cerebro_memory, public` (en `public` vive el tipo `vector`).
+Pertenece a `cerebro-memory`. Migraciones: `packages/cerebro-memory/db/migrations/` (de `001` a `010`), aplicadas por `cerebro_memory.db.apply_migrations`. Las cuatro primeras crearon las tablas en `public`; `005_schema_cerebro_memory.sql` las movió aquí. El pool de conexiones fija `search_path = cerebro_memory, public` (en `public` vive el tipo `vector`).
 
 ## Diagrama {#diagram}
 
@@ -9,6 +9,8 @@ erDiagram
   contexts ||--o{ memories : "contiene"
   contexts ||--o{ context_preferences : "términos aprendidos"
   memories |o--o{ memories : "superseded_by"
+  compactions |o--o{ memories : "compaction_id"
+  contexts ||--o{ compactions : "compactado"
   memories ||--o{ memory_edges : "from_memory"
   memories ||--o{ memory_edges : "to_memory"
   memories |o..o{ audit_log : "sin FK"
@@ -39,6 +41,15 @@ erDiagram
     timestamptz updated_at
     vector_384 embedding
     uuid owner_user_id
+    uuid compaction_id FK
+  }
+  compactions {
+    uuid id PK
+    uuid context_id FK
+    uuid owner_user_id
+    text created_by
+    timestamptz created_at
+    timestamptz undone_at
   }
   memory_edges {
     uuid id PK
@@ -127,6 +138,7 @@ Un hecho, evento, procedimiento o decisión, con su embedding.
 | `embedding` | `vector(384)` | sí | ninguno | Vector solo del contenido (no del título). Su tamaño sigue a `EMBEDDING_DIMENSION` en la primera migración. |
 | `owner_user_id` | `uuid` | sí | ninguno | Dueño (`cerebro_auth.users.id`, sin FK); NULL si la escribió el token root o uno de servicio, y entonces solo la ven quienes no tienen restricción. |
 | `client_source` | `text` | sí | ninguno | Lo que el cliente declaró sobre su origen. Al escribir admite hasta 500 caracteres (lo comprueba la API). |
+| `compaction_id` | `uuid` | sí | ninguno | Se fija en un resumen escrito por una compactación: la compactación que lo creó. |
 
 **Restricciones e índices.**
 
@@ -136,6 +148,27 @@ Un hecho, evento, procedimiento o decisión, con su embedding.
 **Ciclo de vida.** `active` → `superseded` cuando `PATCH` cambia el contenido (se inserta la fila nueva en la misma transacción, con la vieja bloqueada `FOR UPDATE`). `active` → `archived` al olvidar; ningún endpoint la recupera. `?hard=true` borra la fila. Cambiar solo metadatos edita en el sitio. Solo se actualizan filas `active` (409).
 
 **Código.** `api.py` (`create_memory`, `update_memory`, `delete_memory`); la leen `retrieval.hybrid_search`, `graph.get_timeline`, `graph.get_related`, `/stats`, `/size`, `/activity`.
+
+### `cerebro_memory.compactions` {#compactions}
+
+Una compactación de un contexto: un modelo reemplazó varias memorias por unos pocos resúmenes. Existe para poder deshacerla.
+
+| Columna | Tipo | Nulo | Por defecto | Significado |
+|---|---|---|---|---|
+| `id` | `uuid` | no | `gen_random_uuid()` | Clave primaria. |
+| `context_id` | `uuid` | no | ninguno | El contexto compactado. |
+| `owner_user_id` | `uuid` | sí | ninguno | Quién la hizo (`cerebro_auth.users.id`, sin FK); NULL para el token root o uno de servicio. |
+| `created_by` | `text` | no | ninguno | Nombre autenticado de quien la pidió. |
+| `created_at` | `timestamptz` | no | `now()` | Cuándo se aplicó. |
+| `undone_at` | `timestamptz` | sí | ninguno | Cuándo se deshizo; NULL = vigente. |
+
+**Restricciones e índices.**
+
+- `context_id` borra en cascada. `memories.compaction_id` apunta aquí (`ON DELETE SET NULL`). Índice en `(context_id, created_at DESC)`.
+
+**Ciclo de vida.** `POST /contexts/{slug}/compaction` inserta la fila y los resúmenes y marca las memorias reemplazadas como `superseded` en una sola transacción. `.../undo` las vuelve a `active`, archiva los resúmenes y pone `undone_at`.
+
+**Código.** `api.py` (`apply_compaction`, `undo_compaction`, `read_compaction_batch`).
 
 ### `cerebro_memory.memory_edges` {#memory_edges}
 

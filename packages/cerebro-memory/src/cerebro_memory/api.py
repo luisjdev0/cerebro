@@ -70,6 +70,10 @@ MAX_DESCRIPTION_CHARS = 4000
 MAX_SOURCE_CHARS = 500
 MAX_NOTE_CHARS = 4000
 MAX_QUERY_CHARS = 2000
+# Compaction: summaries and replaced memories per call, and the content of one batch.
+MAX_SUMMARIES = 50
+MAX_REPLACED = 500
+COMPACTION_BATCH_CHARS = 12_000
 
 
 class ContextCreate(BaseModel):
@@ -166,6 +170,76 @@ class MemoryOut(BaseModel):
     occurred_at: datetime | None
     created_at: datetime
     updated_at: datetime
+
+
+class CompactionItem(BaseModel):
+    id: UUID
+    type: str
+    title: str
+    content: str
+    importance: float
+    occurred_at: datetime | None
+    created_at: datetime
+    owner: str | None = None  # only when the context holds memories of several owners
+
+
+class CompactionRecord(BaseModel):
+    id: UUID
+    created_at: datetime
+    created_by: str
+    summaries: int
+    replaced: int
+
+
+class CompactionBatch(BaseModel):
+    context: str
+    total: int  # active memories the caller may compact
+    chars: int  # their content, in characters
+    items: list[CompactionItem]
+    next: UUID | None  # pass as `after` to read the next batch; null at the end
+    compactions: list[CompactionRecord] | None = None  # recent ones that can be undone; first batch only
+
+
+class CompactionSummaryIn(BaseModel):
+    content: str = Field(min_length=1, max_length=MAX_CONTENT_CHARS, description="The summary memory.")
+    type: MemoryType = Field(description="Kind of memory.")
+    title: str | None = Field(default=None, max_length=MAX_TITLE_CHARS, description="Short title. Taken from the content when missing.")
+    importance: float | None = Field(default=None, ge=0.0, le=1.0, description="Weight from 0 to 1; the highest of the replaced ones when missing.")
+    replaces: list[UUID] = Field(min_length=1, max_length=MAX_REPLACED, description="Ids of the memories this summary replaces.")
+
+
+class CompactionApply(BaseModel):
+    summaries: list[CompactionSummaryIn] = Field(min_length=1, max_length=MAX_SUMMARIES, description="Summaries to create.")
+    dry_run: bool = Field(default=False, description="Only check and show what would happen; nothing is written.")
+
+
+class ReplacedMemory(BaseModel):
+    id: UUID
+    title: str
+
+
+class CompactionSummaryOut(BaseModel):
+    id: UUID | None  # null in a preview
+    type: str
+    title: str
+    importance: float
+    replaces: list[ReplacedMemory]
+
+
+class CompactionResult(BaseModel):
+    compaction_id: UUID | None  # null in a preview
+    dry_run: bool
+    replaced: int
+    created: int
+    chars_before: int
+    chars_after: int
+    summaries: list[CompactionSummaryOut]
+
+
+class CompactionUndoOut(BaseModel):
+    compaction_id: UUID
+    restored: int
+    archived: int  # summaries taken out of use
 
 
 class MemoryListResponse(BaseModel):
@@ -461,6 +535,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 detail=f"token '{principal.name}' is not allowed to access context '{ctx_slug}' (memory {memory_id})",
             )
 
+    def default_title(content: str) -> str:
+        return content if len(content) <= TITLE_TRUNCATE_LEN else content[: TITLE_TRUNCATE_LEN - 1].rstrip() + "…"
+
     def readable(principal: Principal, owner_user_id: UUID | None, ctx_slug: str | None) -> bool:
         return ctx_slug in principal.shared_contexts or owner_allows(principal, owner_user_id)
 
@@ -708,6 +785,332 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     ):
         return await set_context_archived(pool, agent, principal, slug, False)
 
+    # ---------------------------------------------------------------- compaction
+
+    async def compaction_context(db: asyncpg.Pool | asyncpg.Connection, principal: Principal, slug: str) -> UUID:
+        if not principal.context_allowed(slug):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=f"token '{principal.name}' is not allowed to access context '{slug}'",
+            )
+        row = await db.fetchrow("SELECT id, archived_at FROM contexts WHERE slug = $1", slug)
+        if row is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"context '{slug}' not found")
+        if row["archived_at"] is not None:
+            refuse_archived(slug)
+        return row["id"]
+
+    @app.get(
+        "/contexts/{slug}/compaction",
+        response_model=CompactionBatch,
+        tags=["Memories"],
+        summary="Read memories to compact",
+        description=(
+            "The active memories of a context that the caller may change, oldest first, in batches "
+            "small enough for a model to summarize."
+        ),
+    )
+    async def read_compaction_batch(
+        slug: Annotated[str, Path(description="Slug of the context.")],
+        pool: Annotated[asyncpg.Pool, Depends(get_pool)],
+        principal: Annotated[Principal, Depends(require_scope("read"))],
+        limit: Annotated[int, Query(ge=1, le=200, description="Maximum number of memories in the batch.")] = 50,
+        after: Annotated[UUID | None, Query(description="The `next` of the previous batch.")] = None,
+    ):
+        context_id = await compaction_context(pool, principal, slug)
+        params: list[Any] = [context_id]
+        filters = ["m.context_id = $1", "m.status = 'active'"]
+        # Only what can be written: the ownership gate, not the wider read one.
+        owned = owned_memory_condition(principal.owner_filter, params)
+        if owned:
+            filters.append(owned)
+        base = f"FROM memories m JOIN contexts c ON c.id = m.context_id WHERE {' AND '.join(filters)}"
+        totals = await pool.fetchrow(
+            "SELECT count(*) AS total, coalesce(sum(char_length(m.content)), 0) AS chars, "
+            f"count(DISTINCT coalesce(m.owner_user_id::text, '')) AS owners {base}",
+            *params,
+        )
+        page = base
+        page_params = list(params)
+        if after is not None:
+            page_params.append(after)
+            page += (
+                f" AND (m.created_at, m.id) > (SELECT created_at, id FROM memories "
+                f"WHERE id = ${len(page_params)} AND context_id = $1)"
+            )
+        rows = await pool.fetch(
+            "SELECT m.id, m.type, m.title, m.content, m.importance, m.occurred_at, m.created_at, m.owner_user_id "
+            f"{page} ORDER BY m.created_at, m.id LIMIT ${len(page_params) + 1}",
+            *page_params,
+            limit + 1,
+        )
+        items: list[CompactionItem] = []
+        size = 0
+        for row in rows[:limit]:
+            size += len(row["content"])
+            if items and size > COMPACTION_BATCH_CHARS:
+                break
+            data = dict(row)
+            owner = data.pop("owner_user_id")
+            if totals["owners"] > 1:
+                data["owner"] = str(owner)[:8] if owner else "none"
+            items.append(CompactionItem(**data))
+        recent = None
+        if after is None:
+            record_params: list[Any] = [context_id]
+            record_filters = ["k.context_id = $1", "k.undone_at IS NULL"]
+            mine = owned_memory_condition(principal.owner_filter, record_params)
+            if mine:
+                record_filters.append(mine)
+            recent = [
+                CompactionRecord(**dict(r))
+                for r in await pool.fetch(
+                    f"""
+                    SELECT k.id, k.created_at, k.created_by, count(DISTINCT m.id) AS summaries,
+                           count(o.id) AS replaced
+                    FROM compactions k
+                    JOIN memories m ON m.compaction_id = k.id
+                    JOIN contexts c ON c.id = m.context_id
+                    LEFT JOIN memories o ON o.superseded_by = m.id
+                    WHERE {' AND '.join(record_filters)}
+                    GROUP BY k.id
+                    ORDER BY k.created_at DESC
+                    LIMIT 5
+                    """,
+                    *record_params,
+                )
+            ]
+        return CompactionBatch(
+            context=slug,
+            total=totals["total"],
+            chars=totals["chars"],
+            items=items,
+            next=items[-1].id if items and len(items) < len(rows) else None,
+            compactions=recent,
+        )
+
+    @app.post(
+        "/contexts/{slug}/compaction",
+        response_model=CompactionResult,
+        tags=["Memories"],
+        summary="Compact memories",
+        description=(
+            "Creates summary memories that each replace a list of active memories of the context. The "
+            "replaced ones become superseded, not deleted, all in one step. With `dry_run` nothing is "
+            "written. The caller must be able to change every replaced memory."
+        ),
+    )
+    async def apply_compaction(
+        slug: Annotated[str, Path(description="Slug of the context.")],
+        body: CompactionApply,
+        pool: Annotated[asyncpg.Pool, Depends(get_pool)],
+        provider: Annotated[EmbeddingProvider, Depends(get_embedding_provider)],
+        agent: Annotated[str, Depends(agent_name)],
+        principal: Annotated[Principal, Depends(require_scope("write"))],
+    ):
+        ids = [i for summary in body.summaries for i in summary.replaces]
+        if len(ids) != len(set(ids)):
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="each memory can be replaced only once"
+            )
+        if len(ids) > MAX_REPLACED:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail=f"at most {MAX_REPLACED} memories can be replaced at once",
+            )
+        for summary in body.summaries:
+            for text in (summary.content, summary.title):
+                leak = find_credential_leak(text) if text else None
+                if leak is not None:
+                    raise HTTPException(
+                        status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=credential_rejection_message(leak)
+                    )
+        context_id = await compaction_context(pool, principal, slug)
+        vectors = [] if body.dry_run else [await provider.embed_passage(s.content) for s in body.summaries]
+
+        compaction_id = None
+        async with pool.acquire() as conn:
+            async with conn.transaction():
+                rows = await conn.fetch(
+                    """
+                    SELECT m.id, m.context_id, c.slug AS context, m.title, m.content, m.importance,
+                           m.occurred_at, m.status, m.owner_user_id
+                    FROM memories m JOIN contexts c ON c.id = m.context_id
+                    WHERE m.id = ANY($1::uuid[]) ORDER BY m.id FOR UPDATE OF m
+                    """,
+                    ids,
+                )
+                found = {r["id"]: r for r in rows}
+                # What the caller cannot see is reported as missing before anything else about it.
+                for memory_id in ids:
+                    row = found.get(memory_id)
+                    if (
+                        row is None
+                        or not principal.context_allowed(row["context"])
+                        or not readable(principal, row["owner_user_id"], row["context"])
+                    ):
+                        raise HTTPException(
+                            status_code=status.HTTP_404_NOT_FOUND, detail=f"memory '{memory_id}' not found"
+                        )
+                for memory_id in ids:
+                    row = found[memory_id]
+                    if not owner_allows(principal, row["owner_user_id"]):
+                        raise_read_only()
+                    if row["context_id"] != context_id:
+                        raise HTTPException(
+                            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                            detail=f"memory {memory_id} is not in context '{slug}'",
+                        )
+                    if row["status"] != "active":
+                        raise HTTPException(
+                            status_code=status.HTTP_409_CONFLICT,
+                            detail=f"memory {memory_id} is '{row['status']}', not 'active' - cannot compact",
+                        )
+                planned = []
+                for summary in body.summaries:
+                    originals = [found[i] for i in summary.replaces]
+                    # A summary belongs to whoever owned what it replaces, so it cannot mix owners.
+                    if len({o["owner_user_id"] for o in originals}) > 1:
+                        raise HTTPException(
+                            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                            detail="a summary cannot replace memories of different owners",
+                        )
+                    planned.append(
+                        {
+                            "id": None,
+                            "type": summary.type,
+                            "title": summary.title or default_title(summary.content),
+                            "importance": summary.importance
+                            if summary.importance is not None
+                            else max(o["importance"] for o in originals),
+                            "occurred_at": max((o["occurred_at"] for o in originals if o["occurred_at"]), default=None),
+                            "owner_user_id": originals[0]["owner_user_id"],
+                            "replaces": [{"id": o["id"], "title": o["title"]} for o in originals],
+                        }
+                    )
+                if not body.dry_run:
+                    compaction_id = await conn.fetchval(
+                        "INSERT INTO compactions (context_id, owner_user_id, created_by) VALUES ($1, $2, $3) RETURNING id",
+                        context_id,
+                        principal.user_id,
+                        agent,
+                    )
+                    for summary, plan, vector in zip(body.summaries, planned, vectors):
+                        plan["id"] = await conn.fetchval(
+                            """
+                            INSERT INTO memories (context_id, type, title, content, importance, source,
+                                                  occurred_at, embedding, owner_user_id, compaction_id)
+                            VALUES ($1, $2, $3, $4, $5, $6, $7, $8::vector, $9, $10)
+                            RETURNING id
+                            """,
+                            context_id,
+                            plan["type"],
+                            plan["title"],
+                            summary.content,
+                            plan["importance"],
+                            agent,
+                            plan["occurred_at"],
+                            _vector_literal(vector),
+                            plan["owner_user_id"],
+                            compaction_id,
+                        )
+                        await conn.execute(
+                            "UPDATE memories SET status = 'superseded', superseded_by = $1, updated_at = now() "
+                            "WHERE id = ANY($2::uuid[])",
+                            plan["id"],
+                            summary.replaces,
+                        )
+
+        if not body.dry_run:
+            await log_audit(
+                pool,
+                agent=agent,
+                action="compact",
+                memory_id=None,
+                detail={
+                    "context": slug,
+                    "compaction_id": compaction_id,
+                    "summaries": [p["id"] for p in planned],
+                    "replaced": len(ids),
+                },
+            )
+        return {
+            "compaction_id": compaction_id,
+            "dry_run": body.dry_run,
+            "replaced": len(ids),
+            "created": len(planned),
+            "chars_before": sum(len(found[i]["content"]) for i in ids),
+            "chars_after": sum(len(s.content) for s in body.summaries),
+            "summaries": planned,
+        }
+
+    @app.post(
+        "/contexts/{slug}/compaction/{compaction_id}/undo",
+        response_model=CompactionUndoOut,
+        tags=["Memories"],
+        summary="Undo a compaction",
+        description=(
+            "Brings the replaced memories back and archives the summaries. It fails with 409 if it was "
+            "already undone or a summary has since been changed or forgotten."
+        ),
+    )
+    async def undo_compaction(
+        slug: Annotated[str, Path(description="Slug of the context.")],
+        compaction_id: Annotated[UUID, Path(description="The `compaction_id` of the compaction.")],
+        pool: Annotated[asyncpg.Pool, Depends(get_pool)],
+        agent: Annotated[str, Depends(agent_name)],
+        principal: Annotated[Principal, Depends(require_scope("write"))],
+    ):
+        context_id = await compaction_context(pool, principal, slug)
+        missing = HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"compaction '{compaction_id}' not found")
+        async with pool.acquire() as conn:
+            async with conn.transaction():
+                record = await conn.fetchrow(
+                    "SELECT undone_at FROM compactions WHERE id = $1 AND context_id = $2 FOR UPDATE",
+                    compaction_id,
+                    context_id,
+                )
+                if record is None:
+                    raise missing
+                summaries = await conn.fetch(
+                    "SELECT id, status, owner_user_id FROM memories WHERE compaction_id = $1 ORDER BY id FOR UPDATE",
+                    compaction_id,
+                )
+                if any(not readable(principal, s["owner_user_id"], slug) for s in summaries):
+                    raise missing
+                if any(not owner_allows(principal, s["owner_user_id"]) for s in summaries):
+                    raise_read_only()
+                if record["undone_at"] is not None:
+                    raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="this compaction was already undone")
+                if not summaries or any(s["status"] != "active" for s in summaries):
+                    raise HTTPException(
+                        status_code=status.HTTP_409_CONFLICT,
+                        detail="a summary was changed or forgotten since - this compaction cannot be undone",
+                    )
+                summary_ids = [s["id"] for s in summaries]
+                restored = await conn.fetch(
+                    "UPDATE memories SET status = 'active', superseded_by = NULL, updated_at = now() "
+                    "WHERE superseded_by = ANY($1::uuid[]) AND status = 'superseded' RETURNING id",
+                    summary_ids,
+                )
+                # What was forgotten after the compaction stays forgotten.
+                await conn.execute(
+                    "UPDATE memories SET superseded_by = NULL WHERE superseded_by = ANY($1::uuid[])", summary_ids
+                )
+                await conn.execute(
+                    "UPDATE memories SET status = 'archived', updated_at = now() WHERE id = ANY($1::uuid[])",
+                    summary_ids,
+                )
+                await conn.execute("UPDATE compactions SET undone_at = now() WHERE id = $1", compaction_id)
+        await log_audit(
+            pool,
+            agent=agent,
+            action="undo_compaction",
+            memory_id=None,
+            detail={"context": slug, "compaction_id": compaction_id},
+        )
+        return {"compaction_id": compaction_id, "restored": len(restored), "archived": len(summary_ids)}
+
     @app.delete(
         "/contexts/{slug}",
         response_model=ContextDeleteOut,
@@ -809,9 +1212,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             refuse_archived(body.context)
         context_id = context_row["id"]
 
-        title = body.title or (
-            body.content if len(body.content) <= TITLE_TRUNCATE_LEN else body.content[: TITLE_TRUNCATE_LEN - 1].rstrip() + "…"
-        )
+        title = body.title or default_title(body.content)
         embedding = await provider.embed_passage(body.content)
         importance = body.importance if body.importance is not None else 0.5
 
