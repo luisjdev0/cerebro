@@ -16,6 +16,8 @@ describe('categories', () => {
   it('sorts, breaking ties by name', () => {
     expect(slugs(sortCategories(rows, { key: 'documents', direction: 'descending' }, 'en'))).toEqual(['c', 'b', 'a']);
     expect(slugs(sortCategories(rows, { key: 'updated', direction: 'descending' }, 'en'))).toEqual(['b', 'a', 'c']);
+    expect(slugs(sortCategories(rows, { key: 'weight', direction: 'ascending' }, 'en'))).toEqual(['a', 'b', 'c']);
+    expect(slugs(sortCategories(rows, { key: 'weight', direction: 'descending' }, 'en'))).toEqual(['c', 'b', 'a']);
     expect(nextCategorySort({ key: 'name', direction: 'ascending' }, 'name').direction).toBe('descending');
     expect(nextCategorySort({ key: 'name', direction: 'ascending' }, 'documents').direction).toBe('descending');
   });

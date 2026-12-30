@@ -1,5 +1,5 @@
 // Small pieces shared by the screens of Memory and Documents.
-import { useEffect, useId, useRef, useState, type ComponentProps, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { ConfirmDialog } from '@alquimias/ixchel';
 import { Undo2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -26,25 +26,6 @@ export function Facts({ rows }: { rows: [label: string, value: ReactNode][] }) {
         </div>
       ))}
     </dl>
-  );
-}
-
-/** A control whose feature does not exist yet: it can be focused and says so, but does nothing. */
-export function ComingSoon({ className = '', label, side = 'above', children }: {
-  className?: string;
-  label?: string;
-  side?: 'above' | 'below' | 'start';
-  children: ReactNode;
-}) {
-  const { t } = useTranslation();
-  const id = useId();
-  return (
-    <span className="cb-soon" data-side={side}>
-      <button type="button" className={className} aria-disabled="true" aria-label={label} aria-describedby={id}>
-        {children}
-      </button>
-      <span role="tooltip" id={id} className="cb-tip">{t('ui.comingSoon')}</span>
-    </span>
   );
 }
 

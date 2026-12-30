@@ -526,10 +526,14 @@ The master user has no profile to edit: its password is changed in the server's 
 - **Memory › Contexts** — your contexts as cards or as a sortable table (the choice is kept in the
   browser), with how many memories each holds. Search by name, identifier or description, or filter
   by kind. Pick one to edit or delete it in the panel at the side (deleting one that holds memories
-  deletes them too, after asking); **View records** opens its memories. Archiving a context is not
-  available yet: its controls are shown disabled, marked "Coming soon".
+  deletes them too, after asking); **View records** opens its memories. The table sorts by its
+  columns, the weight bar included. **Archive** takes a context out of lists and searches, and
+  **Archived** lists those with **Restore** (its creator or an administrator). The edit panel lists the
+  compactions that can be undone, with what each one replaced and **Undo**; compacting itself is
+  something you ask the assistant for.
 - **Memory › Records** — search memories by meaning or browse them by context, type and status, and
-  sort by any column. Pick one to read it, with its details and related memories, in the panel at the
+  sort by any column. **Expires** shows when a short-term memory stops showing, and **Make permanent**
+  in its panel removes the expiry. Pick one to read it, with its details and related memories, in the panel at the
   side, where you can edit it (a content change keeps the previous version) or forget it; **New
   memory** opens its form in the same place. The panel's width can be dragged; on small screens it
   covers the page. What you have typed and not saved survives switching tabs, and you are asked
@@ -541,7 +545,8 @@ The master user has no profile to edit: its password is changed in the server's 
   delete one in the panel at the side; only its creator or an administrator can edit it, and only an
   administrator can delete it. **View documents** opens the list filtered by it. Hidden categories
   are listed here (filter by **Hidden**), where they can be shown again unless they are locked; the
-  pickers and filters of other screens leave them out. Archiving a category is not available yet ("Coming soon").
+  pickers and filters of other screens leave them out. **Archive** and the **Archived** list with
+  **Restore** work as in contexts.
 - **Documents › Documents** — search all documents (a fragment of a word is enough, in the title or the
   text) or browse them by category and status (active,
   archived, all), and sort by any column. **New document** opens a panel at the side where you write
@@ -561,16 +566,18 @@ The master user has no profile to edit: its password is changed in the server's 
   **Reset columns** restores it. Records starts ordered by the last update, newest first.
 - **Flows › Categories** — your flow categories as cards or as a sortable table, with how many flows
   each holds, and search. Create, edit or delete one in the panel at the side (the identifier and the
-  run code cannot change once created). **View flows** opens the list filtered by it. Archiving a
-  category is not available yet ("Coming soon").
+  run code cannot change once created). **View flows** opens the list filtered by it. **Archive** and
+  the **Archived** list with **Restore** work as in contexts.
 - **Flows › Flows** — the definitions as a table (code, name and description, category, version,
   last update), with search, a category filter, sorting and paging. **New flow** opens a panel at the
-  side where you write the YAML, validate it and save it.
+  side where you write the YAML, validate it and save it. **Archived** lists the flows archived one by
+  one, with **Restore**.
 - **A flow** — picking one in the list opens it in its own tab, with its diagram (zoom, drag, full
   screen, export to PNG, SVG or PDF, or the Mermaid source as a `.mmd` file) or its YAML. The sidebar
   lists its steps (pick one to find it in the diagram or the YAML), its details, the documents it
   references (with an **Upload** button when one is missing), its previous versions and **Delete**.
-  **Edit** changes the YAML in the same tab; unsaved changes are kept and asked about as in documents.
+  The top bar archives or restores the flow (its creator or an administrator), and **Edit** changes the
+  YAML in the same tab; unsaved changes are kept and asked about as in documents.
 - **Flows › Runs** — runs in progress or finished (status, current step, start and duration), filtered
   by category, status or those awaiting your approval, and searched by flow name, flow code or run id.
   Pick one to see its details and timeline in the panel at the side, and **Open the flow** from there.

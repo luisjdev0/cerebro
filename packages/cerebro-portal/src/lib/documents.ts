@@ -18,7 +18,7 @@ export type DocumentSummary = {
 export type Doc = Omit<DocumentSummary, 'excerpt'> & { content: string; redirected_from?: { category: string; slug: string } | null };
 export type DocVersion = { version_number: number; category: string; title: string; content: string; created_at: string };
 export type DocVersionSummary = Omit<DocVersion, 'content'>;
-export type Category = { id: string; slug: string; name: string; description: string | null; hidden: boolean; locked: boolean };
+export type Category = { id: string; slug: string; name: string; description: string | null; hidden: boolean; locked: boolean; archived_at?: string | null };
 export type DocRef = { category: string; slug: string };
 
 export type DocListParams = {
@@ -53,7 +53,12 @@ export const unarchiveDocument = (id: string) => api<Doc>(`/docs/documents/${id}
 export const deleteDocument = (id: string) => api<unknown>(`/docs/documents/${id}`, { method: 'DELETE' });
 
 /** Hidden categories are left out, as in every picker, unless asked for. */
-export const listCategories = ({ includeHidden = false } = {}) => api<Category[]>(`/docs/categories${includeHidden ? '?include_hidden=true' : ''}`);
+export const listCategories = ({ includeHidden = false, includeArchived = false } = {}) => {
+  const query = [includeHidden && 'include_hidden=true', includeArchived && 'include_archived=true'].filter(Boolean).join('&');
+  return api<Category[]>(`/docs/categories${query ? `?${query}` : ''}`);
+};
+export const archiveCategory = (slug: string) => api<Category>(`/docs/categories/${slug}/archive`, { method: 'POST' });
+export const unarchiveCategory = (slug: string) => api<Category>(`/docs/categories/${slug}/unarchive`, { method: 'POST' });
 export const createCategory = (c: { slug: string; name: string; description?: string; hidden?: boolean }) =>
   api<Category>('/docs/categories', { method: 'POST', json: c });
 export const updateCategory = (slug: string, c: { name?: string; description?: string; hidden?: boolean }) =>

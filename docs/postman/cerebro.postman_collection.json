@@ -336,6 +336,40 @@
               }
             },
             {
+              "name": "Read a compaction",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/memory/contexts/:slug/compaction/:compaction_id",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "memory",
+                    "contexts",
+                    ":slug",
+                    "compaction",
+                    ":compaction_id"
+                  ],
+                  "variable": [
+                    {
+                      "key": "slug",
+                      "value": "",
+                      "description": "path parameter"
+                    },
+                    {
+                      "key": "compaction_id",
+                      "value": "",
+                      "description": "path parameter"
+                    }
+                  ]
+                },
+                "description": "What a compaction did: each summary with the memories it replaced, as far as the caller can read them. It fails with 409 once the compaction was undone."
+              }
+            },
+            {
               "name": "Undo a compaction",
               "request": {
                 "method": "POST",
@@ -2350,6 +2384,12 @@
                       "value": "false",
                       "disabled": true,
                       "description": "Also include archived flows and categories."
+                    },
+                    {
+                      "key": "status",
+                      "value": "string",
+                      "disabled": true,
+                      "description": "`archived` lists only the archived flows of categories that are not archived."
                     }
                   ]
                 },

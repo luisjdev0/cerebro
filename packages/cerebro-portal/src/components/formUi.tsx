@@ -9,6 +9,8 @@ export function useErrorMessage() {
   return (e: unknown): string => {
     if (e instanceof ApiError) {
       if (e.status === 403) return t('memory.errors.forbidden');
+      // Archived things take no new or edited content: the API says so in its 409.
+      if (e.status === 409 && /\barchived\b/.test(e.message)) return t('archive.refused');
       if (e.status === 409) return t('memory.errors.exists');
       if (e.status === 0) return e.message;
       return e.message || t('memory.errors.generic');

@@ -1,19 +1,20 @@
 import { useState, type FormEvent } from 'react';
-import { Archive, Trash2 } from 'lucide-react';
+import { Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Button } from 'tabdeck-ui';
 import { ApiError } from '../lib/api';
-import { countCategoryDocuments, createCategory, deleteCategory, updateCategory, type Category } from '../lib/documents';
+import { archiveCategory, countCategoryDocuments, createCategory, deleteCategory, updateCategory, type Category } from '../lib/documents';
 import { dropDraft } from '../lib/drafts';
 import { slugify } from '../lib/memories';
 import { useErrorMessage } from './formUi';
-import { ComingSoon, Confirm, useDraft } from './parts';
+import { ArchiveButton } from './archive';
+import { Confirm, useDraft } from './parts';
 import { PanelFrame } from './SplitView';
 
 export const categoryDraftKey = (slug: string | null) => (slug === null ? 'category-new' : `category-edit:${slug}`);
 
 /** Create a category, or edit and delete one. */
-export function CategoryPanel({ category, onClose, onCancel, onSaved, onDeleted }: {
+export function CategoryPanel({ category, onClose, onCancel, onSaved, onDeleted, onArchived }: {
   /** `null` to create one. */
   category: Category | null;
   /** Leaving by the close button: the screen asks first if something would be lost. */
@@ -21,6 +22,7 @@ export function CategoryPanel({ category, onClose, onCancel, onSaved, onDeleted 
   onCancel: () => void;
   onSaved: (saved: Category) => void;
   onDeleted: () => void;
+  onArchived: () => void;
 }) {
   const { t } = useTranslation();
   const errMsg = useErrorMessage();
@@ -74,6 +76,13 @@ export function CategoryPanel({ category, onClose, onCancel, onSaved, onDeleted 
     }, t('docs.cat.deleteDenied'));
   };
 
+  const doArchive = () =>
+    void run(async () => {
+      await archiveCategory(category!.slug);
+      dropDraft(draftKey);
+      onArchived();
+    }, t('archive.denied'));
+
   return (
     <PanelFrame
       title={category ? t('docs.cat.editTitle') : t('docs.cat.newTitle')}
@@ -126,9 +135,12 @@ export function CategoryPanel({ category, onClose, onCancel, onSaved, onDeleted 
       {error && <p role="alert" className="cb-error">{error}</p>}
       {category && (
         <div className="cb-danger-zone">
-          <ComingSoon className="cb-outline">
-            <Archive size={15} aria-hidden /> {t('docs.actions.archive')}
-          </ComingSoon>
+          <ArchiveButton
+            title={t('docs.cat.archiveTitle', { name: category.name })}
+            description={t('docs.cat.archiveDesc')}
+            busy={busy}
+            onConfirm={doArchive}
+          />
           <button type="button" className="cb-outline cb-outline--danger" onClick={() => !busy && askDelete()}>
             <Trash2 size={15} aria-hidden /> {t('docs.cat.deleteOpen')}
           </button>

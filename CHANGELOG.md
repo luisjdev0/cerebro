@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added (portal: archive, compactions and short-term memories)
+
+- **Archiving in the portal**: the Archived view of contexts, document categories, flow categories and flows,
+  with the date and Restore; Archive in the edit panels, table rows and the flow tab (replacing the disabled
+  "Coming soon" controls).
+- **Compaction history** in the context panel: what each compaction replaced, before and after, and undo.
+- **Expires** column in Records (sortable), the date in the memory's panel and **Make permanent**.
+- The **Weight** column of the contexts, document categories and flow categories tables is sortable.
+- API: `GET /contexts/{slug}/compaction/{id}` (what a compaction did), `sort=expires_at` in `GET /memories`
+  and `status=archived` in `GET /flows/browse`.
+
 ### Added (short-term memories)
 
 - **A memory can expire**: `short_term` (7 days) or `expires_in_days` when saving it. Expired memories leave

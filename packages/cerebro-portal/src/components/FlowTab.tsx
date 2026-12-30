@@ -2,7 +2,7 @@
 // steps, details, related documents and history. It is edited in the same place.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowRight, Code, Pencil, Plus, Trash2, Workflow } from 'lucide-react';
+import { Archive, ArchiveRestore, ArrowRight, Code, Pencil, Plus, Trash2, Workflow } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Button } from 'tabdeck-ui';
 import { ApiError } from '../lib/api';
@@ -10,6 +10,7 @@ import { docDraftKey, useDocTabs } from '../lib/docTabs';
 import { docUrl, getDocument } from '../lib/documents';
 import { dropDraft, hasDraft } from '../lib/drafts';
 import {
+  archiveFlow,
   browseRuns,
   deleteFlow,
   getFlow,
@@ -18,6 +19,7 @@ import {
   getFlowVersions,
   parseDocRef,
   runsOfFlowUrl,
+  unarchiveFlow,
   updateFlow,
   yamlSteps,
   type Flow,
@@ -160,6 +162,7 @@ export function FlowTab({ docKey, active, tabId }: { docKey: string; active: boo
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string>();
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [confirmArchive, setConfirmArchive] = useState(false);
   const [upload, setUpload] = useState<MissingRef | null>(null);
   const [refsKey, setRefsKey] = useState(0);
   const [picked, setPicked] = useState<{ step: YamlStep; n: number } | null>(null);
@@ -278,6 +281,18 @@ export function FlowTab({ docKey, active, tabId }: { docKey: string; active: boo
       await deleteFlow(flow!.code);
       close(docKey);
     });
+  const setStatus = (change: typeof archiveFlow) =>
+    void run(async () => {
+      try {
+        const next = await change(flow!.code);
+        setFlow((f) => f && { ...f, status: next.status, updated_at: next.updated_at });
+      } catch (e) {
+        if (!(e instanceof ApiError && e.status === 403)) throw e;
+        setActionError(t('archive.denied'));
+      } finally {
+        setConfirmArchive(false);
+      }
+    });
   const closeUpload = () => upload && guard(refDocDraftKey(upload), () => setUpload(null));
 
   if (!flow) {
@@ -301,6 +316,8 @@ export function FlowTab({ docKey, active, tabId }: { docKey: string; active: boo
     );
   }
 
+  const archived = flow.status === 'archived';
+
   return (
     <div ref={attach} className="cb-split cb-reader" data-overlay={overlay || undefined} onScroll={() => active && scroller.current && (position.current = scroller.current.scrollTop)}>
       <div className="cb-reader__body">
@@ -308,6 +325,7 @@ export function FlowTab({ docKey, active, tabId }: { docKey: string; active: boo
           <div className="cb-readbar" data-editing={editing || undefined}>
             <FlowCode code={flow.code} />
             <Badge>{flow.category}</Badge>
+            {archived && <span className="cb-pill" data-type="superseded">{t('docs.statuses.archived')}</span>}
             <span className="cb-muted">{editing ? t('flows.form.editTitle') : `v${flow.current_version} · ${t('docs.detail.updatedOn', { date: day(flow.updated_at) })}`}</span>
             <div className="cb-readbar__end">
               {editing ? (
@@ -331,9 +349,20 @@ export function FlowTab({ docKey, active, tabId }: { docKey: string; active: boo
                       mime="text/yaml;charset=utf-8"
                     />
                   )}
-                  <Button variant="primary" onClick={startEdit}>
-                    <Pencil size={15} aria-hidden /> <span className="cb-btnlabel">{t('docs.actions.edit')}</span>
-                  </Button>
+                  {archived ? (
+                    <Button disabled={busy} onClick={() => setStatus(unarchiveFlow)}>
+                      <ArchiveRestore size={15} aria-hidden /> <span className="cb-btnlabel">{t('docs.actions.unarchive')}</span>
+                    </Button>
+                  ) : (
+                    <>
+                      <Button disabled={busy} onClick={() => setConfirmArchive(true)}>
+                        <Archive size={15} aria-hidden /> <span className="cb-btnlabel">{t('docs.actions.archive')}</span>
+                      </Button>
+                      <Button variant="primary" onClick={startEdit}>
+                        <Pencil size={15} aria-hidden /> <span className="cb-btnlabel">{t('docs.actions.edit')}</span>
+                      </Button>
+                    </>
+                  )}
                 </>
               )}
             </div>
@@ -461,6 +490,17 @@ export function FlowTab({ docKey, active, tabId }: { docKey: string; active: boo
         </aside>
       </div>
 
+      <Confirm
+        open={confirmArchive}
+        onOpenChange={(o) => !o && setConfirmArchive(false)}
+        title={t('flows.archiveTitle', { name: flow.name })}
+        description={t('flows.archiveDesc')}
+        confirmLabel={t('docs.actions.archive')}
+        cancelLabel={t('docs.actions.cancel')}
+        icon={Archive}
+        isPending={busy}
+        onConfirm={() => setStatus(archiveFlow)}
+      />
       <Confirm
         open={confirmDelete}
         onOpenChange={(o) => !o && setConfirmDelete(false)}

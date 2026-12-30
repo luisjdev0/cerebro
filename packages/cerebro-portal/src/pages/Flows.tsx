@@ -4,6 +4,7 @@ import { Plus, Search, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Button } from 'tabdeck-ui';
 import { FilterBar, Table, type TableColumn } from 'tabdeck-ui/data';
+import { ArchiveSwitch, RestoreButton, useArchiving } from '../components/archive';
 import { useShortDate } from '../components/dates';
 import { FlowCode } from '../components/flowParts';
 import { Filter, Pager, Skeleton, useDebounced, useKeptList, useLeftList, usePageSize } from '../components/listParts';
@@ -13,11 +14,11 @@ import { SplitView, type Panel } from '../components/SplitView';
 import { useColumnLayout } from '../components/useColumnLayout';
 import { useTableAnchor } from '../components/useTableAnchor';
 import { dropDraft, getOpen, setOpen } from '../lib/drafts';
-import { browseFlows, flowUrl, listFlowCategories, type FlowCategory, type FlowSortKey, type FlowSummary } from '../lib/flows';
+import { browseFlows, flowUrl, listFlowCategories, unarchiveFlow, type FlowCategory, type FlowSortKey, type FlowSummary } from '../lib/flows';
 import type { FlowCategoriesOpen } from './FlowCategories';
 import { useIntent } from '../lib/intents';
 
-type ListState = { q: string; sort: FlowSortKey; order: 'asc' | 'desc'; page: number; category: string };
+type ListState = { q: string; sort: FlowSortKey; order: 'asc' | 'desc'; page: number; category: string; archived?: boolean };
 
 export function Flows() {
   const { t } = useTranslation();
@@ -38,6 +39,8 @@ export function Flows() {
 
   const left = useLeftList<ListState>('flows.list');
   const same = left?.category === category;
+  const [archived, setArchived] = useState(left?.archived ?? false);
+  const [reloadKey, setReloadKey] = useState(0);
   const [categories, setCategories] = useState<FlowCategory[]>([]);
   const [q, setQ] = useState(left?.q ?? '');
   const [sort, setSort] = useState<FlowSortKey>(left?.sort ?? 'updated_at');
@@ -52,7 +55,7 @@ export function Flows() {
   const { barRef, tableRef, resetTableHeight, holdBar } = useTableAnchor(loading, items);
   const { guard, dialog } = useDiscardGuard();
   const layout = useColumnLayout('cerebro.flows.listColumns');
-  const root = useKeptList<ListState>('flows.list', { q, sort, order, page, category }, same ? left.scroll : 0, loading);
+  const root = useKeptList<ListState>('flows.list', { q, sort, order, page, category, archived }, same ? left.scroll : 0, loading);
 
   const debounced = useDebounced(q.trim());
   // What was remembered is searched at once, not after the debounce.
@@ -81,7 +84,7 @@ export function Flows() {
     let cancelled = false;
     setLoading(true);
     setError(false);
-    browseFlows({ category: category || undefined, q: query || undefined, sort, order, limit: pageSize, offset: (page - 1) * pageSize }).then(
+    browseFlows({ status: archived ? 'archived' : undefined, category: category || undefined, q: query || undefined, sort, order, limit: pageSize, offset: (page - 1) * pageSize }).then(
       (r) => {
         if (cancelled) return;
         setItems(r.items);
@@ -98,7 +101,16 @@ export function Flows() {
     return () => {
       cancelled = true;
     };
-  }, [query, category, sort, order, page, pageSize]);
+  }, [query, category, archived, sort, order, page, pageSize, reloadKey]);
+
+  // Restoring needs no question; archiving is done from the flow's own tab.
+  const archiving = useArchiving(() => setReloadKey((k) => k + 1), { title: () => '', description: '' });
+  const showArchived = (next: boolean) => {
+    resetTableHeight();
+    archiving.clearError();
+    setArchived(next);
+    setPage(1);
+  };
 
   const toggleSort = (key: FlowSortKey) => {
     if (sort === key) setOrder((o) => (o === 'desc' ? 'asc' : 'desc'));
@@ -154,7 +166,7 @@ export function Flows() {
       }
     : null;
 
-  const emptyContent = loading ? <Skeleton rows={pageSize} /> : error ? t('flows.loadError') : query ? t('flows.emptySearch') : t('flows.empty');
+  const emptyContent = loading ? <Skeleton rows={pageSize} /> : error ? t('flows.loadError') : query ? t('flows.emptySearch') : archived ? t('flows.noArchived') : t('flows.empty');
 
   const columns: TableColumn<FlowSummary>[] = [
     { key: 'code', card: 'meta', header: t('flows.cat.code'), fixed: true, minWidth: 100, render: (f) => <FlowCode code={f.code} /> },
@@ -169,7 +181,21 @@ export function Flows() {
     { key: 'description', card: 'text', header: t('docs.cat.description'), flexible: true, minWidth: 220, render: (f) => <span className="cb-long">{f.description || '\u2014'}</span> },
     { key: 'category', card: 'badge', header: t('docs.category'), sortable: true, minWidth: 140, render: (f) => <Badge>{f.category}</Badge> },
     { key: 'version', card: 'meta', header: t('flows.version'), minWidth: 90, render: (f) => <span className="cb-muted">v{f.current_version}</span> },
-    { key: 'updated_at', card: 'meta', header: t('docs.updated'), sortable: true, minWidth: 130, render: (f) => <span className="cb-muted">{date(f.updated_at)}</span> },
+    { key: 'updated_at', card: 'meta', header: archived ? t('flows.archivedColumn') : t('docs.updated'), sortable: true, minWidth: 130, render: (f) => <span className="cb-muted">{date(f.updated_at)}</span> },
+    ...(archived
+      ? [{
+          key: 'actions', card: 'actions' as const,
+          label: t('docs.cat.actions'),
+          fixed: true,
+          resizable: false,
+          header: <span className="td-sr-only">{t('docs.cat.actions')}</span>,
+          render: (f: FlowSummary) => (
+            <span className="cb-actions">
+              <RestoreButton icon name={f.name} busy={archiving.busy} onClick={() => archiving.restore(() => unarchiveFlow(f.code))} />
+            </span>
+          ),
+        }]
+      : []),
   ];
 
   return (
@@ -178,7 +204,7 @@ export function Flows() {
         <header className="cb-head">
           <div>
             <h1 tabIndex={-1}>{t('nav.workflows')}</h1>
-            <p>{t('flows.description')}</p>
+            <p>{t(archived ? 'flows.archivedDescription' : 'flows.description')}</p>
           </div>
           <div className="cb-head__end">
             {filtered && (
@@ -187,6 +213,7 @@ export function Flows() {
               </Button>
             )}
             {layout.resetButton}
+            <ArchiveSwitch archived={archived} onChange={showArchived} label={t('flows.show')} activeLabel={t('flows.showActive')} archivedLabel={t('flows.showArchived')} />
             <Button variant="primary" onClick={() => setCreating(true)}>
               <Plus size={15} aria-hidden /> {t('flows.actions.newFlow')}
             </Button>
@@ -222,6 +249,8 @@ export function Flows() {
           </FilterBar>
         </div>
 
+        {archiving.error && <p role="alert" className="cb-error">{archiving.error}</p>}
+
         <div ref={tableRef} className="cb-tablebox" data-loading={loading || undefined} aria-busy={loading}>
           <Table
             className="cb-table"
@@ -248,6 +277,7 @@ export function Flows() {
           onPage={(next) => { holdBar(); setPage(next); }}
         />
         {dialog}
+        {archiving.dialog}
       </SplitView>
     </div>
   );

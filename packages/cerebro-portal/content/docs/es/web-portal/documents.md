@@ -4,11 +4,11 @@ Escribe, importa, lee y edita documentos y sus categorías.
 
 ## Categorías {#categories}
 
-**Documentos › Categorías** muestra cada categoría con su número de documentos. Filtra por todas, visibles u ocultas.
+**Documentos › Categorías** muestra cada categoría con su número de documentos. Filtra por todas, visibles u ocultas. En la vista de tabla se ordena por sus columnas, incluida **Peso**.
 
 Una categoría nueva tiene un nombre, un identificador que no se puede cambiar después, una descripción y la opción **Oculta de las listas normales**. Quien la creó o un administrador puede editarla, y solo un administrador puede eliminarla, junto con sus documentos. Una [categoría bloqueada](/docs/concepts/categories#locked-categories) no se puede crear desde el portal.
 
-Archivar una categoría todavía no está disponible.
+**Archivar** saca una categoría y sus documentos de las listas y las búsquedas, y deja de admitir documentos nuevos o cambios. **Archivadas**, arriba de la lista, muestra las archivadas con su fecha y **Restaurar**. Solo quien la creó o un administrador puede hacerlo.
 
 ## La lista de documentos {#the-document-list}
 

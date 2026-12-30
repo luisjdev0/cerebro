@@ -1042,6 +1042,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         limit: Annotated[int, Query(ge=1, le=100, description="Maximum number of items to return.")] = 20,
         offset: Annotated[int, Query(ge=0, description="Number of items to skip, for pagination.")] = 0,
         include_archived: Annotated[bool, Query(description="Also include archived flows and categories.")] = False,
+        status_: Annotated[
+            Literal["archived"] | None,
+            Query(alias="status", description="`archived` lists only the archived flows of categories that are not archived."),
+        ] = None,
     ):
         if category is not None:
             require_category_allowed(principal, category)
@@ -1050,7 +1054,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if category is not None:
             params.append(category)
             filters.append(f"c.slug = ${len(params)}")
-        if not include_archived:
+        if status_ == "archived":
+            filters += ["f.status = 'archived'", _CURRENT[1]]
+        elif not include_archived:
             filters += _CURRENT if category is None else _CURRENT[:1]
         if q and q.strip():
             escaped = q.strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")

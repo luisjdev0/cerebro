@@ -1,18 +1,21 @@
 import { useState, type FormEvent } from 'react';
-import { Archive, Trash2 } from 'lucide-react';
+import { Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Button } from 'tabdeck-ui';
-import { CONTEXT_KINDS, countContextMemories, createContext, deleteContext, slugify, updateContext, type Context } from '../lib/memories';
+import { ApiError } from '../lib/api';
+import { archiveContext, CONTEXT_KINDS, countContextMemories, createContext, deleteContext, slugify, updateContext, type Context } from '../lib/memories';
 import { canonicalKind } from '../lib/contexts';
 import { dropDraft } from '../lib/drafts';
+import { Compactions } from './Compactions';
 import { useErrorMessage } from './formUi';
-import { ComingSoon, Confirm, useDraft } from './parts';
+import { ArchiveButton } from './archive';
+import { Confirm, useDraft } from './parts';
 import { PanelFrame } from './SplitView';
 
 export const contextDraftKey = (slug: string | null) => (slug === null ? 'context-new' : `context-edit:${slug}`);
 
 /** Create a context, or edit and delete one. */
-export function ContextPanel({ context, onClose, onCancel, onSaved, onDeleted }: {
+export function ContextPanel({ context, onClose, onCancel, onSaved, onDeleted, onArchived, onUndone }: {
   /** `null` to create one. */
   context: Context | null;
   /** Leaving by the close button: the screen asks first if something would be lost. */
@@ -20,6 +23,9 @@ export function ContextPanel({ context, onClose, onCancel, onSaved, onDeleted }:
   onCancel: () => void;
   onSaved: (saved: Context) => void;
   onDeleted: () => void;
+  onArchived: () => void;
+  /** A compaction was undone: the counts behind the panel changed. */
+  onUndone: () => void;
 }) {
   const { t } = useTranslation();
   const errMsg = useErrorMessage();
@@ -37,13 +43,13 @@ export function ContextPanel({ context, onClose, onCancel, onSaved, onDeleted }:
   const [toDelete, setToDelete] = useState<number | null>(null);
   const unchanged = context !== null && form.name === initial.name && form.kind === initial.kind && form.description === initial.description;
 
-  const run = async (fn: () => Promise<void>) => {
+  const run = async (fn: () => Promise<void>, denied?: string) => {
     setBusy(true);
     setError(undefined);
     try {
       await fn();
     } catch (e) {
-      setError(errMsg(e));
+      setError(denied && e instanceof ApiError && e.status === 403 ? denied : errMsg(e));
     } finally {
       setBusy(false);
     }
@@ -71,6 +77,13 @@ export function ContextPanel({ context, onClose, onCancel, onSaved, onDeleted }:
       onDeleted();
     });
   };
+
+  const doArchive = () =>
+    void run(async () => {
+      await archiveContext(context!.slug);
+      dropDraft(draftKey);
+      onArchived();
+    }, t('archive.denied'));
 
   return (
     <PanelFrame
@@ -127,14 +140,18 @@ export function ContextPanel({ context, onClose, onCancel, onSaved, onDeleted }:
       {error && <p role="alert" className="cb-error">{error}</p>}
       {context && (
         <div className="cb-danger-zone">
-          <ComingSoon className="cb-outline">
-            <Archive size={15} aria-hidden /> {t('memory.contexts.archive')}
-          </ComingSoon>
+          <ArchiveButton
+            title={t('memory.contexts.archiveTitle', { name: context.name })}
+            description={t('memory.contexts.archiveDesc')}
+            busy={busy}
+            onConfirm={doArchive}
+          />
           <button type="button" className="cb-outline cb-outline--danger" onClick={() => !busy && askDelete()}>
             <Trash2 size={15} aria-hidden /> {t('memory.contexts.deleteOpen')}
           </button>
         </div>
       )}
+      {context && <Compactions slug={context.slug} onUndone={onUndone} />}
       <Confirm
         open={toDelete !== null}
         onOpenChange={(o) => !o && setToDelete(null)}

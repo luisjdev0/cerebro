@@ -6,7 +6,7 @@ import { Button } from 'tabdeck-ui';
 import { FilterBar, Table, type TableColumn } from 'tabdeck-ui/data';
 import { MemoryDetail, memoryDraftKey } from '../components/MemoryDetail';
 import { Filter, Pager, Skeleton, useDebounced, usePageSize } from '../components/listParts';
-import { TypePill } from '../components/memoryParts';
+import { TypePill, useExpiry } from '../components/memoryParts';
 import { Badge, Bar, useDiscardGuard } from '../components/parts';
 import { useShortDate } from '../components/dates';
 import { NEW_MEMORY, NewMemoryPanel } from '../components/NewMemoryPanel';
@@ -22,6 +22,7 @@ import { useIntent } from '../lib/intents';
 export function Records() {
   const { t } = useTranslation();
   const date = useShortDate();
+  const expiry = useExpiry();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const [openId, setOpenId] = useSheetParam('id');
@@ -123,7 +124,8 @@ export function Records() {
     if (sort === key) setOrder((o) => (o === 'desc' ? 'asc' : 'desc'));
     else {
       setSort(key);
-      setOrder('desc');
+      // For expiry, what runs out first is what one looks for.
+      setOrder(key === 'expires_at' ? 'asc' : 'desc');
     }
     setPage(1);
   };
@@ -232,6 +234,13 @@ export function Records() {
       render: (m) => <b className="cb-clip">{m.title}</b>,
     },
     { key: 'content', card: 'hidden', header: t('memory.form.content'), flexible: true, minWidth: 220, render: (m) => <span className="cb-long">{m.content}</span> },
+    {
+      key: 'expires_at', card: 'meta',
+      header: t('memory.expiry.column'),
+      sortable: true,
+      minWidth: 110,
+      render: (m) => (m.expires_at ? <Badge>{expiry(m.expires_at)}</Badge> : <span className="cb-muted cb-permanent">{'\u2014'}</span>),
+    },
     // Only when the list mixes states: in the other views every row has the same one.
     ...(status === 'all' ? [{ key: 'status', card: 'meta' as const, header: t('memory.status'), minWidth: 120, render: (m: Memory) => <span className="cb-muted">{t(`memory.statuses.${m.status}`, { defaultValue: m.status })}</span> }] : []),
     { key: 'context', card: 'meta', header: t('memory.context'), sortable: true, minWidth: 140, render: (m) => <Badge>{m.context}</Badge> },

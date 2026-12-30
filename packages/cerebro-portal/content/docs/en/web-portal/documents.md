@@ -4,11 +4,11 @@ Write, import, read and edit documents and their categories.
 
 ## Categories
 
-**Documents › Categories** shows each category with its number of documents. Filter by all, visible or hidden.
+**Documents › Categories** shows each category with its number of documents. Filter by all, visible or hidden. In the table view it sorts by its columns, **Weight** included.
 
 A new category has a name, an identifier that cannot change later, a description and the option **Hidden from normal lists**. The creator or an administrator can edit it, and only an administrator can delete it, together with its documents. A [locked category](/docs/concepts/categories#locked-categories) cannot be created from the portal.
 
-Archiving a category is not available yet.
+**Archive** takes a category and its documents out of lists and searches, and it takes no new or changed documents. **Archived**, above the list, shows the archived ones with the date and **Restore**. Only its creator or an administrator can do either.
 
 ## The document list
 
