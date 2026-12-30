@@ -3,7 +3,7 @@ import type { Context } from './memories';
 
 export type StatusCount = { context: string; status: string; count: number };
 export type ContextRow = Context & { active: number; superseded: number; archived: number };
-export type ContextSortKey = 'name' | 'kind' | 'active' | 'created';
+export type ContextSortKey = 'name' | 'kind' | 'active' | 'weight' | 'created' | 'archived_at';
 export type ContextSort = { key: ContextSortKey; direction: 'ascending' | 'descending' };
 
 export function contextRows(contexts: Context[], counts: StatusCount[]): ContextRow[] {
@@ -37,7 +37,14 @@ export function sortContexts(rows: ContextRow[], { key, direction }: ContextSort
   const text = new Intl.Collator(lang, { sensitivity: 'base' });
   const sign = direction === 'ascending' ? 1 : -1;
   const compare = (a: ContextRow, b: ContextRow) =>
-    key === 'active' ? a.active - b.active : key === 'created' ? a.created_at.localeCompare(b.created_at) : text.compare(a[key], b[key]);
+    // The weight bar is the share of the active memories: it orders as they do.
+    key === 'active' || key === 'weight'
+      ? a.active - b.active
+      : key === 'created'
+        ? a.created_at.localeCompare(b.created_at)
+        : key === 'archived_at'
+          ? (a.archived_at ?? '').localeCompare(b.archived_at ?? '')
+          : text.compare(a[key], b[key]);
   return [...rows].sort((a, b) => sign * compare(a, b) || text.compare(a.name, b.name));
 }
 

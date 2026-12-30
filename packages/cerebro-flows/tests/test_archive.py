@@ -32,6 +32,7 @@ def test_archived_flow(client, auth_headers):
         # Naming the category does not bring back a flow archived on its own.
         assert code not in _codes(client, auth_headers, path, category=category)
         assert code in _codes(client, auth_headers, path, include_archived=True, category=category)
+    assert code in _codes(client, auth_headers, "/flows/browse", status="archived", category=category)
     assert client.get(f"/flows/{code}", headers=auth_headers).status_code == 200
     assert going in _runs(client, auth_headers)
     assert ended not in _runs(client, auth_headers)
@@ -46,6 +47,7 @@ def test_archived_flow(client, auth_headers):
 
     assert client.post(f"/flows/{code}/unarchive", headers=auth_headers).json()["status"] == "active"
     assert code in _codes(client, auth_headers, "/flows", category=category)
+    assert code not in _codes(client, auth_headers, "/flows/browse", status="archived")
 
 
 def test_archived_category(client, auth_headers):
@@ -61,6 +63,7 @@ def test_archived_category(client, auth_headers):
     assert category in slugs(include_archived=True)
     assert code not in _codes(client, auth_headers, "/flows")
     assert code in _codes(client, auth_headers, "/flows", category=category)
+    assert code not in _codes(client, auth_headers, "/flows/browse", status="archived")
     stats = client.get("/stats", headers=auth_headers).json()
     assert category not in {row["slug"] for row in stats["flows_by_category"]}
 

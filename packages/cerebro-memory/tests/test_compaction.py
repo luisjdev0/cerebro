@@ -94,3 +94,35 @@ def test_only_what_the_caller_may_write(client, root_headers):
     url = f"/contexts/{slug}/compaction/{done['compaction_id']}/undo"
     assert client.post(url, headers=reader).status_code == 404
     assert client.post(url, headers=root_headers).status_code == 200
+
+
+def test_read_what_a_compaction_did(client, root_headers):
+    slug, other = _make_context(client, root_headers), _make_context(client, root_headers)
+    a, b = [_make_memory(client, root_headers, slug, f"fact {n}") for n in range(2)]
+    person, user_id = _person()
+    done = _compact(client, root_headers, slug, [a, b]).json()
+    url = f"/contexts/{slug}/compaction/{done['compaction_id']}"
+    body = client.get(url, headers=root_headers).json()
+    [summary] = body["summaries"]
+    assert summary["id"] == done["summaries"][0]["id"] and [m["id"] for m in summary["replaces"]] == [a, b]
+    assert summary["replaces"][0]["content"].startswith("fact") and summary["replaces"][0]["status"] == "superseded"
+    assert client.get(f"/contexts/{other}/compaction/{done['compaction_id']}", headers=root_headers).status_code == 404
+    # The read gate: nothing for someone else, and everything once a group names the context.
+    assert client.get(url, headers=person).status_code == 404
+    _grant(user_id, [slug])
+    assert client.get(url, headers=person).status_code == 200
+    client.post(f"{url}/undo", headers=root_headers)
+    assert client.get(url, headers=root_headers).status_code == 409
+
+
+def test_sort_by_expiry_leaves_permanent_ones_last(client, root_headers):
+    slug = _make_context(client, root_headers)
+    permanent = _make_memory(client, root_headers, slug, "stays")
+    ids = {}
+    for days in (30, 3):
+        body = {"content": f"brief {days}", "context": slug, "type": "semantic", "expires_in_days": days}
+        ids[days] = client.post("/memories", json=body, headers=root_headers).json()["id"]
+    for order, expected in (("asc", [ids[3], ids[30], permanent]), ("desc", [ids[30], ids[3], permanent])):
+        params = {"context": slug, "sort": "expires_at", "order": order}
+        items = client.get("/memories", params=params, headers=root_headers).json()["items"]
+        assert [i["id"] for i in items] == expected

@@ -32,6 +32,11 @@ describe('contexts', () => {
     expect(slugs(sortContexts(rows, { key: 'created', direction: 'ascending' }, 'en'))).toEqual(['salud', 'ana', 'web']);
     expect(slugs(sortContexts(rows, { key: 'kind', direction: 'ascending' }, 'en'))).toEqual(['salud', 'ana', 'web']);
   });
+  it('sorts the weight column as the memories it stands for, both ways', () => {
+    expect(slugs(sortContexts(rows, { key: 'weight', direction: 'descending' }, 'en'))).toEqual(['web', 'salud', 'ana']);
+    expect(slugs(sortContexts(rows, { key: 'weight', direction: 'ascending' }, 'en'))).toEqual(['ana', 'salud', 'web']);
+    expect(nextContextSort({ key: 'name', direction: 'ascending' }, 'weight').direction).toBe('descending');
+  });
   it('flips the sorted column and picks a sensible start for a new one', () => {
     const byActive = { key: 'active', direction: 'descending' } as const;
     expect(nextContextSort(byActive, 'active').direction).toBe('ascending');

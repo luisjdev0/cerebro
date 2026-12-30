@@ -4,16 +4,17 @@ import { Archive, ArrowRight, Pencil, Plus, Search } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Button } from 'tabdeck-ui';
 import { Card, CardGrid, Table, ViewSwitch, type TableColumn } from 'tabdeck-ui/data';
+import { ArchiveSwitch, RestoreButton, useArchiving } from '../components/archive';
 import { useShortDate } from '../components/dates';
 import { FlowCategoryPanel, flowCategoryDraftKey } from '../components/FlowCategoryPanel';
 import { useDataView } from '../components/listParts';
 import { emptyFlow, NEW_FLOW } from '../components/NewFlowPanel';
-import { Badge, Bar, ComingSoon, useDiscardGuard } from '../components/parts';
+import { Badge, Bar, useDiscardGuard } from '../components/parts';
 import { focusHeading, SplitView } from '../components/SplitView';
 import { useColumnLayout } from '../components/useColumnLayout';
 import { filterCategories, nextCategorySort, sortCategories, type CategorySort, type CategorySortKey } from '../lib/categories';
 import { dropDraft, getDraft, getOpen, saveDraft, setOpen } from '../lib/drafts';
-import { browseFlows, listFlowCategories, type FlowCategory } from '../lib/flows';
+import { archiveFlowCategory, browseFlows, listFlowCategories, unarchiveFlowCategory, type FlowCategory } from '../lib/flows';
 import { useLocale } from '../lib/i18n';
 import { useIntent } from '../lib/intents';
 
@@ -24,7 +25,7 @@ type Row = FlowCategory & { flows: number; updated: string | null };
 
 /** The categories with how many flows each holds and when one of them last changed. */
 async function loadRows(): Promise<Row[]> {
-  const categories = await listFlowCategories();
+  const categories = await listFlowCategories({ includeArchived: true });
   return Promise.all(
     categories.map(async (category) => {
       const page = await browseFlows({ category: category.slug, sort: 'updated_at', order: 'desc', limit: 1, offset: 0 });
@@ -38,7 +39,9 @@ export function FlowCategories() {
   const { lang } = useLocale();
   const date = useShortDate();
   const navigate = useNavigate();
-  const [rows, setRows] = useState<Row[] | null>(null);
+  /** Every category, archived ones included. */
+  const [all, setRows] = useState<Row[] | null>(null);
+  const [archived, setArchived] = useState(false);
   const [error, setError] = useState(false);
   const [search, setSearch] = useState('');
   const [view, setView] = useDataView('cerebro.flows.categoriesView');
@@ -56,6 +59,11 @@ export function FlowCategories() {
     }
   }, []);
   useEffect(() => void reload(), [reload]);
+  const rows = all && all.filter((c) => !!c.archived_at === archived);
+  const archiving = useArchiving(reload, {
+    title: (name) => t('flows.cat.archiveTitle', { name }),
+    description: t('flows.cat.archiveDesc'),
+  });
 
   const show = (next: FlowCategoriesOpen | null) => {
     setOpen('flowCategories', next);
@@ -70,6 +78,21 @@ export function FlowCategories() {
   useIntent('flowCategories', () => edit(null));
   // In the list, a second click on what is open closes its panel.
   const toggle = (slug: string) => (open?.slug === slug ? close() : edit(slug));
+  const showArchived = (next: boolean) =>
+    guard(draftKey, () => {
+      show(null);
+      archiving.clearError();
+      setArchived(next);
+    });
+  const archiveRow = (c: Row) =>
+    archiving.archive(c.name, async () => {
+      await archiveFlowCategory(c.slug);
+      if (open?.slug === c.slug) {
+        dropDraft(flowCategoryDraftKey(c.slug));
+        show(null);
+      }
+    });
+  const restoreRow = (c: Row) => archiving.restore(() => unarchiveFlowCategory(c.slug));
   const viewFlows = (slug: string) => {
     setOpen('flows.list', null); // a fresh look at that category
     navigate(`/workflows?category=${encodeURIComponent(slug)}`);
@@ -78,7 +101,7 @@ export function FlowCategories() {
   const shown = sortCategories(filterCategories(rows ?? [], search), sort, lang);
   const largest = Math.max(1, ...(rows ?? []).map((c) => c.flows));
   const selected = open?.slug ? rows?.find((c) => c.slug === open.slug) : undefined;
-  const emptyText = error ? t('flows.cat.loadError') : rows === null ? '\u2026' : rows.length === 0 ? t('flows.cat.none') : t('flows.cat.noMatch');
+  const emptyText = error ? t('flows.cat.loadError') : rows === null ? '\u2026' : rows.length === 0 ? t(archived ? 'docs.cat.noArchived' : 'flows.cat.none') : t('flows.cat.noMatch');
 
   const panel =
     open && (open.slug === null || selected)
@@ -99,6 +122,7 @@ export function FlowCategories() {
               onSaved={(saved) => {
                 const back = open.fromFlows;
                 show(null);
+                setArchived(false); // a new category is an active one
                 if (back) {
                   saveDraft(NEW_FLOW, { ...(getDraft<typeof emptyFlow>(NEW_FLOW) ?? emptyFlow), category: saved.slug }, emptyFlow);
                   navigate('/workflows');
@@ -107,6 +131,11 @@ export function FlowCategories() {
                 }
               }}
               onDeleted={() => {
+                show(null);
+                void reload();
+                focusHeading();
+              }}
+              onArchived={() => {
                 show(null);
                 void reload();
                 focusHeading();
@@ -129,27 +158,34 @@ export function FlowCategories() {
     { key: 'slug', card: 'meta', header: t('flows.cat.slug'), minWidth: 120, render: (c) => <code>{c.slug}</code> },
     { key: 'description', card: 'text', header: t('docs.cat.description'), flexible: true, minWidth: 220, render: (c) => <span className="cb-long">{c.description || '\u2014'}</span> },
     { key: 'flows', header: t('flows.cat.flows'), sortable: true, minWidth: 100, align: 'end', render: (c) => c.flows },
-    { key: 'weight', card: 'hidden', header: t('docs.cat.weight'), minWidth: 100, render: (c) => <Bar value={c.flows / largest} className="cb-bar--wide" /> },
-    { key: 'updated', card: 'meta', header: t('docs.updated'), sortable: true, minWidth: 130, render: (c) => <span className="cb-muted">{c.updated ? date(c.updated) : '\u2014'}</span> },
+    { key: 'weight', card: 'hidden', header: t('docs.cat.weight'), sortable: true, minWidth: 100, render: (c) => <Bar value={c.flows / largest} className="cb-bar--wide" /> },
+    archived
+      ? { key: 'archived_at', card: 'meta', header: t('docs.cat.archivedColumn'), sortable: true, minWidth: 130, render: (c) => <span className="cb-muted">{c.archived_at ? date(c.archived_at) : '\u2014'}</span> }
+      : { key: 'updated', card: 'meta', header: t('docs.updated'), sortable: true, minWidth: 130, render: (c) => <span className="cb-muted">{c.updated ? date(c.updated) : '\u2014'}</span> },
     {
       key: 'actions', card: 'actions',
       label: t('docs.cat.actions'),
       fixed: true,
       resizable: false,
       header: <span className="td-sr-only">{t('docs.cat.actions')}</span>,
-      render: (c) => (
-        <span className="cb-actions">
-          <button type="button" className="cb-icon" aria-label={t('flows.cat.viewFlowsOf', { name: c.name })} title={t('flows.cat.viewFlows')} onClick={() => viewFlows(c.slug)}>
-            <ArrowRight size={16} aria-hidden />
-          </button>
-          <button type="button" className="cb-icon" aria-label={t('docs.cat.editOf', { name: c.name })} title={t('docs.actions.edit')} onClick={() => edit(c.slug)}>
-            <Pencil size={16} aria-hidden />
-          </button>
-          <ComingSoon className="cb-icon" side="start" label={t('docs.cat.archiveOf', { name: c.name })}>
-            <Archive size={16} aria-hidden />
-          </ComingSoon>
-        </span>
-      ),
+      render: (c) =>
+        archived ? (
+          <span className="cb-actions">
+            <RestoreButton icon name={c.name} busy={archiving.busy} onClick={() => restoreRow(c)} />
+          </span>
+        ) : (
+          <span className="cb-actions">
+            <button type="button" className="cb-icon" aria-label={t('flows.cat.viewFlowsOf', { name: c.name })} title={t('flows.cat.viewFlows')} onClick={() => viewFlows(c.slug)}>
+              <ArrowRight size={16} aria-hidden />
+            </button>
+            <button type="button" className="cb-icon" aria-label={t('docs.cat.editOf', { name: c.name })} title={t('docs.actions.edit')} onClick={() => edit(c.slug)}>
+              <Pencil size={16} aria-hidden />
+            </button>
+            <button type="button" className="cb-icon" aria-label={t('docs.cat.archiveOf', { name: c.name })} title={t('docs.actions.archive')} onClick={() => archiveRow(c)}>
+              <Archive size={16} aria-hidden />
+            </button>
+          </span>
+        ),
     },
   ];
 
@@ -159,17 +195,22 @@ export function FlowCategories() {
         <div>
           <h1 tabIndex={-1}>{t('nav.categories')}</h1>
           <p>
-            {rows
-              ? `${t('docs.cat.summary', { count: rows.length })} · ${t('flows.cat.flowCount', { count: rows.reduce((a, c) => a + c.flows, 0) })}`
-              : '\u00a0'}
+            {!rows
+              ? '\u00a0'
+              : archived
+                ? t('flows.cat.archivedSummary', { count: rows.length })
+                : `${t('docs.cat.summary', { count: rows.length })} · ${t('flows.cat.flowCount', { count: rows.reduce((a, c) => a + c.flows, 0) })}`}
           </p>
         </div>
         <div className="cb-head__end">
           {view === 'table' && layout.resetButton}
-          <div className="cb-seg" role="group" aria-label={t('docs.cat.show')}>
-            <button type="button" aria-pressed="true">{t('docs.cat.showActive')}</button>
-            <ComingSoon side="below">{t('docs.cat.showArchived')}</ComingSoon>
-          </div>
+          <ArchiveSwitch
+            archived={archived}
+            onChange={showArchived}
+            label={t('docs.cat.show')}
+            activeLabel={t('docs.cat.showActive')}
+            archivedLabel={t('docs.cat.showArchived')}
+          />
           <Button variant="primary" onClick={() => edit(null)}>
             <Plus size={15} aria-hidden /> {t('docs.actions.newCategory')}
           </Button>
@@ -187,35 +228,56 @@ export function FlowCategories() {
       </div>
 
       {error && <p role="alert" className="cb-error">{t('flows.cat.loadError')}</p>}
+      {archiving.error && <p role="alert" className="cb-error">{archiving.error}</p>}
 
       {view === 'cards' ? (
         <>
           {shown.length === 0 && !error && <p className="cb-muted">{emptyText}</p>}
           <CardGrid aria-label={t('nav.categories')} minColumnWidth={270}>
-            {shown.map((c) => (
-              <Card key={c.slug} className="cb-card" label={t('docs.cat.editOf', { name: c.name })} selected={open?.slug === c.slug} onSelect={() => toggle(c.slug)}>
-                <div>
-                  <h2>{c.name}</h2>
-                  <code>{c.code} · {c.slug}</code>
-                </div>
-                <p className="cb-card__desc">{c.description || t('docs.cat.noDescription')}</p>
-                <div className="cb-figures">
-                  <strong>{c.flows}</strong>
-                  <span>{t('flows.cat.unit', { count: c.flows })}</span>
-                </div>
-                <Bar value={c.flows / largest} />
-                <div className="cb-card__foot">
-                  <Badge>{c.code}-n</Badge>
-                  <button type="button" className="cb-link" aria-label={t('flows.cat.viewFlowsOf', { name: c.name })} onClick={() => viewFlows(c.slug)}>
-                    {t('flows.cat.viewFlows')} <ArrowRight size={14} aria-hidden />
-                  </button>
-                </div>
+            {shown.map((c) =>
+              archived ? (
+                <Card key={c.slug} className="cb-card">
+                  <div>
+                    <h2>{c.name}</h2>
+                    <code>{c.code} · {c.slug}</code>
+                  </div>
+                  <p className="cb-card__desc">{c.description || t('docs.cat.noDescription')}</p>
+                  <div className="cb-figures">
+                    <strong>{c.flows}</strong>
+                    <span>{t('flows.cat.archivedFigure', { count: c.flows, date: date(c.archived_at!) })}</span>
+                  </div>
+                  <div className="cb-card__foot">
+                    <Badge>{c.code}-n</Badge>
+                    <RestoreButton name={c.name} busy={archiving.busy} onClick={() => restoreRow(c)} />
+                  </div>
+                </Card>
+              ) : (
+                <Card key={c.slug} className="cb-card" label={t('docs.cat.editOf', { name: c.name })} selected={open?.slug === c.slug} onSelect={() => toggle(c.slug)}>
+                  <div>
+                    <h2>{c.name}</h2>
+                    <code>{c.code} · {c.slug}</code>
+                  </div>
+                  <p className="cb-card__desc">{c.description || t('docs.cat.noDescription')}</p>
+                  <div className="cb-figures">
+                    <strong>{c.flows}</strong>
+                    <span>{t('flows.cat.unit', { count: c.flows })}</span>
+                  </div>
+                  <Bar value={c.flows / largest} />
+                  <div className="cb-card__foot">
+                    <Badge>{c.code}-n</Badge>
+                    <button type="button" className="cb-link" aria-label={t('flows.cat.viewFlowsOf', { name: c.name })} onClick={() => viewFlows(c.slug)}>
+                      {t('flows.cat.viewFlows')} <ArrowRight size={14} aria-hidden />
+                    </button>
+                  </div>
+                </Card>
+              ),
+            )}
+            {!archived && (
+              <Card key="+" className="cb-card cb-card--add" label={t('docs.actions.newCategory')} onSelect={() => edit(null)}>
+                <Plus size={22} aria-hidden />
+                <span>{t('docs.actions.newCategory')}</span>
               </Card>
-            ))}
-            <Card key="+" className="cb-card cb-card--add" label={t('docs.actions.newCategory')} onSelect={() => edit(null)}>
-              <Plus size={22} aria-hidden />
-              <span>{t('docs.actions.newCategory')}</span>
-            </Card>
+            )}
           </CardGrid>
         </>
       ) : (
@@ -225,7 +287,7 @@ export function FlowCategories() {
           rows={shown}
           getRowKey={(c) => c.slug}
           selectedKey={open?.slug}
-          onRowSelect={(c) => toggle(c.slug)}
+          onRowSelect={archived ? undefined : (c) => toggle(c.slug)}
           empty={emptyText}
           sort={sort}
           onSortChange={(next) => setSort(nextCategorySort(sort, next.key as CategorySortKey))}
@@ -234,6 +296,7 @@ export function FlowCategories() {
         />
       )}
       {dialog}
+      {archiving.dialog}
     </SplitView>
   );
 }

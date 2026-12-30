@@ -200,6 +200,9 @@ class MemoryClient(BaseClient):
         body = {"summaries": summaries, "dry_run": dry_run}
         return self._request("POST", f"/contexts/{slug}/compaction", json=body).json()
 
+    def get_compaction(self, slug: str, compaction_id: str) -> dict[str, Any]:
+        return self._request("GET", f"/contexts/{slug}/compaction/{compaction_id}").json()
+
     def undo_compaction(self, slug: str, compaction_id: str) -> dict[str, Any]:
         return self._request("POST", f"/contexts/{slug}/compaction/{compaction_id}/undo").json()
 

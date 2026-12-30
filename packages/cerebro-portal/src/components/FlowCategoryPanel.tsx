@@ -1,19 +1,20 @@
 import { useState, type FormEvent } from 'react';
-import { Archive, Trash2 } from 'lucide-react';
+import { Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Button } from 'tabdeck-ui';
 import { ApiError } from '../lib/api';
 import { dropDraft } from '../lib/drafts';
-import { countCategoryFlows, createFlowCategory, deleteFlowCategory, updateFlowCategory, type FlowCategory } from '../lib/flows';
+import { archiveFlowCategory, countCategoryFlows, createFlowCategory, deleteFlowCategory, updateFlowCategory, type FlowCategory } from '../lib/flows';
 import { slugify } from '../lib/memories';
 import { useErrorMessage } from './formUi';
-import { ComingSoon, Confirm, useDraft } from './parts';
+import { ArchiveButton } from './archive';
+import { Confirm, useDraft } from './parts';
 import { PanelFrame } from './SplitView';
 
 export const flowCategoryDraftKey = (slug: string | null) => (slug === null ? 'flow-category-new' : `flow-category-edit:${slug}`);
 
 /** Create a flow category, or edit and delete one. */
-export function FlowCategoryPanel({ category, onClose, onCancel, onSaved, onDeleted }: {
+export function FlowCategoryPanel({ category, onClose, onCancel, onSaved, onDeleted, onArchived }: {
   /** `null` to create one. */
   category: FlowCategory | null;
   /** Leaving by the close button: the screen asks first if something would be lost. */
@@ -21,6 +22,7 @@ export function FlowCategoryPanel({ category, onClose, onCancel, onSaved, onDele
   onCancel: () => void;
   onSaved: (saved: FlowCategory) => void;
   onDeleted: () => void;
+  onArchived: () => void;
 }) {
   const { t } = useTranslation();
   const errMsg = useErrorMessage();
@@ -73,6 +75,13 @@ export function FlowCategoryPanel({ category, onClose, onCancel, onSaved, onDele
       onDeleted();
     }, t('flows.cat.deleteDenied'));
   };
+
+  const doArchive = () =>
+    void run(async () => {
+      await archiveFlowCategory(category!.slug);
+      dropDraft(draftKey);
+      onArchived();
+    }, t('archive.denied'));
 
   return (
     <PanelFrame
@@ -131,9 +140,12 @@ export function FlowCategoryPanel({ category, onClose, onCancel, onSaved, onDele
       {error && <p role="alert" className="cb-error">{error}</p>}
       {category && (
         <div className="cb-danger-zone">
-          <ComingSoon className="cb-outline">
-            <Archive size={15} aria-hidden /> {t('docs.actions.archive')}
-          </ComingSoon>
+          <ArchiveButton
+            title={t('flows.cat.archiveTitle', { name: category.name })}
+            description={t('flows.cat.archiveDesc')}
+            busy={busy}
+            onConfirm={doArchive}
+          />
           <button type="button" className="cb-outline cb-outline--danger" onClick={() => !busy && askDelete()}>
             <Trash2 size={15} aria-hidden /> {t('flows.cat.deleteOpen')}
           </button>

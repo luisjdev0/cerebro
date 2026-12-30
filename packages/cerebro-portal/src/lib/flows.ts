@@ -19,7 +19,7 @@ export type FlowSummary = {
 export type Flow = FlowSummary & { yaml_content: string };
 export type FlowVersion = { version_number: number; yaml_content: string; created_at: string };
 export type FlowVersionSummary = Omit<FlowVersion, 'yaml_content'>;
-export type FlowCategory = { id: string; slug: string; code: string; name: string; description: string | null };
+export type FlowCategory = { id: string; slug: string; code: string; name: string; description: string | null; archived_at?: string | null };
 
 export type RunSummary = {
   run_id: string;
@@ -47,7 +47,8 @@ export type RunStep = {
 };
 export type RunState = { run_id: string; status: string; step: RunStep | RunStep[] | null };
 
-export type FlowListParams = { category?: string; q?: string; sort: FlowSortKey; order: 'asc' | 'desc'; limit: number; offset: number };
+/** `status: 'archived'` lists only archived flows; without it they are left out. */
+export type FlowListParams = { status?: 'archived'; category?: string; q?: string; sort: FlowSortKey; order: 'asc' | 'desc'; limit: number; offset: number };
 export type RunListParams = {
   status: RunStatus | 'all';
   awaiting?: boolean;
@@ -74,7 +75,11 @@ export const getFlow = (code: string) => api<Flow>(`/flows/flows/${encodeURIComp
 export const getFlowVersions = (code: string) => api<FlowVersionSummary[]>(`/flows/flows/${encodeURIComponent(code)}/versions?view=summary`);
 export const getFlowVersion = (code: string, n: number) =>
   api<FlowVersion[]>(`/flows/flows/${encodeURIComponent(code)}/versions?version=${n}`).then((v) => v[0]);
-export const listFlowCategories = () => api<FlowCategory[]>('/flows/categories');
+export const listFlowCategories = ({ includeArchived = false } = {}) => api<FlowCategory[]>(`/flows/categories${includeArchived ? '?include_archived=true' : ''}`);
+export const archiveFlowCategory = (slug: string) => api<FlowCategory>(`/flows/categories/${encodeURIComponent(slug)}/archive`, { method: 'POST' });
+export const unarchiveFlowCategory = (slug: string) => api<FlowCategory>(`/flows/categories/${encodeURIComponent(slug)}/unarchive`, { method: 'POST' });
+export const archiveFlow = (code: string) => api<Flow>(`/flows/flows/${encodeURIComponent(code)}/archive`, { method: 'POST' });
+export const unarchiveFlow = (code: string) => api<Flow>(`/flows/flows/${encodeURIComponent(code)}/unarchive`, { method: 'POST' });
 export const createFlowCategory = (c: { slug: string; code: string; name: string; description?: string }) =>
   api<FlowCategory>('/flows/categories', { method: 'POST', json: c });
 /** Only name and description change: the slug (token scopes) and the code (flow ids) are permanent. */

@@ -20,12 +20,14 @@ export type Memory = {
   occurred_at: string | null;
   created_at: string;
   updated_at: string;
+  /** When a short-term memory stops showing; null or absent: permanent. */
+  expires_at?: string | null;
   score?: number;
 };
-export type Context = { slug: string; name: string; kind: string; description: string | null; created_at: string };
+export type Context = { slug: string; name: string; kind: string; description: string | null; created_at: string; archived_at?: string | null };
 export type Related = { relation: string; direction: 'outgoing' | 'incoming' | string; note: string | null; virtual: boolean; memory: Memory };
 
-export type SortKey = 'created_at' | 'updated_at' | 'importance' | 'title' | 'type' | 'context';
+export type SortKey = 'created_at' | 'updated_at' | 'importance' | 'title' | 'type' | 'context' | 'expires_at';
 export type ListParams = {
   context?: string;
   type?: string;
@@ -54,15 +56,29 @@ export const searchMemories = (q: string, opts: { context?: string; type?: strin
 
 export const getMemory = (id: string) => api<Memory>(`/memory/memories/${id}`);
 export const getRelated = (id: string) => api<{ related: Related[] }>(`/memory/memories/${id}/related`).then((r) => r.related);
-export const listContexts = () => api<Context[]>('/memory/contexts');
-export const getContextCounts = () => api<{ memories_by_context: StatusCount[] }>('/memory/stats').then((r) => r.memories_by_context);
+/** Archived contexts are left out, as in every picker, unless asked for. */
+export const listContexts = ({ includeArchived = false } = {}) => api<Context[]>(`/memory/contexts${includeArchived ? '?include_archived=true' : ''}`);
+export const getContextCounts = ({ includeArchived = false } = {}) =>
+  api<{ memories_by_context: StatusCount[] }>(`/memory/stats${includeArchived ? '?include_archived=true' : ''}`).then((r) => r.memories_by_context);
+export const archiveContext = (slug: string) => api<Context>(`/memory/contexts/${slug}/archive`, { method: 'POST' });
+export const unarchiveContext = (slug: string) => api<Context>(`/memory/contexts/${slug}/unarchive`, { method: 'POST' });
+
+/** A compaction that can still be undone: `replaced` memories became `summaries`. */
+export type Compaction = { id: string; created_at: string; created_by: string; summaries: number; replaced: number };
+export type CompactedMemory = { id: string; title: string; content: string; status: string };
+export type CompactionDetail = { id: string; summaries: (CompactedMemory & { replaces: CompactedMemory[] })[] };
+/** The recent ones come with the first batch of memories to compact, of which one is enough here. */
+export const listCompactions = (slug: string) =>
+  api<{ compactions: Compaction[] | null }>(`/memory/contexts/${slug}/compaction?limit=1`).then((r) => r.compactions ?? []);
+export const getCompaction = (slug: string, id: string) => api<CompactionDetail>(`/memory/contexts/${slug}/compaction/${id}`);
+export const undoCompaction = (slug: string, id: string) => api<unknown>(`/memory/contexts/${slug}/compaction/${id}/undo`, { method: 'POST' });
 
 export const CONTEXT_KINDS = ['project', 'domain', 'person', 'org'] as const;
 
 export type NewMemory = { content: string; context: string; type: MemoryType; title?: string; importance?: number; occurred_at?: string };
 export const createMemory = (m: NewMemory) => api<Memory>('/memory/memories', { method: 'POST', json: m });
 /** Editing never rewrites in place: the API stores a new version and marks the old one superseded. */
-export type MemoryPatch = { content?: string; title?: string; type?: MemoryType; importance?: number; occurred_at?: string | null };
+export type MemoryPatch = { content?: string; title?: string; type?: MemoryType; importance?: number; occurred_at?: string | null; expires_in_days?: number | null };
 export const updateMemory = (id: string, patch: MemoryPatch) => api<Memory>(`/memory/memories/${id}`, { method: 'PATCH', json: patch });
 export const forgetMemory = (id: string) => api<unknown>(`/memory/memories/${id}`, { method: 'DELETE' });
 export const createContext = (c: { slug: string; name: string; kind: string; description?: string }) =>
@@ -77,3 +93,11 @@ export const countContextMemories = (slug: string) =>
 
 export const slugify = (s: string) =>
   s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 100);
+
+/** Calendar days from `now` to the expiry, in local time; negative once it has passed. */
+export function daysLeft(expiresAt: string, now = new Date()): number {
+  const end = new Date(expiresAt);
+  if (end.getTime() <= now.getTime()) return -1;
+  const day = (d: Date) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
+  return Math.round((day(end) - day(now)) / 86_400_000);
+}

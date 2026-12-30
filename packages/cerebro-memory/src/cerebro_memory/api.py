@@ -214,6 +214,24 @@ class CompactionBatch(BaseModel):
     compactions: list[CompactionRecord] | None = None  # recent ones that can be undone; first batch only
 
 
+class CompactionMemory(BaseModel):
+    id: UUID
+    title: str
+    content: str
+    status: str
+
+
+class CompactionDetailSummary(CompactionMemory):
+    replaces: list[CompactionMemory]
+
+
+class CompactionDetail(BaseModel):
+    id: UUID
+    created_at: datetime
+    created_by: str
+    summaries: list[CompactionDetailSummary]
+
+
 class CompactionSummaryIn(BaseModel):
     content: str = Field(min_length=1, max_length=MAX_CONTENT_CHARS, description="The summary memory.")
     type: MemoryType = Field(description="Kind of memory.")
@@ -1074,6 +1092,66 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "summaries": planned,
         }
 
+    @app.get(
+        "/contexts/{slug}/compaction/{compaction_id}",
+        response_model=CompactionDetail,
+        tags=["Memories"],
+        summary="Read a compaction",
+        description=(
+            "What a compaction did: each summary with the memories it replaced, as far as the caller "
+            "can read them. It fails with 409 once the compaction was undone."
+        ),
+    )
+    async def read_compaction(
+        slug: Annotated[str, Path(description="Slug of the context.")],
+        compaction_id: Annotated[UUID, Path(description="The `compaction_id` of the compaction.")],
+        pool: Annotated[asyncpg.Pool, Depends(get_pool)],
+        principal: Annotated[Principal, Depends(require_scope("read"))],
+    ):
+        """Portal-only, no client-side logic: the MCP tools and the CLI have the dry run for this."""
+        if not principal.context_allowed(slug):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=f"token '{principal.name}' is not allowed to access context '{slug}'",
+            )
+        missing = HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"compaction '{compaction_id}' not found")
+        record = await pool.fetchrow(
+            "SELECT k.created_at, k.created_by, k.undone_at FROM compactions k "
+            "JOIN contexts c ON c.id = k.context_id WHERE k.id = $1 AND c.slug = $2",
+            compaction_id,
+            slug,
+        )
+        if record is None:
+            raise missing
+
+        async def readable_memories(condition: str, value: Any) -> list[asyncpg.Record]:
+            params: list[Any] = [value]
+            filters = [condition]
+            owned = owned_memory_condition(principal.read_filter, params)
+            if owned:
+                filters.append(owned)
+            return await pool.fetch(
+                "SELECT m.id, m.title, m.content, m.status, m.superseded_by FROM memories m "
+                f"JOIN contexts c ON c.id = m.context_id WHERE {' AND '.join(filters)} ORDER BY m.created_at, m.id",
+                *params,
+            )
+
+        summaries = await readable_memories("m.compaction_id = $1", compaction_id)
+        if not summaries:
+            raise missing
+        if record["undone_at"] is not None:
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="this compaction was already undone")
+        replaced = await readable_memories("m.superseded_by = ANY($1::uuid[])", [s["id"] for s in summaries])
+        return {
+            "id": compaction_id,
+            "created_at": record["created_at"],
+            "created_by": record["created_by"],
+            "summaries": [
+                {**dict(s), "replaces": [dict(r) for r in replaced if r["superseded_by"] == s["id"]]}
+                for s in summaries
+            ],
+        }
+
     @app.post(
         "/contexts/{slug}/compaction/{compaction_id}/undo",
         response_model=CompactionUndoOut,
@@ -1544,7 +1622,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         context: Annotated[str | None, Query(description="Only this context (slug).")] = None,
         type: Annotated[str | None, Query(description="Only this kind of memory.")] = None,  # noqa: A002
         status_: Annotated[Literal["active", "superseded", "archived", "all"], Query(alias="status", description="Only memories in this state; `all` for every state.")] = "active",
-        sort: Annotated[Literal["created_at", "updated_at", "importance", "title", "type", "context"], Query(description="Field to sort by.")] = "created_at",
+        sort: Annotated[Literal["created_at", "updated_at", "importance", "title", "type", "context", "expires_at"], Query(description="Field to sort by.")] = "created_at",
         order: Annotated[Literal["asc", "desc"], Query(description="Sort direction.")] = "desc",
         limit: Annotated[int, Query(ge=1, le=100, description="Maximum number of items to return.")] = 25,
         offset: Annotated[int, Query(ge=0, description="Number of items to skip, for pagination.")] = 0,
@@ -1593,7 +1671,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                    m.source, m.client_source, m.status, m.superseded_by, m.occurred_at, m.created_at, m.updated_at, m.expires_at
             FROM memories m JOIN contexts c ON c.id = m.context_id
             {where}
-            ORDER BY {sort_column} {order.upper()}, m.id
+            ORDER BY {sort_column} {order.upper()}{" NULLS LAST" if sort == "expires_at" else ""}, m.id
             LIMIT ${len(params) + 1} OFFSET ${len(params) + 2}
             """,
             *params,

@@ -47,24 +47,11 @@
   color: var(--td-muted-text); font: inherit; font-size: 12px; cursor: pointer;
 }
 .cb-seg button[aria-pressed='true'] { background: var(--td-accent); color: var(--td-on-accent); }
-.cb-seg button[aria-disabled='true'] { opacity: 0.55; cursor: default; }
-
-/* "Coming soon": the tooltip shows on hover and on keyboard focus. */
-.cb-soon { display: inline-flex; position: relative; }
-.cb-soon > button[aria-disabled='true'] { opacity: 0.55; cursor: default; }
-.cb-tip {
-  visibility: hidden; position: absolute; z-index: 30; padding: 4px 8px; border-radius: var(--td-radius-small);
-  background: var(--td-text); color: var(--td-background); font-size: 11px; font-weight: 500; white-space: nowrap; pointer-events: none;
-}
-.cb-soon[data-side='above'] > .cb-tip { bottom: calc(100% + 6px); inset-inline-start: 0; }
-.cb-soon[data-side='below'] > .cb-tip { top: calc(100% + 6px); inset-inline-end: 0; }
-.cb-soon[data-side='start'] > .cb-tip { inset-inline-end: calc(100% + 4px); top: 50%; translate: 0 -50%; }
-.cb-soon:hover > .cb-tip, .cb-soon:focus-within > .cb-tip { visibility: visible; }
 
 .cb-split :is(.cb-icon, .cb-link, .cb-outline) { font: inherit; cursor: pointer; background: transparent; }
 .cb-split :is(.cb-icon, .cb-link, .cb-outline, .cb-seg button, .cb-related button):focus-visible { outline: 2px solid var(--td-focus); outline-offset: 2px; }
 .cb-icon { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: var(--td-radius-small); color: var(--td-muted-text); }
-.cb-icon:hover:not([aria-disabled='true']) { background: var(--td-selection); color: var(--td-text); }
+.cb-icon:hover { background: var(--td-selection); color: var(--td-text); }
 .cb-link { display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0; color: var(--td-accent); font-size: 12px; }
 .cb-link:hover { text-decoration: underline; }
 .cb-link--tight { align-self: flex-start; margin-top: -6px; }
@@ -161,6 +148,21 @@ textarea.cb-input { line-height: 1.55; resize: vertical; }
 @media (max-width: 720px) {
   .cb-split[data-overlay] > .cb-drawer { position: fixed; z-index: 20; }
 }
+
+/* Archived things and compactions */
+.cb-split .cb-restore { font-weight: 600; margin-inline-start: auto; }
+.cb-compactions { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; padding-top: 14px; border-top: 1px solid var(--td-line); }
+.cb-compactions ul { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.cb-compaction { display: flex; flex-direction: column; gap: 10px; padding: 10px 12px; border: 1px solid var(--td-line); border-radius: var(--td-radius); }
+.cb-compaction__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.cb-compaction__head > div { display: flex; flex-direction: column; min-width: 0; }
+.cb-compaction__head b { font-weight: 600; }
+.cb-compaction__head small { color: var(--td-muted-text); font-size: 11px; }
+.cb-split .cb-compaction__head .cb-link { font-size: 11px; color: inherit; }
+.cb-compaction__detail { display: flex; flex-direction: column; gap: 14px; max-height: 360px; overflow: auto; }
+.cb-compaction__detail h4 { margin: 0 0 4px; color: var(--td-muted-text); font-size: 11px; font-weight: 600; }
+.cb-compaction__detail ul { gap: 4px; margin-bottom: 0; }
+.cb-compaction__detail p { margin-bottom: 8px; }
 
 /* Documents */
 .cb-fill { flex: 1; min-height: 0; height: 100%; }
@@ -377,6 +379,10 @@ textarea.cb-input { line-height: 1.55; resize: vertical; }
 /* Lists as cards. */
 .td-shell[data-phone] .cb-tablebox { margin-inline: 0; }
 .td-shell[data-phone] .td-stack .cb-clip { max-width: none; white-space: normal; }
+/* A card says nothing about a memory that does not expire. */
+.td-shell[data-phone] .td-stack__meta > :has(> .cb-permanent) { display: none; }
+/* When that was the first of the line, the next one must not open with a separator. */
+.td-shell[data-phone] .td-stack__meta > :first-child:has(> .cb-permanent) + *::before { content: none; }
 .td-shell[data-phone] .td-stack__text .cb-long, .td-shell[data-phone] .td-stack__title .cb-long {
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal;
 }

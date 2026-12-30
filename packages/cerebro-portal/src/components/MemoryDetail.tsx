@@ -5,9 +5,9 @@ import { Button } from 'tabdeck-ui';
 import { forgetMemory, getMemory, getRelated, MEMORY_TYPES, updateMemory, type Memory, type MemoryPatch, type MemoryType, type Related } from '../lib/memories';
 import { dropDraft, hasDraft } from '../lib/drafts';
 import { useErrorMessage } from './formUi';
-import { StatusPill, TypePill } from './memoryParts';
+import { StatusPill, TypePill, useExpiry } from './memoryParts';
 import { Badge, Bar, Confirm, Facts, useDraft } from './parts';
-import { useDateTime } from './dates';
+import { useDateTime, useShortDate } from './dates';
 import { PanelFrame } from './SplitView';
 
 export const memoryDraftKey = (id: string) => `memory-edit:${id}`;
@@ -116,6 +116,8 @@ export function MemoryDetail({ id, onOpen, onClose, onChanged, onForgotten }: {
 }) {
   const { t } = useTranslation();
   const fmt = useDateTime();
+  const day = useShortDate();
+  const expiry = useExpiry();
   const errMsg = useErrorMessage();
   const [memory, setMemory] = useState<Memory | null>(null);
   const [related, setRelated] = useState<Related[]>([]);
@@ -156,6 +158,20 @@ export function MemoryDetail({ id, onOpen, onClose, onChanged, onForgotten }: {
     }
   };
 
+  const makePermanent = async () => {
+    if (!memory) return;
+    setBusy(true);
+    setActionError(undefined);
+    try {
+      setMemory(await updateMemory(memory.id, { expires_in_days: null }));
+      onChanged();
+    } catch (e) {
+      setActionError(errMsg(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const editable = memory?.status === 'active';
   const form = editing && editable;
 
@@ -179,6 +195,11 @@ export function MemoryDetail({ id, onOpen, onClose, onChanged, onForgotten }: {
             <button type="button" className="cb-outline cb-outline--danger cb-push" disabled={busy} onClick={() => setConfirmForget(true)}>
               <Trash2 size={15} aria-hidden /> {t('memory.actions.forget')}
             </button>
+            {memory.expires_at && (
+              <button type="button" className="cb-outline" disabled={busy} onClick={() => void makePermanent()}>
+                {t('memory.expiry.keep')}
+              </button>
+            )}
             <Button variant="primary" onClick={() => { setEditing(true); setActionError(undefined); }}>
               <Pencil size={15} aria-hidden /> {t('memory.actions.edit')}
             </Button>
@@ -217,6 +238,7 @@ export function MemoryDetail({ id, onOpen, onClose, onChanged, onForgotten }: {
               [t('memory.updated'), fmt(memory.updated_at)],
               ...(memory.occurred_at ? [[t('memory.detail.occurred'), fmt(memory.occurred_at)] as [string, string]] : []),
               ...(memory.source ? [[t('memory.detail.source'), memory.source] as [string, string]] : []),
+              ...(memory.expires_at ? [[t('memory.expiry.column'), `${day(memory.expires_at)} · ${expiry(memory.expires_at)}`] as [string, string]] : []),
             ]}
           />
           {memory.superseded_by && (

@@ -5,14 +5,15 @@ import { useTranslation } from 'react-i18next';
 import { Button } from 'tabdeck-ui';
 import { FilterBar, Card, CardGrid, Table, ViewSwitch, type TableColumn } from 'tabdeck-ui/data';
 import { CategoryPanel, categoryDraftKey } from '../components/CategoryPanel';
+import { ArchiveSwitch, RestoreButton, useArchiving } from '../components/archive';
 import { useShortDate } from '../components/dates';
 import { useDataView } from '../components/listParts';
 import { emptyDocument, NEW_DOC } from '../components/NewDocumentPanel';
-import { Badge, Bar, ComingSoon, useDiscardGuard } from '../components/parts';
+import { Badge, Bar, useDiscardGuard } from '../components/parts';
 import { focusHeading, SplitView } from '../components/SplitView';
 import { useColumnLayout } from '../components/useColumnLayout';
 import { filterCategories, nextCategorySort, sortCategories, type CategoryRow, type CategorySort, type CategorySortKey, type Visibility } from '../lib/categories';
-import { browseDocuments, listCategories } from '../lib/documents';
+import { archiveCategory, browseDocuments, listCategories, unarchiveCategory } from '../lib/documents';
 import { dropDraft, getDraft, getOpen, saveDraft, setOpen } from '../lib/drafts';
 import { useLocale } from '../lib/i18n';
 import { useIntent } from '../lib/intents';
@@ -24,7 +25,7 @@ const VISIBILITY: Visibility[] = ['', 'visible', 'hidden'];
 
 /** The categories with how many documents each holds and when one of them last changed. */
 async function loadRows(): Promise<CategoryRow[]> {
-  const categories = await listCategories({ includeHidden: true });
+  const categories = await listCategories({ includeHidden: true, includeArchived: true });
   return Promise.all(
     categories.map(async (category) => {
       const page = await browseDocuments({ category: category.slug, status: 'all', sort: 'updated_at', order: 'desc', limit: 1, offset: 0 });
@@ -38,7 +39,9 @@ export function Categories() {
   const { lang } = useLocale();
   const date = useShortDate();
   const navigate = useNavigate();
-  const [rows, setRows] = useState<CategoryRow[] | null>(null);
+  /** Every category, archived ones included. */
+  const [all, setRows] = useState<CategoryRow[] | null>(null);
+  const [archived, setArchived] = useState(false);
   const [error, setError] = useState(false);
   const [search, setSearch] = useState('');
   const [visibility, setVisibility] = useState<Visibility>('');
@@ -57,6 +60,11 @@ export function Categories() {
     }
   }, []);
   useEffect(() => void reload(), [reload]);
+  const rows = all && all.filter((c) => !!c.archived_at === archived);
+  const archiving = useArchiving(reload, {
+    title: (name) => t('docs.cat.archiveTitle', { name }),
+    description: t('docs.cat.archiveDesc'),
+  });
 
   const show = (next: CategoriesOpen | null) => {
     setOpen('categories', next);
@@ -71,6 +79,21 @@ export function Categories() {
   useIntent('categories', () => edit(null));
   // In the list, a second click on what is open closes its panel.
   const toggle = (slug: string) => (open?.slug === slug ? close() : edit(slug));
+  const showArchived = (next: boolean) =>
+    guard(draftKey, () => {
+      show(null);
+      archiving.clearError();
+      setArchived(next);
+    });
+  const archiveRow = (c: CategoryRow) =>
+    archiving.archive(c.name, async () => {
+      await archiveCategory(c.slug);
+      if (open?.slug === c.slug) {
+        dropDraft(categoryDraftKey(c.slug));
+        show(null);
+      }
+    });
+  const restoreRow = (c: CategoryRow) => archiving.restore(() => unarchiveCategory(c.slug));
   const viewDocuments = (slug: string) => {
     setOpen('documents.list', null); // a fresh look at that category
     navigate(`/documents?category=${encodeURIComponent(slug)}`);
@@ -85,7 +108,7 @@ export function Categories() {
     : rows === null
       ? '…'
       : rows.length === 0
-        ? t('docs.cat.none')
+        ? t(archived ? 'docs.cat.noArchived' : 'docs.cat.none')
         : visibility === 'hidden' && !rows.some((c) => c.hidden)
           ? t('docs.cat.noneHidden')
           : t('docs.cat.noMatch');
@@ -109,6 +132,7 @@ export function Categories() {
               onSaved={(saved) => {
                 const back = open.fromDocuments;
                 show(null);
+                setArchived(false); // a new category is an active one
                 if (back) {
                   saveDraft(NEW_DOC, { ...(getDraft<typeof emptyDocument>(NEW_DOC) ?? emptyDocument), category: saved.slug }, emptyDocument);
                   navigate('/documents');
@@ -119,6 +143,11 @@ export function Categories() {
                 }
               }}
               onDeleted={() => {
+                show(null);
+                void reload();
+                focusHeading();
+              }}
+              onArchived={() => {
                 show(null);
                 void reload();
                 focusHeading();
@@ -140,8 +169,10 @@ export function Categories() {
     { key: 'slug', card: 'meta', header: t('docs.cat.slug'), minWidth: 120, render: (c) => <code>{c.slug}</code> },
     { key: 'description', card: 'text', header: t('docs.cat.description'), flexible: true, minWidth: 220, render: (c) => <span className="cb-long">{c.description || '\u2014'}</span> },
     { key: 'documents', header: t('docs.cat.documents'), sortable: true, minWidth: 110, align: 'end', render: (c) => c.documents },
-    { key: 'weight', card: 'hidden', header: t('docs.cat.weight'), minWidth: 100, render: (c) => <Bar value={c.documents / largest} className="cb-bar--wide" /> },
-    { key: 'updated', card: 'meta', header: t('docs.updated'), sortable: true, minWidth: 130, render: (c) => <span className="cb-muted">{c.updated ? date(c.updated) : '—'}</span> },
+    { key: 'weight', card: 'hidden', header: t('docs.cat.weight'), sortable: true, minWidth: 100, render: (c) => <Bar value={c.documents / largest} className="cb-bar--wide" /> },
+    archived
+      ? { key: 'archived_at', card: 'meta', header: t('docs.cat.archivedColumn'), sortable: true, minWidth: 130, render: (c) => <span className="cb-muted">{c.archived_at ? date(c.archived_at) : '\u2014'}</span> }
+      : { key: 'updated', card: 'meta', header: t('docs.updated'), sortable: true, minWidth: 130, render: (c) => <span className="cb-muted">{c.updated ? date(c.updated) : '—'}</span> },
     { key: 'visibility', card: 'badge', header: t('docs.cat.visibility'), minWidth: 110, render: (c) => <Badge>{state(c)}</Badge> },
     {
       key: 'actions', card: 'actions',
@@ -149,19 +180,24 @@ export function Categories() {
       fixed: true,
       resizable: false,
       header: <span className="td-sr-only">{t('docs.cat.actions')}</span>,
-      render: (c) => (
-        <span className="cb-actions">
-          <button type="button" className="cb-icon" aria-label={t('docs.cat.viewDocumentsOf', { name: c.name })} title={t('docs.cat.viewDocuments')} onClick={() => viewDocuments(c.slug)}>
-            <ArrowRight size={16} aria-hidden />
-          </button>
-          <button type="button" className="cb-icon" aria-label={t('docs.cat.editOf', { name: c.name })} title={t('docs.actions.edit')} onClick={() => edit(c.slug)}>
-            <Pencil size={16} aria-hidden />
-          </button>
-          <ComingSoon className="cb-icon" side="start" label={t('docs.cat.archiveOf', { name: c.name })}>
-            <Archive size={16} aria-hidden />
-          </ComingSoon>
-        </span>
-      ),
+      render: (c) =>
+        archived ? (
+          <span className="cb-actions">
+            <RestoreButton icon name={c.name} busy={archiving.busy} onClick={() => restoreRow(c)} />
+          </span>
+        ) : (
+          <span className="cb-actions">
+            <button type="button" className="cb-icon" aria-label={t('docs.cat.viewDocumentsOf', { name: c.name })} title={t('docs.cat.viewDocuments')} onClick={() => viewDocuments(c.slug)}>
+              <ArrowRight size={16} aria-hidden />
+            </button>
+            <button type="button" className="cb-icon" aria-label={t('docs.cat.editOf', { name: c.name })} title={t('docs.actions.edit')} onClick={() => edit(c.slug)}>
+              <Pencil size={16} aria-hidden />
+            </button>
+            <button type="button" className="cb-icon" aria-label={t('docs.cat.archiveOf', { name: c.name })} title={t('docs.actions.archive')} onClick={() => archiveRow(c)}>
+              <Archive size={16} aria-hidden />
+            </button>
+          </span>
+        ),
     },
   ];
 
@@ -171,17 +207,22 @@ export function Categories() {
         <div>
           <h1 tabIndex={-1}>{t('nav.categories')}</h1>
           <p>
-            {rows
-              ? `${t('docs.cat.summary', { count: rows.length })} · ${t('docs.cat.documentCount', { count: rows.reduce((a, c) => a + c.documents, 0) })}`
-              : '\u00a0'}
+            {!rows
+              ? '\u00a0'
+              : archived
+                ? t('docs.cat.archivedSummary', { count: rows.length })
+                : `${t('docs.cat.summary', { count: rows.length })} · ${t('docs.cat.documentCount', { count: rows.reduce((a, c) => a + c.documents, 0) })}`}
           </p>
         </div>
         <div className="cb-head__end">
           {view === 'table' && layout.resetButton}
-          <div className="cb-seg" role="group" aria-label={t('docs.cat.show')}>
-            <button type="button" aria-pressed="true">{t('docs.cat.showActive')}</button>
-            <ComingSoon side="below">{t('docs.cat.showArchived')}</ComingSoon>
-          </div>
+          <ArchiveSwitch
+            archived={archived}
+            onChange={showArchived}
+            label={t('docs.cat.show')}
+            activeLabel={t('docs.cat.showActive')}
+            archivedLabel={t('docs.cat.showArchived')}
+          />
           <Button variant="primary" onClick={() => edit(null)}>
             <Plus size={15} aria-hidden /> {t('docs.actions.newCategory')}
           </Button>
@@ -214,38 +255,59 @@ export function Categories() {
       </div>
 
       {error && <p role="alert" className="cb-error">{t('docs.cat.loadError')}</p>}
+      {archiving.error && <p role="alert" className="cb-error">{archiving.error}</p>}
 
       {view === 'cards' ? (
         <>
           {shown.length === 0 && !error && <p className="cb-muted">{emptyText}</p>}
           <CardGrid aria-label={t('nav.categories')} minColumnWidth={270}>
-            {shown.map((c) => (
-              <Card key={c.slug} className="cb-card" label={t('docs.cat.editOf', { name: c.name })} selected={open?.slug === c.slug} onSelect={() => toggle(c.slug)}>
-                <div>
-                  <h2>{c.name}</h2>
-                  <code>{c.slug}</code>
-                </div>
-                <p className="cb-card__desc">{c.description || t('docs.cat.noDescription')}</p>
-                <div className="cb-figures">
-                  <strong>{c.documents}</strong>
-                  <span>
-                    {t('docs.cat.unit', { count: c.documents })}
-                    {c.updated && ` · ${t('docs.cat.last', { date: date(c.updated) })}`}
-                  </span>
-                </div>
-                <Bar value={c.documents / largest} />
-                <div className="cb-card__foot">
-                  <Badge>{state(c)}</Badge>
-                  <button type="button" className="cb-link" aria-label={t('docs.cat.viewDocumentsOf', { name: c.name })} onClick={() => viewDocuments(c.slug)}>
-                    {t('docs.cat.viewDocuments')} <ArrowRight size={14} aria-hidden />
-                  </button>
-                </div>
+            {shown.map((c) =>
+              archived ? (
+                <Card key={c.slug} className="cb-card">
+                  <div>
+                    <h2>{c.name}</h2>
+                    <code>{c.slug}</code>
+                  </div>
+                  <p className="cb-card__desc">{c.description || t('docs.cat.noDescription')}</p>
+                  <div className="cb-figures">
+                    <strong>{c.documents}</strong>
+                    <span>{t('docs.cat.archivedFigure', { count: c.documents, date: date(c.archived_at!) })}</span>
+                  </div>
+                  <div className="cb-card__foot">
+                    <Badge>{state(c)}</Badge>
+                    <RestoreButton name={c.name} busy={archiving.busy} onClick={() => restoreRow(c)} />
+                  </div>
+                </Card>
+              ) : (
+                <Card key={c.slug} className="cb-card" label={t('docs.cat.editOf', { name: c.name })} selected={open?.slug === c.slug} onSelect={() => toggle(c.slug)}>
+                  <div>
+                    <h2>{c.name}</h2>
+                    <code>{c.slug}</code>
+                  </div>
+                  <p className="cb-card__desc">{c.description || t('docs.cat.noDescription')}</p>
+                  <div className="cb-figures">
+                    <strong>{c.documents}</strong>
+                    <span>
+                      {t('docs.cat.unit', { count: c.documents })}
+                      {c.updated && ` · ${t('docs.cat.last', { date: date(c.updated) })}`}
+                    </span>
+                  </div>
+                  <Bar value={c.documents / largest} />
+                  <div className="cb-card__foot">
+                    <Badge>{state(c)}</Badge>
+                    <button type="button" className="cb-link" aria-label={t('docs.cat.viewDocumentsOf', { name: c.name })} onClick={() => viewDocuments(c.slug)}>
+                      {t('docs.cat.viewDocuments')} <ArrowRight size={14} aria-hidden />
+                    </button>
+                  </div>
+                </Card>
+              ),
+            )}
+            {!archived && (
+              <Card key="+" className="cb-card cb-card--add" label={t('docs.actions.newCategory')} onSelect={() => edit(null)}>
+                <Plus size={22} aria-hidden />
+                <span>{t('docs.actions.newCategory')}</span>
               </Card>
-            ))}
-            <Card key="+" className="cb-card cb-card--add" label={t('docs.actions.newCategory')} onSelect={() => edit(null)}>
-              <Plus size={22} aria-hidden />
-              <span>{t('docs.actions.newCategory')}</span>
-            </Card>
+            )}
           </CardGrid>
         </>
       ) : (
@@ -255,7 +317,7 @@ export function Categories() {
           rows={shown}
           getRowKey={(c) => c.slug}
           selectedKey={open?.slug}
-          onRowSelect={(c) => toggle(c.slug)}
+          onRowSelect={archived ? undefined : (c) => toggle(c.slug)}
           empty={emptyText}
           sort={sort}
           onSortChange={(next) => setSort(nextCategorySort(sort, next.key as CategorySortKey))}
@@ -264,6 +326,7 @@ export function Categories() {
         />
       )}
       {dialog}
+      {archiving.dialog}
     </SplitView>
   );
 }

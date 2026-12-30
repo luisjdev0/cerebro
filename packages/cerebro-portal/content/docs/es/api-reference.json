@@ -247,6 +247,15 @@
           "authorization": "`Bearer <token>`: un token de API o de sesión."
         }
       },
+      "read_compaction_contexts__slug__compaction__compaction_id__get": {
+        "summary": "Leer una compactación",
+        "description": "Lo que hizo una compactación: cada resumen con las memorias que reemplazó, hasta donde puede leerlas quien pregunta. Falla con 409 cuando ya se deshizo.",
+        "params": {
+          "slug": "Slug del contexto.",
+          "compaction_id": "El `compaction_id` de la compactación.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
       "undo_compaction_contexts__slug__compaction__compaction_id__undo_post": {
         "summary": "Deshacer una compactación",
         "description": "Recupera las memorias reemplazadas y archiva los resúmenes. Falla con 409 si ya se deshizo o si un resumen se cambió o se olvidó después.",
@@ -624,7 +633,8 @@
           "limit": "Cantidad máxima de elementos a devolver.",
           "offset": "Cantidad de elementos a saltar, para paginar.",
           "authorization": "`Bearer <token>`: un token de API o de sesión.",
-          "include_archived": "Incluir también los flujos y categorías archivados."
+          "include_archived": "Incluir también los flujos y categorías archivados.",
+          "status": "`archived` lista solo los flujos archivados de categorías que no están archivadas."
         }
       },
       "browse_runs_runs_get": {
