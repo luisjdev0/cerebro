@@ -116,7 +116,7 @@ export const en = {
       name: 'Name',
       kind: 'Kind',
       description: 'Description',
-      kinds: { project: 'Project', domain: 'Domain', person: 'Person', org: 'Organization' },
+      kinds: { perfil: 'Profile', project: 'Project', domain: 'Domain', person: 'Person', org: 'Organization' },
       chooseContext: 'Choose a context…',
       noContexts: 'Create a context first.',
     },

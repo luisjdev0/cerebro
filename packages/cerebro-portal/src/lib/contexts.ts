@@ -14,10 +14,22 @@ export function contextRows(contexts: Context[], counts: StatusCount[]): Context
 
 const fold = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
+// The type of a context is free text: agents also write it in Spanish.
+const KIND_ALIASES: Record<string, string> = { proyecto: 'project', dominio: 'domain', persona: 'person', organizacion: 'org', organization: 'org' };
+
+/** One name for the ways of writing a type; an unknown one stays as it is, in lower case. */
+export const canonicalKind = (kind: string) => {
+  const folded = fold(kind.trim());
+  return KIND_ALIASES[folded] ?? folded;
+};
+
+/** The types there are, each once: what the filter offers. */
+export const kindsOf = (rows: Pick<ContextRow, 'kind'>[]) => [...new Set(rows.map((c) => canonicalKind(c.kind)))];
+
 /** `search` matches name, identifier or description, ignoring case and accents. An empty `kind` is all. */
 export function filterContexts(rows: ContextRow[], search: string, kind: string): ContextRow[] {
   const needle = fold(search.trim());
-  return rows.filter((c) => (!kind || c.kind === kind) && (!needle || [c.name, c.slug, c.description ?? ''].some((v) => fold(v).includes(needle))));
+  return rows.filter((c) => (!kind || canonicalKind(c.kind) === kind) && (!needle || [c.name, c.slug, c.description ?? ''].some((v) => fold(v).includes(needle))));
 }
 
 /** Ties are broken by name, so the order never depends on how the rows arrived. */

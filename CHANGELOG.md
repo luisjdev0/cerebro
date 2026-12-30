@@ -125,6 +125,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Portal: the context type filter found nothing for types written in Spanish. It now offers the types that exist, in a drop-down.
 - Portal: "Close all" sits after the last tab with its name, away from the side panel button, and the filter drop-downs have even inner space.
 - `cerebro-flows`: run endpoints (`GET /runs/{id}`, `next`, `approve-checkpoint`, `reject-checkpoint`, `abort`) only enforced the category gate; they now also apply the ownership gate of the run's flow definition (a `user` can no longer act on, or see, another user's run; reported as 404).
 

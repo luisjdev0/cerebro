@@ -3,6 +3,7 @@ import { Archive, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Button } from 'tabdeck-ui';
 import { CONTEXT_KINDS, countContextMemories, createContext, deleteContext, slugify, updateContext, type Context } from '../lib/memories';
+import { canonicalKind } from '../lib/contexts';
 import { dropDraft } from '../lib/drafts';
 import { useErrorMessage } from './formUi';
 import { ComingSoon, Confirm, useDraft } from './parts';
@@ -112,8 +113,9 @@ export function ContextPanel({ context, onClose, onCancel, onSaved, onDeleted }:
         <label className="cb-field">
           <span>{t('memory.form.kind')}</span>
           <select className="cb-input" value={form.kind} onChange={(e) => update({ kind: e.target.value })}>
-            {[...new Set([...CONTEXT_KINDS, form.kind])].map((k) => (
-              <option key={k} value={k}>{t(`memory.form.kinds.${k}`, { defaultValue: k })}</option>
+            {/* The stored spelling takes the place of its standard one, so no type is listed twice. */}
+            {[...new Set([...CONTEXT_KINDS.map((k) => (canonicalKind(form.kind) === k ? form.kind : k)), form.kind])].map((k) => (
+              <option key={k} value={k}>{t(`memory.form.kinds.${canonicalKind(k)}`, { defaultValue: k })}</option>
             ))}
           </select>
         </label>
