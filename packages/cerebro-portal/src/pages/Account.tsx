@@ -197,6 +197,9 @@ function SessionsSection({ active }: { active: boolean }) {
     if (active) void load();
   }, [active, load]);
 
+  const list = useRef<HTMLDivElement>(null);
+  // The account menu leads here. Waits for the tab to be painted.
+  useIntent('sessions', () => setTimeout(() => list.current?.closest('section')?.scrollIntoView({ block: 'start', behavior: 'smooth' })));
   const origin = (s: AccountSession) => (s.origin ? t(`account.origin.${s.origin}`) : '—');
   const others = sessions?.filter((s) => !s.current).length ?? 0;
 
@@ -239,6 +242,7 @@ function SessionsSection({ active }: { active: boolean }) {
 
   return (
     <Section title={t('account.sessions')} hint={t('account.sessionsHint')}>
+      <div ref={list} hidden />
       {error && <p role="alert" className="cb-error">{t(error === 'load' ? 'account.sessionsError' : 'account.closeError')}</p>}
       <Table
         className="cb-sessions"
