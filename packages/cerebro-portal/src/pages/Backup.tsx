@@ -6,6 +6,7 @@ import { useAdminError } from '../components/adminUi';
 import { Facts } from '../components/parts';
 import { SplitView } from '../components/SplitView';
 import { downloadBackup } from '../lib/backup';
+import { useIntent } from '../lib/intents';
 
 export function Backup() {
   const { t } = useTranslation();
@@ -26,6 +27,7 @@ export function Backup() {
       setBusy(false);
     }
   };
+  useIntent('backup', () => void (busy || run()));
 
   return (
     <SplitView panel={null} onClose={() => {}}>

@@ -31,6 +31,10 @@ import { DocumentTab } from './DocumentTab';
 import { FlowTab } from './FlowTab';
 import { Confirm } from './parts';
 import { TopBarControls } from './TopBarControls';
+import { allowedActions } from '../lib/commands';
+import { requestIntent } from '../lib/intents';
+import { setLangPreference, setThemePreference } from '../lib/preferences';
+import { LANGS } from '../lib/i18n';
 
 // A `flush` page lays itself out to the edges of the view and draws its own footer.
 const PANEL_UI: Record<Exclude<PanelId, 'account'>, { label: string; icon: LucideIcon; page: ComponentType; flush?: boolean }> = {
@@ -244,6 +248,41 @@ export function Shell() {
     if (change.active !== active) navigate(urlFor(change.shell, change.active));
   };
 
+  const words = (key: string) => t(`commands.words.${key}`).split(' ');
+  const where = (id: PanelId) => {
+    const category = categoryOf(id);
+    if (id === 'account' || !category) return t('account.title');
+    return `${t(CATEGORY_UI[category].label)} › ${t(PANEL_UI[id].label)}`;
+  };
+  const commands = [
+    ...allowedActions(allowed, profile?.master ?? false).map((action) => ({
+      id: action.id,
+      label: t(`commands.${action.id}`),
+      path: where(action.panel),
+      keywords: words(action.words),
+      run: () => {
+        requestIntent(action.panel);
+        navigate(urlFor(latest.current.shell, action.panel));
+      },
+    })),
+    ...(['light', 'dark', 'system'] as const).map((value) => ({
+      id: `theme-${value}`,
+      label: t(`themes.${value}`),
+      path: t('commands.preferences'),
+      keywords: words('theme'),
+      run: () => setThemePreference(value),
+    })),
+    ...[...LANGS.map(({ code }) => code), 'system' as const].map((value) => ({
+      id: `lang-${value}`,
+      label: t(`commands.lang.${value}`),
+      path: t('commands.preferences'),
+      keywords: words('language'),
+      run: () => setLangPreference(value),
+    })),
+    { id: 'account', label: t('account.title'), keywords: words('account'), run: () => navigate(PANEL_PATHS.account) },
+    { id: 'signOut', label: t('commands.signOut'), keywords: words('signOut'), run: signOut },
+  ];
+
   return (
     <TabdeckProvider mode={theme} locale={lang} theme={THEME}>
       <AccountContext.Provider value={{ profile, failed: profileFailed, setProfile, signOut }}>
@@ -280,6 +319,7 @@ export function Shell() {
           </span>
         }
         actions={<TopBarControls />}
+        commands={commands}
         session={
           session && {
             name: session.name,

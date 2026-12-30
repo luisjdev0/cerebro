@@ -15,6 +15,7 @@ import { dropDraft, getDraft, getOpen, saveDraft, setOpen } from '../lib/drafts'
 import { useLocale } from '../lib/i18n';
 import { CONTEXT_KINDS, getContextCounts, listContexts } from '../lib/memories';
 import { NEW_MEMORY, emptyMemory } from '../components/NewMemoryPanel';
+import { useIntent } from '../lib/intents';
 
 const VIEW_KEY = 'cerebro.memory.contextsView';
 
@@ -57,6 +58,7 @@ export function Contexts() {
     if (open && open.slug === slug) return;
     guard(draftKey, () => show({ slug }));
   };
+  useIntent('contexts', () => edit(null));
   // In the list, a second click on what is open closes its panel.
   const toggle = (slug: string) => (open?.slug === slug ? close() : edit(slug));
   const viewRecords = (slug: string) => navigate(`/memories?context=${encodeURIComponent(slug)}`);
