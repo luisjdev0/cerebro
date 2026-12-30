@@ -65,7 +65,8 @@ to define a new process:
    `flow_create_category(slug, code, name, description?)`. The category's
    `code` is the prefix of its flows' ids (category `incident`/`INC` → flows
    `INC-1`, `INC-2`...).
-2. **Write the YAML** (see the full schema below).
+2. **Write the YAML** (see the full schema below). No anchors or aliases
+   (`&`, `*`), and at most 256 KB.
 3. **Validate before saving** with `flow_validate(yaml_content)` — it runs
    exactly the same validation that `flow_save`/`flow_update` would, but
    without touching the database. It returns the specific error (which step,

@@ -29,7 +29,7 @@ from cerebro_flows.auth import (
 )
 from cerebro_flows.config import Settings, get_settings
 from cerebro_flows.db import apply_migrations, check_health, create_pool, create_redis
-from cerebro_flows.schema import InvalidFlowSchemaError, validate_flow_yaml
+from cerebro_flows.schema import InvalidFlowSchemaError, validate_flow_yaml, validate_submitted_flow_yaml
 
 logger = logging.getLogger("cerebro_flows.api")
 
@@ -633,7 +633,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.post("/flows/validate")
     async def validate_flow(body: FlowValidateIn, principal: Annotated[Principal, Depends(require_scope("write"))]):
         try:
-            validate_flow_yaml(body.yaml_content)
+            validate_submitted_flow_yaml(body.yaml_content)
         except InvalidFlowSchemaError as exc:
             raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)) from exc
         return {"valid": True}
@@ -647,7 +647,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     ):
         require_category_allowed(principal, body.category)
         try:
-            parsed = validate_flow_yaml(body.yaml_content)
+            parsed = validate_submitted_flow_yaml(body.yaml_content)
         except InvalidFlowSchemaError as exc:
             raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)) from exc
 
@@ -1069,7 +1069,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         principal: Annotated[Principal, Depends(require_scope("write"))],
     ):
         try:
-            parsed = validate_flow_yaml(body.yaml_content)
+            parsed = validate_submitted_flow_yaml(body.yaml_content)
         except InvalidFlowSchemaError as exc:
             raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)) from exc
 

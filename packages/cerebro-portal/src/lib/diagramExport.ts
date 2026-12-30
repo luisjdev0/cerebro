@@ -2,6 +2,8 @@
 // with plain SVG text (no HTML labels): foreignObject content taints a canvas and breaks in
 // most SVG viewers, and a printed/shared diagram should not depend on the app's theme.
 
+import { mermaidConfig } from './mermaidConfig';
+
 export type Size = { w: number; h: number };
 
 /** Natural size of a Mermaid SVG, from its viewBox. */
@@ -23,6 +25,10 @@ export function withPixelSize(svg: string, { w, h }: Size, background?: string):
 /** The Mermaid source without the HTML bold tags, which plain-text SVG labels cannot render. */
 export const plainSource = (source: string) => source.replace(/<\/?b>/g, '');
 
+/** Plain SVG labels show Mermaid's escapes (`#35;`, `#quot;`) as literal HTML entities: undo the
+ *  double encoding. A character reference only ever stands for text, never for markup. */
+export const decodeLabelEntities = (svg: string) => svg.replace(/&amp;(#\d+|quot|lt|gt);/g, '&$1;');
+
 /** The Mermaid source as a downloadable text file (opens in mermaid.live, GitHub, Notion, editors). */
 export const mermaidBlob = (source: string) => new Blob([source.endsWith('\n') ? source : `${source}\n`], { type: 'text/plain;charset=utf-8' });
 
@@ -30,11 +36,11 @@ let n = 0;
 /** Renders the source as a standalone light SVG with pixel dimensions. */
 export async function renderExportSvg(source: string): Promise<{ svg: string; size: Size }> {
   const { default: mermaid } = await import('mermaid');
-  mermaid.initialize({ startOnLoad: false, securityLevel: 'strict', theme: 'default', htmlLabels: false, flowchart: { htmlLabels: false, curve: 'basis' } });
+  mermaid.initialize(mermaidConfig({ theme: 'default', htmlLabels: false, flowchart: { htmlLabels: false, curve: 'basis' } }));
   const out = await mermaid.render(`flow-export-${++n}`, plainSource(source));
   const size = svgSize(out.svg);
   // Any leftover HTML label must at least be well-formed XML for an <img>/standalone SVG.
-  const xml = out.svg.replace(/<br\s*>/g, '<br/>');
+  const xml = decodeLabelEntities(out.svg.replace(/<br\s*>/g, '<br/>'));
   return { svg: withPixelSize(xml, size, '#ffffff'), size };
 }
 

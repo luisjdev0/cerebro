@@ -28,8 +28,15 @@ def _node_id(step_id: str) -> str:
 
 
 def _text(value: str) -> str:
-    """Label text safe inside a double-quoted Mermaid string."""
-    return value.replace("\\", "/").replace('"', "#quot;").replace("\n", " ").strip()
+    """Label text safe inside a double-quoted Mermaid string: it is shown literally, never
+    as HTML, a Markdown string or a directive. `#` goes first: it starts every entity."""
+    value = value.replace("\\", "/").replace("\r", " ").replace("\n", " ").strip()
+    value = value.replace("#", "#35;").replace('"', "#quot;").replace("<", "#60;").replace(">", "#62;")
+    value = value.replace("`", "#96;")
+    # Mermaid drops the last ";" of a line matching `style.*:\S*#.*;`, which would break an entity.
+    value = re.sub(r":(?=\S*#)", "#58;", value)
+    # "%%{" opens a Mermaid directive wherever it appears, quotes included.
+    return value.replace("%%", "#37;#37;")
 
 
 def _edge_label(value: str) -> str:

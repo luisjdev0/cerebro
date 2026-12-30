@@ -238,15 +238,15 @@ def _page(html: str, redirect_uri: str, nonce: str, status: int = 200) -> HTMLRe
 
 async def session_identity(pool: asyncpg.Pool, token: str) -> tuple[str, bool] | None:
     """Who a *portal session token* belongs to, as `(user_name, is_master)`; `None` if the token
-    is not a live session. Only session tokens qualify -- a service token must not be turned into
-    a login by pasting it into this page."""
+    is not a live session opened in the portal. CLI, connector (MCP) and service tokens do not
+    qualify: none of them may be turned into a new connection by pasting it into this page."""
     if not token:
         return None
     resolved = await resolve_effective_scope(pool, hash_token(token))
     if resolved is None:
         return None
     row = await pool.fetchrow(
-        "SELECT name, user_id FROM api_tokens WHERE token_hash = $1 AND name LIKE $2",
+        "SELECT name, user_id FROM api_tokens WHERE token_hash = $1 AND name LIKE $2 AND origin = 'portal'",
         hash_token(token),
         f"{SESSION_PREFIX}%",
     )
@@ -408,7 +408,12 @@ def build_router(get_pool: Any, settings: Settings) -> APIRouter:
             # "Confirm connection": the person is already signed in to the portal (same origin).
             identity = await session_identity(pool, f["session_token"])
             if identity is None:
-                return again("Your session has expired. Please sign in again.", 401, True)
+                return again(
+                    "This session cannot confirm a connection: it has expired or was not opened in the portal "
+                    "(CLI and connector tokens are not accepted). Please sign in again.",
+                    401,
+                    True,
+                )
             user_name, master = identity
         else:
             try:
@@ -449,7 +454,7 @@ def build_router(get_pool: Any, settings: Settings) -> APIRouter:
             )
             if row is None:
                 return None
-        session = await mint_session(pool, settings, row, master)
+        session = await mint_session(pool, settings, row, master, origin="mcp")
         refresh = secrets.token_urlsafe(48)
         await pool.execute(
             """

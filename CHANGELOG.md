@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [3.1.1] - 2026-12-30
+
+### Security
+- **Flow text is shown literally in diagrams.** Step ids, descriptions, branch conditions, tools and group names can no longer add HTML, images, styles or Mermaid directives to a diagram, and the portal only allows text formatting in diagram labels.
+- **Only a portal sign-in can confirm an MCP connection (change in behavior).** The OAuth sign-in page no longer accepts CLI, connector (MCP) or API session tokens for "Confirm connection". Sessions now record where they were opened (`origin`; migration `007_session_origin.sql`, applied on startup by `cerebro-auth`). `POST /login/password` takes an optional `origin` (`portal` or `cli`). Portal sessions opened before the upgrade are not recognised: the page asks for username and password once.
+- **A token's own context and category restriction always applies (change in behavior).** It was ignored by `cerebro-memory` when a group granted the whole module, and a `null` list widened the group's list in `cerebro-docs`. Tokens affected lose access they should not have had.
+- **Editing memory metadata no longer holds two database connections at once**, which could leave `cerebro-memory` unresponsive under concurrent edits.
+- **Flow YAML is bounded (change in behavior).** `POST /flows/validate`, `POST /flows` and `PATCH /flows/{code}` reject anchors and aliases, more than 256 KB and more than 64 levels of nesting. Flows already stored stay readable and runnable, but must drop anchors to be saved again.
+- **Memories and documents have size limits (change in behavior).** A memory takes up to 20,000 characters of content and a document up to 1,000,000, both with titles up to 500, checked on create, update and section patch (the resulting document). Stored rows over a limit stay readable.
+- **Large or repetitive text no longer stalls a service**: the connection-string credential filter and the document section parser now run in linear time. The filter also flags a `://user:password@host` whose scheme does not start with a letter.
+
 ## [3.1.0] - Smaller agent responses, ownership fixes, non-expiring CLI and connector logins
 
 ### Security

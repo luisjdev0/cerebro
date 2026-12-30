@@ -115,6 +115,7 @@ tools at `https://your-cerebro-host/mcp`. Two ways to connect:
   header): add a custom connector with just the URL `https://your-cerebro-host/mcp`. The client
   opens the cerebro sign-in page; if you are already signed in to the portal in that browser it
   shows your user and a **Confirm connection** button, otherwise it asks for username and password.
+  Only a sign-in made in the portal counts for that button, not a CLI or connector token.
   When you confirm, the client stores the token and renews it by itself (you sign in again only if
   the connection is disabled or revoked, or your password changes).
 - **A token in a header** (Claude Code, scripts): send it as `Authorization: Bearer <token>`, for
@@ -216,6 +217,9 @@ lazy — see the Troubleshooting section.
 ---
 
 ## 4. Using docs day to day
+
+Size limits: a document takes up to 1,000,000 characters and a memory up to 20,000, both with
+titles up to 500. Flow YAML takes up to 256 KB and no anchors or aliases.
 
 Docs are for anything where you want the **exact text** kept — guides,
 meeting notes, runbooks, specs. Nothing here gets summarized.

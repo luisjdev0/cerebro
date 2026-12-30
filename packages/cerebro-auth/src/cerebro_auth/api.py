@@ -183,6 +183,8 @@ class PasswordLoginIn(StrictIn):
     password: SecretStr = Field(min_length=1, max_length=MAX_PASSWORD_LENGTH)
     # True for the CLI: a session with no expiry, ended only by revoking it.
     remember: bool = False
+    # Where the session is opened from. Only "portal" sessions can confirm an OAuth connection.
+    origin: Literal["portal", "cli"] | None = None
 
 
 class PasswordLoginOut(LoginOut):
@@ -265,7 +267,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         answers 429 with `Retry-After`."""
         try:
             result = await password_login(
-                pool, settings, body.name, body.password.get_secret_value(), body.remember
+                pool, settings, body.name, body.password.get_secret_value(), body.remember, body.origin
             )
         except AccountLockedError as exc:
             raise HTTPException(

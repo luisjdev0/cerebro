@@ -199,7 +199,7 @@ def test_revoked_user_cannot_refresh(env):
 
 
 def _session(c, user):
-    r = c.post("/login/password", json={"name": user, "password": PASSWORD})
+    r = c.post("/login/password", json={"name": user, "password": PASSWORD, "origin": "portal"})
     assert r.status_code == 200, r.text
     return r.json()["token"]
 
@@ -298,3 +298,36 @@ def test_password_change_ends_a_long_idle_connection(env):
     assert c.post("/login/password", json={"name": user, "password": PASSWORD}).status_code == 200
     r = _form(c, "/oauth/token", {"grant_type": "refresh_token", "refresh_token": tok["refresh_token"], "client_id": client_id})
     assert r.status_code == 400 and r.json()["error"] == "invalid_grant"
+
+
+# --------------------------------------------------------------------------- only portal sessions confirm
+
+
+def _login(c, user, **extra):
+    r = c.post("/login/password", json={"name": user, "password": PASSWORD, **extra})
+    assert r.status_code == 200, r.text
+    return r.json()["token"]
+
+
+@pytest.mark.parametrize("extra", [{"remember": True}, {}, {"origin": "cli"}], ids=["cli-remember", "api", "cli"])
+def test_confirm_refuses_sessions_not_opened_in_the_portal(env, extra):
+    c, user = env
+    r = _confirm(c, _register(c), _login(c, user, **extra))
+    assert r.status_code == 401 and "not opened in the portal" in r.text and "location" not in r.headers
+
+
+def test_confirm_refuses_connector_tokens_also_after_a_refresh(env):
+    c, user = env
+    client_id = _register(c)
+    first = _exchange(c, client_id, _code(_authorize(c, client_id, user))).json()
+    assert _confirm(c, client_id, first["access_token"]).status_code == 401
+    second = _form(c, "/oauth/token", {"grant_type": "refresh_token", "refresh_token": first["refresh_token"], "client_id": client_id}).json()
+    # the rotated-out access token is no longer tied to any refresh token, and is still a connector one
+    for token in (first["access_token"], second["access_token"]):
+        assert _confirm(c, client_id, token).status_code == 401
+
+
+def test_login_rejects_an_unknown_origin(env):
+    c, user = env
+    r = c.post("/login/password", json={"name": user, "password": PASSWORD, "origin": "mcp"})
+    assert r.status_code == 422

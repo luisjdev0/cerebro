@@ -3,6 +3,7 @@ import { Check, ChevronDown, Copy, Download, Focus, Maximize, Minimize, ZoomIn, 
 import { useTranslation } from 'react-i18next';
 import { copyText } from '../lib/clipboard';
 import { canvasBlob, mermaidBlob, pdfFromCanvas, renderExportSvg, saveBlob, svgSize, svgToCanvas, withPixelSize, type Size } from '../lib/diagramExport';
+import { mermaidConfig } from '../lib/mermaidConfig';
 import { getFlowDiagram } from '../lib/flows';
 
 let counter = 0;
@@ -260,7 +261,7 @@ export function FlowDiagram({ code, version, leading }: { code: string; version?
     (async () => {
       try {
         const { default: mermaid } = await import('mermaid');
-        mermaid.initialize({ startOnLoad: false, securityLevel: 'strict', theme: dark ? 'dark' : 'default', flowchart: { htmlLabels: true, curve: 'basis' } });
+        mermaid.initialize(mermaidConfig({ theme: dark ? 'dark' : 'default', flowchart: { htmlLabels: true, curve: 'basis' } }));
         const out = await mermaid.render(`flow-diagram-${++counter}`, source);
         if (!cancelled) setSvg(out.svg);
       } catch {
