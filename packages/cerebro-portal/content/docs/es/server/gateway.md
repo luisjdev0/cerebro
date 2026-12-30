@@ -7,7 +7,7 @@ Un servicio Caddy que pone todas las partes detrás de un solo puerto. Su config
 | Ruta | Va a |
 |---|---|
 | `/api/memory/`, `/api/docs/`, `/api/flows/`, `/api/auth/` | Cada API, sin el prefijo |
-| `/api/` | La [referencia de la API](/api/) interactiva |
+| `/api` y `/api/` | Una redirección a la [referencia de la API](/docs/api/overview) |
 | `/mcp` | El servidor MCP |
 | `/.well-known/oauth-*` | El descubrimiento para conectores, que responde `cerebro-auth` |
 | `/install/` | Los scripts de instalación de la línea de comandos |

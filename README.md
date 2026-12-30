@@ -35,8 +35,7 @@ clone it, deploy your own instance, change it.
 Agent / person ──► gateway (Caddy, one port)
                      ├─ /api/memory  /api/docs  /api/flows  /api/auth   (FastAPI services)
                      ├─ /mcp         (MCP over HTTP, OAuth sign-in or token header)
-                     ├─ /api/        (Swagger UI)
-                     ├─ /docs        (documentation, public)
+                     ├─ /docs        (documentation and API reference, public)
                      └─ /            (web portal)
                    all services share one PostgreSQL (one schema each) and, for flows, Redis
 ```
@@ -72,7 +71,7 @@ Local development without Docker for the services is in
 | Deploy it on a server | [`DEPLOY.md`](DEPLOY.md) |
 | Understand the architecture, API and auth model, or contribute | [`docs/technical-manual.md`](docs/technical-manual.md) |
 | Look up a specific feature (Context Engine, security, MCP, CLI, evaluation…) | [`docs/reference/`](docs/README.md) |
-| Call the API | Swagger UI at `/api/` on your instance, or the [Postman collection](docs/postman/cerebro.postman_collection.json) |
+| Call the API | The API reference at `/docs/api` on your instance (with "Try it"), or the [Postman collection](docs/postman/cerebro.postman_collection.json) |
 | Give a model the instructions for using the tools | [`skills/cerebro`](skills/cerebro) |
 | Work on the repo (conventions, workflow, tests) | [`CLAUDE.md`](CLAUDE.md) and [`CHANGELOG.md`](CHANGELOG.md) |
 

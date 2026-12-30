@@ -1,6 +1,7 @@
 // What the documentation site has: its sections, their pages and the address of each. A page is the
 // Markdown file content/docs/<language>/<section>/<slug>.md, one per language; docs.test.ts keeps this
-// list and the files in step.
+// list and the files in step. The one exception are the endpoints of the API reference, made at run time
+// from the services' OpenAPI documents (api/), at /docs/api/<service>/<name>.
 
 // A section id is a path segment under /docs, where the gateway also has the legacy alias of the docs
 // API: none may be one of that API's top-level routes (health, stats, documents…).
@@ -11,8 +12,6 @@ export type Section = {
   id: SectionId;
   /** Pages in reading order. */
   groups: { id?: GroupId; slugs: string[] }[];
-  /** A section that is only a link out of this site. */
-  href?: string;
 };
 
 export const SECTIONS: Section[] = [
@@ -35,7 +34,7 @@ export const SECTIONS: Section[] = [
     ],
   },
   { id: 'cli', groups: [{ slugs: ['install', 'memory', 'documents', 'flows', 'access', 'maintenance'] }] },
-  { id: 'api', groups: [], href: '/api/' },
+  { id: 'api', groups: [{ slugs: ['overview'] }] },
   {
     id: 'server',
     groups: [
@@ -52,7 +51,13 @@ export const PAGES: Page[] = SECTIONS.flatMap((section) =>
   section.groups.flatMap((group) => group.slugs.map((slug) => ({ id: `${section.id}/${slug}`, section: section.id, group: group.id }))),
 );
 
-export const pageById = (id: string): Page | undefined => PAGES.find((page) => page.id === id);
+const ENDPOINT = /^api\/(memory|docs|flows|auth)\/[A-Za-z0-9_]+$/;
+
+/** Whether an id is an endpoint's page. Whether that endpoint exists, only its service knows. */
+export const isEndpoint = (id: string): boolean => ENDPOINT.test(id);
+
+export const pageById = (id: string): Page | undefined =>
+  PAGES.find((page) => page.id === id) ?? (isEndpoint(id) ? { id, section: 'api' } : undefined);
 export const sectionById = (id: string): Section | undefined => SECTIONS.find((section) => section.id === id);
 
 export const HOME_URL = '/docs';

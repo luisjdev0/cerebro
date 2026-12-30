@@ -175,7 +175,7 @@ async def _resolve_group_mates(pool: asyncpg.Pool, user_id: uuid.UUID) -> list[u
 
 async def get_principal(
     request: Request,
-    authorization: Annotated[str | None, Header()] = None,
+    authorization: Annotated[str | None, Header(description="`Bearer <token>`: an API token or a session token.")] = None,
 ) -> Principal:
     settings = request.app.state.settings
     unauthorized = HTTPException(

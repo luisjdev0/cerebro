@@ -2,7 +2,7 @@
 // is active (none on the Home, at /docs); this state keeps what an address cannot carry. A tab is a page
 // and its id is the page's.
 import type { ShellState, ShellTab } from 'tabdeck-ui';
-import { pageById, sectionById, type SectionId } from './manifest';
+import { isEndpoint, pageById, sectionById, type SectionId } from './manifest';
 
 export const STATE_KEY = 'cerebro.docs.shell';
 
@@ -15,6 +15,8 @@ export type DocsState = {
   categoriesHeight?: number;
   asideWidth?: number;
   asideHidden?: boolean;
+  /** The services of the API reference whose endpoints the sidebar lists. */
+  openServices?: string[];
 };
 
 export const EMPTY_STATE: DocsState = { tabs: [], categoryId: null };
@@ -41,6 +43,7 @@ export function parseState(raw: string | null): DocsState {
   const state: DocsState = { tabs, categoryId: listed(saved.categoryId) };
   for (const size of SIZES) if (Number.isFinite(saved[size])) state[size] = saved[size] as number;
   if (typeof saved.asideHidden === 'boolean') state.asideHidden = saved.asideHidden;
+  if (Array.isArray(saved.openServices)) state.openServices = saved.openServices.filter((id): id is string => typeof id === 'string');
   return state;
 }
 
@@ -63,8 +66,16 @@ export function visit(state: DocsState, page: string | null, hint?: TabHint | nu
     const at = Number.isInteger(hint?.at) && hint!.at! >= 0 ? hint!.at! : tabs.length;
     tabs = swap >= 0 ? tabs.map((tab, i) => (i === swap ? found.id : tab)) : [...tabs.slice(0, at), found.id, ...tabs.slice(at)];
   }
-  return { ...state, tabs, categoryId: found.section };
+  const service = isEndpoint(found.id) ? found.id.split('/')[1]! : null;
+  const open = state.openServices ?? [];
+  return { ...state, tabs, categoryId: found.section, ...(service && !open.includes(service) ? { openServices: [...open, service] } : {}) };
 }
+
+/** Lists or hides the endpoints of a service. */
+export const toggleService = (state: DocsState, service: string): DocsState => {
+  const open = state.openServices ?? [];
+  return { ...state, openServices: open.includes(service) ? open.filter((id) => id !== service) : [...open, service] };
+};
 
 /** Closes a page's tab. */
 export const closeTab = (state: DocsState, page: string): DocsState => ({ ...state, tabs: state.tabs.filter((tab) => tab !== page) });
@@ -96,12 +107,13 @@ export function fromShellState(state: DocsState, next: ShellState): { state: Doc
   return {
     state: {
       tabs,
-      // A section that lists nothing (a link) is never selected.
+      // A section that lists nothing is never selected.
       categoryId: listed(next.categoryId) ?? state.categoryId,
       sidebarWidth: next.sidebarWidth,
       categoriesHeight: next.categoriesHeight,
       asideWidth: next.asideWidth,
       asideHidden: next.asideHidden,
+      ...(state.openServices ? { openServices: state.openServices } : {}),
     },
     active,
   };

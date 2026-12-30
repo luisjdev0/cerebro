@@ -8,7 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
-- **A public documentation site at `/docs`** (no sign-in), part of the portal build: Getting started, Concepts, Web portal, Agents (MCP), CLI and Server, with sections and pages in the sidebar, pages in tabs, search over titles, headings and text (`Ctrl+K`), an "On this page" side panel, previous and next links and copy buttons on code. API links to `/api/`.
+- **API reference in the documentation site (`/docs/api`), replacing Swagger UI.** An overview and one page per endpoint of the four services, grouped by service and resource in the sidebar, each in its own tab and address, found with `Ctrl+K` by path, method or summary. Parameters and body fields in tables, responses with an example, and a **Try it** side panel: token kept in memory only, confirmation before deleting or cutting something off, copy as cURL, file downloads. In English and Spanish.
+- Every endpoint, parameter and request field of the four APIs has a summary and description, and endpoints are tagged by resource (no behaviour or schema change; the Postman collection carries them).
+- **A public documentation site at `/docs`** (no sign-in), part of the portal build: Getting started, Concepts, Web portal, Agents (MCP), CLI and Server, with sections and pages in the sidebar, pages in tabs, search over titles, headings and text (`Ctrl+K`), an "On this page" side panel, previous and next links and copy buttons on code.
 - **The documentation is in English and Spanish**, following the portal's language preference (including "system"). Switching is live and keeps the tab, the address and the section being read; anchors are the same in both languages, and only the language in use is downloaded. Pages live in `packages/cerebro-portal/content/docs/<en|es>/`, and a test fails when a page is missing, the headings differ, or an internal link or anchor is broken.
 - Documentation site: "Previous" and "Next" keep the current tab (the new page takes its place, or the tab closes if the page is already open in another one), with back, forward and reload following along.
 - **Gateway: `/docs` is now shared between that site and the old unprefixed alias of the docs API.** Only the API's own paths (`/docs/health`, `stats`, `size`, `activity`, `categories*`, `documents*`, `openapi.json`) still reach `cerebro-docs-api`; everything else under `/docs` is served by the portal. Existing CLIs and scripts keep working; `/docs/docs` and `/docs/redoc` are no longer forwarded (use `/api/`). Deploying needs the gateway and the portal updated together.
@@ -52,6 +54,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - **Portal: hidden document categories can be seen, edited and shown again.** They disappeared from Categories once hidden, so there was no way back. `GET /categories` in cerebro-docs takes `include_hidden=true` (default `false`, so MCP, the CLI, `cerebro-clients` and agents get the same list as before; the category scope still applies), which the Categories screen uses. Pickers and filters keep leaving them out, except the category the list is already filtered by.
 - **Portal: the side bar of an open document can be widened**, like the other side panels (same handle, keys, limits and remembered width), and it goes below the text at the same window size. A long table of contents scrolls on its own, so the details stay in sight.
 - **Portal: the document search finds fragments of words.** `GET /documents/browse` (used only by the portal) now also matches what you type inside a word, in the title or the content, ignoring case and accents: `mi` finds *terminal*. Matches in the title come first. The search used by agents and the CLI does not change.
+
+### Removed
+- **Swagger UI is gone**: `/api` and `/api/` redirect to `/docs/api`, and `gateway/apidocs` with its compose mount was removed. Deploying needs the gateway and the portal updated together.
 
 ## [3.1.0] - Smaller agent responses, ownership fixes, non-expiring CLI and connector logins
 

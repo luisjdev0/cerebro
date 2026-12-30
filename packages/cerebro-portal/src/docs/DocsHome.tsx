@@ -18,7 +18,7 @@ export function DocsHome({ missing }: { missing: boolean }) {
         <h1>{t('site.title')}</h1>
         <p>{t('site.intro')}</p>
       </header>
-      {SECTIONS.filter((section) => section.groups.length).map((section) => (
+      {SECTIONS.map((section) => (
         <section key={section.id} className="cb-dochome__section">
           <h2>{t(`site.section.${section.id}`)}</h2>
           <div className="cb-dochome__groups">

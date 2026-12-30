@@ -33,7 +33,7 @@ describe('manifest', () => {
       const { markdown, anchors } = CONTENT[lang];
       for (const [id, text] of Object.entries(markdown)) {
         for (const [, target] of text.matchAll(/\]\(([^)\s]+)\)/g)) {
-          if (/^(https?:|mailto:)/.test(target!) || target === '/api/') continue;
+          if (/^(https?:|mailto:)/.test(target!)) continue;
           const [path, anchor] = target!.split('#');
           const page = path ? path.replace(/^\/docs\//, '') : id;
           expect(pageById(page), `${lang} ${id} links to ${target}`).toBeDefined();
@@ -48,7 +48,9 @@ describe('manifest', () => {
     expect(parsePath('/docs/')).toEqual({ kind: 'home' });
     expect(parsePath('/docs/concepts/memory/')).toMatchObject({ kind: 'page', page: { id: 'concepts/memory' } });
     expect(parsePath('/docs/concepts')).toMatchObject({ kind: 'section', section: { id: 'concepts' } });
-    expect(parsePath('/docs/api')).toMatchObject({ kind: 'section', section: { href: '/api/' } });
+    expect(parsePath('/docs/api')).toMatchObject({ kind: 'section', section: { id: 'api' } });
+    expect(parsePath('/docs/api/memory/create_memory')).toMatchObject({ kind: 'page', page: { section: 'api' } });
+    expect(parsePath('/docs/api/other/create_memory')).toEqual({ kind: 'missing' });
     expect(parsePath('/docs/server')).toMatchObject({ kind: 'section', section: { id: 'server' } });
     for (const path of ['/docs/concepts/nothing', '/docs/nothing', '/documents']) {
       expect(parsePath(path), path).toEqual({ kind: 'missing' });
@@ -103,7 +105,7 @@ describe('page text', () => {
 describe('site state', () => {
   it('keeps only well formed, existing tabs', () => {
     expect(parseState('nonsense')).toEqual(EMPTY_STATE);
-    expect(parseState('{"tabs":["concepts/memory","concepts/memory","gone",3],"categoryId":"api","sidebarWidth":220,"asideHidden":true}')).toEqual({
+    expect(parseState('{"tabs":["concepts/memory","concepts/memory","gone",3],"categoryId":"nothing","sidebarWidth":220,"asideHidden":true}')).toEqual({
       tabs: ['concepts/memory'],
       categoryId: null,
       sidebarWidth: 220,
@@ -118,14 +120,14 @@ describe('site state', () => {
     expect(visit(once, null)).toBe(once);
   });
 
-  it('takes back what the shell adds, and never selects a section without pages', () => {
+  it('takes back what the shell adds, and never selects a section that does not exist', () => {
     const state = visit(EMPTY_STATE, 'concepts/memory');
     const next = toShellState(state, 'concepts/memory');
     const change = fromShellState(state, {
       ...(next as Required<typeof next>),
       tabs: [...next.tabs!, { id: 'tab-9', view: { type: 'panel', id: 'getting-started/install' } }],
       activeTabId: 'tab-9',
-      categoryId: 'api',
+      categoryId: 'nothing',
     });
     expect(change.active).toBe('getting-started/install');
     expect(change.state.tabs).toEqual(['concepts/memory', 'getting-started/install']);

@@ -16,7 +16,7 @@ from typing import Annotated, Any, Literal
 from uuid import UUID
 
 import asyncpg
-from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, status
+from fastapi import Depends, FastAPI, Header, HTTPException, Path, Query, Request, status
 from pydantic import BaseModel, ConfigDict, Field
 
 from cerebro_flows import engine
@@ -47,10 +47,18 @@ class StrictIn(BaseModel):
 
 
 class CategoryCreate(StrictIn):
-    slug: str = Field(min_length=1, max_length=100)
-    code: str = Field(min_length=1, max_length=20)
-    name: str = Field(min_length=1)
-    description: str | None = None
+    slug: str = Field(
+        min_length=1,
+        max_length=100,
+        description="Unique identifier used in URLs. It is referenced by token and group scopes.",
+    )
+    code: str = Field(
+        min_length=1,
+        max_length=20,
+        description="Short prefix of the flow codes, such as `OPS`. Stored in upper case.",
+    )
+    name: str = Field(min_length=1, description="Display name.")
+    description: str | None = Field(default=None, description="What the category holds.")
 
 
 class CategoryOut(BaseModel):
@@ -82,8 +90,8 @@ class CategoryUpdate(StrictIn):
     """Only the display data. The slug (tokens scope by it) and the code (flow ids like
     OPS-1 are built from it) never change."""
 
-    name: str | None = Field(default=None, min_length=1)
-    description: str | None = None  # an empty string clears it
+    name: str | None = Field(default=None, min_length=1, description="New display name.")
+    description: str | None = Field(default=None, description="New description; an empty string clears it.")
 
 
 class CategoryDeleteOut(BaseModel):
@@ -93,17 +101,17 @@ class CategoryDeleteOut(BaseModel):
 
 
 class FlowValidateIn(StrictIn):
-    yaml_content: str = Field(min_length=1)
+    yaml_content: str = Field(min_length=1, description="Flow definition in YAML.")
 
 
 class FlowCreate(StrictIn):
-    category: str = Field(min_length=1)
-    yaml_content: str = Field(min_length=1)
-    code: str | None = None
+    category: str = Field(min_length=1, description="Slug of an existing category.")
+    yaml_content: str = Field(min_length=1, description="Flow definition in YAML.")
+    code: str | None = Field(default=None, description="Code of the flow. Assigned from the category when missing.")
 
 
 class FlowUpdate(StrictIn):
-    yaml_content: str = Field(min_length=1)
+    yaml_content: str = Field(min_length=1, description="New definition in YAML, saved as the next version.")
 
 
 class FlowOut(BaseModel):
@@ -225,15 +233,15 @@ class RunEventOut(BaseModel):
 
 
 class DecisionIn(StrictIn):
-    decision: str | None = None
+    decision: str | None = Field(default=None, description="Branch to follow. Required on a decision step.")
 
 
 class ReasonIn(StrictIn):
-    reason: str = Field(min_length=1)
+    reason: str = Field(min_length=1, description="Why the checkpoint is rejected.")
 
 
 class OptionalReasonIn(StrictIn):
-    reason: str | None = None
+    reason: str | None = Field(default=None, description="Why the run is aborted.")
 
 
 class RunStateOut(BaseModel):
@@ -302,7 +310,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     def created_by_name(
         principal: Annotated[Principal, Depends(get_principal)],
-        x_agent_name: Annotated[str | None, Header()] = None,
+        x_agent_name: Annotated[str | None, Header(description=(
+            "Name of the calling agent, recorded as the author. Only used with the root token; any "
+            "other token is recorded under its own name."
+        ))] = None,
     ) -> str:
         if not principal.is_root:
             return principal.name
@@ -341,14 +352,25 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     # ---------------------------------------------------------------- health / stats
 
-    @app.get("/health")
+    @app.get(
+        "/health",
+        tags=["Service"],
+        summary="Check that the service is up",
+        description="Answers `ok` when the service can reach its database. Needs no token.",
+    )
     async def health(request: Request) -> dict[str, Any]:
         ok = await check_health(request.app.state.pool, request.app.state.redis)
         if not ok:
             raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="database or redis unreachable")
         return {"status": "ok"}
 
-    @app.get("/stats", response_model=StatsOut)
+    @app.get(
+        "/stats",
+        response_model=StatsOut,
+        tags=["Insights"],
+        summary="Get flow statistics",
+        description="Counts of categories, flows and runs visible to the token.",
+    )
     async def get_stats(
         pool: Annotated[asyncpg.Pool, Depends(get_pool)],
         principal: Annotated[Principal, Depends(require_scope("read"))],
@@ -385,12 +407,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     # ---------------------------------------------------------------- size
 
-    @app.get("/size", response_model=FlowsSizeOut)
+    @app.get(
+        "/size",
+        response_model=FlowsSizeOut,
+        tags=["Insights"],
+        summary="Get stored size",
+        description="Characters of flow YAML per category, in total, and the largest flows.",
+    )
     async def get_size(
         pool: Annotated[asyncpg.Pool, Depends(get_pool)],
         principal: Annotated[Principal, Depends(require_scope("read"))],
-        category: str | None = None,
-        top: Annotated[int, Query(ge=1, le=50)] = 10,
+        category: Annotated[str | None, Query(description="Only this category (slug).")] = None,
+        top: Annotated[int, Query(ge=1, le=50, description="How many of the largest items to list.")] = 10,
     ):
         """Size in characters of the stored flow YAML, per category (largest first) and in
         total, plus the `top` largest flows. Same visibility as `GET /flows`: a `category`
@@ -446,12 +474,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     # ---------------------------------------------------------------- activity
 
-    @app.get("/activity", response_model=ActivityResponse)
+    @app.get(
+        "/activity",
+        response_model=ActivityResponse,
+        tags=["Insights"],
+        summary="Get activity per day",
+        description="Flows created and runs started on each day with activity, and the years that have any.",
+    )
     async def activity(
         pool: Annotated[asyncpg.Pool, Depends(get_pool)],
         principal: Annotated[Principal, Depends(require_scope("read"))],
-        days: Annotated[int, Query(ge=1, le=730)] = 365,
-        year: Annotated[int | None, Query(ge=2000, le=2100)] = None,
+        days: Annotated[int, Query(ge=1, le=730, description="Size of the rolling window in days. Ignored when `year` is given.")] = 365,
+        year: Annotated[int | None, Query(ge=2000, le=2100, description="Calendar year (UTC) to report instead of the rolling window.")] = None,
     ):
         """Per-day counts of flow definitions created (`created`) and runs started
         (`updated`), for the last `days` days or for the calendar `year` (days without
@@ -521,7 +555,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     # ---------------------------------------------------------------- categories
 
-    @app.post("/categories", status_code=status.HTTP_201_CREATED, response_model=CategoryOut)
+    @app.post(
+        "/categories",
+        status_code=status.HTTP_201_CREATED,
+        response_model=CategoryOut,
+        tags=["Categories"],
+        summary="Create a category",
+        description="Creates a category of flows. Its code is the prefix of the flow codes.",
+    )
     async def create_category(
         body: CategoryCreate,
         pool: Annotated[asyncpg.Pool, Depends(get_pool)],
@@ -548,9 +589,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             ) from exc
         return dict(row)
 
-    @app.patch("/categories/{slug}", response_model=CategoryOut)
+    @app.patch(
+        "/categories/{slug}",
+        response_model=CategoryOut,
+        tags=["Categories"],
+        summary="Edit a category",
+        description="Changes the name or description. Only its creator or an admin can.",
+    )
     async def update_category(
-        slug: str,
+        slug: Annotated[str, Path(description="Slug of the category.")],
         body: CategoryUpdate,
         pool: Annotated[asyncpg.Pool, Depends(get_pool)],
         principal: Annotated[Principal, Depends(require_scope("write"))],
@@ -590,12 +637,21 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 )
         return dict(row)
 
-    @app.delete("/categories/{slug}", response_model=CategoryDeleteOut)
+    @app.delete(
+        "/categories/{slug}",
+        response_model=CategoryDeleteOut,
+        tags=["Categories"],
+        summary="Delete a category",
+        description=(
+            "Permanently deletes a category. It fails with 409 while it has flows, unless "
+            "`force=true`, which deletes them with their versions and runs. Admins only."
+        ),
+    )
     async def delete_category(
-        slug: str,
+        slug: Annotated[str, Path(description="Slug of the category.")],
         pool: Annotated[asyncpg.Pool, Depends(get_pool)],
         principal: Annotated[Principal, Depends(require_admin())],
-        force: bool = False,
+        force: Annotated[bool, Query(description="Also permanently delete its flows, versions and runs.")] = False,
     ):
         """409 while the category still has flows, unless `?force=true`: the FKs' ON DELETE
         CASCADE then remove its flows, their versions and their runs. `admin`-only, like
@@ -618,7 +674,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 await conn.execute("DELETE FROM flow_categories WHERE id = $1", category_id)
         return {"slug": slug, "status": "deleted", "flows_deleted": count}
 
-    @app.get("/categories", response_model=list[CategoryOut])
+    @app.get(
+        "/categories",
+        response_model=list[CategoryOut],
+        tags=["Categories"],
+        summary="List categories",
+        description="Lists the flow categories the token can see.",
+    )
     async def list_categories(
         pool: Annotated[asyncpg.Pool, Depends(get_pool)],
         principal: Annotated[Principal, Depends(require_scope("read"))],
@@ -630,7 +692,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     # ---------------------------------------------------------------- flow definitions: validate/create/read/list
 
-    @app.post("/flows/validate")
+    @app.post(
+        "/flows/validate",
+        tags=["Flows"],
+        summary="Validate a flow",
+        description="Checks a flow definition without saving it. Errors name the step and field at fault.",
+    )
     async def validate_flow(body: FlowValidateIn, principal: Annotated[Principal, Depends(require_scope("write"))]):
         try:
             validate_flow_yaml(body.yaml_content)
@@ -638,7 +705,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)) from exc
         return {"valid": True}
 
-    @app.post("/flows", status_code=status.HTTP_201_CREATED, response_model=FlowOut)
+    @app.post(
+        "/flows",
+        status_code=status.HTTP_201_CREATED,
+        response_model=FlowOut,
+        tags=["Flows"],
+        summary="Create a flow",
+        description="Saves a new flow from its YAML. The code is assigned from the category unless you give one.",
+    )
     async def create_flow(
         body: FlowCreate,
         pool: Annotated[asyncpg.Pool, Depends(get_pool)],
@@ -737,16 +811,22 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 filters.append(f"f.owner_user_id = ANY(${len(params)}::uuid[])")
         return filters
 
-    @app.get("/flows/browse", response_model=FlowBrowseResponse)
+    @app.get(
+        "/flows/browse",
+        response_model=FlowBrowseResponse,
+        tags=["Flows"],
+        summary="Browse flows",
+        description="Paginated, sortable and searchable list with a total, for tables.",
+    )
     async def browse_flows(
         pool: Annotated[asyncpg.Pool, Depends(get_pool)],
         principal: Annotated[Principal, Depends(require_scope("read"))],
-        category: str | None = None,
-        q: Annotated[str | None, Query(max_length=200)] = None,
-        sort: Literal["updated_at", "created_at", "code", "name", "category"] = "updated_at",
-        order: Literal["asc", "desc"] = "desc",
-        limit: Annotated[int, Query(ge=1, le=100)] = 20,
-        offset: Annotated[int, Query(ge=0)] = 0,
+        category: Annotated[str | None, Query(description="Only this category (slug).")] = None,
+        q: Annotated[str | None, Query(max_length=200, description="Part of the name, code or description.")] = None,
+        sort: Annotated[Literal["updated_at", "created_at", "code", "name", "category"], Query(description="Field to sort by.")] = "updated_at",
+        order: Annotated[Literal["asc", "desc"], Query(description="Sort direction.")] = "desc",
+        limit: Annotated[int, Query(ge=1, le=100, description="Maximum number of items to return.")] = 20,
+        offset: Annotated[int, Query(ge=0, description="Number of items to skip, for pagination.")] = 0,
     ):
         if category is not None:
             require_category_allowed(principal, category)
@@ -787,20 +867,26 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         )
         return {"items": [dict(r) for r in rows], "total": total}
 
-    @app.get("/runs", response_model=RunBrowseResponse)
+    @app.get(
+        "/runs",
+        response_model=RunBrowseResponse,
+        tags=["Runs"],
+        summary="List runs",
+        description="Runs of the flows the token can see, newest first by default.",
+    )
     async def browse_runs(
         pool: Annotated[asyncpg.Pool, Depends(get_pool)],
         redis_client: Annotated[Any, Depends(get_redis)],
         principal: Annotated[Principal, Depends(require_scope("read"))],
-        run_status: Annotated[Literal["in_progress", "completed", "aborted", "all"], Query(alias="status")] = "all",
-        awaiting: bool = False,
-        flow: str | None = None,
-        category: str | None = None,
-        q: Annotated[str | None, Query(max_length=200)] = None,
-        sort: Literal["started_at", "completed_at", "status", "flow_code"] = "started_at",
-        order: Literal["asc", "desc"] = "desc",
-        limit: Annotated[int, Query(ge=1, le=100)] = 20,
-        offset: Annotated[int, Query(ge=0)] = 0,
+        run_status: Annotated[Literal["in_progress", "completed", "aborted", "all"], Query(alias="status", description="Only runs in this state.")] = "all",
+        awaiting: Annotated[bool, Query(description="Only runs waiting for someone to approve a checkpoint.")] = False,
+        flow: Annotated[str | None, Query(description="Only runs of this flow (code).")] = None,
+        category: Annotated[str | None, Query(description="Only this category (slug).")] = None,
+        q: Annotated[str | None, Query(max_length=200, description="Part of the flow code, flow name or run id.")] = None,
+        sort: Annotated[Literal["started_at", "completed_at", "status", "flow_code"], Query(description="Field to sort by.")] = "started_at",
+        order: Annotated[Literal["asc", "desc"], Query(description="Sort direction.")] = "desc",
+        limit: Annotated[int, Query(ge=1, le=100, description="Maximum number of items to return.")] = 20,
+        offset: Annotated[int, Query(ge=0, description="Number of items to skip, for pagination.")] = 0,
     ):
         """Runs of the flows the caller can see. `q` is a case and accent insensitive substring of the
         flow code, the flow name or the run id. `awaiting=true` keeps only in-progress runs
@@ -875,14 +961,20 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         live = await engine.describe_in_progress(pool, redis_client, [dict(r) for r in rows if r["status"] == "in_progress"])
         return {"items": [shape(r, live) for r in rows], "total": total}
 
-    @app.get("/logs", response_model=RunLogOut)
+    @app.get(
+        "/logs",
+        response_model=RunLogOut,
+        tags=["Audit"],
+        summary="List run events",
+        description="Every event of every run, newest first. Admins only.",
+    )
     async def get_logs(
         pool: Annotated[asyncpg.Pool, Depends(get_pool)],
         principal: Annotated[Principal, Depends(require_admin())],
-        limit: Annotated[int, Query(ge=1, le=1000)] = 200,
-        before: Annotated[int | None, Query(ge=1)] = None,
-        flow: str | None = None,
-        event_type: str | None = None,
+        limit: Annotated[int, Query(ge=1, le=1000, description="Maximum number of items to return.")] = 200,
+        before: Annotated[int | None, Query(ge=1, description="Cursor: pass the `next` value of the previous page to read older entries.")] = None,
+        flow: Annotated[str | None, Query(description="Only events of this flow (code).")] = None,
+        event_type: Annotated[str | None, Query(description="Only this kind of event.")] = None,
     ):
         """Portal-only (no client/MCP/CLI mirror): every run event across all flows (`flow_run_events`),
         newest first (insertion order), keyset-paginated by `seq`. Admin only."""
@@ -918,9 +1010,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             items.append(d)
         return {"items": items, "next": str(items[-1]["seq"]) if more and items else None}
 
-    @app.get("/runs/{run_id}/events", response_model=list[RunEventOut])
+    @app.get(
+        "/runs/{run_id}/events",
+        response_model=list[RunEventOut],
+        tags=["Runs"],
+        summary="List the events of a run",
+        description="The history of one run, oldest first.",
+    )
     async def run_events(
-        run_id: UUID,
+        run_id: Annotated[UUID, Path(description="Id of the run, returned when the flow was started.")],
         pool: Annotated[asyncpg.Pool, Depends(get_pool)],
         principal: Annotated[Principal, Depends(require_scope("read"))],
     ):
@@ -938,9 +1036,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             out.append({"event_type": r["event_type"], "step_id": r["step_id"], "payload": payload, "created_at": r["created_at"]})
         return out
 
-    @app.get("/flows/{code}", response_model=FlowOut)
+    @app.get(
+        "/flows/{code}",
+        response_model=FlowOut,
+        tags=["Flows"],
+        summary="Get a flow",
+        description="Returns a flow with the YAML of its current version.",
+    )
     async def get_flow(
-        code: str,
+        code: Annotated[str, Path(description="Code of the flow, such as `OPS-1`.")],
         pool: Annotated[asyncpg.Pool, Depends(get_pool)],
         principal: Annotated[Principal, Depends(require_scope("read"))],
     ):
@@ -973,21 +1077,33 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"version {version} not found")
         return found["version_number"], found["yaml_content"]
 
-    @app.get("/flows/{code}/diagram", response_model=FlowDiagramOut)
+    @app.get(
+        "/flows/{code}/diagram",
+        response_model=FlowDiagramOut,
+        tags=["Flows"],
+        summary="Get the diagram of a flow",
+        description="Mermaid flowchart of the whole definition.",
+    )
     async def flow_diagram(
-        code: str,
+        code: Annotated[str, Path(description="Code of the flow, such as `OPS-1`.")],
         pool: Annotated[asyncpg.Pool, Depends(get_pool)],
         principal: Annotated[Principal, Depends(require_scope("read"))],
-        format: Literal["mermaid"] = "mermaid",
-        version: Annotated[int | None, Query(ge=1)] = None,
+        format: Annotated[Literal["mermaid"], Query(description="Diagram format.")] = "mermaid",
+        version: Annotated[int | None, Query(ge=1, description="Version to draw; the current one by default.")] = None,
     ):
         """Mermaid flowchart of the COMPLETE definition (for people; execution still reveals one step at a time)."""
         number, text = await _flow_yaml(pool, principal, code, version)
         return {"code": code, "version": number, "format": format, "diagram": flow_to_mermaid(validate_flow_yaml(text))}
 
-    @app.get("/flows/{code}/references", response_model=list[FlowReferenceOut])
+    @app.get(
+        "/flows/{code}/references",
+        response_model=list[FlowReferenceOut],
+        tags=["Flows"],
+        summary="List the references of a flow",
+        description="Documents that the current definition points at.",
+    )
     async def flow_refs(
-        code: str,
+        code: Annotated[str, Path(description="Code of the flow, such as `OPS-1`.")],
         pool: Annotated[asyncpg.Pool, Depends(get_pool)],
         principal: Annotated[Principal, Depends(require_scope("read"))],
     ):
@@ -995,9 +1111,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         _, text = await _flow_yaml(pool, principal, code, None)
         return flow_references(validate_flow_yaml(text))
 
-    @app.get("/flows/{code}/versions", response_model=list[FlowVersionOut])
+    @app.get(
+        "/flows/{code}/versions",
+        response_model=list[FlowVersionOut],
+        tags=["Flows"],
+        summary="List the versions of a flow",
+        description="Every saved version of the definition, newest first.",
+    )
     async def flow_versions(
-        code: str,
+        code: Annotated[str, Path(description="Code of the flow, such as `OPS-1`.")],
         pool: Annotated[asyncpg.Pool, Depends(get_pool)],
         principal: Annotated[Principal, Depends(require_scope("read"))],
     ):
@@ -1017,14 +1139,20 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         )
         return [dict(r) for r in rows]
 
-    @app.get("/flows", response_model=list[FlowOut] | list[FlowListSummary])
+    @app.get(
+        "/flows",
+        response_model=list[FlowOut] | list[FlowListSummary],
+        tags=["Flows"],
+        summary="List flows",
+        description="Flows, most recently updated first.",
+    )
     async def list_flows(
         pool: Annotated[asyncpg.Pool, Depends(get_pool)],
         principal: Annotated[Principal, Depends(require_scope("read"))],
-        category: str | None = None,
-        limit: Annotated[int, Query(ge=1, le=100)] = 20,
-        offset: Annotated[int, Query(ge=0)] = 0,
-        view: Literal["full", "summary"] = "full",
+        category: Annotated[str | None, Query(description="Only this category (slug).")] = None,
+        limit: Annotated[int, Query(ge=1, le=100, description="Maximum number of items to return.")] = 20,
+        offset: Annotated[int, Query(ge=0, description="Number of items to skip, for pagination.")] = 0,
+        view: Annotated[Literal["full", "summary"], Query(description="`summary` returns the size instead of the YAML.")] = "full",
     ):
         """`view=summary` omits `yaml_content` and adds its length as `size_chars`."""
         if category is not None:
@@ -1072,9 +1200,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     # ---------------------------------------------------------------- flow definitions: write (versioned)
 
-    @app.patch("/flows/{code}", response_model=FlowOut)
+    @app.patch(
+        "/flows/{code}",
+        response_model=FlowOut,
+        tags=["Flows"],
+        summary="Update a flow",
+        description="Saves new YAML as the next version. Runs already started keep their version.",
+    )
     async def update_flow(
-        code: str,
+        code: Annotated[str, Path(description="Code of the flow, such as `OPS-1`.")],
         body: FlowUpdate,
         pool: Annotated[asyncpg.Pool, Depends(get_pool)],
         principal: Annotated[Principal, Depends(require_scope("write"))],
@@ -1122,9 +1256,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         row = await _fetch_flow(pool, code)
         return dict(row)
 
-    @app.delete("/flows/{code}")
+    @app.delete(
+        "/flows/{code}",
+        tags=["Flows"],
+        summary="Delete a flow",
+        description="Permanently deletes a flow with its versions and runs.",
+    )
     async def delete_flow(
-        code: str,
+        code: Annotated[str, Path(description="Code of the flow, such as `OPS-1`.")],
         pool: Annotated[asyncpg.Pool, Depends(get_pool)],
         principal: Annotated[Principal, Depends(require_scope("write"))],
     ):
@@ -1176,9 +1315,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         require_owner_allowed(principal, row["owner_user_id"], detail=f"run_id '{run_id}' not found")
         require_category_allowed(principal, row["slug"])
 
-    @app.post("/flows/{code}/start", response_model=RunStateOut)
+    @app.post(
+        "/flows/{code}/start",
+        response_model=RunStateOut,
+        tags=["Runs"],
+        summary="Start a run",
+        description="Starts a run of the current version and returns its first step.",
+    )
     async def start_flow(
-        code: str,
+        code: Annotated[str, Path(description="Code of the flow, such as `OPS-1`.")],
         pool: Annotated[asyncpg.Pool, Depends(get_pool)],
         redis_client: Annotated[Any, Depends(get_redis)],
         principal: Annotated[Principal, Depends(require_scope("write"))],
@@ -1193,9 +1338,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         except engine.FlowNotFoundError as exc:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
 
-    @app.post("/runs/{run_id}/next", response_model=RunStateOut)
+    @app.post(
+        "/runs/{run_id}/next",
+        response_model=RunStateOut,
+        tags=["Runs"],
+        summary="Advance to the next step",
+        description=(
+            "Moves the run forward. A decision step needs `decision`; a pending checkpoint must be "
+            "approved or rejected first."
+        ),
+    )
     async def next_step(
-        run_id: UUID,
+        run_id: Annotated[UUID, Path(description="Id of the run, returned when the flow was started.")],
         body: DecisionIn,
         pool: Annotated[asyncpg.Pool, Depends(get_pool)],
         redis_client: Annotated[Any, Depends(get_redis)],
@@ -1213,9 +1367,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         except engine.InvalidDecisionError as exc:
             raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)) from exc
 
-    @app.post("/runs/{run_id}/approve-checkpoint", response_model=RunStateOut)
+    @app.post(
+        "/runs/{run_id}/approve-checkpoint",
+        response_model=RunStateOut,
+        tags=["Runs"],
+        summary="Approve a checkpoint",
+        description="Approves the checkpoint of the current step, so the run can advance.",
+    )
     async def approve_checkpoint(
-        run_id: UUID,
+        run_id: Annotated[UUID, Path(description="Id of the run, returned when the flow was started.")],
         pool: Annotated[asyncpg.Pool, Depends(get_pool)],
         redis_client: Annotated[Any, Depends(get_redis)],
         principal: Annotated[Principal, Depends(require_scope("write"))],
@@ -1230,9 +1390,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         except engine.NotAtCheckpointError as exc:
             raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
 
-    @app.post("/runs/{run_id}/reject-checkpoint", response_model=RunStateOut)
+    @app.post(
+        "/runs/{run_id}/reject-checkpoint",
+        response_model=RunStateOut,
+        tags=["Runs"],
+        summary="Reject a checkpoint",
+        description="Rejects the checkpoint and sends the run to the step set for rejections.",
+    )
     async def reject_checkpoint(
-        run_id: UUID,
+        run_id: Annotated[UUID, Path(description="Id of the run, returned when the flow was started.")],
         body: ReasonIn,
         pool: Annotated[asyncpg.Pool, Depends(get_pool)],
         redis_client: Annotated[Any, Depends(get_redis)],
@@ -1248,9 +1414,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         except engine.NotAtCheckpointError as exc:
             raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
 
-    @app.post("/runs/{run_id}/abort", response_model=RunStateOut)
+    @app.post(
+        "/runs/{run_id}/abort",
+        response_model=RunStateOut,
+        tags=["Runs"],
+        summary="Abort a run",
+        description="Ends a run in progress for good.",
+    )
     async def abort_run(
-        run_id: UUID,
+        run_id: Annotated[UUID, Path(description="Id of the run, returned when the flow was started.")],
         body: OptionalReasonIn,
         pool: Annotated[asyncpg.Pool, Depends(get_pool)],
         redis_client: Annotated[Any, Depends(get_redis)],
@@ -1264,9 +1436,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         except engine.RunAlreadyFinishedError as exc:
             raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
 
-    @app.get("/runs/{run_id}", response_model=RunStateOut)
+    @app.get(
+        "/runs/{run_id}",
+        response_model=RunStateOut,
+        tags=["Runs"],
+        summary="Get the state of a run",
+        description="Returns the status and current step of a run without advancing it.",
+    )
     async def get_run(
-        run_id: UUID,
+        run_id: Annotated[UUID, Path(description="Id of the run, returned when the flow was started.")],
         pool: Annotated[asyncpg.Pool, Depends(get_pool)],
         redis_client: Annotated[Any, Depends(get_redis)],
         principal: Annotated[Principal, Depends(require_scope("read"))],

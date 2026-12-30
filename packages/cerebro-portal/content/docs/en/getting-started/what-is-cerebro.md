@@ -37,7 +37,7 @@ assistant / CLI / browser
        gateway            one port
           |-- /api/memory  /api/docs  /api/flows  /api/auth
           |-- /mcp         tools for assistants
-          |-- /api/        interactive API reference
+          |-- /docs/api    interactive API reference
           |-- /docs        this documentation
           `-- /            web portal
 ```

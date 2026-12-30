@@ -1093,9 +1093,8 @@ Its only job is path-prefix routing to a single exposed port
 	handle_path /api/flows/*  { reverse_proxy cerebro-flows-api:8000 }
 	handle_path /api/auth/*   { reverse_proxy cerebro-auth-api:8000 }
 
-	handle /api  { redir /api/ 308 }
-	handle /api/ { root * /srv/apidocs; rewrite * /index.html; file_server }   # Swagger UI page
-	handle_path /api/vendor/* { root * /srv/apidocs/vendor; file_server }
+	@api_reference path /api /api/
+	handle @api_reference { redir * /docs/api 302 }   # the API reference is in the docs site
 
 	handle /mcp* { reverse_proxy cerebro-mcp:8000 { flush_interval -1 } }      # MCP over HTTP
 
@@ -1107,7 +1106,7 @@ Its only job is path-prefix routing to a single exposed port
 ```
 
 (Abbreviated: `gateway/Caddyfile` is the source of truth.) Public layout: the four
-APIs live under **`/api/<service>`**; `/api/` is the API documentation; `/mcp` is the MCP
+APIs live under **`/api/<service>`**; `/api` and `/api/` redirect to the API reference (`/docs/api`); `/mcp` is the MCP
 server; the old `/<service>` prefixes remain **aliases** of the same backends so existing
 deployments, scripts and saved CLI logins keep working; everything else is the portal.
 
@@ -1120,17 +1119,20 @@ alias (`/api/docs/...` needs nothing), and no documentation section may take one
 
 **The documentation site** (`packages/cerebro-portal`) is a second Vite entry (`docs.html`,
 `src/docs/`) in the portal image; `nginx.conf` answers `/docs` and `/docs/*` with `docs.html`. It is
-public and calls no API. Pages are Markdown files in `content/docs/<section>/<page>.md`, bundled at
+public; only its API section calls the APIs. Pages are Markdown files in `content/docs/<section>/<page>.md`, bundled at
 build time; `src/docs/manifest.ts` sets the sections, their order and the grouping of pages, and
 each page has the address `/docs/<section>/<page>`.
 
-**`/api/` documentation** (`gateway/apidocs/`): one static page with a short how-to (base URL,
-bearer token, a sign-in box that fetches a 12 h session token, the `curl` form) and one tab per
-service. Each tab fetches the service's own `/api/<service>/openapi.json`, rewrites `servers` to
-`/api/<service>` (behind the gateway the service is not at the root) and drops the per-operation
-`authorization` header parameter in favour of the token box, then renders it with Swagger UI. Swagger
-UI (`swagger-ui-dist` 5.17.14: CSS + bundle, Apache-2.0) is **vendored** in `gateway/apidocs/vendor/`
-so the page works without internet access. The token lives only in `sessionStorage` of that tab.
+**The API reference** (`/docs/api`, `src/docs/api/`) is a section of that site: an overview page
+(Markdown) and one page per endpoint, `/docs/api/<service>/<operation function>`, built in the browser
+from each service's `/api/<service>/openapi.json`, so it shows what the running instance serves; a
+service that does not answer only takes its own endpoints with it. The summaries, descriptions and
+tags are written in the FastAPI routes and models (English). The Spanish edition is
+`content/docs/es/api-reference.json`, keyed by service, `operationId` and `Model.field`;
+`packages/cerebro-cli/tests/test_api_reference_translations.py` fails when an operation, parameter,
+field or tag lacks either language. **Try it** sits in the shell's side panel: it sends same-origin
+requests with a token the reader types, which is kept in memory only (never stored), asks before
+deleting or cutting something off, and offers "Copy as cURL" with `$CEREBRO_TOKEN` in place of the token.
 
 **`/mcp`** is the `cerebro-mcp` container (`python -m cerebro_mcp.http`, image built from the repo
 root because it needs `cerebro-clients`): the same tools as the stdio server, over streamable HTTP,
@@ -1165,7 +1167,7 @@ service token cannot be turned into a login. `cerebro-mcp` additionally asks `PO
 HTTP `401` for the connector to use its refresh token; if the auth service is unreachable the
 request goes on and the APIs decide. The external address in the metadata is `CEREBRO_PUBLIC_URL`
 (passed to both services; `PUBLIC_URL` in `cerebro-auth`) or, when empty, the forwarded headers.
-The routes are `include_in_schema=False`, so Swagger and Postman do not list them.
+The routes are `include_in_schema=False`, so the API reference and Postman do not list them.
 
 
 `handle_path` **strips the prefix** before forwarding: `/api/memory/contexts`

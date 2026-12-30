@@ -12,7 +12,7 @@ from typing import Annotated, Any, Literal
 from uuid import UUID
 
 import asyncpg
-from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, status
+from fastapi import Depends, FastAPI, Header, HTTPException, Path, Query, Request, status
 from pydantic import BaseModel, Field
 
 from cerebro_memory.auth import (
@@ -60,10 +60,17 @@ TITLE_TRUNCATE_LEN = 80
 
 
 class ContextCreate(BaseModel):
-    slug: str = Field(min_length=1, max_length=100)
-    name: str = Field(min_length=1)
-    kind: str = Field(min_length=1)
-    description: str | None = None
+    slug: str = Field(
+        min_length=1,
+        max_length=100,
+        description="Unique identifier used in URLs. It is referenced by token and group scopes.",
+    )
+    name: str = Field(min_length=1, description="Display name.")
+    kind: str = Field(min_length=1, description="Free label for the sort of context, such as `project` or `client`.")
+    description: str | None = Field(
+        default=None,
+        description="What belongs in this context. It helps search choose it.",
+    )
 
 
 class AuditLogEntry(BaseModel):
@@ -90,13 +97,13 @@ class ContextOut(BaseModel):
 
 
 class MemoryCreate(BaseModel):
-    content: str = Field(min_length=1)
-    context: str = Field(min_length=1)
-    type: MemoryType
-    title: str | None = None
-    importance: float | None = Field(default=None, ge=0.0, le=1.0)
-    source: str | None = None
-    occurred_at: datetime | None = None
+    content: str = Field(min_length=1, description="The memory itself, best in one to three sentences.")
+    context: str = Field(min_length=1, description="Slug of an existing context.")
+    type: MemoryType = Field(description="Kind of memory.")
+    title: str | None = Field(default=None, description="Short title. Taken from the content when missing.")
+    importance: float | None = Field(default=None, ge=0.0, le=1.0, description="Weight from 0 to 1; 0.5 when missing.")
+    source: str | None = Field(default=None, description="Where it came from. The calling agent when missing.")
+    occurred_at: datetime | None = Field(default=None, description="When the event happened.")
 
 
 class MemoryUpdate(BaseModel):
@@ -104,20 +111,24 @@ class MemoryUpdate(BaseModel):
     stores a new version (the old row becomes superseded); changes limited to
     metadata (title, type, importance, confidence, occurred_at) are made in place."""
 
-    content: str | None = Field(default=None, min_length=1)
-    title: str | None = Field(default=None, min_length=1)
-    type: MemoryType | None = None
-    importance: float | None = Field(default=None, ge=0.0, le=1.0)
-    confidence: float | None = Field(default=None, ge=0.0, le=1.0)
-    occurred_at: datetime | None = None
+    content: str | None = Field(
+        default=None,
+        min_length=1,
+        description="New content. Creates a new version of the memory.",
+    )
+    title: str | None = Field(default=None, min_length=1, description="New title.")
+    type: MemoryType | None = Field(default=None, description="New kind of memory.")
+    importance: float | None = Field(default=None, ge=0.0, le=1.0, description="New weight from 0 to 1.")
+    confidence: float | None = Field(default=None, ge=0.0, le=1.0, description="How certain it is, from 0 to 1.")
+    occurred_at: datetime | None = Field(default=None, description="New date of the event; null clears it.")
 
 
 class ContextUpdate(BaseModel):
     """The slug is immutable: token scopes and group scopes reference it."""
 
-    name: str | None = Field(default=None, min_length=1)
-    kind: str | None = Field(default=None, min_length=1)
-    description: str | None = None
+    name: str | None = Field(default=None, min_length=1, description="New display name.")
+    kind: str | None = Field(default=None, min_length=1, description="New kind.")
+    description: str | None = Field(default=None, description="New description.")
 
 
 class MemoryOut(BaseModel):
@@ -175,7 +186,7 @@ class MemorySearchResponse(BaseModel):
 
 
 class DisambiguationResolveIn(BaseModel):
-    context: str = Field(min_length=1)
+    context: str = Field(min_length=1, description="Slug of the context the search was about.")
 
 
 class DisambiguationResolveOut(BaseModel):
@@ -249,9 +260,9 @@ class DisambiguationExportRow(BaseModel):
 
 
 class EdgeCreate(BaseModel):
-    to_memory: UUID
-    relation: EdgeRelation
-    note: str | None = None
+    to_memory: UUID = Field(description="Id of the memory to link to.")
+    relation: EdgeRelation = Field(description="Kind of relation.")
+    note: str | None = Field(default=None, description="Why they are related.")
 
 
 class EdgeOut(BaseModel):
@@ -325,7 +336,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     def agent_name(
         principal: Annotated[Principal, Depends(get_principal)],
-        x_agent_name: Annotated[str | None, Header()] = None,
+        x_agent_name: Annotated[str | None, Header(description=(
+            "Name of the calling agent, recorded as the author. Only used with the root token; any "
+            "other token is recorded under its own name."
+        ))] = None,
     ) -> str:
         """Identity used for `memory.source` / `audit_log.agent`. A named token's
         `name` is the real (non-self-declared) identity and always wins (plan_v2.md
@@ -408,7 +422,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     # ---------------------------------------------------------------- health
 
-    @app.get("/health")
+    @app.get(
+        "/health",
+        tags=["Service"],
+        summary="Check that the service is up",
+        description="Answers `ok` when the service can reach its database. Needs no token.",
+    )
     async def health(request: Request) -> dict[str, Any]:
         ok = await check_health(request.app.state.pool)
         if not ok:
@@ -417,7 +436,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     # ---------------------------------------------------------------- contexts
 
-    @app.post("/contexts", status_code=status.HTTP_201_CREATED, response_model=ContextOut)
+    @app.post(
+        "/contexts",
+        status_code=status.HTTP_201_CREATED,
+        response_model=ContextOut,
+        tags=["Contexts"],
+        summary="Create a context",
+        description=(
+            "Creates a context, the project or area of life that memories are filed under. The slug "
+            "must be unique."
+        ),
+    )
     async def create_context(
         body: ContextCreate,
         pool: Annotated[asyncpg.Pool, Depends(get_pool)],
@@ -448,9 +477,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             ) from exc
         return dict(row)
 
-    @app.patch("/contexts/{slug}", response_model=ContextOut)
+    @app.patch(
+        "/contexts/{slug}",
+        response_model=ContextOut,
+        tags=["Contexts"],
+        summary="Edit a context",
+        description=(
+            "Changes the name, kind or description of a context. Only the user who created it, or an "
+            "admin, can. The slug never changes."
+        ),
+    )
     async def update_context(
-        slug: str,
+        slug: Annotated[str, Path(description="Slug of the context.")],
         body: ContextUpdate,
         pool: Annotated[asyncpg.Pool, Depends(get_pool)],
         principal: Annotated[Principal, Depends(require_scope("write"))],
@@ -487,7 +525,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 )
         return dict(row)
 
-    @app.get("/contexts", response_model=list[ContextOut])
+    @app.get(
+        "/contexts",
+        response_model=list[ContextOut],
+        tags=["Contexts"],
+        summary="List contexts",
+        description="Lists the contexts the token can see, oldest first.",
+    )
     async def list_contexts(
         pool: Annotated[asyncpg.Pool, Depends(get_pool)],
         principal: Annotated[Principal, Depends(require_scope("read"))],
@@ -497,13 +541,22 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         )
         return [dict(r) for r in rows if principal.context_allowed(r["slug"])]
 
-    @app.delete("/contexts/{slug}", response_model=ContextDeleteOut)
+    @app.delete(
+        "/contexts/{slug}",
+        response_model=ContextDeleteOut,
+        tags=["Contexts"],
+        summary="Delete a context",
+        description=(
+            "Permanently deletes a context. It fails with 409 while it still has memories, unless "
+            "`force=true`, which deletes them too. Admins only."
+        ),
+    )
     async def delete_context(
-        slug: str,
+        slug: Annotated[str, Path(description="Slug of the context.")],
         pool: Annotated[asyncpg.Pool, Depends(get_pool)],
         agent: Annotated[str, Depends(agent_name)],
         principal: Annotated[Principal, Depends(require_admin())],
-        force: bool = False,
+        force: Annotated[bool, Query(description="Also permanently delete every memory of the context.")] = False,
     ):
         """Hard-deletes a context. 409 if it still has memories (of any status),
         unless `?force=true` - in which case those memories (and, via cascade, their
@@ -547,7 +600,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     # ---------------------------------------------------------------- memories
 
-    @app.post("/memories", status_code=status.HTTP_201_CREATED, response_model=MemoryOut)
+    @app.post(
+        "/memories",
+        status_code=status.HTTP_201_CREATED,
+        response_model=MemoryOut,
+        tags=["Memories"],
+        summary="Create a memory",
+        description=(
+            "Saves a fact, event, procedure or decision in a context. Content that looks like a "
+            "password or secret is rejected."
+        ),
+    )
     async def create_memory(
         body: MemoryCreate,
         pool: Annotated[asyncpg.Pool, Depends(get_pool)],
@@ -616,20 +679,29 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         )
         return row_to_memory_out(row)
 
-    @app.get("/memories/search", response_model=MemorySearchResponse)
+    @app.get(
+        "/memories/search",
+        response_model=MemorySearchResponse,
+        tags=["Memories"],
+        summary="Search memories",
+        description=(
+            "Searches by meaning and keywords. With `scope=auto` the context is chosen for you; if "
+            "the query fits several, `results` is empty and `scope_decision` lists the candidates."
+        ),
+    )
     async def search_memories(
         pool: Annotated[asyncpg.Pool, Depends(get_pool)],
         provider: Annotated[EmbeddingProvider, Depends(get_embedding_provider)],
         settings_dep: Annotated[Settings, Depends(get_settings_dep)],
         agent: Annotated[str, Depends(agent_name)],
         principal: Annotated[Principal, Depends(require_scope("read"))],
-        q: Annotated[str, Query(min_length=1)],
-        context: str | None = None,
-        scope: str = "auto",
-        type: str | None = None,  # noqa: A002
-        limit: Annotated[int, Query(ge=1, le=50)] = 5,
-        include_superseded: bool = False,
-        expand: bool = False,
+        q: Annotated[str, Query(min_length=1, description="What to search for.")],
+        context: Annotated[str | None, Query(description="Search only this context (slug).")] = None,
+        scope: Annotated[str, Query(description="`auto` picks the context, `all` searches every one, or a context slug.")] = "auto",
+        type: Annotated[str | None, Query(description="Only this kind of memory.")] = None,  # noqa: A002
+        limit: Annotated[int, Query(ge=1, le=50, description="Maximum number of results.")] = 5,
+        include_superseded: Annotated[bool, Query(description="Also return old versions that were replaced.")] = False,
+        expand: Annotated[bool, Query(description="Also return, in `related`, the memories linked to the top results.")] = False,
     ):
         """Hybrid retrieval. `scope` controls the Context Engine (plan_v2.md SS7):
 
@@ -793,9 +865,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.post(
         "/disambiguations/{disambiguation_id}/resolve",
         response_model=DisambiguationResolveOut,
+        tags=["Disambiguation"],
+        summary="Resolve an ambiguous search",
+        description="Records which context an ambiguous search was about, so later searches choose better.",
     )
     async def resolve_disambiguation_endpoint(
-        disambiguation_id: str,
+        disambiguation_id: Annotated[str, Path(description="The `disambiguation_id` returned by the search.")],
         body: DisambiguationResolveIn,
         pool: Annotated[asyncpg.Pool, Depends(get_pool)],
         agent: Annotated[str, Depends(agent_name)],
@@ -841,17 +916,26 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         )
         return DisambiguationResolveOut(**result)
 
-    @app.get("/memories", response_model=MemoryListResponse)
+    @app.get(
+        "/memories",
+        response_model=MemoryListResponse,
+        tags=["Memories"],
+        summary="List memories",
+        description=(
+            "Paginated list of memories, newest first by default, with the total that matches the "
+            "filters. It does not rank by meaning; use the search for that."
+        ),
+    )
     async def list_memories(
         pool: Annotated[asyncpg.Pool, Depends(get_pool)],
         principal: Annotated[Principal, Depends(require_scope("read"))],
-        context: str | None = None,
-        type: str | None = None,  # noqa: A002
-        status_: Annotated[Literal["active", "superseded", "archived", "all"], Query(alias="status")] = "active",
-        sort: Literal["created_at", "updated_at", "importance", "title", "type", "context"] = "created_at",
-        order: Literal["asc", "desc"] = "desc",
-        limit: Annotated[int, Query(ge=1, le=100)] = 25,
-        offset: Annotated[int, Query(ge=0)] = 0,
+        context: Annotated[str | None, Query(description="Only this context (slug).")] = None,
+        type: Annotated[str | None, Query(description="Only this kind of memory.")] = None,  # noqa: A002
+        status_: Annotated[Literal["active", "superseded", "archived", "all"], Query(alias="status", description="Only memories in this state; `all` for every state.")] = "active",
+        sort: Annotated[Literal["created_at", "updated_at", "importance", "title", "type", "context"], Query(description="Field to sort by.")] = "created_at",
+        order: Annotated[Literal["asc", "desc"], Query(description="Sort direction.")] = "desc",
+        limit: Annotated[int, Query(ge=1, le=100, description="Maximum number of items to return.")] = 25,
+        offset: Annotated[int, Query(ge=0, description="Number of items to skip, for pagination.")] = 0,
     ):
         """Paginated browse of memories (no semantic ranking -- that is `/memories/search`),
         newest first by default. Filters: `context` (slug), `type`, `status` (default
@@ -904,9 +988,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         )
         return MemoryListResponse(items=[row_to_memory_out(r) for r in rows], total=total)
 
-    @app.get("/memories/{memory_id}", response_model=MemoryOut)
+    @app.get(
+        "/memories/{memory_id}",
+        response_model=MemoryOut,
+        tags=["Memories"],
+        summary="Get a memory",
+        description="Returns one memory by its id.",
+    )
     async def get_memory(
-        memory_id: UUID,
+        memory_id: Annotated[UUID, Path(description="Id of the memory.")],
         pool: Annotated[asyncpg.Pool, Depends(get_pool)],
         principal: Annotated[Principal, Depends(require_scope("read"))],
     ):
@@ -927,14 +1017,20 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"memory '{memory_id}' not found")
         return row_to_memory_out(row)
 
-    @app.get("/logs", response_model=AuditLogOut)
+    @app.get(
+        "/logs",
+        response_model=AuditLogOut,
+        tags=["Audit"],
+        summary="List the audit log",
+        description="Which agent did what, newest first. Includes search queries, so it is for admins only.",
+    )
     async def get_logs(
         pool: Annotated[asyncpg.Pool, Depends(get_pool)],
         principal: Annotated[Principal, Depends(require_admin())],
-        limit: Annotated[int, Query(ge=1, le=1000)] = 200,
-        before: Annotated[int | None, Query(ge=1)] = None,
-        agent: str | None = None,
-        action: str | None = None,
+        limit: Annotated[int, Query(ge=1, le=1000, description="Maximum number of items to return.")] = 200,
+        before: Annotated[int | None, Query(ge=1, description="Cursor: pass the `next` value of the previous page to read older entries.")] = None,
+        agent: Annotated[str | None, Query(description="Only entries of this agent.")] = None,
+        action: Annotated[str | None, Query(description="Only this action, such as `search` or `remember`.")] = None,
     ):
         """Portal-only (no client/MCP/CLI mirror): the `audit_log` (which agent did what), newest
         first, keyset-paginated by id. Admin only: search queries are in there."""
@@ -967,7 +1063,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             items.append(d)
         return {"items": items, "next": str(items[-1]["id"]) if more and items else None}
 
-    @app.get("/stats", response_model=StatsOut)
+    @app.get(
+        "/stats",
+        response_model=StatsOut,
+        tags=["Insights"],
+        summary="Get memory statistics",
+        description=(
+            "Counts of memories by context and state, of ambiguous searches, and the preferences "
+            "learned from them."
+        ),
+    )
     async def get_stats(
         pool: Annotated[asyncpg.Pool, Depends(get_pool)],
         principal: Annotated[Principal, Depends(require_scope("read"))],
@@ -1032,11 +1137,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             ],
         )
 
-    @app.get("/size", response_model=MemorySizeOut)
+    @app.get(
+        "/size",
+        response_model=MemorySizeOut,
+        tags=["Insights"],
+        summary="Get stored size",
+        description="Characters stored per context, largest first, and in total.",
+    )
     async def get_size(
         pool: Annotated[asyncpg.Pool, Depends(get_pool)],
         principal: Annotated[Principal, Depends(require_scope("read"))],
-        context: str | None = None,
+        context: Annotated[str | None, Query(description="Only this context (slug).")] = None,
     ):
         """Size in characters of the stored memory content, per context (largest first) and in
         total. Same visibility as `GET /memories`: a `context` outside the token's scope is a
@@ -1083,11 +1194,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         }
         return MemorySizeOut(contexts=contexts, totals=MemorySizeTotals(**totals))
 
-    @app.get("/disambiguations/export", response_model=list[DisambiguationExportRow])
+    @app.get(
+        "/disambiguations/export",
+        response_model=list[DisambiguationExportRow],
+        tags=["Disambiguation"],
+        summary="Export the disambiguation log",
+        description="Returns every recorded search disambiguation. Needs the `admin` scope.",
+    )
     async def export_disambiguations(
         pool: Annotated[asyncpg.Pool, Depends(get_pool)],
         principal: Annotated[Principal, Depends(require_scope("admin"))],
-        resolved_only: bool = False,
+        resolved_only: Annotated[bool, Query(description="Only the ones already resolved.")] = False,
     ):
         """Dumps the complete `disambiguation_log` (or only the resolved rows with
         `resolved_only=true`) as {query, candidates, chosen_context, resolved_by,
@@ -1121,9 +1238,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             out.append(d)
         return out
 
-    @app.patch("/memories/{memory_id}", response_model=MemoryOut)
+    @app.patch(
+        "/memories/{memory_id}",
+        response_model=MemoryOut,
+        tags=["Memories"],
+        summary="Update a memory",
+        description=(
+            "Changes an active memory. New content creates a new version and marks the old one as "
+            "superseded; other fields are edited in place."
+        ),
+    )
     async def update_memory(
-        memory_id: UUID,
+        memory_id: Annotated[UUID, Path(description="Id of the memory.")],
         body: MemoryUpdate,
         pool: Annotated[asyncpg.Pool, Depends(get_pool)],
         provider: Annotated[EmbeddingProvider, Depends(get_embedding_provider)],
@@ -1237,13 +1363,19 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         )
         return row_to_memory_out(new_row)
 
-    @app.delete("/memories/{memory_id}", status_code=status.HTTP_200_OK)
+    @app.delete(
+        "/memories/{memory_id}",
+        status_code=status.HTTP_200_OK,
+        tags=["Memories"],
+        summary="Forget a memory",
+        description="Archives the memory. With `hard=true` it is deleted permanently.",
+    )
     async def delete_memory(
-        memory_id: UUID,
+        memory_id: Annotated[UUID, Path(description="Id of the memory.")],
         pool: Annotated[asyncpg.Pool, Depends(get_pool)],
         agent: Annotated[str, Depends(agent_name)],
         principal: Annotated[Principal, Depends(require_scope("write"))],
-        hard: bool = False,
+        hard: Annotated[bool, Query(description="Delete permanently instead of archiving.")] = False,
     ):
         if principal.allowed_contexts is not None or principal.owner_filter is not None:
             row = await pool.fetchrow(
@@ -1291,9 +1423,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         "/memories/{memory_id}/edges",
         status_code=status.HTTP_201_CREATED,
         response_model=EdgeOut,
+        tags=["Relations"],
+        summary="Link two memories",
+        description="Creates a directed relation from this memory to another one.",
     )
     async def create_edge(
-        memory_id: UUID,
+        memory_id: Annotated[UUID, Path(description="Id of the memory.")],
         body: EdgeCreate,
         pool: Annotated[asyncpg.Pool, Depends(get_pool)],
         agent: Annotated[str, Depends(agent_name)],
@@ -1342,10 +1477,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.delete(
         "/memories/{memory_id}/edges/{edge_id}",
+        tags=["Relations"],
+        summary="Remove a link",
+        description="Deletes a relation that touches this memory. The memories stay.",
     )
     async def delete_edge_endpoint(
-        memory_id: UUID,
-        edge_id: UUID,
+        memory_id: Annotated[UUID, Path(description="Id of the memory.")],
+        edge_id: Annotated[UUID, Path(description="Id of the relation.")],
         pool: Annotated[asyncpg.Pool, Depends(get_pool)],
         agent: Annotated[str, Depends(agent_name)],
         principal: Annotated[Principal, Depends(require_scope("write"))],
@@ -1395,12 +1533,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get(
         "/memories/{memory_id}/related",
         response_model=RelatedResponse,
+        tags=["Relations"],
+        summary="List related memories",
+        description=(
+            "Direct neighbors of a memory in both directions, plus the versions it replaced or was "
+            "replaced by."
+        ),
     )
     async def get_related_endpoint(
-        memory_id: UUID,
+        memory_id: Annotated[UUID, Path(description="Id of the memory.")],
         pool: Annotated[asyncpg.Pool, Depends(get_pool)],
         principal: Annotated[Principal, Depends(require_scope("read"))],
-        relation: str | None = None,
+        relation: Annotated[str | None, Query(description="Only this relation, including `supersedes`.")] = None,
     ):
         """1-hop neighbors of `memory_id`, both directions, plus the derived
         supersedence chain (`relation="supersedes"`) - see `graph.get_related`.
@@ -1447,14 +1591,20 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     # ---------------------------------------------------------------- Phase 3: timeline
 
-    @app.get("/timeline", response_model=TimelineResponse)
+    @app.get(
+        "/timeline",
+        response_model=TimelineResponse,
+        tags=["Insights"],
+        summary="Get the timeline",
+        description="Events and decisions ordered by when they happened, most recent first.",
+    )
     async def timeline(
         pool: Annotated[asyncpg.Pool, Depends(get_pool)],
         principal: Annotated[Principal, Depends(require_scope("read"))],
-        context: str | None = None,
-        from_: Annotated[datetime | None, Query(alias="from")] = None,
-        to: datetime | None = None,
-        limit: Annotated[int, Query(ge=1, le=200)] = 50,
+        context: Annotated[str | None, Query(description="Only this context (slug).")] = None,
+        from_: Annotated[datetime | None, Query(alias="from", description="Only from this date and time on.")] = None,
+        to: Annotated[datetime | None, Query(description="Only up to this date and time.")] = None,
+        limit: Annotated[int, Query(ge=1, le=200, description="Maximum number of items to return.")] = 50,
     ):
         """`episodic`/`decision` memories, ordered by effective date
         (`occurred_at`, or `created_at` if there is no `occurred_at`) most recent first -
@@ -1487,12 +1637,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
         return TimelineResponse(items=[row_to_memory_out(r) for r in rows])
 
-    @app.get("/activity", response_model=ActivityResponse)
+    @app.get(
+        "/activity",
+        response_model=ActivityResponse,
+        tags=["Insights"],
+        summary="Get activity per day",
+        description="Memories created and edited on each day with activity, and the years that have any.",
+    )
     async def activity(
         pool: Annotated[asyncpg.Pool, Depends(get_pool)],
         principal: Annotated[Principal, Depends(require_scope("read"))],
-        days: Annotated[int, Query(ge=1, le=730)] = 365,
-        year: Annotated[int | None, Query(ge=2000, le=2100)] = None,
+        days: Annotated[int, Query(ge=1, le=730, description="Size of the rolling window in days. Ignored when `year` is given.")] = 365,
+        year: Annotated[int | None, Query(ge=2000, le=2100, description="Calendar year (UTC) to report instead of the rolling window.")] = None,
     ):
         """Per-day counts of memories created and of memories edited on a later day
         (`updated_at` on a different UTC day than `created_at`), for the last `days`

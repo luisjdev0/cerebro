@@ -10,6 +10,7 @@ import '@fontsource/ibm-plex-mono/400.css';
 import '@fontsource/ibm-plex-mono/600.css';
 import '../index.css';
 import 'tabdeck-ui/styles.css';
+import 'tabdeck-ui/charts.css';
 import '../screens.css';
 import './docs.css';
 import '../lib/i18n';

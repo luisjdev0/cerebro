@@ -10,7 +10,7 @@ What protects an instance and what you have to take care of.
 - Memory rejects content that looks like a secret. Documents and flows are not filtered.
 - Changing a password closes the sessions of that user.
 
-This documentation at `/docs` and the API reference page at `/api/` are public. The data behind them is not.
+This documentation at `/docs`, its API reference included, and the OpenAPI document of each service are public. The data behind them is not.
 
 ## The root token
 
