@@ -3,7 +3,7 @@ import { Brain, MonitorSmartphone, DatabaseBackup, FileText, Folder, FolderOpen,
 import { LogOut, Undo2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
-import { AppShell, Home, TabdeckProvider, usePhone, useShell, type NavCategory, type ShellState } from 'tabdeck-ui';
+import { AppShell, defaultShellState, Home, TabdeckProvider, usePhone, useShell, type NavCategory, type ShellState } from 'tabdeck-ui';
 import { AccountContext, getProfile, listSessions, type Profile } from '../lib/account';
 import { useAuth } from '../lib/auth';
 import { useLocale } from '../lib/i18n';
@@ -90,6 +90,9 @@ function TabContent({ tabId, page: Page, flush }: { tabId: string | null; page: 
     </div>
   );
 }
+
+/** Until it is arranged by hand, the Home of a phone leads with the most used screens. */
+const PHONE_BLOCKS = { blocks: [...defaultShellState.home.blocks].sort((a, b) => Number(b.type === 'top') - Number(a.type === 'top')) };
 
 /** On a phone the pinned and most used screens come before the figures. */
 function PhoneHome() {
@@ -313,7 +316,7 @@ export function Shell() {
       <AppShell
         navigation={views}
         className={active === 'account' ? 'cb-on-account' : undefined}
-        state={toShellState(shell, active, { host, title: t('account.title'), newDocument: t('docs.form.newTitle') })}
+        state={toShellState(phone && !shell.home ? { ...shell, home: PHONE_BLOCKS } : shell, active, { host, title: t('account.title'), newDocument: t('docs.form.newTitle') })}
         onStateChange={onStateChange}
         renderView={({ tabId, panel: view }) => {
           const ui = PANEL_UI[view.id as keyof typeof PANEL_UI];
