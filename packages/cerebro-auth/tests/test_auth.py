@@ -88,12 +88,12 @@ class TestAuthGate:
         assert resp.status_code == 200, resp.text
 
     def test_non_admin_token_cannot_hit_admin_routes(self, client, root_headers):
-        # A service/root-adjacent token at access_level='user' has no admin rights
+        # A service token that is not an admin's has no admin rights
         # of its own on cerebro-auth's routes.
         name = _unique("test-user-token")
         token = client.post(
             "/tokens",
-            json={"name": name, "scopes": ["read"], "access_level": "user", "allowed_modules": ["memory"]},
+            json={"name": name, "scopes": ["read"], "access_level": "owner", "allowed_modules": ["memory"]},
             headers=root_headers,
         ).json()["token"]
         resp = client.get("/users", headers={"Authorization": f"Bearer {token}"})
@@ -216,7 +216,7 @@ class TestTokens:
         name = _unique("svc-token")
         resp = client.post(
             "/tokens",
-            json={"name": name, "scopes": ["read", "write"], "access_level": "admin", "allowed_modules": ["memory"]},
+            json={"name": name, "scopes": ["read", "write"], "access_level": "admin"},
             headers=root_headers,
         )
         assert resp.status_code == 201, resp.text
@@ -268,7 +268,7 @@ class TestTokens:
     def test_service_token_without_allowed_modules_is_422(self, client, root_headers):
         resp = client.post(
             "/tokens",
-            json={"name": _unique("bad-token-3"), "scopes": ["read"], "access_level": "admin"},
+            json={"name": _unique("bad-token-3"), "scopes": ["read"], "access_level": "owner"},
             headers=root_headers,
         )
         assert resp.status_code == 422
@@ -285,13 +285,13 @@ class TestTokens:
         name = _unique("dup-token")
         first = client.post(
             "/tokens",
-            json={"name": name, "scopes": ["read"], "access_level": "user", "allowed_modules": ["memory"]},
+            json={"name": name, "scopes": ["read"], "access_level": "owner", "allowed_modules": ["memory"]},
             headers=root_headers,
         )
         assert first.status_code == 201, first.text
         second = client.post(
             "/tokens",
-            json={"name": name, "scopes": ["read"], "access_level": "user", "allowed_modules": ["memory"]},
+            json={"name": name, "scopes": ["read"], "access_level": "owner", "allowed_modules": ["memory"]},
             headers=root_headers,
         )
         assert second.status_code == 409
@@ -316,7 +316,7 @@ class TestLogin:
         name = _unique("revoked-login")
         token = client.post(
             "/tokens",
-            json={"name": name, "scopes": ["read"], "access_level": "user", "allowed_modules": ["memory"]},
+            json={"name": name, "scopes": ["read"], "access_level": "owner", "allowed_modules": ["memory"]},
             headers=root_headers,
         ).json()["token"]
         client.delete(f"/tokens/{name}", headers=root_headers)
@@ -328,7 +328,7 @@ class TestLogin:
         name = _unique("login-svc")
         token = client.post(
             "/tokens",
-            json={"name": name, "scopes": ["read"], "access_level": "user", "allowed_modules": ["docs", "flows"]},
+            json={"name": name, "scopes": ["read"], "access_level": "owner", "allowed_modules": ["docs", "flows"]},
             headers=root_headers,
         ).json()["token"]
 
@@ -336,8 +336,8 @@ class TestLogin:
         assert resp.status_code == 200, resp.text
         body = resp.json()
         assert body["name"] == name
-        assert body["access_level"] == "user"
-        assert sorted(body["allowed_modules"]) == ["docs", "flows"]
+        assert body["access_level"] == "owner"
+        assert sorted(body["allowed_modules"]) == []
 
 
 # --------------------------------------------------------------------------- backup
@@ -359,7 +359,7 @@ class TestBackup:
         name = _unique("backup-non-admin")
         token = client.post(
             "/tokens",
-            json={"name": name, "scopes": ["read"], "access_level": "user", "allowed_modules": ["memory"]},
+            json={"name": name, "scopes": ["read"], "access_level": "owner", "allowed_modules": ["memory"]},
             headers=root_headers,
         ).json()["token"]
         resp = client.post("/backup", headers={"Authorization": f"Bearer {token}"})
@@ -394,7 +394,7 @@ class TestReadOnlyAdmin:
     def _token(self, client, root_headers):
         created = client.post(
             "/tokens",
-            json={"name": _unique("ro-admin"), "scopes": ["read"], "access_level": "admin", "allowed_modules": ["memory"]},
+            json={"name": _unique("ro-admin"), "scopes": ["read"], "access_level": "admin"},
             headers=root_headers,
         )
         assert created.status_code == 201, created.text

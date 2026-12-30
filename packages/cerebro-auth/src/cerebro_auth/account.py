@@ -82,7 +82,7 @@ async def _entries(conn: asyncpg.Connection, account: Account) -> list[_Entry]:
     """The open sessions and connections of one account, the caller's first, then newest."""
     if account.master:
         # Named `session:<master>:<hex>`, with no owning user.
-        mine = "t.user_id IS NULL AND left(t.name, length($1)) = $1 AND strpos(substr(t.name, length($1) + 1), ':') = 0"
+        mine = "t.user_id IS NULL AND t.access_level = 'admin' AND left(t.name, length($1)) = $1 AND strpos(substr(t.name, length($1) + 1), ':') = 0"
         key: Any = f"{SESSION_PREFIX}{account.name}:"
     else:
         mine = f"t.user_id = $1 AND left(t.name, {len(SESSION_PREFIX)}) = '{SESSION_PREFIX}'"
@@ -168,7 +168,7 @@ def build_router(get_pool: Any, settings: Settings) -> APIRouter:
             return Account(row["user_id"], row["name"], row["access_level"], token_hash, is_session)
         # The master has no user row: the name is embedded in the session's own.
         name = row["token_name"][len(SESSION_PREFIX) :].rsplit(":", 1)[0]
-        if not (is_session and is_master_name(settings, name)):
+        if not (is_session and principal.is_admin and is_master_name(settings, name)):
             raise no_account
         return Account(None, name, "admin", token_hash, True)
 
@@ -293,7 +293,7 @@ def build_router(get_pool: Any, settings: Settings) -> APIRouter:
             await lock_account(conn, account.name, account.master)
             entries = await _entries(conn, account)
             if account.master:
-                mine = "user_id IS NULL AND left(name, length($1)) = $1 AND strpos(substr(name, length($1) + 1), ':') = 0"
+                mine = "user_id IS NULL AND access_level = 'admin' AND left(name, length($1)) = $1 AND strpos(substr(name, length($1) + 1), ':') = 0"
                 key: Any = f"{SESSION_PREFIX}{account.name}:"
             else:
                 mine = f"user_id = $1 AND left(name, {len(SESSION_PREFIX)}) = '{SESSION_PREFIX}'"

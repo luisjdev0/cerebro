@@ -10,7 +10,8 @@ Everything is set with environment variables in `.env`, next to `compose.yaml`. 
 | `POSTGRES_PASSWORD` | Password of the database | required |
 | `ADMIN_USER`, `ADMIN_PASSWORD` | Master user, password of 10 characters or more | empty, disabled |
 | `CEREBRO_PUBLIC_URL` | Public address, without a final slash | taken from the request |
-| `OAUTH_REDIRECT_ALLOWLIST` | Address prefixes of the providers allowed to connect, separated by commas | any |
+| `OAUTH_REDIRECT_ALLOWLIST` | Addresses of the providers allowed to connect (scheme, host and path), separated by commas | any |
+| `CEREBRO_TRUSTED_PROXIES` | Proxies whose forwarded client address the gateway keeps, such as `private_ranges` | none |
 
 ## Ports
 
@@ -32,8 +33,9 @@ Only the gateway is meant to be reached from outside.
 | Variable | Meaning | Default |
 |---|---|---|
 | `SESSION_TTL_HOURS` | Length of a portal session | 12 |
-| `MAX_FAILED_ATTEMPTS` | Wrong passwords before locking | 5 |
-| `LOCKOUT_MINUTES` | How long the lock lasts | 15 |
+| `MAX_FAILED_ATTEMPTS` | Wrong passwords for an account from one address before refusing | 5 |
+| `MAX_FAILED_ATTEMPTS_PER_ACCOUNT`, `MAX_FAILED_ATTEMPTS_PER_ADDRESS` | The same per account from anywhere, and per public address | 20 and 30 |
+| `LOCKOUT_MINUTES` | How long the refusal lasts | 15 |
 | `FLOW_RUN_TTL_HOURS` | Idle time before a run expires | 72 |
 
 ## Embeddings

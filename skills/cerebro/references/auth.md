@@ -35,13 +35,19 @@ CLI (`cerebro user create --password`, `cerebro user set-password`).
 
 1. **Level** (`access_level` vs. `user`, only in `auth_create_token`) — exactly
    one of the two, never both: pass `access_level` directly for a service
-   token with no associated user, or pass `user` so the token inherits that
-   user's level. Passing both at once is an error.
+   token with no associated user (`owner` or `admin`; a new service token cannot
+   be `user`), or pass `user` so the token inherits that user's level. Passing
+   both at once is an error.
 2. **Scope** (`allowed_modules`/`module_scopes`, in both tools) — two layers:
    `allowed_modules` is the coarse lock (which modules it touches at all);
    `module_scopes` is the fine lock inside each allowed module (e.g.
    `{"memory": {"contexts": ["project-x"]}}`). A module outside
    `allowed_modules` is unreachable no matter what `module_scopes` says.
+
+**Administrators are never limited by module, context or category.** For an
+admin token (or a token of an admin user) omit `allowed_modules` and
+`module_scopes`; a subset or any scope is rejected. Use an `owner` or `user`
+identity when access has to be limited.
 
 For a token tied to an `owner` user, `allowed_modules`/`module_scopes` can be
 omitted entirely to fully inherit what their groups already grant — this is

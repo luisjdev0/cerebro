@@ -7,6 +7,39 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Security
+
+**Behavior changes to review before upgrading**
+
+- **Administrators are never limited by module, context or category, in every service.** Existing admin tokens that
+  stored a module subset now act as full administrators: revoke any that should not. Creating an admin token (service,
+  or of an admin user) with a module subset or `module_scopes` is refused, in the API, the CLI, the MCP tool and the
+  portal. The `write` scope is still needed to change anything.
+- **New service tokens (no user) cannot have the `user` level**: create the token for a user, or choose `owner` or
+  `admin`. Existing ones keep working. The skill changed (`references/auth.md`).
+- Token names starting with `session:` are refused (they are reserved for sign-ins).
+- Changing or removing `ADMIN_USER` / `ADMIN_PASSWORD` closes the master user's sessions and connectors at the next
+  start (migration `008`; the first start after the upgrade only records them).
+- Using an already rotated OAuth refresh token again, more than 30 seconds later, closes that connection (migration
+  `009`).
+- Failed sign-ins are limited per account and client address (5), per account (20, except from addresses that already
+  signed in) and per public address (30), for 15 minutes; unknown names answer like existing ones. The counters are in
+  memory, so a restart clears them, and `users.failed_attempts` / `locked_until` are no longer used.
+- The gateway limits request bodies: 64 KB for `cerebro-auth`, 16 MB for everything else (`413`).
+- OAuth registration accepts at most 10 redirect addresses of 2,000 characters and a 16 KB body, and 30 registrations
+  an hour per public address. When 1,000 unused clients are kept, the oldest gives way to the new one.
+- Redirect addresses with user information, non-ASCII or encoded hosts are refused; `OAUTH_REDIRECT_ALLOWLIST` entries
+  are matched by scheme, host, port and whole path segments (no longer as text prefixes) and also apply when
+  authorizing. The sign-in page names only the destination host.
+
+**Fixed**
+
+- Password hashing no longer blocks the authentication service.
+- Parallel sign-in attempts can no longer exceed the limit.
+- New settings: `TRUSTED_PROXIES`, `CEREBRO_TRUSTED_PROXIES` (gateway), `MAX_FAILED_ATTEMPTS_PER_ACCOUNT`,
+  `MAX_FAILED_ATTEMPTS_PER_ADDRESS`, `MAX_REGISTRATIONS_PER_ADDRESS_PER_HOUR`. Behind your own reverse proxy, set
+  `CEREBRO_TRUSTED_PROXIES=private_ranges` so the limits apply per client (see "HTTPS and reverse proxy").
+
 ### Added (web portal on phones)
 
 - **The portal and the documentation site have a phone layout** (up to 640px wide, or a phone on its side), from the

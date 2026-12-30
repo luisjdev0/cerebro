@@ -165,9 +165,9 @@ def cmd_token_create(args: argparse.Namespace, *, client: AuthClient | None = No
     `--user` and `--access-level` are mutually exclusive (matches the server's own
     `CHECK ((user_id IS NULL) = (access_level IS NOT NULL))`): a user-owned token
     inherits its level from the user (or their groups), a service/root-adjacent
-    token (no `--user`) must state its own level explicitly. Likewise
-    `allowed_modules` is mandatory for a service token (no `--user`) and optional --
-    narrowing, never widening -- for a user-owned one.
+    token (no `--user`) must state its own level explicitly, `owner` or `admin`. Likewise
+    `allowed_modules` is mandatory for an `owner` service token and optional --
+    narrowing, never widening -- for a user-owned one. An administrator is never limited.
     """
     if args.user and args.access_level:
         print(
@@ -177,11 +177,29 @@ def cmd_token_create(args: argparse.Namespace, *, client: AuthClient | None = No
         )
         sys.exit(1)
     if not args.user and not args.access_level:
-        print("Error: pass --user <name> or --access-level user|owner|admin.", file=sys.stderr)
+        print("Error: pass --user <name> or --access-level owner|admin.", file=sys.stderr)
+        sys.exit(1)
+
+    if args.access_level == "user":
+        print(
+            "Error: a service token cannot have the 'user' level. Create the token for a user "
+            "(--user <name>), or pass --access-level owner|admin.",
+            file=sys.stderr,
+        )
         sys.exit(1)
 
     modules = _split_csv(args.modules)
-    if not args.user and not modules:
+    narrowed = (modules is not None and set(modules) != {"memory", "docs", "flows"}) or any(
+        v is not None for v in (args.memory_contexts, args.docs_categories, args.flows_categories)
+    )
+    if args.access_level == "admin" and narrowed:
+        print(
+            "Error: administrators are never limited by module, context or category. Leave out "
+            "--modules (or name all of them), --memory-contexts, --docs-categories and --flows-categories.",
+            file=sys.stderr,
+        )
+        sys.exit(1)
+    if args.access_level == "owner" and not modules:
         print(
             "Error: a token without --user (service token) needs an explicit --modules "
             "(it cannot inherit it from any user).",

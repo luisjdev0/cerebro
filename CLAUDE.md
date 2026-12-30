@@ -179,8 +179,8 @@ a *session token* — a normal `api_tokens` row named `session:<user>:<hex>` wit
 `cerebro_auth.api_tokens` has to add it). **CLI and MCP logins do not expire**: `POST /login/password` with
 `remember: true` (what the CLI sends, and so the stdio MCP that reuses its saved login) mints a session
 with no `expires_at`, and OAuth refresh tokens have none either (migration `006`). This is the owner's
-decision: they end only when revoked. Per-user lockout (5 failures → 15 min,
-`429`), generic `401` for every bad-credential case, no MCP tool handles
+decision: they end only when revoked. Attempt limits (5 failures per account
+and client address → 15 min `429`, plus per-account and per-address ceilings, `throttle.py`), generic `401` for every bad-credential case, no MCP tool handles
 passwords (a secret must not pass through a model).
 
 **Sessions** carry `api_tokens.origin` (`portal`/`cli`/`mcp`, migration `007`; NULL = unknown): a new way of
@@ -192,7 +192,10 @@ own identity, writes need a session token, and closes and OAuth grants take `loc
 environment (checked on every password login like the root token, never stored; `passwords.py`).
 It gets an `admin` session token with no user row. The root token is not a login, so this is how
 a fresh deployment gets someone who can sign in to the portal; rotate it by editing `.env` and
-restarting `cerebro-auth`.
+restarting `cerebro-auth`, which also closes the master's sessions and connectors.
+
+Administrators are never limited by module, context or category, and `POST /tokens` refuses to try. A new
+service token (no user) is `owner` or `admin`, never `user`.
 
 **asyncpg does not auto-decode `jsonb` columns** — always `json.loads()` a
 `module_scopes`/similar column read if it comes back as `str` (no codec is

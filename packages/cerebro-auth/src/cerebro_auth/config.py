@@ -32,6 +32,15 @@ class Settings(BaseSettings):
     session_ttl_hours: int = 12
     max_failed_attempts: int = 5
     lockout_minutes: int = 15
+    # Failures are counted per account and client address (`max_failed_attempts`), per account
+    # across addresses (an address that has signed in to it before is exempt), and per public
+    # address across accounts. See passwords.py and throttle.py.
+    max_failed_attempts_per_account: int = 20
+    max_failed_attempts_per_address: int = 30
+    max_registrations_per_address_per_hour: int = 30
+    # Proxies whose `X-Forwarded-For` is believed: comma-separated addresses or CIDRs, or
+    # "private_ranges".
+    trusted_proxies: str = "private_ranges"
 
     # OAuth for MCP connectors (claude.ai, Claude Desktop): the sign-in page that adding the
     # connector opens. `public_url` is the externally visible base URL of the gateway (no

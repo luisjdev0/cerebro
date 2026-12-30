@@ -1,6 +1,6 @@
 # Identity schema {#data-access}
 
-Owned by `cerebro-auth`. It is the only service that writes here; `cerebro-memory`, `cerebro-docs` and `cerebro-flows` read `api_tokens`, `users`, `user_groups` and `group_scopes` on every request with a cross-schema query (they use the `cerebro_auth.` prefix). Migrations: `packages/cerebro-auth/db/migrations/` (`001` to `007`), applied by `cerebro_auth.db.apply_migrations`.
+Owned by `cerebro-auth`. It is the only service that writes here; `cerebro-memory`, `cerebro-docs` and `cerebro-flows` read `api_tokens`, `users`, `user_groups` and `group_scopes` on every request with a cross-schema query (they use the `cerebro_auth.` prefix). Migrations: `packages/cerebro-auth/db/migrations/` (`001` to `009`), applied by `cerebro_auth.db.apply_migrations`.
 
 ## Diagram {#diagram}
 
@@ -70,6 +70,19 @@ erDiagram
     boolean is_master
     timestamptz expires_at
   }
+  master_credentials {
+    boolean singleton PK
+    text name
+    text password_hash
+    timestamptz updated_at
+  }
+  oauth_used_refresh_tokens {
+    text token_hash PK
+    uuid connection_id
+    text user_name
+    boolean is_master
+    timestamptz used_at
+  }
   oauth_refresh_tokens {
     text token_hash PK
     text client_id FK
@@ -99,17 +112,17 @@ A person who can own content and sign in. The master user of the environment (`A
 | `password_hash` | `text` | yes | none | argon2id hash. NULL = the account cannot sign in with a password. |
 | `created_at` | `timestamptz` | no | `now()` | Creation time. |
 | `revoked_at` | `timestamptz` | yes | none | Set = account deactivated: none of its tokens work. Reversible. |
-| `failed_attempts` | `integer` | no | `0` | Consecutive wrong passwords since the last success or lock. |
-| `locked_until` | `timestamptz` | yes | none | While in the future, password sign-in answers 429. |
+| `failed_attempts` | `integer` | no | `0` | No longer used: sign-in limits are kept in memory. |
+| `locked_until` | `timestamptz` | yes | none | No longer used. |
 
 **Constraints and indexes.**
 
 - `CHECK access_level IN ('user','owner','admin')`; `UNIQUE (name)` (its index serves sign-in by name).
 - Deleting a row would cascade to `api_tokens` and `user_groups`, but no endpoint deletes users.
 
-**Lifecycle.** Active (`revoked_at` NULL) and deactivated, switched with `PATCH /users/{name}` (`active`). The last active admin cannot be demoted or deactivated (409). The lock is separate: after `MAX_FAILED_ATTEMPTS` failures `_register_failure` sets `locked_until` and resets the counter.
+**Lifecycle.** Active (`revoked_at` NULL) and deactivated, switched with `PATCH /users/{name}` (`active`). The last active admin cannot be demoted or deactivated (409). Failed sign-ins are limited in memory (`throttle.py`), not here.
 
-**Code.** Written by `api.py` (`create_user`, `update_user`), `account.py` (own email) and `passwords.py` (`set_user_password`, lockout). Read by `get_principal` of all four services.
+**Code.** Written by `api.py` (`create_user`, `update_user`), `account.py` (own email) and `passwords.py` (`set_user_password`). Read by `get_principal` of all four services.
 
 ### `cerebro_auth.groups` {#groups}
 
@@ -209,7 +222,7 @@ Connectors that registered themselves (dynamic client registration). No secret: 
 
 - Primary key `client_id`. Its deletion cascades to codes and refresh tokens.
 
-**Lifecycle.** Each registration first deletes clients older than one day that never got a refresh token, and refuses above 1000 rows (`MAX_CLIENTS`).
+**Lifecycle.** Each registration first deletes clients older than one day that hold no connection, and keeps at most 1000 of those without one (`MAX_CLIENTS`): the oldest gives way. A client with a connection is never removed.
 
 **Code.** `oauth.py` (`register`, read by `authorize`).
 
@@ -254,9 +267,44 @@ One live row per connector connection; it renews the access session.
 
 - Primary key `token_hash`; `client_id` is `ON DELETE CASCADE`. `oauth_refresh_user_idx` on `user_name` serves closing an account's connections.
 
-**Lifecycle.** Rotated on every use: the old row is deleted and a new one inserted, and the previous access session expires at once. A refresh is refused if the linked session was revoked or disabled. Reuse of an old refresh token is rejected but not treated as theft (the newer one stays valid).
+**Lifecycle.** Rotated on every use: the old row is deleted, noted in `oauth_used_refresh_tokens` and a new one inserted, and the previous access session expires at once. A refresh is refused if the linked session was revoked or disabled. Using a rotated token again, more than 30 seconds later, closes the connection.
 
 **Code.** `oauth.py`, `passwords.set_user_password`, `account.py` (closing connections).
+
+### `cerebro_auth.oauth_used_refresh_tokens` {#oauth_used_refresh_tokens}
+
+Refresh tokens already exchanged, to notice when one comes back.
+
+| Column | Type | Null | Default | Meaning |
+|---|---|---|---|---|
+| `token_hash` | `text` | no | none | SHA-256 of the old refresh token. |
+| `connection_id` | `uuid` | no | none | The connection it belonged to. |
+| `user_name` | `text` | no | none | Account of the connection. |
+| `is_master` | `boolean` | no | none | The account is the master user. |
+| `used_at` | `timestamptz` | no | `now()` | When it was exchanged. |
+
+**Constraints and indexes.**
+
+- Primary key `token_hash`; `oauth_used_refresh_connection_idx` on `connection_id`.
+
+**Lifecycle.** Inserted on each rotation and removed after 90 days (`USED_TOKEN_RETENTION_DAYS`).
+
+**Code.** `oauth.py`.
+
+### `cerebro_auth.master_credentials` {#master_credentials}
+
+One row at most: the master credentials seen at the last start.
+
+| Column | Type | Null | Default | Meaning |
+|---|---|---|---|---|
+| `singleton` | `boolean` | no | `true` | Primary key; only `true` is allowed. |
+| `name` | `text` | no | none | `ADMIN_USER`. |
+| `password_hash` | `text` | no | none | argon2id hash of `ADMIN_PASSWORD`. |
+| `updated_at` | `timestamptz` | no | `now()` | When they were recorded. |
+
+**Lifecycle.** Compared at every start: if they changed or were removed, the master's sessions and connections are closed.
+
+**Code.** `passwords.sync_master_credentials`.
 
 ### `cerebro_auth.schema_migrations` {#schema_migrations}
 

@@ -28,7 +28,7 @@ def _token_create_args(**overrides):
         scopes="read,write",
         modules="memory,docs",
         user=None,
-        access_level="user",
+        access_level="owner",
         memory_contexts=None,
         docs_categories=None,
         flows_categories=None,
@@ -129,7 +129,7 @@ class TestTokenCreate:
             allowed_modules=["memory", "docs"],
             module_scopes=None,
             user=None,
-            access_level="user",
+            access_level="owner",
         )
         out = capsys.readouterr().out
         assert "sometoken123" in out
@@ -146,9 +146,31 @@ class TestTokenCreate:
             shared_commands.cmd_token_create(args, client=MagicMock())
 
     def test_service_token_without_user_requires_modules(self):
-        args = _token_create_args(user=None, access_level="admin", modules=None)
+        args = _token_create_args(user=None, access_level="owner", modules=None)
         with pytest.raises(SystemExit):
             shared_commands.cmd_token_create(args, client=MagicMock())
+
+    def test_service_token_cannot_have_the_user_level(self, capsys):
+        client = MagicMock()
+        with pytest.raises(SystemExit):
+            shared_commands.cmd_token_create(_token_create_args(user=None, access_level="user"), client=client)
+        assert "cannot have the 'user' level" in capsys.readouterr().err
+        client.create_token.assert_not_called()
+
+    def test_an_admin_token_cannot_be_narrowed(self, capsys):
+        client = MagicMock()
+        for extra in ({"modules": "memory"}, {"modules": None, "docs_categories": "a"}):
+            args = _token_create_args(user=None, access_level="admin", **extra)
+            with pytest.raises(SystemExit):
+                shared_commands.cmd_token_create(args, client=client)
+            assert "never limited" in capsys.readouterr().err
+        client.create_token.assert_not_called()
+
+    def test_an_admin_service_token_needs_no_modules(self):
+        client = MagicMock()
+        client.create_token.return_value = {"name": "a", "scopes": ["read"], "token": "tok"}
+        shared_commands.cmd_token_create(_token_create_args(user=None, access_level="admin", modules=None), client=client)
+        assert client.create_token.call_args.kwargs["allowed_modules"] is None
 
     def test_user_owned_token_can_omit_modules(self):
         client = MagicMock()

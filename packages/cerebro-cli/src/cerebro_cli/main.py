@@ -280,7 +280,9 @@ def _add_shared_subparsers(sub: argparse._SubParsersAction) -> None:
     p_token_create = token_sub.add_parser("create", help="Create a new token in cerebro-auth")
     p_token_create.add_argument("name", help="token identity, e.g. 'claude-desktop' (unique among active tokens)")
     p_token_create.add_argument("--scopes", required=True, help="comma-separated list: read,write")
-    p_token_create.add_argument("--modules", default=None, help="comma-separated list: memory,docs,flows")
+    p_token_create.add_argument(
+        "--modules", default=None, help="comma-separated list: memory,docs,flows (not for administrators)"
+    )
     p_token_create.add_argument(
         "--user", default=None, help="user that owns the token (do not combine with --access-level)"
     )
@@ -288,7 +290,7 @@ def _add_shared_subparsers(sub: argparse._SubParsersAction) -> None:
         "--access-level",
         choices=["user", "owner", "admin"],
         default=None,
-        help="required only if --user is omitted (service token, no owning user)",
+        help="required only if --user is omitted (service token): owner or admin",
     )
     p_token_create.add_argument("--memory-contexts", default=None, help="comma-separated list of slugs (optional)")
     p_token_create.add_argument("--docs-categories", default=None, help="comma-separated list of slugs (optional)")

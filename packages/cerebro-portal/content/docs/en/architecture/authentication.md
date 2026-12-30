@@ -24,11 +24,11 @@ sequenceDiagram
     participant A as cerebro-auth
     participant P as PostgreSQL
     C->>A: POST /login/password
-    A->>P: account row and lock state
-    alt account locked
+    A->>A: count the attempt (account, address)
+    alt limit reached
         A-->>C: 429 before checking the password
     else wrong name or password
-        A->>P: count the failure
+        A->>P: account row
         A-->>C: 401 with a generic message
     else correct
         A->>P: advisory lock of the account
@@ -39,8 +39,8 @@ sequenceDiagram
 
 - Passwords are 10 to 256 characters, hashed with argon2id (`PasswordHasher` defaults) and rehashed when parameters change (`passwords.py`).
 - An unknown name verifies a dummy hash, so the time does not reveal whether the account exists.
-- After `MAX_FAILED_ATTEMPTS` (5) failures the account is locked for `LOCKOUT_MINUTES` (15).
-- The master user (`ADMIN_USER`, `ADMIN_PASSWORD`) lives only in the environment. It gets an `admin` session with no user row, and its failures are counted in memory.
+- Failed sign-ins are limited in memory (`throttle.py`), for 15 minutes (`LOCKOUT_MINUTES`): 5 per name and client address, 20 per name from any address (addresses that already signed in are exempt) and 30 per public address. Attempts are counted before the password is checked, and unknown names are treated like existing ones. The client address comes from `X-Forwarded-For` through `TRUSTED_PROXIES`; see [HTTPS](/docs/server/https#client-addresses).
+- The master user (`ADMIN_USER`, `ADMIN_PASSWORD`) lives only in the environment. It gets an `admin` session with no user row. Changing or removing those values closes its sessions and connectors at the next start (only an argon2 hash is kept to notice it).
 - Changing a password revokes the user's sessions and OAuth grants, not their API tokens.
 
 ## OAuth for MCP connectors {#oauth}
@@ -71,10 +71,10 @@ sequenceDiagram
     A-->>C: new pair, the previous session ends
 ```
 
-- **Registration** is open, so redirect addresses are restricted: `https`, loopback `http`, application schemes and `OAUTH_REDIRECT_ALLOWLIST`. Clients older than a day that never got a refresh token are purged, and there is a limit of 1000.
+- **Registration** is open, so redirect addresses are restricted: `https`, loopback `http`, application schemes and `OAUTH_REDIRECT_ALLOWLIST`; user information and non-ASCII or encoded hosts are refused. At most 10 addresses of 2,000 characters, 16 KB per request and 30 registrations an hour per public address. Clients older than a day without a connection are purged, and past 1000 of them the oldest is dropped.
 - **Authorize** never redirects to an address it has not validated. PKCE with `S256` is mandatory. If the browser already has a portal session it offers to confirm with it. Only a live session whose `origin` is `portal` confirms: command line, connector and service tokens are refused.
 - **Codes** are stored hashed and consumed with `DELETE ... RETURNING`, under the lock of the account.
-- **Refresh** rotates the token and keeps a `connection_id` that identifies the connection across renewals. It is refused if the linked session was revoked or switched off. Reuse of an old refresh token is rejected but does not revoke the connection, and there is no OAuth revocation endpoint: a connection is closed from the portal.
+- **Refresh** rotates the token and keeps a `connection_id` that identifies the connection across renewals. It is refused if the linked session was revoked or switched off. Using an old refresh token again, more than 30 seconds later, closes the connection. There is no OAuth revocation endpoint: a connection is closed from the portal.
 
 ## Ending sessions {#revocation}
 

@@ -32,6 +32,18 @@ server {
 
 The long timeout lets a large backup download.
 
+## Client addresses {#client-addresses}
+
+Failed sign-ins are limited per client address, so the server should know it. The gateway does not believe an `X-Forwarded-For` header unless told to: behind your proxy every client looks like the proxy, and anyone can block an account for everybody for 15 minutes. With the proxy on the same host and the gateway on `127.0.0.1`, set this in `.env` and recreate the gateway:
+
+```bash
+CEREBRO_TRUSTED_PROXIES=private_ranges
+```
+
+The proxy must set the header itself. Caddy does; with nginx add `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`. Do not set it if others can reach the gateway from a private network, since they could claim any address.
+
+The gateway also limits request bodies to 16 MB (64 KB for `/api/auth`); give your proxy at least as much (nginx: `client_max_body_size 16m;`).
+
 ## The public address
 
 Set it in `.env` and recreate the two services that announce it:

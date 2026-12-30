@@ -27,6 +27,33 @@
 # DOCS/FLOWS) is enough for MemoryClient/DocsClient/FlowsClient to work with no
 # code changes at all -- they already build URLs by concatenating base_url +
 # relative path.
+#
+# Request bodies are limited: small for cerebro-auth, whose routes include open ones (sign-in, OAuth
+# registration), and 16 MB for the rest, since a document or flow of 1,000,000 characters can take
+# several bytes per character once encoded.
+#
+# Client addresses: by default the gateway believes no `X-Forwarded-For` it receives and passes on
+# the address that connected to it. Behind your own reverse proxy that is the proxy's address for
+# everybody; set CEREBRO_TRUSTED_PROXIES (for example "private_ranges") to keep the address the
+# proxy forwarded, so that sign-in limits apply per client. Only do so when nothing but your proxy
+# can reach the gateway from those addresses, and the proxy sets the header itself.
+{
+	servers {
+		trusted_proxies static {$CEREBRO_TRUSTED_PROXIES:192.0.2.1/32}
+	}
+}
+
+(auth_body) {
+	request_body {
+		max_size 64KB
+	}
+}
+
+(content_body) {
+	request_body {
+		max_size 16MB
+	}
+}
 
 :80 {
 	handle /health {
@@ -35,18 +62,22 @@
 
 	# --- canonical API prefix -------------------------------------------------------------
 	handle_path /api/memory/* {
+		import content_body
 		reverse_proxy cerebro-memory-api:8000
 	}
 
 	handle_path /api/docs/* {
+		import content_body
 		reverse_proxy cerebro-docs-api:8000
 	}
 
 	handle_path /api/flows/* {
+		import content_body
 		reverse_proxy cerebro-flows-api:8000
 	}
 
 	handle_path /api/auth/* {
+		import auth_body
 		reverse_proxy cerebro-auth-api:8000
 	}
 
@@ -61,12 +92,14 @@
 	# the root of the origin; cerebro-auth answers them (and serves the sign-in page under
 	# /api/auth/oauth/*).
 	handle /.well-known/oauth-* {
+		import auth_body
 		reverse_proxy cerebro-auth-api:8000
 	}
 
 	# MCP over streamable HTTP (cerebro-mcp container). Not stripped: the server itself
 	# serves /mcp. Every request must carry the caller's `Authorization: Bearer` token.
 	handle /mcp* {
+		import content_body
 		reverse_proxy cerebro-mcp:8000 {
 			flush_interval -1
 		}
@@ -74,6 +107,7 @@
 
 	# --- legacy aliases (same backends, no /api) ------------------------------------------
 	handle_path /memory/* {
+		import content_body
 		reverse_proxy cerebro-memory-api:8000
 	}
 
@@ -82,15 +116,18 @@
 	# one must be added here, and no section of the site may take one of these names.
 	@docs_api path /docs/health /docs/stats /docs/size /docs/activity /docs/categories /docs/categories/* /docs/documents /docs/documents/* /docs/openapi.json
 	handle @docs_api {
+		import content_body
 		uri strip_prefix /docs
 		reverse_proxy cerebro-docs-api:8000
 	}
 
 	handle_path /flows/* {
+		import content_body
 		reverse_proxy cerebro-flows-api:8000
 	}
 
 	handle_path /auth/* {
+		import auth_body
 		reverse_proxy cerebro-auth-api:8000
 	}
 

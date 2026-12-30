@@ -13,19 +13,27 @@ user's access level and scopes, and expires
 their name prefix `session:` -- that is how logout and password changes find
 them without a schema change.
 
-Brute-force protection is per user: `max_failed_attempts` consecutive failures
-lock the account for `lockout_minutes`. A locked account answers 429 *before*
-any password check, so a locked user cannot be guessed at during the lock.
-Unknown users, revoked users and users with no password all take the same code
-path as a wrong password (a dummy hash is verified to equalise timing) so the
-login endpoint does not reveal which usernames exist.
+Brute-force protection (in memory, see throttle.py): an attempt is counted before the
+password is checked, and 429 is answered *before* any check.
+
+- `max_failed_attempts` failures for one name from one client address block that pair for
+  `lockout_minutes`. Other addresses are not affected.
+- `max_failed_attempts_per_account` failures for one name from any address block the name for
+  addresses that have not signed in to it since the service started.
+- `max_failed_attempts_per_address` failures from one public address block it for every name.
+
+Unknown users, revoked users and users with no password all take the same code path as a wrong
+password (a dummy hash is verified to equalise timing, and the same limits apply) so the login
+endpoint does not reveal which usernames exist. argon2 runs in a small thread pool, outside the
+event loop.
 """
 
 from __future__ import annotations
 
+import asyncio
 import hmac
 import secrets
-import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
@@ -35,6 +43,7 @@ from argon2.exceptions import InvalidHashError, VerificationError, VerifyMismatc
 
 from cerebro_auth.auth import create_api_token, hash_token, resolve_effective_scope
 from cerebro_auth.config import Settings
+from cerebro_auth.throttle import Counters, is_public
 
 SESSION_PREFIX = "session:"
 MIN_PASSWORD_LENGTH = 10
@@ -44,6 +53,15 @@ _hasher = PasswordHasher()
 # Verified against when the user does not exist / has no password, so the response
 # time does not depend on whether the username is real.
 _DUMMY_HASH = _hasher.hash("cerebro-dummy-password-for-timing-equalisation")
+
+# argon2 takes tens of milliseconds and 64 MiB per call: a few threads bound both, and the event
+# loop keeps answering meanwhile.
+_hashing = ThreadPoolExecutor(max_workers=4, thread_name_prefix="argon2")
+
+_failures = Counters()
+# (name, address) pairs that have signed in: exempt from the per-account ceiling.
+_known_clients: dict[tuple[str, str], None] = {}
+_MAX_KNOWN_CLIENTS = 10_000
 
 
 class InvalidCredentialsError(Exception):
@@ -77,6 +95,14 @@ def verify_password(password_hash: str | None, password: str) -> bool:
     return ok and password_hash is not None
 
 
+async def hash_password_async(password: str) -> str:
+    return await asyncio.get_running_loop().run_in_executor(_hashing, hash_password, password)
+
+
+async def verify_password_async(password_hash: str | None, password: str) -> bool:
+    return await asyncio.get_running_loop().run_in_executor(_hashing, verify_password, password_hash, password)
+
+
 def _needs_rehash(password_hash: str) -> bool:
     try:
         return _hasher.check_needs_rehash(password_hash)
@@ -84,69 +110,68 @@ def _needs_rehash(password_hash: str) -> bool:
         return False
 
 
-async def _register_failure(pool: asyncpg.Pool, user_id: Any, settings: Settings) -> None:
-    await pool.execute(
-        """
-        UPDATE users SET
-            failed_attempts = CASE WHEN failed_attempts + 1 >= $2 THEN 0 ELSE failed_attempts + 1 END,
-            locked_until    = CASE WHEN failed_attempts + 1 >= $2
-                                   THEN now() + make_interval(mins => $3)
-                                   ELSE locked_until END
-        WHERE id = $1
-        """,
-        user_id,
-        settings.max_failed_attempts,
-        settings.lockout_minutes,
-    )
+def reset_throttle() -> None:
+    _failures.clear()
+    _known_clients.clear()
+
+
+def _unlock(name: str) -> None:
+    """Forget the failures recorded against one account (a new password was set)."""
+    _failures.forget_where(lambda key: key[0] != "address" and key[1] == name)
+
+
+def _start_attempt(settings: Settings, name: str, client: str) -> None:
+    """Refuse (429) or count one attempt. Nothing is awaited between the two, so parallel
+    requests cannot all pass the check."""
+    keys = [(("client", name, client), settings.max_failed_attempts)]
+    if (name, client) not in _known_clients:
+        keys.append((("account", name), settings.max_failed_attempts_per_account))
+    if is_public(client):
+        keys.append((("address", client), settings.max_failed_attempts_per_address))
+    wait = max(_failures.wait(key) for key, _ in keys)
+    if wait:
+        raise AccountLockedError(wait)
+    for key, limit in keys:
+        _failures.add(key, limit, settings.lockout_minutes * 60)
+
+
+def _attempt_succeeded(settings: Settings, name: str, client: str) -> None:
+    _failures.forget(("client", name, client))
+    if (name, client) not in _known_clients:
+        _failures.refund(("account", name), settings.max_failed_attempts_per_account)
+        if len(_known_clients) >= _MAX_KNOWN_CLIENTS:
+            del _known_clients[next(iter(_known_clients))]
+        _known_clients[(name, client)] = None
+    _failures.refund(("address", client), settings.max_failed_attempts_per_address)
 
 
 async def check_user_password(
-    pool: asyncpg.Pool, settings: Settings, name: str, password: str
+    pool: asyncpg.Pool, settings: Settings, name: str, password: str, client: str = ""
 ) -> asyncpg.Record:
-    """Verify `name`'s password applying lockout rules. Returns the user row on
+    """Verify `name`'s password applying the attempt limits. Returns the user row on
     success; raises `AccountLockedError` / `InvalidCredentialsError` otherwise."""
+    _start_attempt(settings, name, client)
     row = await pool.fetchrow(
-        """
-        SELECT id, name, access_level, password_hash, revoked_at, locked_until,
-               EXTRACT(EPOCH FROM (locked_until - now())) AS lock_seconds
-        FROM users WHERE name = $1
-        """,
-        name,
+        "SELECT id, name, access_level, password_hash, revoked_at FROM users WHERE name = $1", name
     )
-    if row is None:
-        verify_password(None, password)
+    usable = row is not None and row["revoked_at"] is None and row["password_hash"] is not None
+    if not await verify_password_async(row["password_hash"] if usable else None, password):
         raise InvalidCredentialsError
+    _attempt_succeeded(settings, name, client)
 
-    if row["locked_until"] is not None and row["lock_seconds"] is not None and row["lock_seconds"] > 0:
-        raise AccountLockedError(int(row["lock_seconds"]) + 1)
-
-    usable = row["revoked_at"] is None and row["password_hash"] is not None
-    ok = verify_password(row["password_hash"] if usable else None, password)
-    if not ok:
-        if usable:
-            await _register_failure(pool, row["id"], settings)
-        raise InvalidCredentialsError
-
-    if row["password_hash"] is not None and _needs_rehash(row["password_hash"]):
+    if _needs_rehash(row["password_hash"]):
         await pool.execute(
-            "UPDATE users SET password_hash = $2 WHERE id = $1", row["id"], hash_password(password)
+            "UPDATE users SET password_hash = $2 WHERE id = $1", row["id"], await hash_password_async(password)
         )
-    await pool.execute(
-        "UPDATE users SET failed_attempts = 0, locked_until = NULL WHERE id = $1 AND (failed_attempts <> 0 OR locked_until IS NOT NULL)",
-        row["id"],
-    )
     return row
 
 
 # --------------------------------------------------------------------------- master user
 #
 # The deployment's master user (`ADMIN_USER` / `ADMIN_PASSWORD`) is checked against the
-# environment, never stored: the same model as the root token. It signs in with the normal
-# password login and gets a regular admin session token (no owning user row). Brute force is
-# throttled in memory per process (the same threshold/duration as database users); a restart
-# resets it, which is acceptable for one account whose password is chosen by the operator.
-
-_master_failures: dict[str, tuple[int, float]] = {}
+# environment, never stored (only an argon2 hash, to notice a change): the same model as the
+# root token. It signs in with the normal password login and gets a regular admin session token
+# (no owning user row). The attempt limits are those of any other account.
 
 
 def master_configured(settings: Settings) -> bool:
@@ -157,31 +182,57 @@ def is_master_name(settings: Settings, name: str) -> bool:
     return master_configured(settings) and name == settings.admin_user.strip()
 
 
-def _check_master_password(settings: Settings, name: str, password: str) -> None:
-    now = time.monotonic()
-    count, locked_until = _master_failures.get(name, (0, 0.0))
-    if locked_until > now:
-        raise AccountLockedError(int(locked_until - now) + 1)
+def _check_master_password(settings: Settings, name: str, password: str, client: str) -> None:
+    _start_attempt(settings, name, client)
     expected = settings.admin_password.get_secret_value().encode()
     if not hmac.compare_digest(password.encode(), expected):
-        count += 1
-        if count >= settings.max_failed_attempts:
-            _master_failures[name] = (0, now + settings.lockout_minutes * 60)
-        else:
-            _master_failures[name] = (count, 0.0)
         raise InvalidCredentialsError
-    _master_failures.pop(name, None)
+    _attempt_succeeded(settings, name, client)
 
 
 async def authenticate_password(
-    pool: asyncpg.Pool, settings: Settings, name: str, password: str
+    pool: asyncpg.Pool, settings: Settings, name: str, password: str, client: str = ""
 ) -> tuple[Any, bool]:
-    """Check username + password (lockout rules included) without minting anything.
+    """Check username + password (attempt limits included) without minting anything.
     Returns `(user_row, is_master)`; the master has no database row."""
     if is_master_name(settings, name):
-        _check_master_password(settings, name, password)
+        _check_master_password(settings, name, password, client)
         return {"id": None, "name": name, "access_level": "admin"}, True
-    return await check_user_password(pool, settings, name, password), False
+    return await check_user_password(pool, settings, name, password, client), False
+
+
+async def sync_master_credentials(pool: asyncpg.Pool, settings: Settings) -> bool:
+    """Run at startup: if `ADMIN_USER` / `ADMIN_PASSWORD` changed (or were removed) since the
+    last start, close every session and connection of the master. Returns whether it did.
+    The first start only records them: there is nothing to compare with."""
+    async with pool.acquire() as conn, conn.transaction():
+        await conn.execute("SELECT pg_advisory_xact_lock(hashtextextended('cerebro-auth:master-credentials', 0))")
+        stored = await conn.fetchrow("SELECT name, password_hash FROM master_credentials")
+        configured = master_configured(settings)
+        name = settings.admin_user.strip()
+        password = settings.admin_password.get_secret_value()
+        if stored is not None:
+            if configured and stored["name"] == name and await verify_password_async(stored["password_hash"], password):
+                return False
+            await lock_account(conn, stored["name"], True)
+            await conn.execute(
+                """
+                UPDATE api_tokens SET revoked_at = now()
+                WHERE user_id IS NULL AND access_level = 'admin' AND left(name, length($1)) = $1
+                  AND revoked_at IS NULL
+                """,
+                f"{SESSION_PREFIX}{stored['name']}:",
+            )
+            await conn.execute("DELETE FROM oauth_refresh_tokens WHERE is_master")
+            await conn.execute("DELETE FROM oauth_codes WHERE is_master")
+            await conn.execute("DELETE FROM master_credentials")
+        if configured:
+            await conn.execute(
+                "INSERT INTO master_credentials (name, password_hash) VALUES ($1, $2)",
+                name,
+                await hash_password_async(password),
+            )
+        return stored is not None
 
 
 async def lock_account(conn: asyncpg.Connection, name: str, master: bool) -> None:
@@ -246,23 +297,24 @@ async def password_login(
     password: str,
     remember: bool = False,
     origin: str | None = None,
+    client: str = "",
 ) -> dict[str, Any]:
     """Authenticate with username + password and mint a session token. A CLI that predates
     `origin` is recognised by asking for a session without expiry, which only the CLI does."""
-    row, master = await authenticate_password(pool, settings, name, password)
+    row, master = await authenticate_password(pool, settings, name, password, client)
     return await mint_session(pool, settings, row, master, remember, origin or ("cli" if remember else None))
 
 
 async def set_user_password(pool: asyncpg.Pool, name: str, new_password: str) -> None:
     """Set (or replace) a user's password, clear any lockout and close every
     session of that user, OAuth connections included. Authorisation is the caller's job."""
-    new_hash = hash_password(new_password)
+    new_hash = await hash_password_async(new_password)
     async with pool.acquire() as conn:
         async with conn.transaction():
             await lock_account(conn, name, False)
             row = await conn.fetchrow(
                 """
-                UPDATE users SET password_hash = $2, failed_attempts = 0, locked_until = NULL
+                UPDATE users SET password_hash = $2
                 WHERE name = $1 RETURNING id
                 """,
                 name,
@@ -281,6 +333,7 @@ async def set_user_password(pool: asyncpg.Pool, name: str, new_password: str) ->
             # Refresh tokens and unused authorization codes would open new sessions.
             await conn.execute("DELETE FROM oauth_refresh_tokens WHERE user_name = $1 AND NOT is_master", name)
             await conn.execute("DELETE FROM oauth_codes WHERE user_name = $1 AND NOT is_master", name)
+    _unlock(name)
 
 
 async def revoke_session(pool: asyncpg.Pool, token: str) -> bool:

@@ -1605,14 +1605,17 @@ def auth_create_token(
     service. Read all of this before calling: wrong scoping under- or over-grants access.
 
     Pass EXACTLY ONE of `user` or `access_level` (both or neither is an error):
-    - `access_level`: token with NO user (service/root-adjacent), with the tier you give.
-      Provide `allowed_modules` explicitly: there is no group to inherit from, so without it the
-      token likely can't touch anything.
+    - `access_level`: token with NO user (service/root-adjacent), "owner" or "admin". A new
+      service token cannot be "user": pass `user` for that. For "owner", provide `allowed_modules`
+      explicitly.
     - `user`: token for an existing user, with the tier of that user. For an "owner" user, omit
       `allowed_modules`/`module_scopes` to fully inherit what their groups currently grant (the
       common case for a token that just "is" that user). If given, they may only NARROW what the
       groups allow; the API rejects any widening. For a "user" user, omitting `allowed_modules`
       gives every module: their own content, plus reading what their groups name.
+
+    Administrators (`access_level` "admin", or a `user` who is admin) are never limited: omit
+    `allowed_modules` and `module_scopes`, or the API rejects the call.
 
     `allowed_modules` is the coarse gate ("memory", "docs", "flows"): a module left out is fully
     inaccessible whatever `module_scopes` says. `module_scopes` is the fine gate within allowed

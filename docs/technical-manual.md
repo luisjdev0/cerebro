@@ -858,6 +858,10 @@ shaped by `access_level` `user`/`owner`/`admin`) and who owns it
 (`owner_user_id`). See `CLAUDE.md` for the details. A token of a deactivated user
 (`users.revoked_at`) is refused by every service.
 
+**Administrators are never scoped**: every service gives `admin` every module and ignores `allowed_modules` and
+`module_scopes`; `POST /tokens` refuses them for an admin. A service token is `owner` or `admin` (older `user`
+ones keep working).
+
 **The `user` level.** NULL `allowed_modules` on a token with a `user_id` (what a password
 session has) means every module; `owner_filter` limits the person to what they created. A
 service token (no `user_id`) always carries its modules (database `CHECK`), and memory is
@@ -918,10 +922,15 @@ are built on these and on the existing `/users`, `/groups`, `/tokens` endpoints.
 - **No user enumeration**: unknown user, revoked user, token-only user and wrong
   password return the same `401`, and a dummy hash is verified so timing does not
   reveal which case it was.
-- **Brute-force lockout (per user)**: `MAX_FAILED_ATTEMPTS` (5) consecutive
-  failures lock the account for `LOCKOUT_MINUTES` (15): `429` + `Retry-After`,
-  answered *before* any password check. Success resets the counter.
-  `failed_attempts`/`locked_until` live on `users` (migration `002`).
+- **Attempt limits** (`throttle.py`, in memory, per process): an attempt is counted *before* the password is
+  checked, so parallel requests cannot exceed a limit; `429` + `Retry-After` is answered before any check.
+  `MAX_FAILED_ATTEMPTS` (5) per name and client address, `MAX_FAILED_ATTEMPTS_PER_ACCOUNT` (20) per name from any
+  address (addresses that have signed in to it are exempt) and `MAX_FAILED_ATTEMPTS_PER_ADDRESS` (30) per public
+  address, each for `LOCKOUT_MINUTES` (15). Unknown names are counted like existing ones. argon2 runs in a pool of
+  4 threads. `users.failed_attempts`/`locked_until` (migration `002`) are no longer used.
+- **Client address**: the first address of `X-Forwarded-For`, read from the right, that is not in `TRUSTED_PROXIES`.
+  The gateway believes no incoming `X-Forwarded-For` unless `CEREBRO_TRUSTED_PROXIES` says so; then a shared private
+  address is never limited across names.
 - **`POST /users/{name}/password`**: admin sets anyone's; any other user may only
   change their own and must send `current_password` (verified with the same
   lockout). A change clears the lockout and revokes all the user's sessions, and deletes their OAuth refresh tokens
@@ -932,8 +941,9 @@ are built on these and on the existing `/users`, `/groups`, `/tokens` endpoints.
   and disabling the user end it at once. OAuth refresh tokens have no expiry either (migration
   `006_non_expiring_sessions.sql`); the cleanup of old sessions keeps any row a refresh token still points to, so
   a later password change still reaches that connection. A saved login or refresh token that leaks stays valid
-  until revoked. For the master user, changing `ADMIN_PASSWORD` does **not** end existing sessions or connections:
-  revoke their `session:<user>:*` tokens, or rename or remove `ADMIN_USER`.
+  until revoked. For the master user, a change of `ADMIN_USER` or `ADMIN_PASSWORD` (or their removal) closes its
+  sessions and connections at the next start: `sync_master_credentials` compares them with an argon2 hash kept in
+  `master_credentials` (migration `008`). The first start only records them.
 
 - **`POST /logout`**: revokes the calling token if (and only if) it is a session;
   the root token and ordinary named tokens cannot be logged out.
@@ -943,9 +953,9 @@ are built on these and on the existing `/users`, `/groups`, `/tokens` endpoints.
   (unknown: sessions from before the migration, or a client that does not say). `POST /login/password` takes
   `origin` (`portal`|`cli`); `remember: true` without it counts as `cli` (older CLIs). OAuth sessions are `mcp`.
 - **No MCP tool** exposes passwords, on purpose.
-- Known limits (see the audit report): the lockout is per account, so someone can
-  lock a known username out (availability trade-off); there is no per-IP rate
-  limit — put one in the reverse proxy if the gateway is exposed.
+- Known limits: someone with several addresses can fill the per-account limit and keep a name from signing in from
+  a new address. Without `CEREBRO_TRUSTED_PROXIES` behind a reverse proxy, every client shares the proxy's address,
+  so anyone can block a name for everybody for 15 minutes.
 
 ---
 
@@ -976,7 +986,7 @@ service tokens have no account (`403`).
 
 ### 4.4 Master user (environment)
 
-`ADMIN_USER` / `ADMIN_PASSWORD` define a master user that exists only in the environment (`passwords.py`: `master_configured`, `is_master_name`, `_check_master_password`). `password_login` checks it first: a constant-time comparison (`hmac.compare_digest`) against the configured password, then mints a normal session token `session:<user>:<hex>` with `user_id = NULL`, `access_level = 'admin'` and `allowed_modules = [memory, docs, flows]` (the token carries its own level because there is no user row; see the `api_tokens` CHECK constraints). Same 401 for any bad credential; throttling is an in-memory counter per process (`max_failed_attempts` / `lockout_minutes`, 429 + `Retry-After`) that a restart resets. `POST /users` rejects the master's name with 409, and `set-password` finds no row to change: rotating means editing `.env` and restarting. Needs at least `MIN_PASSWORD_LENGTH` characters or it is treated as unset. Tests: `tests/test_master_user.py`.
+`ADMIN_USER` / `ADMIN_PASSWORD` define a master user that exists only in the environment (`passwords.py`: `master_configured`, `is_master_name`, `_check_master_password`). `password_login` checks it first: a constant-time comparison (`hmac.compare_digest`) against the configured password, then mints a normal session token `session:<user>:<hex>` with `user_id = NULL`, `access_level = 'admin'` and `allowed_modules = [memory, docs, flows]` (the token carries its own level because there is no user row; see the `api_tokens` CHECK constraints). Same 401 for any bad credential and the same attempt limits as any account. `POST /users` rejects the master's name with 409, and `set-password` finds no row to change: rotating means editing `.env` and restarting. Needs at least `MIN_PASSWORD_LENGTH` characters or it is treated as unset. Tests: `tests/test_master_user.py`.
 
 ### 4.5 Portal session lifecycle
 
@@ -1181,16 +1191,16 @@ server (authorization code + PKCE S256, public clients), reached through the gat
 |---|---|
 | Challenge | `401` from `/mcp` with `WWW-Authenticate: Bearer resource_metadata=".../.well-known/oauth-protected-resource/mcp"` |
 | Discovery (RFC 9728 / 8414) | `/.well-known/oauth-protected-resource[/mcp]` and `/.well-known/oauth-authorization-server` (Caddy `handle /.well-known/oauth-*` -> `cerebro-auth`) |
-| Registration (RFC 7591) | `POST /api/auth/oauth/register`, open to any client (standard OAuth, so every MCP provider connects); redirect must be https, loopback http or an app scheme (`cursor://`); `javascript:`/`data:`/`file:`/plain http are refused, and `OAUTH_REDIRECT_ALLOWLIST` can narrow it to given prefixes |
-| Sign-in | `GET/POST /api/auth/oauth/authorize`: centred card in the portal's palette; a script reads the portal session from `localStorage` (same origin) and, when it is live, shows the user with **Confirm connection**, which posts that session token; otherwise username + password (same lockout as `/login/password`) |
-| Tokens | `POST /api/auth/oauth/token` (form-encoded): `authorization_code` (60 s, single use, PKCE) and `refresh_token` (no expiry, rotated: the old one is deleted by the exchange) |
+| Registration (RFC 7591) | `POST /api/auth/oauth/register`, open to any client (standard OAuth, so every MCP provider connects); redirect must be https, loopback http or an app scheme (`cursor://`); `javascript:`/`data:`/`file:`/plain http are refused, addresses with user information or a non-ASCII or encoded host are refused, and `OAUTH_REDIRECT_ALLOWLIST` can narrow it (matched by scheme, host, port and path segments, at registration and authorization). At most 10 addresses of 2,000 characters, 16 KB bodies, 30 registrations an hour per public address |
+| Sign-in | `GET/POST /api/auth/oauth/authorize`: centred card in the portal's palette; a script reads the portal session from `localStorage` (same origin) and, when it is live, shows the user with **Confirm connection**, which posts that session token; otherwise username + password (same attempt limits as `/login/password`) |
+| Tokens | `POST /api/auth/oauth/token` (form-encoded): `authorization_code` (60 s, single use, PKCE) and `refresh_token` (no expiry, rotated: using the old one again after 30 s closes the connection, migration `009`) |
 
 The access token **is an ordinary session token** (`session:<user>:<hex>`, 12 h), so memory, docs,
 flows and auth validate it with no change and revoking/disabling it works as for any session.
 Codes and refresh tokens are stored hashed; a refresh re-checks that the user is still active (or
 that the master is still configured), and refuses when the session token issued with it
 (`oauth_refresh_tokens.session_token_hash`, migration `005`) was revoked or disabled. Registration is
-bounded (unused clients purged after a day, 1000 kept). "Confirm connection" accepts only live session tokens
+bounded (unused clients purged after a day; past 1000 unused ones the oldest is dropped). "Confirm connection" accepts only live session tokens
 opened in the portal (`api_tokens.origin = 'portal'`, migration `007`; the portal sends
 `origin: "portal"` to `/login/password`, a `remember` login defaults to `cli` and connector tokens are
 `mcp`), so no CLI, connector or service token can be turned into a new connection. `cerebro-mcp` additionally asks `POST /login` of

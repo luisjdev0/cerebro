@@ -130,6 +130,10 @@ curl -s https://cerebro.luisjdev.com/docs/health
 curl -s https://cerebro.luisjdev.com/flows/health
 ```
 
+Then set `CEREBRO_TRUSTED_PROXIES=private_ranges` in `.env` and recreate the gateway: sign-in limits count per client
+address, and without it every client shares the proxy's. Only do this while the gateway is bound to `127.0.0.1`, and
+with a proxy that writes `X-Forwarded-For` itself (Caddy does).
+
 With this, `CEREBRO_MEMORY_URL=https://cerebro.luisjdev.com/api/memory` (same pattern for
 `_DOCS_`/`_FLOWS_`) — `MemoryClient`/`DocsClient`/`FlowsClient` need no code changes,
 since they already build the final URL by concatenating `base_url` + relative path.
@@ -270,7 +274,7 @@ set CEREBRO_TOKEN=<your root token, the API_TOKEN from .env>
 
 # CROSS-SERVICE token: a single secret (prefix cbr_), registered across the services
 # that support it in the same operation (ecosistema-cerebro.md SS13):
-cerebro token create automatizacion-x --scopes read --access-level user --modules memory --memory-contexts infraestructura
+cerebro token create automatizacion-x --scopes read --user automatizacion --modules memory --memory-contexts infraestructura
 ```
 
 (URLs above: with the gateway from step 5. If you deployed with separate subdomains

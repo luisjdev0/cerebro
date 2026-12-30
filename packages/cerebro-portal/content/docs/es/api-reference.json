@@ -711,7 +711,7 @@
       },
       "login_password_login_password_post": {
         "summary": "Iniciar sesión con contraseña",
-        "description": "Devuelve un token de sesión. Tras demasiados intentos fallidos la cuenta se bloquea un tiempo (429)."
+        "description": "Devuelve un token de sesión. Tras demasiados intentos fallidos, los siguientes se rechazan un tiempo (429)."
       },
       "logout_logout_post": {
         "summary": "Cerrar sesión",
@@ -843,7 +843,7 @@
       },
       "create_token_tokens_post": {
         "summary": "Crear un token",
-        "description": "Crea un token de API, para un usuario o para un servicio. El secreto se devuelve una sola vez. Solo administradores.",
+        "description": "Crea un token de API, para un usuario o para un servicio. El secreto se devuelve una sola vez. El token de un administrador no se puede acotar a algunos módulos o alcances, y un token de servicio no puede tener el nivel `user`. Solo administradores.",
         "params": {
           "authorization": "`Bearer <token>`: un token de API o de sesión."
         }
@@ -901,12 +901,12 @@
       "GroupScopesIn.allowed_modules": "Módulos que puede usar el grupo.",
       "GroupScopesIn.module_scopes": "Limita el acceso dentro de un módulo, por ejemplo `{\"memory\": {\"contexts\": [\"mi-proyecto\"]}}`.",
       "GroupMemberIn.user": "Nombre del usuario.",
-      "TokenCreate.name": "Nombre del token, único entre los activos. Queda registrado como autor.",
+      "TokenCreate.name": "Nombre del token, único entre los activos. Queda registrado como autor. Los nombres que empiezan por `session:` están reservados para los inicios de sesión.",
       "TokenCreate.scopes": "Qué puede hacer el token: `read`, `write` o ambos.",
-      "TokenCreate.allowed_modules": "Módulos que puede usar el token. Obligatorio sin `user`.",
-      "TokenCreate.module_scopes": "Limita el acceso dentro de un módulo, por ejemplo `{\"memory\": {\"contexts\": [\"mi-proyecto\"]}}`.",
+      "TokenCreate.allowed_modules": "Módulos que puede usar el token. Obligatorio para un token de servicio que no sea `admin`. A un administrador nunca se le limita: omítelo o nombra todos los módulos.",
+      "TokenCreate.module_scopes": "Limita el acceso dentro de un módulo, por ejemplo `{\"memory\": {\"contexts\": [\"mi-proyecto\"]}}`. No se admite para un administrador.",
       "TokenCreate.user": "Usuario dueño del token. Omítelo para un token de servicio.",
-      "TokenCreate.access_level": "Solo para tokens de servicio: el token de un usuario toma el nivel del usuario.",
+      "TokenCreate.access_level": "Solo para tokens de servicio, y ahí es obligatorio: `owner` o `admin` (un token de servicio nuevo no puede ser `user`). El token de un usuario toma el nivel del usuario.",
       "TokenCreate.value": "Secreto a usar en lugar de uno generado.",
       "TokenToggle.active": "`true` activa el token, `false` lo desactiva."
     }

@@ -29,6 +29,7 @@ from pydantic import BaseModel, ConfigDict, Field, SecretStr
 
 from cerebro_auth.account import build_router as build_account_router
 from cerebro_auth.auth import (
+    ALL_MODULES,
     DuplicateTokenNameError,
     InvalidScopesError,
     TokenNotFoundError,
@@ -44,6 +45,7 @@ from cerebro_auth.auth import (
 from cerebro_auth.config import Settings, get_settings
 from cerebro_auth.db import apply_migrations, check_health, create_pool
 from cerebro_auth.oauth import build_router as build_oauth_router
+from cerebro_auth.throttle import client_address
 from cerebro_auth.passwords import (
     MAX_PASSWORD_LENGTH,
     MIN_PASSWORD_LENGTH,
@@ -52,10 +54,12 @@ from cerebro_auth.passwords import (
     UserNotFoundError,
     check_user_password,
     is_master_name,
-    hash_password,
+    SESSION_PREFIX,
+    hash_password_async,
     password_login,
     revoke_session,
     set_user_password,
+    sync_master_credentials,
 )
 
 logger = logging.getLogger("cerebro_auth.api")
@@ -156,7 +160,10 @@ class TokenCreate(StrictIn):
     name: str = Field(
         min_length=1,
         max_length=100,
-        description="Name of the token, unique among active tokens. It is recorded as the author.",
+        description=(
+            "Name of the token, unique among active tokens. It is recorded as the author. Names "
+            "starting with `session:` are reserved for sign-ins."
+        ),
     )
     scopes: list[Literal["read", "write"]] = Field(
         min_length=1,
@@ -164,16 +171,25 @@ class TokenCreate(StrictIn):
     )
     allowed_modules: list[Module] | None = Field(
         default=None,
-        description="Modules the token can use. Required without `user`.",
+        description=(
+            "Modules the token can use. Required for a service token that is not `admin`. An "
+            "administrator is never limited: leave it out, or name every module."
+        ),
     )
     module_scopes: dict[str, Any] | None = Field(
         default=None,
-        description="Narrows access within a module, for example `{\"memory\": {\"contexts\": [\"my-project\"]}}`.",
+        description=(
+            "Narrows access within a module, for example `{\"memory\": {\"contexts\": [\"my-project\"]}}`. "
+            "Not allowed for an administrator."
+        ),
     )
     user: str | None = Field(default=None, description="User who owns the token. Leave it out for a service token.")
     access_level: Literal["user", "owner", "admin"] | None = Field(
         default=None,
-        description="Only for service tokens: a user's token takes the user's level.",
+        description=(
+            "Only for service tokens, and required there: `owner` or `admin` (a new service token "
+            "cannot be `user`). A user's token takes the user's level."
+        ),
     )
     value: str | None = Field(default=None, min_length=1, description="Secret to use instead of a generated one.")
 
@@ -255,6 +271,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if applied:
             logger.info("applied migrations: %s", applied)
 
+        if await sync_master_credentials(pool, settings):
+            logger.warning("the master credentials changed: its sessions and connections were closed")
+
         app.state.pool = pool
         app.state.settings = settings
         try:
@@ -319,19 +338,25 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         tags=["Sessions"],
         summary="Sign in with a password",
         description=(
-            "Returns a session token. After too many failed attempts the account is locked for a "
+            "Returns a session token. After too many failed attempts further ones are refused for a "
             "while (429)."
         ),
     )
-    async def login_password(body: PasswordLoginIn, pool: Annotated[asyncpg.Pool, Depends(get_pool)]):
+    async def login_password(body: PasswordLoginIn, request: Request, pool: Annotated[asyncpg.Pool, Depends(get_pool)]):
         """Username + password login. Returns a session token that expires after
         `session_ttl_hours`, or, with `remember`, one that does not expire
         (`expires_at` is null). Any failure (unknown user, wrong password, revoked
-        user, user with no password) answers the same 401; a locked account
-        answers 429 with `Retry-After`."""
+        user, user with no password) answers the same 401; too many failures
+        answer 429 with `Retry-After`."""
         try:
             result = await password_login(
-                pool, settings, body.name, body.password.get_secret_value(), body.remember, body.origin
+                pool,
+                settings,
+                body.name,
+                body.password.get_secret_value(),
+                body.remember,
+                body.origin,
+                client_address(request, settings),
             )
         except AccountLockedError as exc:
             raise HTTPException(
@@ -399,7 +424,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 body.name,
                 body.email,
                 body.access_level,
-                hash_password(body.password.get_secret_value()) if body.password is not None else None,
+                await hash_password_async(body.password.get_secret_value()) if body.password is not None else None,
             )
         except asyncpg.UniqueViolationError as exc:
             raise HTTPException(
@@ -503,6 +528,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def set_password(
         name: Annotated[str, Path(description="Name of the user.")],
         body: PasswordSetIn,
+        request: Request,
         principal: Annotated[Principal, Depends(get_principal)],
         pool: Annotated[asyncpg.Pool, Depends(get_pool)],
     ):
@@ -524,7 +550,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 )
         if own and body.current_password is not None:
             try:
-                await check_user_password(pool, settings, name, body.current_password.get_secret_value())
+                await check_user_password(
+                    pool,
+                    settings,
+                    name,
+                    body.current_password.get_secret_value(),
+                    client_address(request, settings),
+                )
             except AccountLockedError as exc:
                 raise HTTPException(
                     status_code=status.HTTP_429_TOO_MANY_REQUESTS,
@@ -717,10 +749,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         summary="Create a token",
         description=(
             "Creates an API token, for a user or for a service. The secret is returned only once. "
-            "Admins only."
+            "An administrator's token cannot be limited to some modules or scopes, and a service "
+            "token cannot have the `user` level. Admins only."
         ),
     )
     async def create_token(body: TokenCreate, pool: Annotated[asyncpg.Pool, Depends(get_pool)]):
+        def refuse(detail: str) -> HTTPException:
+            return HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=detail)
+
+        if body.name.startswith(SESSION_PREFIX):
+            raise refuse(f"token names starting with '{SESSION_PREFIX}' are reserved for sign-ins")
+        allowed_modules = body.allowed_modules
         if body.user is not None:
             if body.access_level is not None:
                 raise HTTPException(
@@ -731,11 +770,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                         "whose access_level is set directly"
                     ),
                 )
-            user_row = await pool.fetchrow("SELECT id FROM users WHERE name = $1", body.user)
+            user_row = await pool.fetchrow("SELECT id, access_level FROM users WHERE name = $1", body.user)
             if user_row is None:
                 raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"no user named '{body.user}'")
             user_id = user_row["id"]
             access_level = None
+            level = user_row["access_level"]
         else:
             if body.access_level is None:
                 raise HTTPException(
@@ -745,7 +785,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                         "service/root-adjacent token has no user to inherit it from"
                     ),
                 )
-            if body.allowed_modules is None:
+            if body.access_level == "user":
+                raise refuse(
+                    "a service token (no 'user') cannot have access_level 'user': create it for a user "
+                    "instead (pass 'user'), or choose 'owner' or 'admin'"
+                )
+            if body.allowed_modules is None and body.access_level != "admin":
                 raise HTTPException(
                     status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
                     detail=(
@@ -754,7 +799,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     ),
                 )
             user_id = None
-            access_level = body.access_level
+            access_level = level = body.access_level
+
+        if level == "admin":
+            if body.module_scopes or (allowed_modules is not None and set(allowed_modules) != ALL_MODULES):
+                raise refuse(
+                    "administrators are never limited by module, context or category: leave out "
+                    "'module_scopes' and 'allowed_modules' (or name every module)"
+                )
+            if body.user is None:
+                allowed_modules = sorted(ALL_MODULES)  # a token with no user stores its modules
 
         try:
             created = await create_api_token(
@@ -763,7 +817,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 scopes=body.scopes,
                 user_id=user_id,
                 access_level=access_level,
-                allowed_modules=body.allowed_modules,
+                allowed_modules=allowed_modules,
                 module_scopes=body.module_scopes,
                 value=body.value,
             )

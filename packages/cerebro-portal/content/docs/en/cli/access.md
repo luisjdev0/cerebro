@@ -27,11 +27,11 @@ cerebro group add-member <slug> <user>
 
 ```bash
 cerebro token create <name> --scopes read,write --user <user>
-cerebro token create <name> --scopes read --access-level user --modules docs --docs-categories ops
+cerebro token create <name> --scopes read --user <user> --modules docs --docs-categories ops
 cerebro token revoke <name>
 ```
 
-A token belongs to a `--user`, or is a service token with `--access-level` and `--modules`. It can be narrowed with `--memory-contexts`, `--docs-categories` and `--flows-categories`. The scopes are `read` and `write`. The secret is printed once.
+A token belongs to a `--user`, or is a service token with `--access-level owner|admin` (`owner` also needs `--modules`). A user's token can be narrowed with `--modules`, `--memory-contexts`, `--docs-categories` and `--flows-categories`; an administrator's cannot. The scopes are `read` and `write`. The secret is printed once.
 
 To list tokens or switch one off for a while, use the [portal](/docs/web-portal/administration#tokens).
 

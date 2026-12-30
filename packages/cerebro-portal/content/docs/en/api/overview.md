@@ -34,6 +34,7 @@ An error is a JSON object with the reason in `detail`.
 | 404 | It does not exist, or you cannot see it |
 | 409 | It clashes with what is there, such as a name already taken |
 | 422 | What was sent does not have the expected format |
+| 413 | The request body is too large |
 | 429 | Too many failed sign-ins: wait and try again |
 
 ## A first call

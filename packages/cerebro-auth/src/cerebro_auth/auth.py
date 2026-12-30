@@ -162,9 +162,8 @@ async def resolve_effective_scope(pool: asyncpg.Pool, token_hash: str) -> Resolv
     isn't there). If `user_id` IS NULL -> use `api_tokens.access_level` as-is
     (a service/root-adjacent token).
 
-    Step 3. If resolved `access_level == 'admin'`: the token's own
-    `allowed_modules` is a ceiling if present; if NULL, it inherits "all
-    modules". `module_scopes` is never consulted for admin -- neither the
+    Step 3. If resolved `access_level == 'admin'`: every module. An administrator is
+    never scoped: neither `allowed_modules` nor `module_scopes` is consulted, not the
     token's own nor any inherited value.
 
     Step 4. If resolved `access_level == 'owner'`: the inherited base is the
@@ -213,8 +212,8 @@ async def resolve_effective_scope(pool: asyncpg.Pool, token_hash: str) -> Resolv
         access_level = token_row["access_level"]
 
     if access_level == "admin":
-        allowed = ALL_MODULES if token_allowed_modules is None else (ALL_MODULES & set(token_allowed_modules))
-        module_scopes: dict[str, list[str]] = {}  # never consulted for admin
+        allowed = ALL_MODULES  # administrators are never scoped
+        module_scopes: dict[str, list[str]] = {}
 
     elif access_level == "owner":
         group_rows = await pool.fetch(

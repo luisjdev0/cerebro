@@ -2967,7 +2967,7 @@
                     "password"
                   ]
                 },
-                "description": "Returns a session token. After too many failed attempts the account is locked for a while (429).",
+                "description": "Returns a session token. After too many failed attempts further ones are refused for a while (429).",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"name\": \"string\",\n  \"password\": \"string\",\n  \"remember\": false,\n  \"origin\": \"portal\"\n}",
@@ -3189,7 +3189,7 @@
                     "tokens"
                   ]
                 },
-                "description": "Creates an API token, for a user or for a service. The secret is returned only once. Admins only.",
+                "description": "Creates an API token, for a user or for a service. The secret is returned only once. An administrator's token cannot be limited to some modules or scopes, and a service token cannot have the `user` level. Admins only.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"name\": \"string\",\n  \"scopes\": [\n    \"read\"\n  ],\n  \"allowed_modules\": [\n    \"memory\"\n  ],\n  \"module_scopes\": {},\n  \"user\": \"string\",\n  \"access_level\": \"user\",\n  \"value\": \"string\"\n}",

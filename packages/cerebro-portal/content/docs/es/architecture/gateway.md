@@ -31,6 +31,8 @@ flowchart TD
 
 ## Dos cosas a tener presentes {#caveats}
 
+- El cuerpo de las peticiones está limitado: 64 KB para `cerebro-auth` (`/api/auth`, `/auth`, descubrimiento OAuth) y 16 MB para el resto (`413`).
+- Una cabecera `X-Forwarded-For` entrante solo se conserva si viene de `CEREBRO_TRUSTED_PROXIES` (ninguno por defecto).
 - `/docs` es a la vez el sitio de documentación y el alias antiguo de la API de documentos. Una ruta nueva de primer nivel en `cerebro-docs` debe agregarse a `@docs_api` para alcanzarse sin `/api`, y ninguna sección del sitio puede usar uno de esos nombres.
 - Un módulo nuevo necesita su propio `handle_path /api/<module>/*`, para que quien despliega no tenga que cambiar su proxy.
 

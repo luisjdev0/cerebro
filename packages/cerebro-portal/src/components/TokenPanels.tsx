@@ -3,7 +3,7 @@ import { KeyRound, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Button } from 'tabdeck-ui';
 import { createToken, MODULES, RESTRICTION_KEY, type AccessLevel, type AdminUser, type ApiToken } from '../lib/admin';
-import { emptyScope, hasEmptyRestriction, LEVELS, packScope, scopesPayload, tokenState, unpackScope } from '../lib/adminForms';
+import { emptyScope, hasEmptyRestriction, packScope, SERVICE_LEVELS, tokenReach, tokenState, unpackScope } from '../lib/adminForms';
 import { dropDraft } from '../lib/drafts';
 import { LevelPill, Switch, useAdminError } from './adminUi';
 import { useDateTime } from './dates';
@@ -53,7 +53,9 @@ export function TokenPanel({ token, owner, busy, error, onToggle, onRevoke, onCl
       {error && <p role="alert" className="cb-error">{error}</p>}
       <Facts rows={facts} />
       <h3>{t('admin.tokens.scope')}</h3>
-      {token.allowed_modules === null ? (
+      {level === 'admin' ? (
+        <p className="cb-muted">{t('admin.tokens.adminUnlimited')}</p>
+      ) : token.allowed_modules === null ? (
         <p className="cb-muted">{t('admin.tokens.inheritsUser')}</p>
       ) : (
         <Facts
@@ -117,8 +119,15 @@ export function NewTokenPanel({ users, onClose, onCancel, onDone, onCreated }: {
   const scope = unpackScope(form.scope);
   const activeUsers = users.filter((u) => u.revoked_at === null);
   const scopes = [...(form.read ? ['read' as const] : []), ...(form.write ? ['write' as const] : [])];
+  // The level the token will have: the user's, or the one chosen for a service ('user' = none yet).
+  const serviceLevel = form.level === 'user' ? undefined : form.level;
+  const level = form.kind === 'user' ? activeUsers.find((u) => u.name === form.user)?.access_level : serviceLevel;
+  const admin = level === 'admin';
   const valid =
-    form.name.trim() !== '' && scopes.length > 0 && !hasEmptyRestriction(scope) && (form.kind === 'user' ? form.user !== '' : scope.modules.length > 0);
+    form.name.trim() !== '' &&
+    scopes.length > 0 &&
+    (admin || !hasEmptyRestriction(scope)) &&
+    (form.kind === 'user' ? form.user !== '' : admin || (serviceLevel !== undefined && scope.modules.length > 0));
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -128,8 +137,8 @@ export function NewTokenPanel({ users, onClose, onCancel, onDone, onCreated }: {
       const created = await createToken({
         name: form.name.trim(),
         scopes,
-        ...(form.kind === 'user' ? { user: form.user } : { access_level: form.level }),
-        ...(scope.modules.length > 0 ? { allowed_modules: scope.modules, module_scopes: scopesPayload(scope) } : {}),
+        ...(form.kind === 'user' ? { user: form.user } : {}),
+        ...tokenReach(form.kind, level, scope),
       });
       dropDraft(NEW_TOKEN);
       setSecret(created.token);
@@ -203,12 +212,13 @@ export function NewTokenPanel({ users, onClose, onCancel, onDone, onCreated }: {
         ) : (
           <label className="cb-field">
             <span>{t('admin.users.level')}</span>
-            <select className="cb-input" value={form.level} onChange={(e) => update({ level: e.target.value as AccessLevel })}>
-              {LEVELS.map((l) => (
+            <select required className="cb-input" value={serviceLevel ?? ''} onChange={(e) => update({ level: (e.target.value || 'user') as AccessLevel })}>
+              <option value="">{t('admin.tokens.chooseLevel')}</option>
+              {SERVICE_LEVELS.map((l) => (
                 <option key={l} value={l}>{t(`admin.level.${l}`)}</option>
               ))}
             </select>
-            <small>{t(`admin.levelHint.${form.level}`)}</small>
+            {serviceLevel && <small>{t(`admin.levelHint.${serviceLevel}`)}</small>}
           </label>
         )}
         <fieldset className="cb-fieldset">
@@ -225,8 +235,14 @@ export function NewTokenPanel({ users, onClose, onCancel, onDone, onCreated }: {
         </fieldset>
       </form>
       <h3>{t('admin.tokens.scope')}</h3>
-      <p className="cb-muted">{form.kind === 'service' ? t('admin.tokens.modulesRequired') : t('admin.tokens.modulesOptional')}</p>
-      <ScopeEditor value={scope} onChange={(next) => update({ scope: packScope(next) })} disabled={busy} />
+      {admin ? (
+        <p className="cb-muted">{t('admin.tokens.adminUnlimited')}</p>
+      ) : (
+        <>
+          <p className="cb-muted">{form.kind === 'service' ? t('admin.tokens.modulesRequired') : t('admin.tokens.modulesOptional')}</p>
+          <ScopeEditor value={scope} onChange={(next) => update({ scope: packScope(next) })} disabled={busy} />
+        </>
+      )}
       {error && <p role="alert" className="cb-error">{error}</p>}
     </PanelFrame>
   );

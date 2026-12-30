@@ -69,7 +69,7 @@ These live in process memory and are lost on restart.
 
 | Where | What | Bound |
 |---|---|---|
-| `cerebro-auth`, `passwords._master_failures` | Failed sign-ins of the master user | Per process |
+| `cerebro-auth`, `passwords._failures`, `oauth._registrations` | Failed sign-ins and registrations per account and address | 20,000 keys each |
 | `cerebro-mcp`, `_last_disambiguation_ids` | Pending ambiguity of each caller | One per caller |
 | `cerebro-mcp`, `http._valid_until` | Tokens already validated | 30 s, 512 entries |
 | `cerebro-mcp`, `_ClientProxy` | HTTP clients per token | 64 per module |
