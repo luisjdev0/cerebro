@@ -53,8 +53,9 @@ const ICON = 'size-[17px]';
 const THEME_ICONS = { light: Sun, dark: Moon, system: Monitor };
 const FLAGS = { en: UsFlag, es: EsFlag };
 
-/** The documentation, theme and language, at the end of the shell's top bar. */
-export function TopBarControls() {
+/** The documentation, theme and language, at the end of the shell's top bar. The
+ *  documentation site itself passes `docsLink={false}`. */
+export function TopBarControls({ docsLink = true }: { docsLink?: boolean }) {
   const { t } = useTranslation();
   const theme = useThemePreference();
   const langPreference = useLangPreference();
@@ -64,7 +65,7 @@ export function TopBarControls() {
   return (
     <>
       {/* A plain link: the documentation is another page of the build. In a new tab, to read it next to the work. */}
-      <a
+      {docsLink && <a
         href="/docs"
         target="_blank"
         rel="noreferrer"
@@ -74,7 +75,7 @@ export function TopBarControls() {
       >
         <BookOpen className={ICON} aria-hidden />
         <span className="hidden sm:inline">{t('login.docs')}</span>
-      </a>
+      </a>}
       <ChoiceMenu<ThemePreference>
         label={t('theme')}
         trigger={<ThemeIcon className={ICON} aria-hidden />}
