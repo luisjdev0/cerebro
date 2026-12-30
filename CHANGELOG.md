@@ -100,6 +100,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   publishes: docs 8006, flows 8007, auth 8008.
 
 ### Added
+- The "HTTPS and reverse proxy" page has ready-to-use configurations for Caddy, nginx and Apache, and what any proxy
+  in front of cerebro must do.
+- The documentation site has a changelog page, made from this file.
 - Documentation site: the API overview downloads the Postman collection and code blocks look like the sign-in screen's
   terminal, with syntax colors. The sign-in screen links to the documentation.
 - **Documentation site: an "Architecture" section** (before "Server"), an engineering reference for who wants to understand, self-host, fork or contribute, naming files and functions: components, repository, layers, request lifecycle, authentication and authorization, the data model (one page per schema, with ER diagrams, every table and column, constraints, indexes, lifecycle and Redis keys), memory retrieval and the Context Engine, documents, the flow engine, the MCP server, command line and clients, portal, gateway, configuration, tests, releases and contributing. In English and Spanish, with Mermaid diagrams (loaded only on pages that have one, light and dark, zoom and drag). A test compares the data model pages with the schema built from the migrations. The architecture, gateway, testing and extending pages moved there from "Server"; their old addresses redirect.

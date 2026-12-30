@@ -44,7 +44,7 @@ export const SECTIONS: Section[] = [
       { id: 'project', slugs: ['gateway', 'configuration', 'testing', 'releases', 'extending'] },
     ],
   },
-  { id: 'server', groups: [{ slugs: ['deploy', 'configuration', 'https', 'backups', 'updates', 'security'] }] },
+  { id: 'server', groups: [{ slugs: ['deploy', 'configuration', 'https', 'backups', 'updates', 'changelog', 'security'] }] },
 ];
 
 export type Page = { id: string; section: SectionId; group?: GroupId };

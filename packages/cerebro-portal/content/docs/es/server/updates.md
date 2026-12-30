@@ -5,7 +5,7 @@ Actualiza un servidor trayendo el código nuevo y compilándolo otra vez.
 ## Pasos {#steps}
 
 1. [Haz un respaldo](/docs/server/backups).
-2. Lee en `CHANGELOG.md` los cambios de las versiones que te saltas.
+2. Lee en [Novedades](/docs/server/changelog) los cambios de las versiones que te saltas.
 3. Actualiza:
 
 ```bash
