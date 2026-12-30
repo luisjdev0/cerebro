@@ -1,0 +1,58 @@
+/* The documentation site (/docs). The shell and the Markdown look come from the portal. */
+.cb-brandsub { color: var(--td-muted-text); font-weight: 400; }
+.cb-toportal { display: inline-flex; align-items: center; gap: 5px; padding: 6px 8px; border-radius: var(--td-radius); font-size: 13px; white-space: nowrap; }
+.cb-toportal:hover { background: var(--td-selection); }
+.cb-toportal:focus-visible { outline: 2px solid var(--td-focus); }
+@media (max-width: 720px) {
+  .cb-toportal span { display: none; }
+}
+
+/* Sections not written yet: dimmed, and saying so on hover and focus. */
+.cb-docs .td-item:has(.cb-soonmark) { cursor: default; }
+.cb-docs .td-item:has(.cb-soonmark) .td-item__label { opacity: 0.55; }
+.cb-docs .td-item:has(.cb-soonmark):hover { background: transparent; }
+.cb-docs .td-item:has(.cb-soonmark):is(:hover, :focus-visible)::after { content: var(--cb-soon); margin-inline-start: auto; color: var(--td-muted-text); font-size: 11px; white-space: nowrap; }
+.cb-docs .td-item > span:has(> .cb-soonmark), .cb-docs .td-item > span:has(> .cb-groupmark) { display: contents; }
+/* A section that leads out of the site: the arrow goes after its name. */
+.cb-docs .td-item > span:has(> .cb-extmark) { order: 1; display: inline-flex; color: var(--td-muted-text); }
+
+/* Group headings of the pages list, hung above the first page of each group. */
+.cb-docs .td-item:has(.cb-groupmark) { position: relative; margin-top: 30px; }
+.cb-docs .td-item :is(.cb-soonmark, .cb-groupmark) { position: absolute; }
+.cb-docs .td-item .cb-groupmark { top: -22px; inset-inline-start: 8px; }
+.cb-groupmark::before { content: attr(data-group); white-space: nowrap; color: var(--td-muted-text); font-size: 11px; font-style: normal; font-weight: 600; pointer-events: none; }
+
+.cb-docpage { height: 100%; overflow: auto; }
+.cb-docpage__column { display: flex; flex-direction: column; gap: 14px; box-sizing: border-box; width: 100%; max-width: 808px; min-height: 100%; margin-inline: auto; padding: 28px 24px 12px; }
+.cb-docpage .md { min-width: 0; font-size: 14px; }
+.cb-docpage .md :is(h1, h2, h3) { scroll-margin-top: 16px; }
+.cb-docpage .md h1 { font-size: 1.6rem; }
+.cb-docpage .md h1 + p { color: var(--td-muted-text); font-size: 15px; }
+.cb-docpage .md h2 { border-bottom: 0; padding-bottom: 0; }
+/* A short identifier in the first column stays in one piece on narrow screens. */
+.cb-docpage .md td:first-child code { white-space: nowrap; }
+
+.md-code { position: relative; margin: 0.8em 0; }
+.md .md-code pre { margin: 0; padding-inline-end: 3.2em; }
+.md-code > button { position: absolute; top: 6px; inset-inline-end: 6px; background: var(--td-background); cursor: pointer; }
+
+.cb-pager-links { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; margin-top: 18px; }
+.cb-pagelink { display: flex; flex-direction: column; gap: 2px; padding: 8px 14px; border: 1px solid var(--td-field-border); border-radius: var(--td-radius); }
+.cb-pagelink:hover { background: var(--td-surface); }
+.cb-pagelink:focus-visible { outline: 2px solid var(--td-focus); outline-offset: 2px; }
+.cb-pagelink--next { margin-inline-start: auto; align-items: flex-end; }
+.cb-pagelink small { color: var(--td-muted-text); font-size: 11px; }
+.cb-pagelink span { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; }
+
+/* "On this page", in the shell's side panel. */
+.cb-docaside { display: flex; flex-direction: column; height: 100%; font-size: 13px; }
+
+.cb-dochome__head h1 { margin: 0; font-size: 1.6rem; font-weight: 650; }
+.cb-dochome__head p { margin: 6px 0 0; color: var(--td-muted-text); }
+.cb-dochome__section h2 { margin: 12px 0 8px; font-size: 1.15rem; font-weight: 650; }
+.cb-dochome__section h3 { margin: 0 0 4px; color: var(--td-muted-text); font-size: 11px; font-weight: 600; }
+.cb-dochome__section ul { margin: 0; padding: 0; list-style: none; }
+.cb-dochome__section li { padding-block: 3px; font-size: 14px; }
+.cb-dochome__section a { color: var(--color-brand-soft); }
+.cb-dochome__section a:hover { text-decoration: underline; }
+.cb-dochome__groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; }

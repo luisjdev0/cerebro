@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentType } from 'react';
-import { flushSync } from 'react-dom';
 import { Brain, MonitorSmartphone, DatabaseBackup, FileText, Folder, FolderOpen, History, KeyRound, List, ScrollText, ShieldCheck, User, Users as UsersIcon, Workflow, type LucideIcon } from 'lucide-react';
 import { LogOut, Undo2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -10,7 +9,8 @@ import { useAuth } from '../lib/auth';
 import { useLocale } from '../lib/i18n';
 import { docDraftKey, DocTabsContext, type DocTabs } from '../lib/docTabs';
 import { clearDrafts, dropDraft, hasDraft, hasDrafts } from '../lib/drafts';
-import { getPaintedTheme, subscribePaint } from '../lib/preferences';
+import { getPaintedTheme } from '../lib/preferences';
+import { subscribeTheme, THEME } from '../lib/theme';
 import { activeTab, allowedPanels, cardId, CATEGORIES, categoryOf, closeDoc, docKeyOf, docTabId, fromShellState, itemFromUrl, kindOf, panelFromPath, PANEL_PATHS, parseShell, redirectFor, shellStorageKey, toShellState, UNLISTED, updateDoc, urlFor, visit, type UnlistedPanel, type CategoryId, type PanelId, type PortalShell } from '../lib/shell';
 import { Account } from '../pages/Account';
 import { ApiTokens } from '../pages/ApiTokens';
@@ -60,12 +60,6 @@ const CATEGORY_UI: Record<CategoryId, { label: string; icon: LucideIcon }> = {
   admin: { label: 'nav.administration', icon: ShieldCheck },
 };
 
-// Page backgrounds and text of Ixchel, so the pages blend into the shell.
-const THEME = {
-  // The series are shades of the brand blue, ending on slate.
-  light: { background: '#f8fafc', text: '#0f172a', accent: '#2563eb', series1: '#2563eb', series2: '#60a5fa', series3: '#1e3a8a', series4: '#93c5fd', series5: '#94a3b8' },
-  dark: { background: '#0f172a', text: '#cdd6e2', accent: '#60a5fa', series1: '#3b82f6', series2: '#93c5fd', series3: '#1d4ed8', series4: '#dbeafe', series5: '#64748b' },
-};
 const icon = (Icon: LucideIcon) => <Icon size={17} strokeWidth={1.8} />;
 
 const read = (key: string): string | null => {
@@ -96,9 +90,6 @@ function TabContent({ tabId, page: Page, flush }: { tabId: string | null; page: 
     </div>
   );
 }
-
-// Changes in the same frame as the theme class on <html>, so the cross-fade covers the shell too.
-const subscribeTheme = (notify: () => void) => subscribePaint(() => flushSync(notify));
 
 /** The signed-in portal. Keyed by user in App, so nothing of one user's tabs reaches another. */
 export function Shell() {

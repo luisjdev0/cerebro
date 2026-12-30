@@ -103,6 +103,9 @@ The web portal is part of the `full` profile: once it is up, open the gateway's 
 (`http://localhost:8080/`, or your domain after step 5) and sign in with the master user from
 `.env`. It needs no extra port or proxy block: the gateway serves it at the root.
 
+The portal also serves the documentation at `/docs`. It is public (no sign-in), so anyone who can
+reach your gateway can read it; it contains nothing about your instance.
+
 `docker compose up -d` (without `--profile full`) still only starts `postgres` — no
 change to the day-to-day flow if you run the APIs outside Docker.
 
@@ -164,7 +167,9 @@ In that case there's no need to run the `gateway` container at all.
 
 The gateway also serves the **API documentation at `/api/`** (Swagger UI) and the **MCP server
 at `/mcp`** (streamable HTTP, token on every request) through that same single block, and keeps
-the old unprefixed `/memory`, `/docs`, `/flows`, `/auth` as aliases of `/api/<service>`. Nothing
+the old unprefixed `/memory`, `/docs`, `/flows`, `/auth` as aliases of `/api/<service>` (under
+`/docs` only the docs API's own paths are forwarded; the rest is the public documentation site,
+served by the portal). Nothing
 to add in your Caddy.
 
 **Connectors that sign in (claude.ai, ChatGPT, Cursor, any MCP client).** Adding `https://your-domain/mcp` as a

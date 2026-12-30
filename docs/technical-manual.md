@@ -1099,7 +1099,9 @@ Its only job is path-prefix routing to a single exposed port
 
 	handle /mcp* { reverse_proxy cerebro-mcp:8000 { flush_interval -1 } }      # MCP over HTTP
 
-	# legacy aliases (same backends, no /api): /memory /docs /flows /auth, and /install/*
+	# legacy aliases (same backends, no /api): /memory /flows /auth, and /install/*
+	@docs_api path /docs/health /docs/categories /docs/categories/* /docs/documents /docs/documents/* ...
+	handle @docs_api { uri strip_prefix /docs; reverse_proxy cerebro-docs-api:8000 }   # docs API alias
 	# everything else: the web portal
 }
 ```
@@ -1108,6 +1110,19 @@ Its only job is path-prefix routing to a single exposed port
 APIs live under **`/api/<service>`**; `/api/` is the API documentation; `/mcp` is the MCP
 server; the old `/<service>` prefixes remain **aliases** of the same backends so existing
 deployments, scripts and saved CLI logins keep working; everything else is the portal.
+
+**`/docs` is shared.** It is both the documentation site and the old alias of the docs API, so it is
+not forwarded as a whole: the `@docs_api` matcher lists the API's top-level routes (`health`,
+`stats`, `size`, `activity`, `categories*`, `documents*`, `openapi.json`), which reach
+`cerebro-docs-api` with the prefix stripped, and every other path under `/docs` goes to the portal.
+A new top-level route in `cerebro-docs` must be added to that matcher to be reachable through the
+alias (`/api/docs/...` needs nothing), and no documentation section may take one of those names.
+
+**The documentation site** (`packages/cerebro-portal`) is a second Vite entry (`docs.html`,
+`src/docs/`) in the portal image; `nginx.conf` answers `/docs` and `/docs/*` with `docs.html`. It is
+public and calls no API. Pages are Markdown files in `content/docs/<section>/<page>.md`, bundled at
+build time; `src/docs/manifest.ts` sets the sections, their order and the grouping of pages, and
+each page has the address `/docs/<section>/<page>`.
 
 **`/api/` documentation** (`gateway/apidocs/`): one static page with a short how-to (base URL,
 bearer token, a sign-in box that fetches a 12 h session token, the `curl` form) and one tab per
@@ -1154,7 +1169,7 @@ The routes are `include_in_schema=False`, so Swagger and Postman do not list the
 
 
 `handle_path` **strips the prefix** before forwarding: `/api/memory/contexts`
-(or the alias `/memory/contexts`) reaches `cerebro-memory-api` as `/contexts`; `/docs/categories` reaches
+(or the alias `/memory/contexts`) reaches `cerebro-memory-api` as `/contexts`; the alias `/docs/categories` reaches
 `cerebro-docs-api` as `/categories`; `/flows/flows/INC-1` reaches
 `cerebro-flows-api` as `/flows/INC-1` — the repeated `flows` segment there is
 that API's own top-level resource (`GET /flows/{code}`), not a routing
