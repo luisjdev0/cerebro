@@ -67,6 +67,8 @@ export function Categories() {
     if (open && open.slug === slug) return;
     guard(draftKey, () => show({ slug }));
   };
+  // In the list, a second click on what is open closes its panel.
+  const toggle = (slug: string) => (open?.slug === slug ? close() : edit(slug));
   const viewDocuments = (slug: string) => {
     setOpen('documents.list', null); // a fresh look at that category
     navigate(`/documents?category=${encodeURIComponent(slug)}`);
@@ -212,7 +214,7 @@ export function Categories() {
           {shown.length === 0 && !error && <p className="cb-muted">{emptyText}</p>}
           <CardGrid aria-label={t('nav.categories')} minColumnWidth={270}>
             {shown.map((c) => (
-              <Card key={c.slug} className="cb-card" label={t('docs.cat.editOf', { name: c.name })} selected={open?.slug === c.slug} onSelect={() => edit(c.slug)}>
+              <Card key={c.slug} className="cb-card" label={t('docs.cat.editOf', { name: c.name })} selected={open?.slug === c.slug} onSelect={() => toggle(c.slug)}>
                 <div>
                   <h2>{c.name}</h2>
                   <code>{c.slug}</code>
@@ -247,7 +249,7 @@ export function Categories() {
           rows={shown}
           getRowKey={(c) => c.slug}
           selectedKey={open?.slug}
-          onRowSelect={(c) => edit(c.slug)}
+          onRowSelect={(c) => toggle(c.slug)}
           empty={emptyText}
           sort={sort}
           onSortChange={(next) => setSort(nextCategorySort(sort, next.key as CategorySortKey))}

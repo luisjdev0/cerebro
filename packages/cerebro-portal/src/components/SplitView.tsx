@@ -62,18 +62,26 @@ export function useSidePanel(root: HTMLElement | null) {
 
   const save = useCallback((w: number) => storeWidth(Math.max(MIN_W, Math.min(max, w))), [max]);
   const rtl = () => getComputedStyle(root!).direction === 'rtl';
+  const reset = () => storeWidth(DEFAULT_W);
   const onKeyDown = (e: KeyboardEvent) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      reset();
+      return;
+    }
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
     e.preventDefault();
     save(width + ((e.key === 'ArrowLeft') !== rtl() ? 24 : -24));
   };
   const onPointerDown = (e: RPointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return;
     drag.current = { x: e.clientX, w: width, dir: rtl() ? -1 : 1 };
     e.currentTarget.setPointerCapture(e.pointerId);
   };
   const onPointerMove = (e: RPointerEvent<HTMLDivElement>) => {
     const d = drag.current;
-    if (d) save(d.w + (d.x - e.clientX) * d.dir);
+    // A click, and so a double click, must not change the size.
+    if (d && e.clientX !== d.x) save(d.w + (d.x - e.clientX) * d.dir);
   };
 
   const resizer = overlay ? null : (
@@ -91,6 +99,7 @@ export function useSidePanel(root: HTMLElement | null) {
       onPointerUp={() => (drag.current = null)}
       onPointerCancel={() => (drag.current = null)}
       onKeyDown={onKeyDown}
+      onDoubleClick={reset}
     />
   );
   return { overlay, width, resizer };
