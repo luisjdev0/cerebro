@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- Documentation site: the API overview downloads the Postman collection and code blocks look like the sign-in screen's
+  terminal, with syntax colors. The sign-in screen links to the documentation.
 - **API reference in the documentation site (`/docs/api`), replacing Swagger UI.** An overview and one page per endpoint of the four services, grouped by service and resource in the sidebar, each in its own tab and address, found with `Ctrl+K` by path, method or summary. Parameters and body fields in tables, responses with an example, and a **Try it** side panel: token kept in memory only, confirmation before deleting or cutting something off, copy as cURL, file downloads. In English and Spanish.
 - Every endpoint, parameter and request field of the four APIs has a summary and description, and endpoints are tagged by resource (no behaviour or schema change; the Postman collection carries them).
 - **A public documentation site at `/docs`** (no sign-in), part of the portal build: Getting started, Concepts, Web portal, Agents (MCP), CLI and Server, with sections and pages in the sidebar, pages in tabs, search over titles, headings and text (`Ctrl+K`), an "On this page" side panel, previous and next links and copy buttons on code.

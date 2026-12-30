@@ -24,6 +24,8 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "docs" / "postman" / "cerebro.postman_collection.json"
+# The same file, served by the portal for the documentation site's download button.
+SERVED = ROOT / "packages" / "cerebro-portal" / "public" / OUT.name
 
 SERVICES = [
     ("memory", "Memory", "cerebro_memory.api"),
@@ -235,18 +237,20 @@ def main() -> int:
     args = parser.parse_args()
     text = render()
     if args.check:
-        current = OUT.read_text(encoding="utf-8") if OUT.exists() else ""
-        if current != text:
+        stale = [p for p in (OUT, SERVED) if not p.exists() or p.read_text(encoding="utf-8") != text]
+        for path in stale:
             print(
-                f"{OUT.relative_to(ROOT)} is out of date: run `python scripts/generate_postman.py` and commit it.",
+                f"{path.relative_to(ROOT)} is out of date: run `python scripts/generate_postman.py` and commit it.",
                 file=sys.stderr,
             )
+        if stale:
             return 1
         print("Postman collection is up to date.")
         return 0
-    OUT.parent.mkdir(parents=True, exist_ok=True)
-    OUT.write_text(text, encoding="utf-8")
-    print(f"wrote {OUT.relative_to(ROOT)}")
+    for path in (OUT, SERVED):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+        print(f"wrote {path.relative_to(ROOT)}")
     return 0
 
 

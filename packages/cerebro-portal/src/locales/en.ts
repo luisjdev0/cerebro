@@ -7,6 +7,7 @@ export const en = {
   languages: { en: 'English', es: 'Spanish' },
   nav: { memory: 'Memory', contexts: 'Contexts', records: 'Records', documents: 'Documents', categories: 'Categories', flows: 'Flows', workflows: 'Flows', runs: 'Runs', users: 'Users', groups: 'Groups', tokens: 'Tokens', logs: 'Logs', backup: 'Backup', administration: 'Administration' },
   login: {
+    docs: 'Documentation',
     passwordChanged: 'Password changed. Every session was closed: sign in with the new password.',
     eyebrow: 'Memory · Documents · Flows',
     username: 'Username',
@@ -77,6 +78,7 @@ export const en = {
     pager: 'Previous and next page',
     missing: 'That page does not exist. These are the ones there are.',
     api: {
+      collection: 'Download the Postman collection (JSON)',
       endpoints: 'Endpoints',
       service: { memory: 'Memory', docs: 'Documents', flows: 'Flows', auth: 'Access' },
       loading: 'Reading the API…',
