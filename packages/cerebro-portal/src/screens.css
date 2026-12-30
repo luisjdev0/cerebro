@@ -336,3 +336,6 @@ textarea.cb-input { line-height: 1.55; resize: vertical; }
 
 /* The account menu keeps the brand's gradient. */
 .td-session__who .td-session__avatar { background: linear-gradient(135deg, #60a5fa, #2563eb); color: #fff; }
+
+/* Adding to a picker (groups, members, scopes) is a field of its own, not a small tag. */
+.cb-picker .cb-add { width: 100%; min-height: 38px; padding: 7px 12px; border-style: solid; border-radius: 10px; color: var(--td-text); font-size: 13px; }
