@@ -10,6 +10,8 @@ COPY package.json pnpm-lock.yaml ./
 COPY vendor ./vendor
 RUN pnpm install --frozen-lockfile
 COPY . .
+# The documentation site shows the repository's CHANGELOG.md (src/docs/changelog.ts), which is outside this folder.
+COPY --from=repo CHANGELOG.md /CHANGELOG.md
 RUN pnpm build
 
 FROM nginx:1.27-alpine

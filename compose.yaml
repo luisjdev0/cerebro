@@ -261,6 +261,8 @@ services:
   cerebro-portal:
     build:
       context: ./packages/cerebro-portal
+      additional_contexts:
+        repo: .
     image: cerebro-portal
     container_name: cerebro-portal
     restart: unless-stopped

@@ -8,6 +8,7 @@ import { useLocale } from '../lib/i18n';
 import { Credits } from '../components/Credits';
 import { Markdown } from '../components/Markdown';
 import { activeHeading, tocEntries, type Heading } from '../lib/outline';
+import { CHANGELOG_PAGE } from './changelog';
 import { useContent } from './content';
 import { DIAGRAM_DRAWN, Mermaid } from './Mermaid';
 import { PAGES, pageUrl } from './manifest';
@@ -68,7 +69,8 @@ export function DocPage({ id, active, side, onStep }: { id: string; active: bool
   const picked = useRef(false);
   // The anchor last gone to, until the person scrolls: diagrams drawn above it move it.
   const aimed = useRef<string>(undefined);
-  const toc = tocEntries(headings);
+  // The changelog repeats Added, Fixed… under every version: its index lists only the versions.
+  const toc = tocEntries(headings).filter((h) => id !== CHANGELOG_PAGE || h.level <= 2);
   const at = PAGES.findIndex((page) => page.id === id);
   const previous = PAGES[at - 1];
   const next = PAGES[at + 1];

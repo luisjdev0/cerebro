@@ -87,6 +87,7 @@ Python dependencies are pinned: after changing those of a `pyproject.toml`, run 
   Update both in the same change that alters what they describe. A Spanish heading keeps the English
   anchor (`## Heading in Spanish {#english-anchor}`), and `src/docs/docs.test.ts` fails when the two drift. They
   are public: no real hostnames, addresses or personal data. Diagrams are ```` ```mermaid ```` blocks.
+  The changelog page (`server/changelog`) is `CHANGELOG.md` itself: never copy entries into its `.md`.
 - **The data model pages must follow the migrations.** Any change to a table, column, constraint or index
   updates `content/docs/{en,es}/architecture/data-*.md` in the same change.
   `packages/cerebro-cli/tests/test_data_model_docs.py` compares every table and column (type, nullability,

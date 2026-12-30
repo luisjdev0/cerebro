@@ -5,7 +5,7 @@ Update a server by getting the new code and building it again.
 ## Steps
 
 1. [Make a backup](/docs/server/backups).
-2. Read `CHANGELOG.md` for the changes of the versions you skip.
+2. Read the [changelog](/docs/server/changelog) for the changes of the versions you skip.
 3. Update:
 
 ```bash
