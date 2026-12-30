@@ -53,7 +53,7 @@ def auth_headers():
 
 def _make_category(client, auth_headers, **overrides) -> str:
     slug = overrides.pop("slug", f"test-cat-{uuid.uuid4().hex[:8]}")
-    code = overrides.pop("code", f"T{uuid.uuid4().hex[:4].upper()}")
+    code = overrides.pop("code", f"T{uuid.uuid4().hex[:12].upper()}")
     body = {"slug": slug, "code": code, "name": overrides.pop("name", "Categoria de prueba"), **overrides}
     resp = client.post("/categories", json=body, headers=auth_headers)
     assert resp.status_code == 201, resp.text
