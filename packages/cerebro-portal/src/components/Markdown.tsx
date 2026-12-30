@@ -1,5 +1,5 @@
-import { useLayoutEffect, useRef, type ReactNode } from 'react';
-import ReactMarkdown from 'react-markdown';
+import { useLayoutEffect, useMemo, useRef, type ReactNode } from 'react';
+import ReactMarkdown, { type Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { headingIds, type Heading } from '../lib/outline';
 import { CodeBlock } from './CodeBlock';
@@ -16,7 +16,6 @@ const langOf = (node: unknown): string => {
   return Array.isArray(names) ? String(names[0]).replace(/^language-/, '') : '';
 };
 
-/** The language a code block states, from the class of its `code` element. */
 /** Renders a document's markdown with the portal's own typography (see `.md` in index.css).
  *  Raw HTML in the source is not rendered (react-markdown escapes it). External links open in a
  *  new tab; `#anchor` links scroll to the heading inside this document instead of navigating. */
@@ -45,58 +44,65 @@ export function Markdown({ children, anchors, onHeadings, onSiteLink, copyCode, 
     onHeadings?.(elements.map((h, i) => ({ id: ids[i]!, text: texts[i]!, level: Number(h.tagName[1]) })));
   }, [children, anchors, onHeadings]);
 
-  const jump = (href: string) => {
-    let id = href.slice(1);
-    try {
-      id = decodeURIComponent(id);
-    } catch {
-      /* keep the raw fragment */
-    }
-    const target = Array.from(ref.current?.querySelectorAll<HTMLElement>('[id]') ?? []).find((el) => el.id === id);
-    target?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  };
+  // Kept the same from one render to the next: a new `pre` would mount every block again, and a block
+  // drawn by a component would lose its state.
+  const siteLink = useRef(onSiteLink);
+  siteLink.current = onSiteLink;
+  const components = useMemo<Components>(() => {
+    const jump = (href: string) => {
+      let id = href.slice(1);
+      try {
+        id = decodeURIComponent(id);
+      } catch {
+        /* keep the raw fragment */
+      }
+      const target = Array.from(ref.current?.querySelectorAll<HTMLElement>('[id]') ?? []).find((el) => el.id === id);
+      target?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
+    return {
+      ...(copyCode || blocks
+        ? {
+            pre: ({ node, ...props }) => {
+              const lang = langOf(node);
+              const draw = blocks?.[lang];
+              if (draw) return draw(textOf(node));
+              if (!copyCode) return <pre {...props} />;
+              return <CodeBlock code={textOf(node).replace(/\n$/, '')} lang={lang} />;
+            },
+          }
+        : {}),
+      a: ({ node: _n, href, ...props }) =>
+        siteLink.current && href && /^\/docs(\/|#|$)/.test(href) ? (
+          // A real link, so it can still be opened in another browser tab.
+          <a
+            {...props}
+            href={href}
+            onClick={(e) => {
+              if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+              e.preventDefault();
+              siteLink.current?.(href);
+            }}
+          />
+        ) : href?.startsWith('#') ? (
+          <a
+            {...props}
+            href={href}
+            onClick={(e) => {
+              e.preventDefault();
+              jump(href);
+            }}
+          />
+        ) : (
+          <a {...props} href={href} target="_blank" rel="noreferrer noopener" />
+        ),
+    };
+  }, [copyCode, blocks]);
 
   return (
     <div className="md" ref={ref}>
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
-        components={{
-          ...(copyCode || blocks
-            ? {
-                pre: ({ node, ...props }) => {
-                  const lang = langOf(node);
-                  const draw = blocks?.[lang];
-                  if (draw) return draw(textOf(node));
-                  if (!copyCode) return <pre {...props} />;
-                  return <CodeBlock code={textOf(node).replace(/\n$/, '')} lang={lang} />;
-                },
-              }
-            : {}),
-          a: ({ node: _n, href, ...props }) =>
-            onSiteLink && href && /^\/docs(\/|#|$)/.test(href) ? (
-              // A real link, so it can still be opened in another browser tab.
-              <a
-                {...props}
-                href={href}
-                onClick={(e) => {
-                  if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
-                  e.preventDefault();
-                  onSiteLink(href);
-                }}
-              />
-            ) : href?.startsWith('#') ? (
-              <a
-                {...props}
-                href={href}
-                onClick={(e) => {
-                  e.preventDefault();
-                  jump(href);
-                }}
-              />
-            ) : (
-              <a {...props} href={href} target="_blank" rel="noreferrer noopener" />
-            ),
-        }}
+        components={components}
       >
         {children}
       </ReactMarkdown>

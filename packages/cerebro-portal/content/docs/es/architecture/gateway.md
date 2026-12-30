@@ -1,32 +1,37 @@
-# El gateway interno {#the-internal-gateway}
+# Gateway {#gateway}
 
-Un servicio Caddy que pone todas las partes detrás de un solo puerto, para que el proxy de tu servidor necesite una sola regla. Su configuración es `gateway/Caddyfile`.
+El servicio `gateway` es un Caddy (`gateway/Caddyfile`) y el único puerto pensado para ser accesible. Escucha en el puerto 80 dentro de la red; `compose.yaml` lo publica en `CEREBRO_GATEWAY_BIND` (localhost por defecto) y `CEREBRO_GATEWAY_HOST_PORT` (8080). TLS es tarea de tu propio proxy por delante: mira [HTTPS](/docs/server/https).
 
-## Rutas {#routes}
+## Tabla de rutas {#routes}
 
-```diagram
-Un puerto :: Gateway
-↓ según la ruta
-Hacia :: /api/...; las cuatro API | /mcp; servidor MCP | /install; scripts | lo demás; portal y documentación
+| Ruta | Va a | Nota |
+|---|---|---|
+| `/health` | El propio gateway | Texto plano |
+| `/api/memory/*`, `/api/docs/*`, `/api/flows/*`, `/api/auth/*` | Las cuatro API en el puerto 8000 | Se quita el prefijo |
+| `/api`, `/api/` | Redirige a `/docs/api` | Temporal, 302 |
+| `/.well-known/oauth-*` | `cerebro-auth` | Descubrimiento OAuth |
+| `/mcp*` | `cerebro-mcp` | No se quita el prefijo, envío inmediato |
+| `/memory/*`, `/flows/*`, `/auth/*` | Las mismas API | Alias antiguos |
+| Una lista de rutas bajo `/docs` | `cerebro-docs` | Alias antiguo, `@docs_api` |
+| `/install/*` | Archivos de `gateway/install` | Instaladores de la línea de comandos |
+| Todo lo demás | `cerebro-portal` | Portal y documentación |
+
+## Cómo se elige una ruta {#order}
+
+```mermaid
+flowchart TD
+    r["Petición"] --> api{"¿/api/SERVICIO?"}
+    api -->|"sí"| svc["Esa API"]
+    api -->|"no"| mcp{"¿/mcp o descubrimiento OAuth?"}
+    mcp -->|"sí"| m["cerebro-mcp o cerebro-auth"]
+    mcp -->|"no"| legacy{"¿Alias antiguo?"}
+    legacy -->|"sí"| svc
+    legacy -->|"no"| portal["cerebro-portal"]
 ```
 
-| Ruta | Va a |
-|---|---|
-| `/api/memory/`, `/api/docs/`, `/api/flows/`, `/api/auth/` | Cada API, sin el prefijo |
-| `/api` y `/api/` | Una redirección a la [referencia de la API](/docs/api/overview) |
-| `/mcp` | El servidor MCP |
-| `/.well-known/oauth-*` | Descubrimiento para conectores, que responde `cerebro-auth` |
-| `/install/` | Los scripts de instalación de la línea de comandos |
-| `/health` | El estado del gateway |
-| `/docs` | Esta documentación |
-| Cualquier otra | El portal web |
+## Dos cosas a tener presentes {#caveats}
 
-## Direcciones anteriores {#older-addresses}
+- `/docs` es a la vez el sitio de documentación y el alias antiguo de la API de documentos. Una ruta nueva de primer nivel en `cerebro-docs` debe agregarse a `@docs_api` para alcanzarse sin `/api`, y ninguna sección del sitio puede usar uno de esos nombres.
+- Un módulo nuevo necesita su propio `handle_path /api/<module>/*`, para que quien despliega no tenga que cambiar su proxy.
 
-`/memory/`, `/docs/`, `/flows/` y `/auth/` siguen llegando a las API, para que los scripts antiguos funcionen. En los nuevos usa `/api/<service>`.
-
-`/docs` se comparte: solo las rutas de la API de documentos (health, stats, size, activity, categories, documents y `openapi.json`) van a esa API, y el resto es esta documentación.
-
-## Agregar un servicio {#adding-a-service}
-
-Un módulo nuevo agrega aquí su propia ruta, para que quien despliegue cerebro nunca tenga que cambiar su proxy.
+Las rutas del portal no deben empezar con un prefijo que el gateway envíe a una API.

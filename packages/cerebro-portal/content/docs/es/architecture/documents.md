@@ -1,27 +1,59 @@
-# Versiones y búsqueda de documentos {#versions-and-search-of-documents}
+# Documentos {#documents}
 
-Lo que hace `cerebro-docs` cuando un documento cambia y cuando alguien busca.
+Cómo `cerebro-docs` guarda, edita, versiona y busca documentos Markdown. Código: `api.py`, `sections.py`, `slugs.py`. Tablas: [modelo de datos de documentos](/docs/architecture/data-documents).
+
+## Identidad y direcciones {#addresses}
+
+Un documento se direcciona por el slug de su categoría y el suyo. `slugify` (`slugs.py`) normaliza un título a ASCII, con `documento` como respaldo. Cuando un cambio mueve un documento (nuevo slug o categoría), la dirección anterior se guarda como redirección. `GET` la sigue y devuelve `redirected_from`. Una redirección nunca se escribe sobre una dirección de otra persona. Renombrar una categoría registra redirecciones para todos sus documentos.
+
+## Edición por sección {#sections}
+
+`PATCH` cambia una sección sin enviar el documento completo. `apply_section_patch` (`sections.py`) lee los encabezados Markdown de nivel 1 a 6 e ignora el código cercado. Una sección llega hasta el siguiente encabezado del mismo nivel o superior.
+
+| Operación | Efecto |
+|---|---|
+| `replace` | Reemplaza el cuerpo de la sección |
+| `append` | Agrega al final |
+| `insert_after`, `insert_before` | Agrega una sección nueva al lado |
+| `delete` | La quita |
+
+Un encabezado que coincide con más de una sección es 409, uno que no coincide es 404 salvo que se indique `create_if_missing`. La lectura también puede ser parcial: `view=outline` devuelve los encabezados y `section=` devuelve una.
 
 ## Versiones {#versions}
 
-```diagram
-Cambio :: Reemplazar o editar una sección
-↓ una transacción, fila bloqueada
-Copia :: Título y contenido anteriores; a document_versions
-↓
-Escritura :: Contenido nuevo; vector de búsqueda nuevo
+```mermaid
+sequenceDiagram
+    participant C as Cliente
+    participant D as cerebro-docs
+    participant P as PostgreSQL
+    C->>D: PATCH o PUT de un documento
+    D->>P: BEGIN
+    D->>P: SELECT del documento FOR UPDATE
+    D->>P: INSERT del contenido anterior en document_versions
+    D->>P: UPDATE documents
+    D->>P: upsert de la redirección si se movió
+    D->>P: COMMIT
+    D-->>C: documento nuevo
 ```
 
-Una versión es una copia completa, no una diferencia. El historial se puede leer; no hay un endpoint que restaure una versión, así que restauras volviendo a escribir su contenido. Borrar un documento borra sus versiones. Archivarlo solo lo quita de los listados.
-
-## Ediciones parciales {#partial-edits}
-
-Una sección va desde un encabezado hasta el siguiente del mismo nivel o superior. Una edición puede reemplazarla, agregar al final, insertar antes o después, o borrarla. Si el encabezado está repetido, el servicio se niega en lugar de adivinar.
-
-## Documentos movidos {#moved}
-
-Cambiar el slug o la categoría deja una fila en `slug_redirects`, así que la dirección anterior sigue funcionando y dice dónde está ahora el documento. Mira [documentos movidos](/docs/concepts/moved-documents).
+El bloqueo de la fila hace que las ediciones simultáneas hagan fila, así no se pierde ninguna versión. El número de versión es el mayor más uno. Archivar y desarchivar no crean versión, y un borrado definitivo elimina la historia. No hay un endpoint para restaurar: restaurar es escribir de nuevo el contenido anterior.
 
 ## Búsqueda {#search}
 
-Búsqueda de texto completo de PostgreSQL sobre título y contenido, sin distinguir acentos y con raíces de palabras en español. Deben coincidir todas las palabras. Si ninguna coincidencia es total, se devuelven los documentos con al menos la mitad de las palabras con significado. Las comillas, `-palabra` y `or` se respetan tal como se escriben. El buscador del portal también encuentra fragmentos de palabras.
+La configuración de búsqueda `cerebro_docs.search` combina `simple`, `unaccent` y la raíz de palabras en español. `add_search_filter` intenta primero `websearch_to_tsquery`, que entiende comillas, `-palabra` y `or`.
+
+```mermaid
+flowchart TD
+    q["Consulta"] --> strict["websearch_to_tsquery"]
+    strict --> hit{"¿Coincidencias visibles o usa operadores?"}
+    hit -->|"sí"| rank["Ordena con ts_rank"]
+    hit -->|"no"| relax["OR de las palabras, al menos la mitad debe coincidir"]
+    relax --> rank
+    rank --> out["Resumen con fragmentos resaltados"]
+```
+
+La pasada relajada quita las palabras vacías del español y del inglés. `view=summary` devuelve fragmentos hechos con `ts_headline`, o los primeros 240 caracteres. La exploración del portal además busca partes de palabras con `ILIKE` sin acentos, y da peso a las coincidencias en el título.
+
+## Categorías y visibilidad {#categories}
+
+Los documentos viven en una categoría, que puede estar oculta del listado normal. Una categoría bloqueada no se puede mostrar (409). Solo su creador o un admin la modifica, y borrar una con sus documentos es de admins. El acceso por categoría y dueño se describe en [autorización](/docs/architecture/authorization). A diferencia de memory, los documentos no rechazan texto que parezca una credencial: no pegues secretos en ellos.

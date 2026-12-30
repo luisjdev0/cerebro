@@ -1,51 +1,74 @@
 # Data model
 
-One PostgreSQL 17 with pgvector, with a schema per service. There are no foreign keys between schemas: an owner is stored as a user id and checked by the application.
+One PostgreSQL 17 instance with pgvector, one database, one schema per service; Redis for the current step of flow runs. This page is the map; each schema has a page with every table and column.
 
-## Schemas
+| Schema | Owner | Page |
+|---|---|---|
+| `cerebro_memory` | `cerebro-memory` | [Memory](/docs/architecture/data-memory) |
+| `cerebro_docs` | `cerebro-docs` | [Documents](/docs/architecture/data-documents) |
+| `cerebro_flows` | `cerebro-flows` | [Flows](/docs/architecture/data-flows) |
+| `cerebro_auth` | `cerebro-auth` | [Identity](/docs/architecture/data-access) |
 
-```diagram
-cerebro_memory :: contexts | memories | memory_edges | context_preferences | disambiguation_log | audit_log
-cerebro_docs :: categories | documents | document_versions | slug_redirects
-cerebro_flows :: flow_categories | flow_definitions | flow_definition_versions | flow_runs | flow_run_events
-cerebro_auth :: users | groups | user_groups | group_scopes | api_tokens | oauth_clients | oauth_codes | oauth_refresh_tokens
+## Across schemas {#across}
+
+No foreign key crosses a schema. Ownership is a `cerebro_auth.users.id` copied into the content rows, and the application checks it. So a schema can be migrated on its own, and nothing in the database stops an owner id from outliving its user (users are deactivated, not deleted).
+
+```mermaid
+flowchart LR
+  U["cerebro_auth.users.id"]
+  subgraph memory["cerebro_memory"]
+    m1["memories.owner_user_id"]
+    m2["contexts.created_by_user_id"]
+    m3["context_preferences.owner_user_id"]
+    m4["disambiguation_log.owner_user_id"]
+  end
+  subgraph docs["cerebro_docs"]
+    d1["documents.owner_user_id"]
+    d2["categories.created_by_user_id"]
+  end
+  subgraph flows["cerebro_flows"]
+    f1["flow_definitions.owner_user_id"]
+    f2["flow_categories.created_by_user_id"]
+  end
+  U -.-> m1 & m2 & m3 & m4
+  U -.-> d1 & d2
+  U -.-> f1 & f2
 ```
 
-## Memory
+Text references also cross schemas: the `contexts` and `categories` lists inside `group_scopes.module_scopes` and `api_tokens.module_scopes` are slugs, so renaming a category leaves those lists pointing at the old slug.
 
-| Table | Holds |
-|---|---|
-| `contexts` | A project, domain, person or organization that memories belong to |
-| `memories` | Type, title, content, importance, status, its embedding and its owner. A new version of the content is a new row that supersedes the old one |
-| `memory_edges` | Typed relationships between two memories |
-| `context_preferences` | Weights learned from resolved ambiguities |
-| `disambiguation_log` | Each automatic or pending choice of context |
-| `audit_log` | Which agent did what |
+## Conventions {#conventions}
 
-## Documents
+- Primary keys are `uuid` with `gen_random_uuid()`, except `audit_log.id` (a sequence) and natural keys such as token hashes.
+- Times are `timestamptz`, set by the database with `now()`.
+- States are text with a `CHECK`, not enum types. `memories.status` has no `CHECK`.
+- No triggers. The only generated column is `documents.search_vector`.
+- `asyncpg` does not decode `jsonb`: the code calls `json.loads` when it reads one.
+- Each service sets `search_path` to its schema plus `public` on its pool, so its SQL names tables without a prefix; identity is read as `cerebro_auth.<table>`.
 
-| Table | Holds |
-|---|---|
-| `categories` | Where documents live; a category can be hidden |
-| `documents` | The whole Markdown, its slug, status, owner and a search vector kept by the database |
-| `document_versions` | A copy of the document before each change |
-| `slug_redirects` | Old addresses of moved documents |
+## Migrations {#migrations}
 
-## Flows
+Plain `.sql` files in `packages/<package>/db/migrations/`, run by `apply_migrations` in the service's `db.py` when it starts (the FastAPI lifespan), in file name order, each in one transaction, and recorded in the schema's `schema_migrations`. `cerebro-memory` replaces `{{EMBEDDING_DIM}}` with `EMBEDDING_DIMENSION`. A released file is never edited: a change is a new file. The other services wait in `compose.yaml` for `cerebro-auth` to be healthy, because they read its tables.
 
-| Table | Holds |
-|---|---|
-| `flow_categories` | Categories, and the prefix of the flow codes |
-| `flow_definitions` | A flow: code, name, current version and owner |
-| `flow_definition_versions` | The YAML of every version |
-| `flow_runs` | Which version a run started with and how it ended |
-| `flow_run_events` | The history of each run, in order |
+A test (`packages/cerebro-cli/tests/test_data_model_docs.py`) applies every migration to a throwaway database and compares each table and column (name, type, null, default) with these pages, in both languages. A schema change without its documentation fails CI.
 
-## Access
+## Redis {#redis}
 
-| Table | Holds |
-|---|---|
-| `users`, `groups`, `user_groups` | People, teams and who is in which |
-| `group_scopes` | What a group opens |
-| `api_tokens` | Hashes of API and session tokens, with their limits and expiry |
-| `oauth_clients`, `oauth_codes`, `oauth_refresh_tokens` | Connectors |
+One kind of key, written by `cerebro_flows.engine`.
+
+| Key | Value | Expiry |
+|---|---|---|
+| `flow_run:<run_id>` | JSON: `flow_code`, `definition_id`, `definition_version`, `current_step_id`, `status`, `pending_checkpoint` (`{step_id, approved}` or null), `started_at`, `last_activity_at` | `FLOW_RUN_TTL_HOURS` (72) after the last write |
+
+The expiry slides on every write (start, next, approve, reject); reading a run does not extend it. The key is deleted when the run completes or aborts. Redis runs with `appendonly yes` and `appendfsync everysec`.
+
+## State that is not stored {#memory-state}
+
+These live in process memory and are lost on restart.
+
+| Where | What | Bound |
+|---|---|---|
+| `cerebro-auth`, `passwords._master_failures` | Failed sign-ins of the master user | Per process |
+| `cerebro-mcp`, `_last_disambiguation_ids` | Pending ambiguity of each caller | One per caller |
+| `cerebro-mcp`, `http._valid_until` | Tokens already validated | 30 s, 512 entries |
+| `cerebro-mcp`, `_ClientProxy` | HTTP clients per token | 64 per module |

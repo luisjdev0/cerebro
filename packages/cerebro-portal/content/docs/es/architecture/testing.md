@@ -1,10 +1,6 @@
-# Pruebas e integración continua {#tests-and-continuous-integration}
+# Pruebas e integración continua {#testing}
 
-Cómo ejecutar las pruebas del proyecto.
-
-## Paquetes de Python {#python-packages}
-
-Levanta PostgreSQL y Redis y ejecuta la suite de un paquete:
+## Paquetes de Python {#python}
 
 ```bash
 docker compose up -d
@@ -13,7 +9,30 @@ pip install -e ".[dev]"
 pytest
 ```
 
-Las pruebas de integración crean y borran una base de datos llamada `cerebro_test`, nunca tus datos. Sin PostgreSQL o Redis se omiten, así que revisa el resumen. Instala en el mismo entorno los paquetes de los que depende la suite.
+Instala en el mismo entorno los paquetes de los que depende una suite. Las pruebas de integración usan una base llamada `cerebro_test`, nunca tus datos, y se omiten cuando no se puede alcanzar PostgreSQL o Redis, así que lee el resumen.
+
+## Por qué un gancho de configuración {#isolation}
+
+`api.py` crea la aplicación al importarse, lo que lee los ajustes mientras pytest todavía está recolectando. Por eso `tests/conftest.py` prepara la base en `pytest_configure` y no en un fixture: borra y crea `cerebro_test` y define `DATABASE_URL` antes de que se importe cualquier módulo de pruebas. Flows además apunta Redis a la base 15 y la vacía, y aplica las migraciones de `cerebro_auth`.
+
+```mermaid
+flowchart TB
+    a["pytest_configure"] --> b["borra y crea cerebro_test"]
+    b --> c["reemplaza DATABASE_URL y REDIS_URL"]
+    c --> d["importa las pruebas y la app"]
+    d --> e["ejecuta"]
+```
+
+## Pruebas que mantienen todo alineado {#consistency}
+
+| Prueba | Falla cuando |
+|---|---|
+| `test_data_model_docs.py` | Una tabla o columna de las migraciones difiere de las páginas del [modelo de datos](/docs/architecture/data-model) |
+| `test_api_reference_translations.py` | A un endpoint, parámetro o campo le falta su texto en español |
+| `test_repo_english.py`, `test_english_only.py` | Aparece español donde se exige inglés |
+| `docs.test.ts` | Los dos idiomas de este sitio difieren, o hay un enlace roto |
+| `version.test.ts` | La versión del portal difiere de la del changelog |
+| `generate_postman.py --check` | La colección de Postman está desactualizada |
 
 ## Portal {#portal}
 
@@ -25,13 +44,6 @@ pnpm test
 pnpm build
 ```
 
-## Integración continua {#continuous-integration}
+## Integración continua {#ci}
 
-GitHub Actions se ejecuta en cada pull request y en las ramas principal y de versión.
-
-```diagram
-Trabajo de Python :: PostgreSQL 17 y Redis | Colección de Postman al día | La suite de cada paquete
-Trabajo del portal :: Revisión de tipos | Pruebas | Compilación
-```
-
-Además del comportamiento, las pruebas mantienen las cosas en sintonía: las páginas en español con las de inglés, los textos en español de la referencia con las API, y el resto del repositorio en inglés.
+`.github/workflows/tests.yml` corre en cada pull request y en los push a la rama principal y a las de versión. El trabajo de Python levanta PostgreSQL 17 con pgvector y Redis, instala `pg_dump` 17 para la prueba de respaldo, revisa la colección de Postman y ejecuta las suites una tras otra, porque comparten el nombre de la base. El trabajo del portal revisa tipos, prueba y compila.

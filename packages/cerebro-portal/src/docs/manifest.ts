@@ -6,7 +6,7 @@
 // A section id is a path segment under /docs, where the gateway also has the legacy alias of the docs
 // API: none may be one of that API's top-level routes (health, stats, documents…).
 export type SectionId = 'getting-started' | 'concepts' | 'web-portal' | 'agents' | 'cli' | 'api' | 'architecture' | 'server';
-export type GroupId = 'memory' | 'documents' | 'flows' | 'access' | 'connecting' | 'tools' | 'system' | 'modules' | 'project';
+export type GroupId = 'memory' | 'documents' | 'flows' | 'access' | 'connecting' | 'tools' | 'system' | 'data' | 'modules' | 'project';
 
 export type Section = {
   id: SectionId;
@@ -38,9 +38,10 @@ export const SECTIONS: Section[] = [
   {
     id: 'architecture',
     groups: [
-      { id: 'system', slugs: ['overview', 'repository', 'four-layers', 'request-path', 'authentication', 'data-model'] },
-      { id: 'modules', slugs: ['memory-retrieval', 'documents', 'flows-engine', 'portal'] },
-      { id: 'project', slugs: ['gateway', 'testing', 'releases', 'extending'] },
+      { id: 'system', slugs: ['overview', 'repository', 'four-layers', 'request-path', 'authentication', 'authorization'] },
+      { id: 'data', slugs: ['data-model', 'data-memory', 'data-documents', 'data-flows', 'data-access'] },
+      { id: 'modules', slugs: ['memory-retrieval', 'documents', 'flows-engine', 'mcp-server', 'clients', 'portal'] },
+      { id: 'project', slugs: ['gateway', 'configuration', 'testing', 'releases', 'extending'] },
     ],
   },
   { id: 'server', groups: [{ slugs: ['deploy', 'configuration', 'https', 'backups', 'updates', 'security'] }] },

@@ -9,10 +9,10 @@ import { Credits } from '../components/Credits';
 import { Markdown } from '../components/Markdown';
 import { activeHeading, tocEntries, type Heading } from '../lib/outline';
 import { useContent } from './content';
-import { Diagram } from './Diagram';
+import { DIAGRAM_DRAWN, Mermaid } from './Mermaid';
 import { PAGES, pageUrl } from './manifest';
 
-const BLOCKS = { diagram: (source: string) => <Diagram source={source} /> };
+const BLOCKS = { mermaid: (source: string) => <Mermaid source={source} /> };
 
 const smooth = (): ScrollBehavior => (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth');
 
@@ -66,6 +66,8 @@ export function DocPage({ id, active, side, onStep }: { id: string; active: bool
   const followed = useRef<string>(undefined);
   // A section picked in the list stays marked until the person scrolls again.
   const picked = useRef(false);
+  // The anchor last gone to, until the person scrolls: diagrams drawn above it move it.
+  const aimed = useRef<string>(undefined);
   const toc = tocEntries(headings);
   const at = PAGES.findIndex((page) => page.id === id);
   const previous = PAGES[at - 1];
@@ -83,11 +85,13 @@ export function DocPage({ id, active, side, onStep }: { id: string; active: bool
     const target = find(anchor);
     if (!target) return;
     picked.current = true;
+    aimed.current = anchor;
     setCurrent(Math.max(0, toc.findIndex((h) => h.id === anchor)));
     target.scrollIntoView({ behavior, block: 'start' });
   };
   const release = () => {
     picked.current = false;
+    aimed.current = undefined;
   };
 
   const keepPlace = () => {
@@ -98,6 +102,19 @@ export function DocPage({ id, active, side, onStep }: { id: string; active: bool
     const length = starts[section + 1]! - starts[section]!;
     place.current = { section, into: length > 0 ? (box.scrollTop - starts[section]!) / length : 0 };
   };
+  // A diagram takes its height after the page is drawn: put the reader back where they were.
+  useEffect(() => {
+    const box = scroller.current;
+    if (!active || !box) return undefined;
+    const settle = () => {
+      if (aimed.current) return find(aimed.current)?.scrollIntoView({ block: 'start' });
+      const starts = sections(box);
+      const { section, into } = place.current;
+      if (section < starts.length - 1) box.scrollTop = starts[section]! + into * (starts[section + 1]! - starts[section]!);
+    };
+    box.addEventListener(DIAGRAM_DRAWN, settle);
+    return () => box.removeEventListener(DIAGRAM_DRAWN, settle);
+  }, [active]);
   // A hidden tab loses its scroll position, and another language moves it: put the reader back.
   useLayoutEffect(() => {
     const box = scroller.current;

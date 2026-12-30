@@ -153,13 +153,19 @@
 .cb-code__comment { color: #8ea3c4; }
 .cb-download { display: inline-flex; align-items: center; gap: 8px; margin: 4px 0 8px; padding: 7px 14px; border: 1px solid var(--td-line); border-radius: var(--td-radius-small, 8px); font-weight: 600; }
 .cb-download:hover { background: var(--td-surface); }
-/* Diagrams of the pages: rows of boxes and arrows (diagram.ts). Boxes wrap on a narrow screen. */
-.cb-diagram { display: flex; flex-direction: column; gap: 4px; margin: 1em 0; }
-.md .cb-diagram p { margin: 0; }
-.cb-diagram__row { padding: 10px; border: 1px dashed var(--td-field-border); border-radius: var(--td-radius); }
-.md .cb-diagram__label { margin-bottom: 6px; color: var(--td-muted-text); font-size: 11px; font-weight: 600; text-align: center; }
-.md .cb-diagram ul { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
-.md .cb-diagram li { display: flex; flex: 1 1 130px; flex-direction: column; justify-content: center; gap: 2px; margin: 0; padding: 8px 10px; border: 1px solid var(--td-field-border); border-radius: var(--td-radius); background: var(--td-surface); text-align: center; line-height: 1.4; }
-.cb-diagram li b { font-size: 13px; font-weight: 600; }
-.cb-diagram li span { color: var(--td-muted-text); font-size: 12px; }
-.cb-diagram__arrow { display: flex; justify-content: center; align-items: center; gap: 6px; color: var(--td-muted-text); font-size: 12px; }
+/* Diagrams of the pages (Mermaid.tsx). */
+.md .cb-mermaid { margin: 1em 0; border: 1px solid var(--td-line); border-radius: var(--td-radius); background: var(--td-background); }
+.cb-mermaid__tools { display: flex; justify-content: flex-end; align-items: center; gap: 4px; padding: 4px 6px; border-bottom: 1px solid var(--td-line); color: var(--td-muted-text); font-size: 11px; font-variant-numeric: tabular-nums; }
+.cb-mermaid__tools button { display: inline-flex; padding: 4px; border: 0; border-radius: var(--td-radius-small); background: none; color: inherit; cursor: pointer; }
+.cb-mermaid__tools button:hover { background: var(--td-surface); color: var(--td-text); }
+.cb-mermaid__tools span { min-width: 4ch; text-align: center; }
+.cb-mermaid__box { overflow: auto; max-height: 75vh; padding: 12px; cursor: grab; }
+.cb-mermaid__box:active { cursor: grabbing; }
+.cb-mermaid__drawing { margin-inline: auto; user-select: none; }
+.cb-mermaid__drawing svg { display: block; width: 100% !important; height: 100% !important; max-width: none !important; }
+/* The page's own paragraph and list spacing must not reach the labels, which are measured without it. */
+.md .cb-mermaid__drawing p { margin: 0; line-height: 1.5; }
+.cb-mermaid__wait { height: 160px; }
+.md .cb-mermaid:fullscreen { display: flex; flex-direction: column; margin: 0; }
+.cb-mermaid:fullscreen .cb-mermaid__box { flex: 1; max-height: none; }
+.md .cb-mermaid--error { padding: 12px; }

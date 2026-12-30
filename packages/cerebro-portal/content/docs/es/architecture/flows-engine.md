@@ -1,34 +1,83 @@
-# El motor de flujos {#the-flow-engine}
+# Motor de flujos {#flow-engine}
 
-Un flujo es un grafo de pasos escrito en YAML. El motor entrega a una ejecución un paso a la vez, así que quien lo sigue no puede adelantarse ni saltarse pasos.
+Cómo `cerebro-flows` valida un flujo y lo recorre un paso a la vez. Código: `schema.py`, `engine.py`, `api.py`, `diagram.py`. Tablas: [modelo de datos de flujos](/docs/architecture/data-flows).
+
+## El YAML {#yaml}
+
+`validate_flow_yaml` lo interpreta con un cargador en el que solo `true` y `false` son booleanos (así `yes` y `no` siguen siendo texto) hacia `FlowDefinitionSchema`, que prohíbe campos desconocidos.
+
+| Parte | Contenido |
+|---|---|
+| `metadata`, `input`, `output` | Descripción del flujo |
+| `entry` | Id del primer paso |
+| `procedure` | Los pasos |
+| `rules`, `execution_policy` | Se declaran en el archivo, el motor no las hace cumplir ni las envía con los pasos |
+| `tools` | Herramientas que quien llama debe tener antes de empezar |
+
+Un paso tiene `id`, `type` (`task`, `decision` o `delegate`), `description`, y `next`, `branches` o `terminal`, además de `checkpoint` (`required`, `prompt`, `on_reject`), `tools_allowed` y `delegate` (`agent_type`, `prompt_ref`, `parallel_group`) opcionales. La validación revisa la forma de cada tipo, ids únicos, que `entry` y cada destino existan, que los pasos de un grupo paralelo compartan `next`, que las reglas apunten a pasos existentes y que haya al menos un paso terminal. No revisa alcanzabilidad ni ciclos. `POST /flows/validate` devuelve los errores sin guardar.
 
 ## Dónde está el estado {#state}
 
-```diagram
-PostgreSQL :: Definiciones; todas las versiones | Ejecuciones; versión y resultado | Eventos; historial completo
-Redis :: Puntero; paso actual de cada ejecución en curso
-```
+| Almacén | Guarda |
+|---|---|
+| `flow_definitions`, `flow_definition_versions` | El YAML, una fila por versión |
+| `flow_runs` | Qué versión usa una ejecución y su estado |
+| `flow_run_events` | La bitácora, escrita en cada transición |
+| Redis `flow_run:<run_id>` | El puntero: paso actual y aprobación del punto de control, con TTL |
 
-La definición se lee de PostgreSQL en cada paso. Redis solo guarda el puntero, que vence tras 72 horas sin actividad (`FLOW_RUN_TTL_HOURS`); el historial se conserva. Redis escribe en disco, así que los punteros sobreviven a un reinicio.
+Una ejecución queda fijada a la versión con la que empezó: editar el flujo no cambia las ejecuciones en curso. La definición se lee e interpreta de nuevo en cada paso.
 
 ## Una ejecución {#run}
 
-```diagram
-Inicio :: Se crea la ejecución; versión actual fijada
-↓
-Requisitos :: Solo si el flujo enumera herramientas
-↓
-Paso :: Tarea | Decisión; elegir una rama | Delegar; quizá en paralelo
-↓ siguiente
-¿Punto de control? :: Aprobar; continúa | Rechazar; va a on_reject
-↓
-Fin :: Completada | Abortada
+```mermaid
+stateDiagram-v2
+    [*] --> Requisitos : el flujo lista herramientas
+    [*] --> Paso : sin herramientas
+    Requisitos --> Paso : next
+    Paso --> Paso : next o decisión
+    Paso --> Esperando : control
+    Esperando --> Paso : approve, o reject a on_reject
+    Paso --> Completada : paso terminal
+    Paso --> Vencida : TTL sin actividad
+    Paso --> Abortada : abort
+    Vencida --> Abortada : abort
+    Completada --> [*]
+    Abortada --> [*]
 ```
 
-Un paso con un punto de control obligatorio no avanza hasta que se aprueba o se rechaza. Los pasos de un mismo `parallel_group` se entregan juntos. Una ejecución conserva la versión con la que empezó, aunque el flujo se edite mientras tanto.
+`Esperando` no se guarda como estado: la fila sigue `in_progress` y el listado deduce `awaiting_approval` a partir del paso. `Vencida` es igual: la fila dice `in_progress` pero el puntero ya no está, así que nadie puede avanzarla, solo abortarla. El TTL es `FLOW_RUN_TTL_HOURS` (72) desde la última actividad.
 
-## Validación {#validation}
+```mermaid
+sequenceDiagram
+    participant C as Quien llama
+    participant F as cerebro-flows
+    participant R as Redis
+    participant P as PostgreSQL
+    C->>F: POST /flows/CODE/start
+    F->>P: inserta flow_runs
+    F->>R: guarda el puntero
+    F-->>C: run_id y primer paso
+    C->>F: POST /runs/ID/next
+    F-->>C: 409 mientras haya un punto de control requerido pendiente
+    C->>F: POST /runs/ID/approve
+    F->>R: marca aprobado
+    C->>F: POST /runs/ID/next con decisión
+    F->>P: inserta evento
+    F->>R: mueve el puntero
+    F-->>C: siguiente paso
+```
 
-Una definición se revisa al guardarla: se rechazan los campos desconocidos, los ids repetidos, las referencias a pasos que no existen y los flujos sin final, con el motivo exacto. Mira la [referencia de YAML](/docs/concepts/yaml-reference).
+## Reglas del motor {#rules}
 
-El motor no ejecuta nada. Le dice a quien llama qué hacer, y quien llama, normalmente un modelo, lo hace con sus propias herramientas.
+- Cuando el flujo lista `tools`, el primer paso es el sintético `__prerequisites__`, que pide confirmar que se tienen.
+- Un paso `decision` necesita una de sus `branches`, o responde 422.
+- Llegar a un paso terminal completa la ejecución, borra el puntero y no devuelve ningún paso, así que el contenido de un paso terminal no se entrega.
+- Un paso con `parallel_group` devuelve todos los pasos del grupo a la vez; el puntero conserva el que era el destino.
+- Leer una ejecución (`get_run_state`) devuelve un solo paso, también dentro de un grupo paralelo.
+- Rechazar un punto de control registra el motivo y entra en `on_reject`.
+- El motor revela los pasos; quien llama los ejecuta. Aprobar es otra llamada con el mismo token, así que lo que hace cumplir una decisión humana es que el cliente le pregunte a la persona.
+- No hay bloqueo sobre el puntero: dos avances simultáneos de una ejecución pueden aceptarse los dos.
+
+## Códigos y diagrama {#codes}
+
+Un flujo recibe un código formado por el código de su categoría y un número (el mayor sufijo más uno, con la categoría bloqueada), o el que se indique. `GET /flows/{code}/diagram` devuelve el procedimiento como Mermaid (`diagram.py`).

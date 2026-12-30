@@ -1,0 +1,71 @@
+# Authorization {#authorization}
+
+What an authenticated caller may do. The rules are in the `auth.py` of each service (`get_principal`) and in the filters of each route. Two gates apply, one after the other: **what is visible** (modules, scopes, contexts or categories) and **who owns it**.
+
+## Levels {#levels}
+
+A token of a user takes the user's `access_level`. A token without a user carries its own.
+
+| Level | Contexts and categories | Ownership |
+|---|---|---|
+| `admin` | All. `module_scopes` are ignored | Sees and changes everything |
+| `owner` | Union of the scopes of their groups, narrowed by the token | Content of everyone who shares a group with them, and their own |
+| `user` | The token's own values | Only their own, plus the reading granted by groups |
+
+## How the principal is built {#principal}
+
+```mermaid
+flowchart TD
+    start["Bearer token"] --> root{"Root token?"}
+    root -->|"yes"| all["Everything, no database"]
+    root -->|"no"| row{"Token row valid and user active?"}
+    row -->|"no"| e401["401"]
+    row -->|"yes"| level{"Level of user or token"}
+    level -->|"admin"| adm["Modules of the token or all, no scope limits"]
+    level -->|"owner"| own["Union of group scopes, narrowed by the token"]
+    level -->|"user"| usr["Modules and scopes of the token"]
+    adm & own & usr --> mod{"Module allowed?"}
+    mod -->|"no"| e403["403"]
+    mod -->|"yes"| filt["owner_filter and read_filter"]
+```
+
+- Combining groups, an unrestricted grant wins over a list: access only grows with groups.
+- A token can only narrow what its user has, never widen it.
+- For a `user` with a user account, `allowed_modules` empty (null) means every module. A service token needs an explicit list.
+- `read` and `write` come from the token's `scopes`. For an `admin` level, memory and docs add the `admin` scope; flows checks the level itself.
+
+## Ownership {#ownership}
+
+`owner_user_id` on memories, documents and flow definitions records who created them.
+
+| Caller | `owner_filter` |
+|---|---|
+| Root or admin | None: no condition |
+| `owner` | `user_id_in`: the members of their groups, including them |
+| `user` | `user_id`: only theirs |
+
+Content with no owner (created by root or a service token) does not match any owner filter. Besides admins, only a `user` whose group names its context or category can read it.
+
+## Reading what a group shares {#shared}
+
+A `user` also **reads** the contexts and categories that one of their groups names one by one. A group grant for a whole module adds nothing here, and the token's own list still narrows it. `Principal.read_filter` adds them as an extra condition (`or_contexts`, or its equivalent for categories). Writing still requires ownership.
+
+## Answers to what is forbidden {#responses}
+
+| Case | Answer |
+|---|---|
+| Missing scope or module | 403 |
+| Asking for a context or category outside the token | 403 |
+| Something by id that the caller cannot see | 404, as if it did not exist |
+| Something the caller can only read, on a write | 403 |
+| A flow run outside the caller's scope | 404 |
+
+The ownership check of a single item runs before the context check, so a 403 never reveals that something exists.
+
+## Containers {#containers}
+
+Contexts and categories have `created_by_user_id`. Only that user or an admin may modify or delete them (`Principal.may_modify`): being in the same group as an `owner` is not enough. One with no creator is admin only. Adding content to a container is not modifying it.
+
+## Administration {#administration}
+
+Users, groups, tokens and backup are served only by `cerebro-auth`, and require the `admin` level (`require_admin` there checks the level, not the `read`/`write` scopes). A user's own account is under `/me`, where writing requires a session token.
