@@ -256,7 +256,7 @@ export function DocsApp() {
               <span>{t('site.goToPortal')}</span>
               <ExternalLink size={14} aria-hidden />
             </a>
-            <TopBarControls />
+            <TopBarControls docsLink={false} />
           </>
         }
         commands={commands}
