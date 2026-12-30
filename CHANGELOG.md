@@ -27,6 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - **Portal: new sign-in screen.** A header with the theme and language selectors (icons and flags), a form card with a show/hide password button, a hero with a terminal for the Windows CLI, the Linux CLI and MCP (with the address of the instance), three cards for memory, documents and flows, and the credits. From about 1280x720 up it is one 1600x900 composition scaled to the window and centred, so it keeps the same proportions on any screen; smaller windows and phones get a fluid layout. The "Could not reach the server" message is now translated. It uses the IBM Plex fonts, bundled with the portal (`@fontsource`, no external requests).
 
 ### Fixed
+- **Portal: "Clear filters" and "Reset columns" no longer push the filters around when they appear.** Both are in the header of every list, next to its main button.
 - **Portal: double click (or `Enter`) on the separator of a right side panel restores its width**, in the Memory, Documents and administration screens and in an open document.
 - **Portal: clicking the open row or card again closes its side panel**, in Records, Contexts and Categories. Unsaved changes are still asked about first.
 - **Portal: the categories in the sidebar no longer scroll when they fit.** The block is as tall as its categories, up to half of the sidebar, by default and after double click (or `Enter`) on its separator; it was a fixed height.

@@ -262,6 +262,12 @@ export function Records() {
           <p>{t('memory.description')}</p>
         </div>
         <div className="cb-head__end">
+          {filtered && (
+            <Button variant="ghost" onClick={clearFilters}>
+              <X size={15} aria-hidden /> {t('memory.actions.clearFilters')}
+            </Button>
+          )}
+          {layout.resetButton}
           <Button variant="primary" onClick={startCreating}>
             <Plus size={15} aria-hidden /> {t('memory.actions.newMemory')}
           </Button>
@@ -293,12 +299,6 @@ export function Records() {
           ))}
           <option value="all">{t('memory.allStatuses')}</option>
         </Filter>
-        {filtered && (
-          <Button variant="ghost" onClick={clearFilters}>
-            <X size={15} aria-hidden /> {t('memory.actions.clearFilters')}
-          </Button>
-        )}
-        {layout.resetButton && <div className="cb-toolbar__end">{layout.resetButton}</div>}
       </div>
 
       <div ref={tableRef} className="cb-tablebox" data-loading={loading || undefined} aria-busy={loading}>

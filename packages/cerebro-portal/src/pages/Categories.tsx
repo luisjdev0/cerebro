@@ -179,6 +179,7 @@ export function Categories() {
           </p>
         </div>
         <div className="cb-head__end">
+          {view === 'table' && layout.resetButton}
           <div className="cb-seg" role="group" aria-label={t('docs.cat.show')}>
             <button type="button" aria-pressed="true">{t('docs.cat.showActive')}</button>
             <ComingSoon side="below">{t('docs.cat.showArchived')}</ComingSoon>
@@ -202,7 +203,6 @@ export function Categories() {
           ))}
         </div>
         <div className="cb-toolbar__end">
-          {view === 'table' && layout.resetButton}
           <ViewSwitch value={view} onChange={setView} />
         </div>
       </div>

@@ -154,6 +154,7 @@ export function Contexts() {
           </p>
         </div>
         <div className="cb-head__end">
+          {view === 'table' && layout.resetButton}
           <div className="cb-seg" role="group" aria-label={t('memory.contexts.show')}>
             <button type="button" aria-pressed="true">{t('memory.contexts.showActive')}</button>
             <ComingSoon side="below">{t('memory.contexts.showArchived')}</ComingSoon>
@@ -177,7 +178,6 @@ export function Contexts() {
           ))}
         </div>
         <div className="cb-toolbar__end">
-          {view === 'table' && layout.resetButton}
           <ViewSwitch value={view} onChange={setView} />
         </div>
       </div>
