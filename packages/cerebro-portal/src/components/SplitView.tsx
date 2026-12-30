@@ -160,6 +160,8 @@ export function SplitView({ panel, onClose, children }: { panel: Panel | null; o
     // Dialogs are portalled elsewhere but their events still bubble here.
     if (!panel || e.defaultPrevented || !e.currentTarget.contains(target)) return;
     if (e.key === 'Escape') {
+      // Escape on the open list of a drop-down only closes that list.
+      if (target instanceof HTMLOptionElement) return;
       // Escape in a filled search field only clears it.
       if (target instanceof HTMLInputElement && target.type === 'search' && target.value) return;
       e.preventDefault();

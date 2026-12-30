@@ -683,10 +683,10 @@ the route; `admin` does **not** imply `read`/`write`.
 | POST | `/contexts` | write | create a context (`slug`, `name`, `kind`, `description?`) |
 | GET | `/contexts` | read | list contexts (filtered to `allowed_contexts`) |
 | DELETE | `/contexts/{slug}` | admin | delete a context; 409 if it has memories unless `?force=true` (cascades hard-delete of its memories + their edges) |
-| POST | `/contexts/{slug}/archive`, `/unarchive` | write | creator or admin; an archived context takes no new or changed memories or edges (409) and is left out of listings, unnamed searches and stats (`include_archived`) |
-| POST | `/memories` | write | create a memory; rejects credential-looking content (422); `short_term` (7 days) or `expires_in_days` set `expires_at` |
+| POST | `/contexts/{slug}/archive`, `/unarchive` | write | creator or admin; an archived context takes no new or changed memories or edges (409) and is left out of listings, unnamed searches and stats (`include_archived`). A context past its `expires_at` (set with `expires_at` or `expires_in_days` on `POST`/`PATCH /contexts`, creator or admin) counts as archived since that date, computed when read; restoring it makes it permanent |
+| POST | `/memories` | write | create a memory; rejects credential-looking content (422); `short_term` (7 days), `expires_in_days` or an exact `expires_at` (with time zone, in the future) set the expiry |
 | GET | `/memories/search` | read | hybrid retrieval: `q`, `context?`, `scope?` (`auto`\|`all`\|`<slug>`, default `auto`), `type?`, `limit?` (1–50, default 5), `include_superseded?`, `expand?`; expired memories are left out unless `include_expired` (also on `/memories`, `/timeline` and `/related`) |
-| PATCH | `/memories/{id}` | write | creates a new version and supersedes the old one (never edits in place); `expires_in_days` changes the expiry, `null` makes it permanent |
+| PATCH | `/memories/{id}` | write | creates a new version and supersedes the old one (never edits in place); `expires_in_days` or `expires_at` change the expiry, `null` makes it permanent |
 | DELETE | `/memories/{id}` | write | `?hard=false` (default) archives; `?hard=true` hard-deletes (cascades edges) |
 | GET | `/contexts/{slug}/compaction` | read | active memories the caller may write, oldest first, in batches (`limit`, `after`, at most 12,000 characters); the first one lists compactions that can be undone |
 | POST | `/contexts/{slug}/compaction` | write | `{summaries:[{content,type,title?,importance?,replaces}], dry_run}`: summaries replace memories in one transaction (originals `superseded`); one owner per summary |

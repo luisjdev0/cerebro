@@ -51,6 +51,8 @@ def cmd_update(args: argparse.Namespace, *, client: MemoryClient | None = None) 
         extra["permanent"] = True
     if getattr(args, "expires_in_days", None) is not None:
         extra["expires_in_days"] = args.expires_in_days
+    if getattr(args, "expires_at", None) is not None:
+        extra["expires_at"] = args.expires_at
     try:
         memory = client.update_memory(
             args.memory_id,
@@ -83,13 +85,26 @@ def cmd_context_list(args: argparse.Namespace, *, client: MemoryClient | None = 
     print("-" * 80)
     for c in contexts:
         mark = "[archived] " if c.get("archived_at") else ""
+        if not mark and c.get("expires_at"):
+            mark = f"[expires {c['expires_at']}] "
         print(f"{c['slug']:<30} {c['kind']:<10} {mark}{c.get('description') or ''}")
+
+
+def _expiry_args(args: argparse.Namespace) -> dict[str, Any]:
+    """The expiry options of `context create` / `context update` that were given."""
+    values = {name: getattr(args, name, None) for name in ("expires_at", "expires_in_days")}
+    extra: dict[str, Any] = {k: v for k, v in values.items() if v is not None}
+    if getattr(args, "permanent", False):
+        extra["permanent"] = True
+    return extra
 
 
 def cmd_context_create(args: argparse.Namespace, *, client: MemoryClient | None = None) -> None:
     client = client or _client()
     try:
-        context = client.create_context(args.slug, args.name, args.kind, description=args.description)
+        context = client.create_context(
+            args.slug, args.name, args.kind, description=args.description, **_expiry_args(args)
+        )
     except (CerebroConnectionError, CerebroAPIError) as exc:
         _fail(exc)
         return
@@ -99,7 +114,9 @@ def cmd_context_create(args: argparse.Namespace, *, client: MemoryClient | None 
 def cmd_context_update(args: argparse.Namespace, *, client: MemoryClient | None = None) -> None:
     client = client or _client()
     try:
-        context = client.update_context(args.slug, name=args.name, kind=args.kind, description=args.description)
+        context = client.update_context(
+            args.slug, name=args.name, kind=args.kind, description=args.description, **_expiry_args(args)
+        )
     except (CerebroConnectionError, CerebroAPIError) as exc:
         _fail(exc)
         return

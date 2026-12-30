@@ -12,6 +12,12 @@ Anyone who can see a context can add memories to it. Only the person who created
 
 A finished project's context can be archived instead of deleted. It leaves the list, the searches that do not name it, the timeline and the statistics, and nothing new can be saved or changed in it. Nothing is lost: naming it in a search still returns its memories, and it can be restored at any time. Only its creator or an administrator can archive or restore it.
 
+## Temporary contexts
+
+A context for something with an end, such as an event or a short engagement, can be given an expiry: a number of days, or an exact date and time. From that moment it behaves as archived, with that date as its archive date. Nothing is deleted and nothing has to run at that hour.
+
+Restoring an expired context makes it permanent. Only its creator or an administrator can set or change its expiry.
+
 ## Searching without naming a context
 
 When a search does not say which context to look in, the server does a first broad search and scores the contexts found. It does not call a language model to do it.

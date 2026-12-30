@@ -208,7 +208,7 @@ searches are scoped.
   (accidentally stored) gone for good, and expect the assistant to confirm
   before doing that.
 - **Something only matters for a while** → the assistant can save it as
-  short-term: after 7 days (or the days you say) it stops showing up, without
+  short-term: after 7 days (or the days, or the date and time, you say) it stops showing up, without
   being deleted, and you can ask to keep it for good.
 - **A context has grown long** → ask the assistant to compact it. It writes a
   few summaries that replace many memories, shows you before and after, and
@@ -269,6 +269,8 @@ the document.
   It stops showing up and takes no changes, nothing is deleted, and you can
   still ask for it by name or restore it. Only its creator or an administrator
   can (a single flow: whoever can edit it).
+- **A project with an end date** → its context can be temporary: from that date
+  it behaves as archived, and restoring it makes it permanent.
 - **Locked** additionally means a hidden category can never be made visible
   again. This is rare and deliberate — if the assistant is about to lock a
   category, it should be sure, since there's no tool to undo it.
@@ -530,12 +532,13 @@ The master user has no profile to edit: its password is changed in the server's 
   columns, the weight bar included. **Archive** takes a context out of lists and searches, and
   **Archived** lists those with **Restore** (its creator or an administrator). The edit panel lists the
   compactions that can be undone, with what each one replaced and **Undo**; compacting itself is
-  something you ask the assistant for.
+  something you ask the assistant for. The new and edit forms have an **Expiry** list (Permanent,
+  1, 7 or 30 days, or **Other…** for a date and time) for temporary contexts.
 - **Memory › Records** — search memories by meaning or browse them by context, type and status, and
   sort by any column. **Expires** shows when a short-term memory stops showing, and **Make permanent**
   in its panel removes the expiry. Pick one to read it, with its details and related memories, in the panel at the
   side, where you can edit it (a content change keeps the previous version) or forget it; **New
-  memory** opens its form in the same place. The panel's width can be dragged; on small screens it
+  memory** opens its form in the same place. Both forms have the same **Expiry** list. The panel's width can be dragged; on small screens it
   covers the page. What you have typed and not saved survives switching tabs, and you are asked
   before it is discarded.
 

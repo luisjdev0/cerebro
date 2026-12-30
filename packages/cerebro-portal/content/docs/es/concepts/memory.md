@@ -25,7 +25,7 @@ Cambiar el contenido de una memoria no la sobrescribe. Se crea una nueva y la an
 
 ## Memorias de corto plazo {#short-term-memories}
 
-Lo que solo importa un tiempo se puede guardar como de corto plazo: caduca en 7 días, o tras los días que indiques. Una memoria caducada sale de las búsquedas, las listas, la línea de tiempo y las relaciones, pero no se borra: se puede buscar si lo pides y volverla permanente.
+Lo que solo importa un tiempo se puede guardar como de corto plazo: caduca en 7 días, tras los días que indiques o en una fecha y hora exactas. Una memoria caducada sale de las búsquedas, las listas, la línea de tiempo y las relaciones, pero no se borra: se puede buscar si lo pides y volverla permanente.
 
 ## Compactar un contexto {#compacting-a-context}
 

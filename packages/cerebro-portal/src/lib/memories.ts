@@ -24,7 +24,18 @@ export type Memory = {
   expires_at?: string | null;
   score?: number;
 };
-export type Context = { slug: string; name: string; kind: string; description: string | null; created_at: string; archived_at?: string | null };
+export type Context = {
+  slug: string;
+  name: string;
+  kind: string;
+  description: string | null;
+  created_at: string;
+  archived_at?: string | null;
+  /** When a temporary context starts counting as archived; null or absent: permanent. */
+  expires_at?: string | null;
+};
+/** How the API takes an expiry: days from now or an exact moment; a null one makes it permanent. */
+export type Expiry = { expires_in_days?: number | null; expires_at?: string | null };
 export type Related = { relation: string; direction: 'outgoing' | 'incoming' | string; note: string | null; virtual: boolean; memory: Memory };
 
 export type SortKey = 'created_at' | 'updated_at' | 'importance' | 'title' | 'type' | 'context' | 'expires_at';
@@ -75,16 +86,16 @@ export const undoCompaction = (slug: string, id: string) => api<unknown>(`/memor
 
 export const CONTEXT_KINDS = ['project', 'domain', 'person', 'org'] as const;
 
-export type NewMemory = { content: string; context: string; type: MemoryType; title?: string; importance?: number; occurred_at?: string };
+export type NewMemory = { content: string; context: string; type: MemoryType; title?: string; importance?: number; occurred_at?: string } & Expiry;
 export const createMemory = (m: NewMemory) => api<Memory>('/memory/memories', { method: 'POST', json: m });
 /** Editing never rewrites in place: the API stores a new version and marks the old one superseded. */
-export type MemoryPatch = { content?: string; title?: string; type?: MemoryType; importance?: number; occurred_at?: string | null; expires_in_days?: number | null };
+export type MemoryPatch = { content?: string; title?: string; type?: MemoryType; importance?: number; occurred_at?: string | null } & Expiry;
 export const updateMemory = (id: string, patch: MemoryPatch) => api<Memory>(`/memory/memories/${id}`, { method: 'PATCH', json: patch });
 export const forgetMemory = (id: string) => api<unknown>(`/memory/memories/${id}`, { method: 'DELETE' });
-export const createContext = (c: { slug: string; name: string; kind: string; description?: string }) =>
+export const createContext = (c: { slug: string; name: string; kind: string; description?: string } & Expiry) =>
   api<Context>('/memory/contexts', { method: 'POST', json: c });
 
-export const updateContext = (slug: string, patch: { name?: string; kind?: string; description?: string }) =>
+export const updateContext = (slug: string, patch: { name?: string; kind?: string; description?: string } & Expiry) =>
   api<Context>(`/memory/contexts/${slug}`, { method: 'PATCH', json: patch });
 export const deleteContext = (slug: string, force: boolean) =>
   api<{ slug: string; status: string; memories_deleted: number }>(`/memory/contexts/${slug}?force=${force}`, { method: 'DELETE' });

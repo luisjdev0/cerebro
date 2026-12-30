@@ -15,7 +15,7 @@ from uuid import UUID
 import asyncpg
 from fastapi import Depends, FastAPI, Header, HTTPException, Path, Query, Request, status
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, Field
+from pydantic import AfterValidator, AwareDatetime, BaseModel, Field, model_validator
 
 from cerebro_memory.auth import (
     Principal,
@@ -48,7 +48,14 @@ from cerebro_memory.graph import (
     get_timeline,
 )
 from cerebro_memory.graph import UnknownContextError as GraphUnknownContextError
-from cerebro_memory.retrieval import NOT_EXPIRED, UnknownContextError, hybrid_search, owned_memory_condition
+from cerebro_memory.retrieval import (
+    CONTEXT_ARCHIVED_AT,
+    CONTEXT_LIVE,
+    NOT_EXPIRED,
+    UnknownContextError,
+    hybrid_search,
+    owned_memory_condition,
+)
 from cerebro_memory.security import credential_rejection_message, find_credential_leak
 
 logger = logging.getLogger("cerebro_memory.api")
@@ -79,6 +86,26 @@ SHORT_TERM_DAYS = 7
 MAX_EXPIRY_DAYS = 3650
 
 
+def _check_expires_at(value: datetime | None) -> datetime | None:
+    if value is not None:
+        now = datetime.now(timezone.utc)
+        if value <= now:
+            raise ValueError("expires_at must be in the future")
+        if value > now + timedelta(days=MAX_EXPIRY_DAYS):
+            raise ValueError(f"expires_at must be at most {MAX_EXPIRY_DAYS} days from now")
+    return value
+
+
+# An exact expiry: with a time zone, in the future, and no further than the days allow.
+ExpiresAt = Annotated[AwareDatetime | None, AfterValidator(_check_expires_at)]
+
+
+def _one_expiry(model: BaseModel) -> None:
+    """Giving both ways of saying when something expires is ambiguous, even with a null."""
+    if {"expires_at", "expires_in_days"} <= model.model_fields_set:
+        raise ValueError("give either expires_at or expires_in_days, not both")
+
+
 class ContextCreate(BaseModel):
     slug: str = Field(
         min_length=1,
@@ -92,6 +119,18 @@ class ContextCreate(BaseModel):
         max_length=MAX_DESCRIPTION_CHARS,
         description="What belongs in this context. It helps search choose it.",
     )
+    expires_at: ExpiresAt = Field(
+        default=None,
+        description="Temporary context: when it expires and counts as archived. With a time zone, in the future.",
+    )
+    expires_in_days: int | None = Field(
+        default=None, ge=1, le=MAX_EXPIRY_DAYS, description="Temporary context: expire this many days from now."
+    )
+
+    @model_validator(mode="after")
+    def _expiry(self) -> "ContextCreate":
+        _one_expiry(self)
+        return self
 
 
 class AuditLogEntry(BaseModel):
@@ -115,7 +154,8 @@ class ContextOut(BaseModel):
     kind: str
     description: str | None
     created_at: datetime
-    archived_at: datetime | None = None
+    archived_at: datetime | None = None  # the expiry date, once an expiring context has expired
+    expires_at: datetime | None = None  # null = permanent
 
 
 class MemoryCreate(BaseModel):
@@ -134,6 +174,17 @@ class MemoryCreate(BaseModel):
     expires_in_days: int | None = Field(
         default=None, ge=1, le=MAX_EXPIRY_DAYS, description="Keep it only this many days; overrides `short_term`."
     )
+    expires_at: ExpiresAt = Field(
+        default=None,
+        description="Keep it only until this moment, with a time zone. Not with `expires_in_days` or `short_term`.",
+    )
+
+    @model_validator(mode="after")
+    def _expiry(self) -> "MemoryCreate":
+        _one_expiry(self)
+        if self.expires_at is not None and self.short_term:
+            raise ValueError("give either expires_at or short_term, not both")
+        return self
 
 
 class MemoryUpdate(BaseModel):
@@ -158,6 +209,15 @@ class MemoryUpdate(BaseModel):
         le=MAX_EXPIRY_DAYS,
         description="Expires this many days from now; null makes it permanent.",
     )
+    expires_at: ExpiresAt = Field(
+        default=None,
+        description="Expires at this moment, with a time zone; null makes it permanent. Not with `expires_in_days`.",
+    )
+
+    @model_validator(mode="after")
+    def _expiry(self) -> "MemoryUpdate":
+        _one_expiry(self)
+        return self
 
 
 class ContextUpdate(BaseModel):
@@ -166,6 +226,21 @@ class ContextUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=MAX_NAME_CHARS, description="New display name.")
     kind: str | None = Field(default=None, min_length=1, max_length=100, description="New kind.")
     description: str | None = Field(default=None, max_length=MAX_DESCRIPTION_CHARS, description="New description.")
+    expires_at: ExpiresAt = Field(
+        default=None,
+        description="Expires at this moment, with a time zone; null makes it permanent. Not with `expires_in_days`.",
+    )
+    expires_in_days: int | None = Field(
+        default=None,
+        ge=1,
+        le=MAX_EXPIRY_DAYS,
+        description="Expires this many days from now; null makes it permanent.",
+    )
+
+    @model_validator(mode="after")
+    def _expiry(self) -> "ContextUpdate":
+        _one_expiry(self)
+        return self
 
 
 class MemoryOut(BaseModel):
@@ -551,7 +626,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         db: asyncpg.Pool | asyncpg.Connection, context_id: UUID
     ) -> None:
         """409 when the context is archived."""
-        row = await db.fetchrow("SELECT slug, archived_at FROM contexts WHERE id = $1", context_id)
+        row = await db.fetchrow(
+            f"SELECT c.slug, {CONTEXT_ARCHIVED_AT} AS archived_at FROM contexts c WHERE c.id = $1", context_id
+        )
         if row is not None and row["archived_at"] is not None:
             refuse_archived(row["slug"])
 
@@ -572,6 +649,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     def expiry_in(days: int | None) -> datetime | None:
         return None if days is None else datetime.now(timezone.utc) + timedelta(days=days)
+
+    context_columns = (
+        "c.id, c.slug, c.name, c.kind, c.description, c.created_at, "
+        f"{CONTEXT_ARCHIVED_AT} AS archived_at, c.expires_at"
+    )
 
     def expired(expires_at: datetime | None) -> bool:
         return expires_at is not None and expires_at <= datetime.now(timezone.utc)
@@ -650,7 +732,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         summary="Create a context",
         description=(
             "Creates a context, the project or area of life that memories are filed under. The slug "
-            "must be unique."
+            "must be unique. With an expiry it is a temporary context, which counts as archived from "
+            "that moment on."
         ),
     )
     async def create_context(
@@ -666,16 +749,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         await require_unreserved(pool, principal, body.slug)
         try:
             row = await pool.fetchrow(
-                """
-                INSERT INTO contexts (slug, name, kind, description, created_by_user_id)
-                VALUES ($1, $2, $3, $4, $5)
-                RETURNING id, slug, name, kind, description, created_at, archived_at
+                f"""
+                INSERT INTO contexts AS c (slug, name, kind, description, created_by_user_id, expires_at)
+                VALUES ($1, $2, $3, $4, $5, $6)
+                RETURNING {context_columns}
                 """,
                 body.slug,
                 body.name,
                 body.kind,
                 body.description,
                 principal.user_id,
+                body.expires_at or expiry_in(body.expires_in_days),
             )
         except asyncpg.UniqueViolationError as exc:
             raise HTTPException(
@@ -690,8 +774,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         tags=["Contexts"],
         summary="Edit a context",
         description=(
-            "Changes the name, kind or description of a context. Only the user who created it, or an "
-            "admin, can. The slug never changes."
+            "Changes the name, kind, description or expiry of a context. Only the user who created "
+            "it, or an admin, can. The slug never changes. A new expiry, or none, brings an expired "
+            "context back."
         ),
     )
     async def update_context(
@@ -702,10 +787,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     ):
         """Edits a context. Only the user who created it, or an admin, can."""
         changes = body.model_dump(exclude_unset=True)
+        if "expires_in_days" in changes:
+            changes["expires_at"] = expiry_in(changes.pop("expires_in_days"))
         if not changes or ("name" in changes and changes["name"] is None) or ("kind" in changes and changes["kind"] is None):
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                detail="provide at least one of name, kind, description",
+                detail="provide at least one of name, kind, description, expires_at, expires_in_days",
             )
         if not principal.context_allowed(slug):
             raise HTTPException(
@@ -725,8 +812,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                         detail=f"only the user who created context '{slug}', or an admin, can modify it",
                     )
                 row = await conn.fetchrow(
-                    f"UPDATE contexts SET {sets} WHERE slug = $1 "
-                    "RETURNING id, slug, name, kind, description, created_at, archived_at",
+                    f"UPDATE contexts AS c SET {sets} WHERE slug = $1 RETURNING {context_columns}",
                     slug,
                     *changes.values(),
                 )
@@ -747,9 +833,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         params: list[Any] = []
         conditions = [c for c in (listed_condition(listed_for(principal), params),) if c]
         if not include_archived:
-            conditions.append("c.archived_at IS NULL")
+            conditions.append(CONTEXT_LIVE)
         rows = await pool.fetch(
-            "SELECT c.id, c.slug, c.name, c.kind, c.description, c.created_at, c.archived_at FROM contexts c "
+            f"SELECT {context_columns} FROM contexts c "
             f"{'WHERE ' + ' AND '.join(conditions) if conditions else ''} ORDER BY c.created_at",
             *params,
         )
@@ -773,10 +859,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                         status_code=status.HTTP_403_FORBIDDEN,
                         detail=f"only the user who created context '{slug}', or an admin, can modify it",
                     )
-                # Archiving twice keeps the first date.
+                # Archiving twice keeps the first date (the expiry, for an expired context). Restoring
+                # an expired context makes it permanent; an expiry still ahead stays.
                 row = await conn.fetchrow(
-                    "UPDATE contexts SET archived_at = CASE WHEN $2 THEN coalesce(archived_at, now()) END "
-                    "WHERE slug = $1 RETURNING id, slug, name, kind, description, created_at, archived_at",
+                    "UPDATE contexts AS c SET archived_at = CASE WHEN $2 THEN "
+                    f"coalesce({CONTEXT_ARCHIVED_AT}, now()) END, "
+                    "expires_at = CASE WHEN $2 OR c.expires_at > now() THEN c.expires_at END "
+                    f"WHERE c.slug = $1 RETURNING {context_columns}",
                     slug,
                     archived,
                 )
@@ -813,7 +902,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         response_model=ContextOut,
         tags=["Contexts"],
         summary="Restore a context",
-        description="Brings an archived context back. Only its creator or an admin can.",
+        description=(
+            "Brings an archived context back. An expired one becomes permanent. Only its creator or an "
+            "admin can."
+        ),
     )
     async def unarchive_context(
         slug: Annotated[str, Path(description="Slug of the context.")],
@@ -831,7 +923,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail=f"token '{principal.name}' is not allowed to access context '{slug}'",
             )
-        row = await db.fetchrow("SELECT id, archived_at FROM contexts WHERE slug = $1", slug)
+        row = await db.fetchrow(f"SELECT c.id, {CONTEXT_ARCHIVED_AT} AS archived_at FROM contexts c WHERE c.slug = $1", slug)
         if row is None:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"context '{slug}' not found")
         if row["archived_at"] is not None:
@@ -1310,7 +1402,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 detail=credential_rejection_message(leak),
             )
 
-        context_row = await pool.fetchrow("SELECT id, archived_at FROM contexts WHERE slug = $1", body.context)
+        context_row = await pool.fetchrow(
+            f"SELECT c.id, {CONTEXT_ARCHIVED_AT} AS archived_at FROM contexts c WHERE c.slug = $1", body.context
+        )
         if context_row is None:
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
@@ -1347,7 +1441,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             _vector_literal(embedding),
             principal.user_id,
             body.source,
-            expiry_in(body.expires_in_days or (SHORT_TERM_DAYS if body.short_term else None)),
+            body.expires_at or expiry_in(body.expires_in_days or (SHORT_TERM_DAYS if body.short_term else None)),
         )
 
         await log_audit(
@@ -1647,7 +1741,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             params.append(list(principal.allowed_contexts))
             filters.append(f"c.slug = ANY(${len(params)}::text[])")
         if context is None and not include_archived:
-            filters.append("c.archived_at IS NULL")
+            filters.append(CONTEXT_LIVE)
         if not include_expired:
             filters.append(NOT_EXPIRED)
         if type is not None:
@@ -1773,7 +1867,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         params: list[Any] = []
         conditions = [c for c in (owned_memory_condition(principal.read_filter, params),) if c]
         if not include_archived:
-            conditions.append("c.archived_at IS NULL")
+            conditions.append(CONTEXT_LIVE)
         owned = f"WHERE {' AND '.join(conditions)}" if conditions else ""
         memory_rows = await pool.fetch(
             f"""
@@ -1808,7 +1902,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         # A caller who sees several owners gets one entry per (context, term), as scoring does.
         preference_conditions = [c for c in (preference_owned,) if c]
         if not include_archived:
-            preference_conditions.append("c.archived_at IS NULL")
+            preference_conditions.append(CONTEXT_LIVE)
         preference_rows = await pool.fetch(
             f"""
             SELECT c.slug AS context, cp.term, sum(cp.weight)::real AS weight
@@ -1868,7 +1962,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if owned:
             filters.append(owned)
         if context is None and not include_archived:
-            filters.append("c.archived_at IS NULL")
+            filters.append(CONTEXT_LIVE)
         where = f"WHERE {' AND '.join(filters)}" if filters else ""
         rows = await pool.fetch(
             f"""
@@ -2048,7 +2142,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                         _vector_literal(embedding),
                         old["owner_user_id"],
                         old["client_source"],
-                        expiry_in(changes["expires_in_days"]) if "expires_in_days" in changes else old["expires_at"],
+                        expiry_in(changes["expires_in_days"]) if "expires_in_days" in changes
+                            else changes.get("expires_at", old["expires_at"]),
                     )
 
                     await conn.execute(
@@ -2383,7 +2478,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             start = end - timedelta(days=days + 1)
 
         def scope(params: list[Any]) -> str:
-            extra: list[str] = ["c.archived_at IS NULL"]
+            extra: list[str] = [CONTEXT_LIVE]
             if principal.allowed_contexts is not None:
                 params.append(list(principal.allowed_contexts))
                 extra.append(f"c.slug = ANY(${len(params)}::text[])")

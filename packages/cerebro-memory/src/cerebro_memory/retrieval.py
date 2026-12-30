@@ -23,6 +23,10 @@ _COLUMNS = """
 # A short-term memory past its expiry is left out of current views, never deleted.
 NOT_EXPIRED = "(m.expires_at IS NULL OR m.expires_at > now())"
 
+# A context past its expiry counts as archived since that moment. Both on `contexts c`.
+CONTEXT_ARCHIVED_AT = "coalesce(c.archived_at, CASE WHEN c.expires_at <= now() THEN c.expires_at END)"
+CONTEXT_LIVE = "(c.archived_at IS NULL AND (c.expires_at IS NULL OR c.expires_at > now()))"
+
 # Database time a search query may take; asyncpg cancels it on the server.
 SEARCH_TIMEOUT_SECONDS = 10
 
@@ -125,7 +129,7 @@ async def hybrid_search(
             params.append(list(allowed_contexts))
             filters.append(f"c.slug = ANY(${len(params)}::text[])")
         if context_id is None:  # an archived context is searched only when it is named
-            filters.append("c.archived_at IS NULL")
+            filters.append(CONTEXT_LIVE)
         if not include_expired:
             filters.append(NOT_EXPIRED)
         if type_:

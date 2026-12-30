@@ -4,6 +4,8 @@ import { useTranslation } from 'react-i18next';
 import { Button } from 'tabdeck-ui';
 import { forgetMemory, getMemory, getRelated, MEMORY_TYPES, updateMemory, type Memory, type MemoryPatch, type MemoryType, type Related } from '../lib/memories';
 import { dropDraft, hasDraft } from '../lib/drafts';
+import { expiryPatch } from '../lib/expiry';
+import { ExpiryField } from './ExpiryField';
 import { useErrorMessage } from './formUi';
 import { StatusPill, TypePill, useExpiry } from './memoryParts';
 import { Badge, Bar, Confirm, Facts, useDraft } from './parts';
@@ -34,12 +36,13 @@ function EditForm({ memory, onCancel, onSaved, onBusy }: {
     type: memory.type as MemoryType,
     importance: memory.importance,
     occurred: occurredDay(memory),
+    expiry: memory.expires_at ?? '',
   };
   const [form, update] = useDraft(memoryDraftKey(memory.id), initial);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
 
-  const patch: MemoryPatch = {};
+  const patch: MemoryPatch = expiryPatch(form.expiry, initial.expiry);
   if (form.content.trim() !== memory.content) patch.content = form.content.trim();
   if (form.title.trim() !== memory.title) patch.title = form.title.trim();
   if (form.type !== memory.type) patch.type = form.type;
@@ -82,6 +85,7 @@ function EditForm({ memory, onCancel, onSaved, onBusy }: {
           ))}
         </select>
       </label>
+      <ExpiryField value={form.expiry} onChange={(expiry) => update({ expiry })} />
       <label className="cb-field">
         <span>{`${t('memory.form.importance')}: ${form.importance.toFixed(2)}`}</span>
         <input type="range" min={0} max={1} step={0.05} value={form.importance} onChange={(e) => update({ importance: Number(e.target.value) })} />

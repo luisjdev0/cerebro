@@ -12,6 +12,12 @@ Cualquiera que pueda ver un contexto puede agregarle memorias. Solo quien lo cre
 
 El contexto de un proyecto terminado se puede archivar en lugar de eliminar. Sale de la lista, de las búsquedas que no lo nombran, de la línea de tiempo y de las estadísticas, y no admite memorias nuevas ni cambios. No se pierde nada: si se nombra en una búsqueda, sus memorias siguen apareciendo, y se puede restaurar cuando quieras. Solo quien lo creó o un administrador puede archivarlo o restaurarlo.
 
+## Contextos temporales {#temporary-contexts}
+
+A un contexto para algo que tiene un final, como un evento o un encargo corto, se le puede poner vencimiento: un número de días o una fecha y hora exactas. Desde ese momento se comporta como archivado, con esa fecha como fecha de archivo. No se borra nada ni tiene que ejecutarse nada a esa hora.
+
+Restaurar un contexto vencido lo vuelve permanente. Solo quien lo creó o un administrador puede poner o cambiar su vencimiento.
+
 ## Buscar sin nombrar un contexto {#searching-without-naming-a-context}
 
 Cuando una búsqueda no dice en qué contexto mirar, el servidor hace primero una búsqueda amplia y puntúa los contextos encontrados. No usa un modelo de lenguaje para ello.

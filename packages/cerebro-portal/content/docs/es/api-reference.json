@@ -16,7 +16,7 @@
       },
       "create_context_contexts_post": {
         "summary": "Crear un contexto",
-        "description": "Crea un contexto, el proyecto o ámbito de la vida donde se archivan las memorias. El slug debe ser único.",
+        "description": "Crea un contexto, el proyecto o ámbito de la vida donde se archivan las memorias. El slug debe ser único. Con vencimiento es un contexto temporal, que desde ese momento cuenta como archivado.",
         "params": {
           "authorization": "`Bearer <token>`: un token de API o de sesión."
         }
@@ -31,7 +31,7 @@
       },
       "update_context_contexts__slug__patch": {
         "summary": "Editar un contexto",
-        "description": "Cambia el nombre, el tipo o la descripción de un contexto. Solo puede hacerlo quien lo creó o un administrador. El slug nunca cambia.",
+        "description": "Cambia el nombre, el tipo, la descripción o el vencimiento de un contexto. Solo puede hacerlo quien lo creó o un administrador. El slug nunca cambia. Un vencimiento nuevo, o ninguno, recupera un contexto vencido.",
         "params": {
           "slug": "Slug del contexto.",
           "authorization": "`Bearer <token>`: un token de API o de sesión."
@@ -221,7 +221,7 @@
       },
       "unarchive_context_contexts__slug__unarchive_post": {
         "summary": "Restaurar un contexto",
-        "description": "Devuelve un contexto archivado. Solo su creador o un admin.",
+        "description": "Devuelve un contexto archivado. Uno vencido pasa a ser permanente. Solo su creador o un admin.",
         "params": {
           "slug": "Slug del contexto.",
           "x-agent-name": "Nombre del agente que llama, para registrarlo como autor. Solo se usa con el token raíz; cualquier otro token queda registrado con su propio nombre.",
@@ -296,7 +296,13 @@
       "CompactionApply.dry_run": "Solo comprobar y mostrar lo que pasaría; no se escribe nada.",
       "MemoryCreate.short_term": "Conservarla solo 7 días.",
       "MemoryCreate.expires_in_days": "Conservarla solo estos días; tiene prioridad sobre `short_term`.",
-      "MemoryUpdate.expires_in_days": "Caduca dentro de estos días; null la vuelve permanente."
+      "MemoryUpdate.expires_in_days": "Caduca dentro de estos días; null la vuelve permanente.",
+      "MemoryCreate.expires_at": "Conservarla solo hasta este momento, con zona horaria. No se combina con `expires_in_days` ni con `short_term`.",
+      "MemoryUpdate.expires_at": "Caduca en este momento, con zona horaria; null la vuelve permanente. No se combina con `expires_in_days`.",
+      "ContextCreate.expires_at": "Contexto temporal: cuándo vence y pasa a contar como archivado. Con zona horaria y en el futuro.",
+      "ContextCreate.expires_in_days": "Contexto temporal: vence dentro de estos días.",
+      "ContextUpdate.expires_at": "Vence en este momento, con zona horaria; null lo vuelve permanente. No se combina con `expires_in_days`.",
+      "ContextUpdate.expires_in_days": "Vence dentro de estos días; null lo vuelve permanente."
     }
   },
   "docs": {

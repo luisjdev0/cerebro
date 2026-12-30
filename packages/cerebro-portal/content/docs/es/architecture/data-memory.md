@@ -24,6 +24,7 @@ erDiagram
     timestamptz created_at
     uuid created_by_user_id
     timestamptz archived_at
+    timestamptz expires_at
   }
   memories {
     uuid id PK
@@ -108,12 +109,13 @@ Un proyecto, persona, organización o dominio que mantiene separadas memorias si
 | `created_at` | `timestamptz` | sí | `now()` | Momento de creación. |
 | `created_by_user_id` | `uuid` | sí | ninguno | Creador (`cerebro_auth.users.id`, sin FK). Solo él o un admin pueden cambiar el contexto; NULL = solo admin. |
 | `archived_at` | `timestamptz` | sí | ninguno | Fecha en que se archivó el contexto; NULL = no está archivado. |
+| `expires_at` | `timestamptz` | sí | ninguno | Contextos temporales: desde ese momento el contexto cuenta como archivado, calculado al leer, con esta fecha como fecha de archivo. NULL = permanente. |
 
 **Restricciones e índices.**
 
 - `UNIQUE (slug)`. `memories.context_id` no tiene cascada, así que la base por sí sola no deja borrar un contexto con memorias.
 
-**Ciclo de vida.** `DELETE /contexts/{slug}` exige admin y responde 409 si aún tiene memorias; con `force=true` primero vacía `superseded_by`, borra las memorias y luego el contexto. `POST /contexts/{slug}/archive` y `/unarchive` ponen y quitan `archived_at`: un contexto archivado sale de las listas, de las búsquedas sin contexto nombrado y de la elección automática, y no admite memorias nuevas ni editadas.
+**Ciclo de vida.** `DELETE /contexts/{slug}` exige admin y responde 409 si aún tiene memorias; con `force=true` primero vacía `superseded_by`, borra las memorias y luego el contexto. `POST /contexts/{slug}/archive` y `/unarchive` ponen y quitan `archived_at`: un contexto archivado sale de las listas, de las búsquedas sin contexto nombrado y de la elección automática, y no admite memorias nuevas ni editadas. Un contexto pasado su `expires_at` se trata igual, sin que ninguna tarea escriba nada; restaurarlo borra la fecha.
 
 **Código.** `api.py` (`create_context`, `update_context`, `delete_context`, `list_contexts`); la leen `context_engine.py`, `retrieval.py`, `graph.py`.
 
