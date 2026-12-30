@@ -414,6 +414,11 @@ textarea.cb-input { line-height: 1.55; resize: vertical; }
 }
 .td-shell[data-phone] .cb-readbar[data-editing] .cb-readbar__end { flex: 1 1 100%; }
 .td-shell[data-phone] .cb-readbar[data-editing] .cb-readbar__end > button { flex: 1; }
+/* The narrowest phones: the same row, tighter. */
+@media (max-width: 340px) {
+  .td-shell[data-phone] .cb-readbar:not([data-editing]) { padding-inline: 8px; }
+  .td-shell[data-phone] .cb-readbar:not([data-editing]) .cb-readbar__end { gap: 4px; }
+}
 .td-shell[data-phone] .cb-column { padding-block: 16px; }
 .td-shell[data-phone] :is(.cb-toc button, .cb-versions button) { min-height: 44px; font-size: 13px; }
 .td-shell[data-phone] .cb-related button { min-height: 44px; }
