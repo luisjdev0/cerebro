@@ -172,6 +172,9 @@
 
 /* Phones: the shell marks itself with `data-phone` (tabdeck-ui). */
 .td-shell[data-phone] .cb-docpage__column { padding: 16px 14px 12px; }
+/* Previous and next: one under the other, both as wide as the text. */
+.td-shell[data-phone] .cb-pager-links { flex-direction: column; }
+.td-shell[data-phone] .cb-pager-links > * { width: 100%; max-width: none; margin-inline: 0; }
 .td-shell[data-phone] .cb-toportal { gap: 8px; min-height: 44px; }
 .td-shell[data-phone] .td-menu__controls .cb-toportal span { display: inline; }
 /* A service in the menu opens its list in place: it leads nowhere. */
