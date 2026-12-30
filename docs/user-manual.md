@@ -374,7 +374,7 @@ often edited directly as files.
 | `cerebro flow category create <slug> <CODE> [--name] [--description]` | Creates a flow category; `CODE` is the short uppercase prefix used in flow ids (e.g. `INC` → `INC-1`, `INC-2`...). |
 | `cerebro flow category list [--include-archived]` | Lists flow categories. |
 | `cerebro flow category archive <slug>` / `unarchive <slug>` | Archives or restores a flow category. |
-| `cerebro flow archive <code>` / `unarchive <code>` | Archives or restores one flow. |
+| `cerebro flow archive <code>` / `unarchive <code>` | Archives or restores one flow (its creator or an admin). |
 | `cerebro flow validate --yaml-file FILE` | Validates a flow YAML definition without saving it. |
 | `cerebro flow save <category> --yaml-file FILE [--code CODE]` | Saves a new flow definition. A `CODE` you give must be `<category code>-<number>`; without it the next one is assigned. |
 | `cerebro flow get <code>` | Reads a flow's full YAML by its code. |

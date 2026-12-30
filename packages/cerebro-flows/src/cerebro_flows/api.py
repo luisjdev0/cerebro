@@ -1505,6 +1505,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="flow not found")
                 require_writable(principal, row["owner_user_id"], row["category"])
                 require_category_allowed(principal, row["category"])
+                if not principal.may_modify(row["owner_user_id"]):
+                    raise HTTPException(
+                        status_code=status.HTTP_403_FORBIDDEN,
+                        detail=f"only the user who created flow '{code}', or an admin, can archive or restore it",
+                    )
                 if row["archived_at"] is not None:
                     refuse_archived_category(row["category"])
                 await conn.execute(
@@ -1519,7 +1524,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         summary="Archive a flow",
         description=(
             "Takes a flow out of listings and refuses to edit it or start new runs. Runs in progress go "
-            "on, and nothing is deleted."
+            "on, and nothing is deleted. Only its creator or an admin can."
         ),
     )
     async def archive_flow(
@@ -1534,7 +1539,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         response_model=FlowOut,
         tags=["Flows"],
         summary="Restore a flow",
-        description="Brings an archived flow back.",
+        description="Brings an archived flow back. Only its creator or an admin can.",
     )
     async def unarchive_flow(
         code: Annotated[str, Path(description="Code of the flow, such as `OPS-1`.")],

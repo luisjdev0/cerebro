@@ -3,6 +3,7 @@ progress go on; only the creator or an admin archives a category."""
 
 from __future__ import annotations
 
+from .test_category_creator import _group, _person as _member
 from .test_flows import MINIMAL_FLOW, _make_category, _make_flow, auth_headers, client  # noqa: F401 - fixtures
 from .test_schema import INC_22
 from .test_user_access import _person, _start
@@ -85,3 +86,15 @@ def test_who_may_archive(client, auth_headers):
     assert client.post(f"/flows/{code}/archive", headers=other).status_code == 404
     assert client.post(f"/flows/{code}/archive", headers=creator).status_code == 200
     assert client.post(f"/categories/{category}/archive", headers=creator).status_code == 200
+
+
+def test_a_group_owner_writes_a_flow_but_does_not_archive_it(client, auth_headers):
+    group = _group()
+    creator = _member("user", group=group)
+    mate = _member("owner", group=group)
+    category = _make_category(client, creator)
+    code = _make_flow(client, creator, category, yaml_content=INC_22)["code"]
+    for action in ("archive", "unarchive"):
+        assert client.post(f"/flows/{code}/{action}", headers=mate).status_code == 403
+    assert client.post(f"/flows/{code}/archive", headers=_member("admin")).status_code == 200
+    assert client.post(f"/flows/{code}/unarchive", headers=creator).status_code == 200

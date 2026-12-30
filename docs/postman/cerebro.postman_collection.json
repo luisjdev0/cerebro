@@ -2356,7 +2356,7 @@
                     }
                   ]
                 },
-                "description": "Takes a flow out of listings and refuses to edit it or start new runs. Runs in progress go on, and nothing is deleted."
+                "description": "Takes a flow out of listings and refuses to edit it or start new runs. Runs in progress go on, and nothing is deleted. Only its creator or an admin can."
               }
             },
             {
@@ -2482,7 +2482,7 @@
                     }
                   ]
                 },
-                "description": "Brings an archived flow back."
+                "description": "Brings an archived flow back. Only its creator or an admin can."
               }
             },
             {

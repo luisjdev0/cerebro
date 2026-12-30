@@ -743,7 +743,7 @@
       },
       "archive_flow_flows__code__archive_post": {
         "summary": "Archivar un flujo",
-        "description": "Saca un flujo de las listas y rechaza editarlo o iniciar ejecuciones nuevas. Las que están en curso siguen y no se borra nada.",
+        "description": "Saca un flujo de las listas y rechaza editarlo o iniciar ejecuciones nuevas. Las que están en curso siguen y no se borra nada. Solo su creador o un admin.",
         "params": {
           "code": "Código del flujo, por ejemplo `OPS-1`.",
           "authorization": "`Bearer <token>`: un token de API o de sesión."
@@ -751,7 +751,7 @@
       },
       "unarchive_flow_flows__code__unarchive_post": {
         "summary": "Restaurar un flujo",
-        "description": "Devuelve un flujo archivado.",
+        "description": "Devuelve un flujo archivado. Solo su creador o un admin.",
         "params": {
           "code": "Código del flujo, por ejemplo `OPS-1`.",
           "authorization": "`Bearer <token>`: un token de API o de sesión."

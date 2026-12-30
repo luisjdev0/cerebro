@@ -1368,8 +1368,8 @@ def flow_update(code: str, yaml_content: str) -> dict[str, Any]:
 @_tool
 def flow_archive(code: str | None = None, category: str | None = None, restore: bool = False) -> dict[str, Any]:
     """Archives a flow or a whole flow category, or restores it. Archived: left out of lists, no
-    edits and no new runs (runs in progress go on); nothing is deleted. A category only by its
-    creator or an admin.
+    edits and no new runs (runs in progress go on); nothing is deleted. Only its creator or an
+    admin.
 
     Args:
         code: flow id.

@@ -12,7 +12,7 @@ The `flow_*` tools, to define flows and to run them.
 | `flow_validate` | Checks a [YAML](/docs/concepts/yaml-reference) definition and lists what is wrong |
 | `flow_save` | Creates a flow in a `category` |
 | `flow_update` | Saves a new version of a flow |
-| `flow_archive` | Archives a flow (`code`) or a whole `category`; `restore` brings it back |
+| `flow_archive` | Archives a flow (`code`) or a whole `category`; `restore` brings it back (creator or admin) |
 | `flow_delete` | Deletes a flow with its versions and runs |
 | `flow_categories` | Lists the categories |
 | `flow_create_category` | Creates one: `slug`, `code`, `name` and optionally `description` |

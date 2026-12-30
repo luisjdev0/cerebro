@@ -738,7 +738,7 @@ the route; `admin` does **not** imply `read`/`write`.
 | PATCH | `/categories/{slug}` | write | creator or admin only (403); portal-only: edit `name`/`description` (slug and code are immutable; empty description clears it) |
 | DELETE | `/categories/{slug}` | admin | portal-only: 409 while the category has flows unless `?force=true`, which cascades to its flows, versions and runs |
 | POST | `/categories/{slug}/archive`, `/unarchive` | write | creator or admin; archives a flow category (409 on new or changed flows and new runs) |
-| POST | `/flows/{code}/archive`, `/unarchive` | write | archive or restore one flow (`flow_definitions.status`); runs in progress continue or abort |
+| POST | `/flows/{code}/archive`, `/unarchive` | write | creator or admin; archive or restore one flow (`flow_definitions.status`); runs in progress continue or abort |
 | POST | `/flows/validate` | write | validate YAML without saving it — returns the specific error |
 | POST | `/flows` | write | create a definition (`category`, `yaml_content`, `code?`, auto-generated if omitted) |
 | GET | `/flows/{code}` | read | full current-version YAML |
