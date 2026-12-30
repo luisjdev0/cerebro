@@ -1,5 +1,5 @@
-import { useLayoutEffect, useRef, type ReactNode } from 'react';
-import ReactMarkdown from 'react-markdown';
+import { useLayoutEffect, useMemo, useRef, type ReactNode } from 'react';
+import ReactMarkdown, { type Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { headingIds, type Heading } from '../lib/outline';
 import { CopyButton } from './MarkdownView';
@@ -44,62 +44,69 @@ export function Markdown({ children, anchors, onHeadings, onSiteLink, copyCode, 
     onHeadings?.(elements.map((h, i) => ({ id: ids[i]!, text: texts[i]!, level: Number(h.tagName[1]) })));
   }, [children, anchors, onHeadings]);
 
-  const jump = (href: string) => {
-    let id = href.slice(1);
-    try {
-      id = decodeURIComponent(id);
-    } catch {
-      /* keep the raw fragment */
-    }
-    const target = Array.from(ref.current?.querySelectorAll<HTMLElement>('[id]') ?? []).find((el) => el.id === id);
-    target?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  };
+  // Kept the same from one render to the next: a new `pre` would mount every block again, and a block
+  // drawn by a component would lose its state.
+  const siteLink = useRef(onSiteLink);
+  siteLink.current = onSiteLink;
+  const components = useMemo<Components>(() => {
+    const jump = (href: string) => {
+      let id = href.slice(1);
+      try {
+        id = decodeURIComponent(id);
+      } catch {
+        /* keep the raw fragment */
+      }
+      const target = Array.from(ref.current?.querySelectorAll<HTMLElement>('[id]') ?? []).find((el) => el.id === id);
+      target?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
+    return {
+      ...(copyCode || blocks
+        ? {
+            pre: ({ node, ...props }) => {
+              const draw = blocks?.[languageOf(node) ?? ''];
+              if (draw) return draw(textOf(node));
+              if (!copyCode) return <pre {...props} />;
+              return (
+                <div className="md-code">
+                  <pre {...props} />
+                  <CopyButton text={textOf(node).replace(/\n$/, '')} />
+                </div>
+              );
+            },
+          }
+        : {}),
+      a: ({ node: _n, href, ...props }) =>
+        siteLink.current && href && /^\/docs(\/|#|$)/.test(href) ? (
+          // A real link, so it can still be opened in another browser tab.
+          <a
+            {...props}
+            href={href}
+            onClick={(e) => {
+              if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+              e.preventDefault();
+              siteLink.current?.(href);
+            }}
+          />
+        ) : href?.startsWith('#') ? (
+          <a
+            {...props}
+            href={href}
+            onClick={(e) => {
+              e.preventDefault();
+              jump(href);
+            }}
+          />
+        ) : (
+          <a {...props} href={href} target="_blank" rel="noreferrer noopener" />
+        ),
+    };
+  }, [copyCode, blocks]);
 
   return (
     <div className="md" ref={ref}>
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
-        components={{
-          ...(copyCode || blocks
-            ? {
-                pre: ({ node, ...props }) => {
-                  const draw = blocks?.[languageOf(node) ?? ''];
-                  if (draw) return draw(textOf(node));
-                  if (!copyCode) return <pre {...props} />;
-                  return (
-                    <div className="md-code">
-                      <pre {...props} />
-                      <CopyButton text={textOf(node).replace(/\n$/, '')} />
-                    </div>
-                  );
-                },
-              }
-            : {}),
-          a: ({ node: _n, href, ...props }) =>
-            onSiteLink && href && /^\/docs(\/|#|$)/.test(href) ? (
-              // A real link, so it can still be opened in another browser tab.
-              <a
-                {...props}
-                href={href}
-                onClick={(e) => {
-                  if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
-                  e.preventDefault();
-                  onSiteLink(href);
-                }}
-              />
-            ) : href?.startsWith('#') ? (
-              <a
-                {...props}
-                href={href}
-                onClick={(e) => {
-                  e.preventDefault();
-                  jump(href);
-                }}
-              />
-            ) : (
-              <a {...props} href={href} target="_blank" rel="noreferrer noopener" />
-            ),
-        }}
+        components={components}
       >
         {children}
       </ReactMarkdown>

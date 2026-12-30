@@ -83,7 +83,11 @@ pytest
   (`content/docs/en/`) and Spanish (`content/docs/es/`), an exception to "everything is in English".
   Update both in the same change that alters what they describe. A Spanish heading keeps the English
   anchor (`## Heading in Spanish {#english-anchor}`), and `src/docs/docs.test.ts` fails when the two drift. They
-  are public: no real hostnames, addresses or personal data.
+  are public: no real hostnames, addresses or personal data. Diagrams are ```` ```mermaid ```` blocks.
+- **The data model pages must follow the migrations.** Any change to a table, column, constraint or index
+  updates `content/docs/{en,es}/architecture/data-*.md` in the same change.
+  `packages/cerebro-cli/tests/test_data_model_docs.py` compares every table and column (type, nullability,
+  default) with a database built from the migrations and fails when they differ.
 - **The skill must follow the MCP tools.** `skills/cerebro/` (`SKILL.md` + `references/*.md`) is
   what teaches a model to use the MCP tools, and it is not generated. Whenever you add, remove,
   rename or change the behavior of a `memory_*`/`docs_*`/`flow_*`/`auth_*` tool, update the skill in the

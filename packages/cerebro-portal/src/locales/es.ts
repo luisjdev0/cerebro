@@ -137,7 +137,7 @@ export const es = {
       save: 'Guardar {{name}}',
     },
     section: { 'getting-started': 'Empezar', concepts: 'Conceptos', 'web-portal': 'Portal web', agents: 'Agentes (MCP)', cli: 'CLI', api: 'API', architecture: 'Arquitectura', server: 'Servidor' },
-    group: { memory: 'Memoria', documents: 'Documentos', flows: 'Flujos', access: 'Acceso', connecting: 'Conexión', tools: 'Herramientas', system: 'El sistema', modules: 'Módulos', project: 'Proyecto' },
+    group: { memory: 'Memoria', documents: 'Documentos', flows: 'Flujos', access: 'Acceso', connecting: 'Conexión', tools: 'Herramientas', system: 'El sistema', data: 'Modelo de datos', modules: 'Módulos', project: 'Proyecto' },
   },
   ui: {
     comingSoon: 'Próximamente',

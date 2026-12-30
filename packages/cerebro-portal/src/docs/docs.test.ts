@@ -6,7 +6,6 @@ import docsApi from '../../../cerebro-docs/src/cerebro_docs/api.py?raw';
 import en from './content.en';
 import es from './content.es';
 import { loadContent, readContent } from './content';
-import { parseDiagram } from './diagram';
 import { MOVED, PAGES, pageById, parsePath, SECTIONS } from './manifest';
 import { EMPTY_STATE, fromShellState, parseState, toShellState, visit } from './state';
 import { parts, readPage } from './text';
@@ -53,10 +52,9 @@ describe('manifest', () => {
   });
 
   it('has the same diagrams in every language', () => {
+    // The labels are translated; the kind of diagram and its number of lines are not.
     const shape = (lang: 'en' | 'es', id: string) =>
-      [...CONTENT[lang].markdown[id]!.matchAll(/^```diagram\n([\s\S]*?)^```$/gm)].map(([, source]) =>
-        parseDiagram(source!).map((step) => (step.kind === 'arrow' ? '↓' : step.boxes.map((box) => (box.detail ? 2 : 1)))),
-      );
+      [...CONTENT[lang].markdown[id]!.matchAll(/^```mermaid\n([\s\S]*?)^```$/gm)].map(([, source]) => `${source!.split('\n')[0]} ${source!.split('\n').length}`);
     for (const page of PAGES) expect(shape('es', page.id), page.id).toEqual(shape('en', page.id));
   });
 
@@ -116,16 +114,6 @@ describe('page text', () => {
       const found = searchable.filter(({ part }) => part.text.includes('secret://')).map(({ page }) => page.id);
       expect(found, lang).toContain('concepts/memory');
     }
-  });
-});
-
-describe('diagram', () => {
-  it('reads rows, labels, details and arrows', () => {
-    expect(parseDiagram('Data :: PostgreSQL; a; b | Redis\n\n↓ down\nAlone')).toEqual([
-      { kind: 'row', label: 'Data', boxes: [{ name: 'PostgreSQL', detail: 'a; b' }, { name: 'Redis' }] },
-      { kind: 'arrow', text: 'down' },
-      { kind: 'row', boxes: [{ name: 'Alone' }] },
-    ]);
   });
 });
 

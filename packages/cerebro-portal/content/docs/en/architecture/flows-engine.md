@@ -1,34 +1,83 @@
-# The flow engine
+# Flow engine {#flow-engine}
 
-A flow is a graph of steps written in YAML. The engine gives a run one step at a time, so whoever follows it cannot read ahead or skip.
+How `cerebro-flows` validates a flow and walks it one step at a time. Code: `schema.py`, `engine.py`, `api.py`, `diagram.py`. Tables: [flows data model](/docs/architecture/data-flows).
+
+## The YAML {#yaml}
+
+`validate_flow_yaml` parses with a loader where only `true` and `false` are booleans (so `yes` and `no` stay text) into `FlowDefinitionSchema`, which forbids unknown fields.
+
+| Part | Contents |
+|---|---|
+| `metadata`, `input`, `output` | Description of the flow |
+| `entry` | Id of the first step |
+| `procedure` | The steps |
+| `rules`, `execution_policy` | Stated in the file, not enforced by the engine and not sent with the steps |
+| `tools` | Tools the caller must have before starting |
+
+A step has `id`, `type` (`task`, `decision` or `delegate`), `description`, and either `next`, `branches` or `terminal`, plus optional `checkpoint` (`required`, `prompt`, `on_reject`), `tools_allowed` and `delegate` (`agent_type`, `prompt_ref`, `parallel_group`). Validation checks the shape of each type, unique ids, that `entry` and every target exist, that steps of a parallel group share `next`, that rules apply to existing steps and that at least one step is terminal. It does not check reachability or cycles. `POST /flows/validate` returns the errors without saving.
 
 ## Where the state is {#state}
 
-```diagram
-PostgreSQL :: Definitions; every version | Runs; version and outcome | Events; full history
-Redis :: Pointer; current step of each run in progress
-```
+| Store | Holds |
+|---|---|
+| `flow_definitions`, `flow_definition_versions` | The YAML, one row per version |
+| `flow_runs` | Which version a run uses, and its status |
+| `flow_run_events` | The audit trail, written on every transition |
+| Redis `flow_run:<run_id>` | The pointer: current step and checkpoint approval, with a TTL |
 
-The definition is read from PostgreSQL on every step. Redis holds only the pointer, which expires after 72 hours without activity (`FLOW_RUN_TTL_HOURS`); the history stays. Redis writes to disk, so the pointers survive a restart.
+A run is pinned to the version it started with: editing the flow does not change running runs. The definition is read and parsed again on each step.
 
 ## A run {#run}
 
-```diagram
-Start :: Run created; current version fixed
-↓
-Prerequisites :: Only if the flow lists tools
-↓
-Step :: Task | Decision; choose a branch | Delegate; maybe in parallel
-↓ next
-Checkpoint? :: Approve; continue | Reject; go to on_reject
-↓
-End :: Completed | Aborted
+```mermaid
+stateDiagram-v2
+    [*] --> Prerequisites : the flow lists tools
+    [*] --> Step : no tools
+    Prerequisites --> Step : next
+    Step --> Step : next or decision
+    Step --> Waiting : checkpoint
+    Waiting --> Step : approve, or reject to on_reject
+    Step --> Completed : terminal step
+    Step --> Expired : TTL without activity
+    Step --> Aborted : abort
+    Expired --> Aborted : abort
+    Completed --> [*]
+    Aborted --> [*]
 ```
 
-A step with a required checkpoint does not advance until it is approved or rejected. Steps of one `parallel_group` are handed out together. A run keeps the version it started with, even if the flow is edited meanwhile.
+`Waiting` is not stored as a status: the row stays `in_progress` and the listing derives `awaiting_approval` from the step. `Expired` is the same: the row says `in_progress` but the pointer is gone, so no one can advance it, only abort it. The TTL is `FLOW_RUN_TTL_HOURS` (72) from the last activity.
 
-## Validation
+```mermaid
+sequenceDiagram
+    participant C as Caller
+    participant F as cerebro-flows
+    participant R as Redis
+    participant P as PostgreSQL
+    C->>F: POST /flows/CODE/start
+    F->>P: insert flow_runs
+    F->>R: save pointer
+    F-->>C: run_id and first step
+    C->>F: POST /runs/ID/next
+    F-->>C: 409 while a required checkpoint is pending
+    C->>F: POST /runs/ID/approve
+    F->>R: mark approved
+    C->>F: POST /runs/ID/next with decision
+    F->>P: insert event
+    F->>R: move pointer
+    F-->>C: next step
+```
 
-A definition is checked when it is saved: unknown fields, repeated ids, references to steps that do not exist and flows without an end are refused, with the exact reason. See the [YAML reference](/docs/concepts/yaml-reference).
+## Rules of the engine {#rules}
 
-The engine does not execute anything. It tells the caller what to do, and the caller, usually a model, does it with its own tools.
+- When the flow lists `tools`, the first step is the synthetic `__prerequisites__`, which asks the caller to confirm it has them.
+- A `decision` step needs one of its `branches`, or 422.
+- Reaching a terminal step completes the run, deletes the pointer and returns no step, so the content of a terminal step is not delivered.
+- A step with a `parallel_group` returns all the steps of the group at once; the pointer holds the one that was the target.
+- Reading a run (`get_run_state`) returns one step, also inside a parallel group.
+- Rejecting a checkpoint records the reason and enters `on_reject`.
+- The engine reveals steps; the caller executes them. Approval is another call with the same token, so what enforces a human decision is the client asking the person.
+- There is no lock on the pointer: two simultaneous advances of one run can both be accepted.
+
+## Codes and diagram {#codes}
+
+A flow gets a code made of its category code and a number (the highest suffix plus one, under a lock of the category), or the one given. `GET /flows/{code}/diagram` returns the procedure as Mermaid (`diagram.py`).

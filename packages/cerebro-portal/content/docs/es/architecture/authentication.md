@@ -1,48 +1,81 @@
-# Autenticación y autorización {#authentication-and-authorization}
+# Autenticación {#authentication}
 
-Un solo sistema de identidad para todas las partes, guardado en el esquema `cerebro_auth`. Solo `cerebro-auth` escribe en él; los demás servicios lo leen en cada petición.
+Cómo demuestra quien llama que es quien dice ser. Lo que puede hacer después es la [autorización](/docs/architecture/authorization). Las tablas están en el [modelo de datos de acceso](/docs/architecture/data-access).
 
-## Tipos de token {#tokens}
+## Tokens {#tokens}
 
-| Token | De dónde sale | Cuánto dura |
+Cada petición lleva un token Bearer. `cerebro-auth` los crea como `cbra_` seguido de 32 bytes aleatorios (`secrets.token_urlsafe(32)`). Solo se guarda el resumen SHA-256 en hexadecimal, así que un token perdido no se puede recuperar. Por la alta entropía del token basta un hash rápido aquí, y para las contraseñas se usa argon2id.
+
+| Tipo | Cómo se crea | Vence |
 |---|---|---|
-| Token raíz | `API_TOKEN` en el entorno. No tiene fila en la base de datos | Hasta que lo cambies |
-| Token de API | Lo crea un administrador, para un usuario o para un servicio | Hasta que se revoque. Se puede desactivar y activar |
-| Token de sesión | Iniciar sesión con usuario y contraseña | 12 horas por defecto. Desde la línea de comandos, hasta que se revoque |
-| Token de conector | Iniciar sesión al agregar un conector MCP | Un token de sesión, renovado con un token de actualización que dura hasta que se revoque |
+| Raíz | `API_TOKEN` del entorno, sin fila en la base de datos | Nunca. Se rota editando `.env` |
+| Token de API | `POST /tokens` (admin) | Solo si se revoca o se apaga, salvo que se le haya puesto vencimiento |
+| Sesión del portal | `POST /login/password` | `SESSION_TTL_HOURS`, 12 por defecto |
+| Sesión de línea de comandos | Igual, con `remember: true` | Nunca, hasta que se revoque |
+| Sesión de conector MCP | Canje de código o de refresh de OAuth | 12 horas, renovada con el refresh token |
 
-Los tokens se guardan como hashes SHA-256 y las contraseñas con argon2id, así que ninguno se puede volver a leer. Cinco contraseñas incorrectas bloquean la cuenta por un rato. El `ADMIN_USER` del entorno puede iniciar sesión sin existir en la base de datos, y así una instalación nueva obtiene su primer administrador.
+`api_tokens.origin` registra `portal`, `cli` o `mcp`. Un token funciona solo mientras `revoked_at` y `disabled_at` estén vacíos, `expires_at` esté vacío o en el futuro, y su usuario, si tiene, no esté revocado.
 
-## OAuth para conectores {#oauth}
+## Inicio de sesión con contraseña {#password}
 
-A conectores como claude.ai no se les puede dar un encabezado, así que `cerebro-auth` es además un servidor de autorización OAuth 2.1.
-
-```diagram
-Conector :: Llama a /mcp sin token; recibe 401
-↓
-Descubrimiento :: /.well-known/oauth-*; dónde registrarse e iniciar sesión
-↓
-Registro :: Registro dinámico de clientes; sin secreto
-↓
-Página de inicio de sesión :: Usuario y contraseña; en tu navegador
-↓
-Intercambio :: Código de un solo uso y PKCE; tokens de acceso y de actualización
+```mermaid
+sequenceDiagram
+    participant C as Cliente
+    participant A as cerebro-auth
+    participant P as PostgreSQL
+    C->>A: POST /login/password
+    A->>P: fila de la cuenta y estado de bloqueo
+    alt cuenta bloqueada
+        A-->>C: 429 antes de revisar la contraseña
+    else nombre o contraseña incorrectos
+        A->>P: cuenta la falla
+        A-->>C: 401 con un mensaje genérico
+    else correcto
+        A->>P: bloqueo consultivo de la cuenta
+        A->>P: inserta la fila de sesión en api_tokens
+        A-->>C: token y vencimiento
+    end
 ```
 
-El token de acceso es un token de sesión normal, así que los demás servicios no necesitan nada especial. Cerrar la sesión revoca también el token de actualización.
+- Las contraseñas tienen de 10 a 256 caracteres, se guardan con argon2id (valores por defecto de `PasswordHasher`) y se vuelven a calcular cuando cambian los parámetros (`passwords.py`).
+- Un nombre desconocido verifica un hash ficticio, así el tiempo no revela si la cuenta existe.
+- Tras `MAX_FAILED_ATTEMPTS` (5) fallas la cuenta se bloquea durante `LOCKOUT_MINUTES` (15).
+- El usuario maestro (`ADMIN_USER`, `ADMIN_PASSWORD`) vive solo en el entorno. Recibe una sesión `admin` sin fila de usuario, y sus fallas se cuentan en memoria.
+- Cambiar una contraseña revoca las sesiones y autorizaciones OAuth del usuario, no sus tokens de API.
 
-## Dos compuertas {#gates}
+## OAuth para conectores MCP {#oauth}
 
-Cada petición pasa por dos revisiones independientes.
+Un conector que no puede enviar un encabezado inicia sesión con OAuth 2.1, implementado en `oauth.py`.
 
-```diagram
-Petición :: Token válido
-↓
-Compuerta 1: visibilidad :: Módulos; memory, docs, flows | Contextos y categorías
-↓
-Compuerta 2: propiedad :: De quién es el contenido; dueño de cada fila
-↓
-Resultado :: Lo que pasa las dos
+```mermaid
+sequenceDiagram
+    participant C as Conector
+    participant M as cerebro-mcp
+    participant A as cerebro-auth
+    participant B as Navegador de la persona
+    C->>M: POST /mcp sin token
+    M-->>C: 401 con la dirección de resource_metadata
+    C->>A: GET /.well-known/oauth-protected-resource
+    C->>A: GET /.well-known/oauth-authorization-server
+    C->>A: POST /oauth/register
+    A-->>C: client_id
+    C->>B: abre /oauth/authorize con code_challenge S256
+    B->>A: GET /oauth/authorize
+    A-->>B: página para entrar o confirmar
+    B->>A: POST /oauth/authorize
+    A-->>B: redirección con código de un uso (60 s)
+    B-->>C: código
+    C->>A: POST /oauth/token con code_verifier
+    A-->>C: token de acceso de 12 h y refresh token
+    C->>A: POST /oauth/token con refresh_token
+    A-->>C: nuevo par, la sesión anterior termina
 ```
 
-El nivel de acceso del usuario o del token (`user`, `owner` o `admin`) decide cómo se resuelve cada compuerta. Las reglas están en [qué ve cada rol](/docs/concepts/roles); las piezas, en [usuarios, grupos y tokens](/docs/concepts/users-groups-tokens).
+- El **registro** es abierto, por eso se restringen las direcciones de redirección: `https`, `http` en loopback, esquemas de aplicación y `OAUTH_REDIRECT_ALLOWLIST`. Los clientes con más de un día que nunca obtuvieron un refresh token se purgan, y hay un límite de 1000.
+- **Authorize** nunca redirige a una dirección que no haya validado. PKCE con `S256` es obligatorio. Si el navegador ya tiene una sesión del portal, ofrece confirmar con ella.
+- Los **códigos** se guardan como hash y se consumen con `DELETE ... RETURNING`, con el bloqueo de la cuenta.
+- **Refresh** rota el token y conserva un `connection_id` que identifica la conexión entre renovaciones. Se rechaza si la sesión asociada fue revocada o apagada. Reusar un refresh token viejo se rechaza pero no revoca la conexión, y no hay un endpoint de revocación de OAuth: una conexión se cierra desde el portal.
+
+## Terminar sesiones {#revocation}
+
+`POST /logout` revoca el token de sesión actual. `DELETE /me/sessions` y `/me/sessions/{id}` (`account.py`) cierran las sesiones y conexiones propias de quien llama, y borran también los refresh tokens. Un admin revoca un token con `DELETE /tokens/{name}` o lo apaga con `PATCH /tokens/{id}`.

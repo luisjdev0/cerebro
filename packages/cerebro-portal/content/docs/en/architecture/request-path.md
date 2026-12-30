@@ -1,35 +1,76 @@
-# The path of a request
+# Request lifecycle {#request-lifecycle}
 
-What happens between a client and the database.
+What happens between a client and the database. Every path ends in the same three checks inside a service.
 
-## Through the gateway {#gateway}
+## Inside a service {#inside}
 
-```diagram
-Client :: GET /api/docs/documents; Authorization: Bearer token
-↓
-Your proxy :: TLS; optional, outside cerebro
-↓
-Gateway :: Removes /api/docs; picks the service
-↓
-cerebro-docs :: 1. Who is it; 401 | 2. May it do this; 403 | 3. Which content; filtered query
-↓
-PostgreSQL :: cerebro_docs; data | cerebro_auth; identity, read only
+1. `get_principal` (`auth.py`) reads `Authorization: Bearer`. The root token is compared in constant time and ends there. Any other token is hashed with SHA-256 and looked up in `cerebro_auth`. Unknown, revoked, switched off, expired or revoked user gives **401**.
+2. It builds the `Principal`. No access to the module gives **403**.
+3. `require_scope("read")` or `("write")` gives **403** when the scope is missing.
+4. The route applies the context or category restriction and the ownership condition. Lists are filtered in SQL. Something reached by id that the caller cannot see answers **404**, the same as something that does not exist. See [authorization](/docs/architecture/authorization).
+
+## From the portal {#portal}
+
+```mermaid
+sequenceDiagram
+    participant S as Screen
+    participant A as lib/api.ts
+    participant G as gateway
+    participant D as cerebro-docs
+    participant P as PostgreSQL
+    S->>A: api of /documents
+    A->>G: GET /api/docs/documents with Bearer
+    G->>D: GET /documents
+    D->>P: token and user by hash (cerebro_auth)
+    D->>D: require_scope read
+    D->>P: SELECT with category and owner conditions
+    P-->>D: rows
+    D-->>A: 200 JSON
+    A-->>S: typed result
 ```
 
-1. The service takes the token from the header. If it is not the root token, it looks up its hash in `cerebro_auth`, and rejects it if it is unknown, revoked, switched off or expired.
-2. It checks the scope of the token (`read` or `write`), its access to the module and, where it applies, to the context or category asked for.
-3. It adds the ownership condition to the query itself, so content the caller may not see is never read into a list. A document that belongs to someone else answers like one that does not exist.
+`api<T>()` adds the token of the `cerebro.session` entry of `localStorage`. A 401 ends the session in the browser and returns to the sign-in screen. Other failures become an `ApiError` with the server's `detail`.
 
-## Through MCP {#mcp}
+## From an MCP connector {#mcp}
 
-```diagram
-Connector :: MCP over HTTP; POST /mcp
-↓
-Gateway :: forwards /mcp
-↓
-cerebro-mcp :: Checks the token; stateless | Tool; calls cerebro-clients
-↓ same token
-Service :: the same three checks
+```mermaid
+sequenceDiagram
+    participant C as Connector
+    participant G as gateway
+    participant M as cerebro-mcp
+    participant A as cerebro-auth
+    participant V as cerebro-memory
+    C->>G: POST /mcp with Bearer
+    G->>M: forwards
+    M->>A: POST /login (result cached 30 s)
+    A-->>M: accepted
+    M->>V: tool memory_search, same token
+    V->>V: get_principal, scope, filters
+    V-->>M: JSON
+    M-->>C: compact result
 ```
 
-The MCP server of the gateway keeps no token of its own: it forwards the one of each request, so a caller can do exactly what that token allows. The local server (stdio) uses the token of your environment or of your saved sign-in, and goes through the gateway like any other client.
+The MCP server of the gateway has no token of its own. A request without a token gets 401 with the address of the OAuth metadata, which is how a connector discovers how to [sign in](/docs/architecture/authentication#oauth).
+
+## From the command line {#cli}
+
+```mermaid
+sequenceDiagram
+    participant U as cerebro command
+    participant L as cerebro-clients
+    participant G as gateway
+    participant F as cerebro-flows
+    U->>L: flow start CODE
+    L->>L: resolve URL and token (env, saved sign-in)
+    L->>G: POST /api/flows/flows/CODE/start
+    G->>F: POST /flows/CODE/start
+    F->>F: get_principal, write scope, ownership
+    F-->>L: run_id and first step
+    L-->>U: printed result
+```
+
+The local MCP server (stdio) takes this same route through `cerebro-clients`.
+
+## The agent name {#agent-name}
+
+Clients send `X-Agent-Name`. `cerebro-memory` honors it only for the root token: for any other token the author recorded is the token's own name, so a caller cannot sign as someone else. See the [data model](/docs/architecture/data-model).

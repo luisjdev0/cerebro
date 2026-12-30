@@ -1,19 +1,23 @@
-# Releases and versions
+# Releases and versions {#releases}
 
-## Versions
+## Versions {#versions}
 
-The whole repository has one version, following [Semantic Versioning](https://semver.org/). `CHANGELOG.md` collects what changed under `Unreleased` until the next version. The version of the portal, in its `package.json`, must be the same, and a test checks it.
+The repository has one version, following [Semantic Versioning](https://semver.org/). `CHANGELOG.md` collects changes under `Unreleased` until the next one. The `version` in the portal's `package.json` must match the newest heading, and `version.test.ts` checks it. The sign-in screen and this site show it.
 
 ## How a release happens {#release}
 
-```diagram
-Pull request :: Tests green
-↓ merged to main
-CHANGELOG.md :: A new version heading
-↓ GitHub Actions
-Release :: Tag | Command line for Linux and Windows
+```mermaid
+flowchart TD
+    pr["Pull request with green tests"] --> main["Merge to main"]
+    main --> new{"New version heading in CHANGELOG.md?"}
+    new -->|"no"| stop["Nothing is published"]
+    new -->|"yes"| wf["release-cli.yml"]
+    wf --> bin["PyInstaller binaries for Linux and Windows"]
+    bin --> gh["GitHub release and tag"]
 ```
 
-## Installations
+The workflow can also be started by a `v*` tag or by hand. It installs `cerebro-clients`, `cerebro-memory` and `cerebro-cli` and builds one file per system. Work for the next major version accumulates on its release branch before reaching main.
 
-Publishing a release does not update any server: each installation is updated by whoever runs it. See [updates](/docs/server/updates). The install scripts download the command line from the releases of this repository; set `CEREBRO_REPO` to use those of your fork.
+## Installations {#installations}
+
+A release publishes the command line; it does not update any server. Each installation is updated by whoever runs it, and migrations apply when the services start: see [updates](/docs/server/updates). The install scripts of `gateway/install` download from this repository; set `CEREBRO_REPO` to use a fork.
