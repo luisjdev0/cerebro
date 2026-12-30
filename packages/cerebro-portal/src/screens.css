@@ -95,12 +95,14 @@
 
 /* Tables: thin lines from edge to edge of the content area. */
 .cb-table.td-table--lines { --td-table-edge: var(--cb-pad); --td-table-flex-min-width: 220px; flex: none; margin-inline: calc(-1 * var(--cb-pad)); }
-.cb-table td:first-child { max-width: 0; }
-.cb-cell__line { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
-.cb-cell__line b { overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
-/* The identifier gives way before the name. */
-.cb-cell__line code { flex-shrink: 100; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cb-table td small { display: block; overflow: hidden; color: var(--td-muted-text); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+/* One value per column. The long text takes the free width and is cut; names are capped. */
+.cb-table td:has(> .cb-long) { max-width: 0; }
+.cb-long, .cb-clip { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cb-long { color: var(--td-muted-text); font-size: 12px; }
+b.cb-long { color: inherit; font-size: inherit; }
+.cb-clip { max-width: 280px; }
+b.cb-clip, b.cb-long { font-weight: 500; }
+.td-table--resized .cb-clip { max-width: 100%; }
 .cb-actions { display: inline-flex; gap: 2px; }
 .cb-importance { display: flex; align-items: center; gap: 8px; }
 .cb-importance .cb-bar { width: 60px; }
@@ -229,7 +231,6 @@ textarea.cb-input { line-height: 1.55; resize: vertical; }
 .cb-pill[data-status='in_progress'] { --cb-c: #2563eb; }
 .cb-pill[data-status='awaiting'] { --cb-c: #d97706; }
 .cb-pill[data-status='aborted'] { --cb-c: #dc2626; }
-.cb-table td small.cb-mono { font-family: var(--td-font-mono); }
 .cb-start { align-self: flex-start; }
 .cb-yamlbox { font-family: var(--td-font-mono); font-size: 12px; line-height: 1.55; white-space: pre; }
 .cb-validate { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }

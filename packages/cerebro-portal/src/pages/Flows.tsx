@@ -153,23 +153,16 @@ export function Flows() {
   const emptyContent = loading ? <Skeleton rows={pageSize} /> : error ? t('flows.loadError') : query ? t('flows.emptySearch') : t('flows.empty');
 
   const columns: TableColumn<FlowSummary>[] = [
+    { key: 'code', header: t('flows.cat.code'), fixed: true, minWidth: 100, render: (f) => <FlowCode code={f.code} /> },
     {
       key: 'name',
       header: t('flows.flow'),
-      flexible: true,
       sortable: true,
       fixed: true,
-      minWidth: 220,
-      render: (f) => (
-        <>
-          <span className="cb-cell__line">
-            <FlowCode code={f.code} />
-            <b>{f.name}</b>
-          </span>
-          <small>{f.description}</small>
-        </>
-      ),
+      minWidth: 200,
+      render: (f) => <b className="cb-clip">{f.name}</b>,
     },
+    { key: 'description', header: t('docs.cat.description'), flexible: true, minWidth: 220, render: (f) => <span className="cb-long">{f.description || '\u2014'}</span> },
     { key: 'category', header: t('docs.category'), sortable: true, minWidth: 140, render: (f) => <Badge>{f.category}</Badge> },
     { key: 'version', header: t('flows.version'), minWidth: 90, render: (f) => <span className="cb-muted">v{f.current_version}</span> },
     { key: 'updated_at', header: t('docs.updated'), sortable: true, minWidth: 130, render: (f) => <span className="cb-muted">{date(f.updated_at)}</span> },

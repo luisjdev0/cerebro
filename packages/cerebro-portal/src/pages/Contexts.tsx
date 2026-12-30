@@ -103,19 +103,13 @@ export function Contexts() {
     {
       key: 'name',
       header: t('memory.contexts.context'),
-      flexible: true,
       sortable: true,
       fixed: true,
-      minWidth: 220,
-      render: (c) => (
-        <>
-          <span className="cb-cell__line">
-            <b>{c.name}</b> <code>{c.slug}</code>
-          </span>
-          <small>{c.description}</small>
-        </>
-      ),
+      minWidth: 180,
+      render: (c) => <b className="cb-clip">{c.name}</b>,
     },
+    { key: 'slug', header: t('memory.form.slug'), minWidth: 120, render: (c) => <code>{c.slug}</code> },
+    { key: 'description', header: t('memory.form.description'), flexible: true, minWidth: 220, render: (c) => <span className="cb-long">{c.description || '\u2014'}</span> },
     { key: 'kind', header: t('memory.form.kind'), sortable: true, minWidth: 120, render: (c) => <Badge>{kindName(c.kind)}</Badge> },
     { key: 'active', header: t('memory.contexts.active'), sortable: true, minWidth: 110, align: 'end', render: (c) => c.active },
     { key: 'weight', header: t('memory.contexts.weight'), minWidth: 100, render: (c) => <Bar value={c.active / largest} className="cb-bar--wide" /> },

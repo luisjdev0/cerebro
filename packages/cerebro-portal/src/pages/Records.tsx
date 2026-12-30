@@ -6,7 +6,7 @@ import { Button } from 'tabdeck-ui';
 import { Table, type TableColumn } from 'tabdeck-ui/data';
 import { MemoryDetail, memoryDraftKey } from '../components/MemoryDetail';
 import { Filter, Pager, Skeleton, useDebounced, usePageSize } from '../components/listParts';
-import { StatusPill, TypePill } from '../components/memoryParts';
+import { TypePill } from '../components/memoryParts';
 import { Badge, Bar, useDiscardGuard } from '../components/parts';
 import { useShortDate } from '../components/dates';
 import { NEW_MEMORY, NewMemoryPanel } from '../components/NewMemoryPanel';
@@ -220,20 +220,14 @@ export function Records() {
     {
       key: 'title',
       header: t('memory.memory'),
-      flexible: true,
       sortable: true,
       fixed: true,
-      minWidth: 220,
-      render: (m) => (
-        <>
-          <span className="cb-cell__line">
-            <b>{m.title}</b>
-            <StatusPill status={m.status} />
-          </span>
-          <small>{m.content}</small>
-        </>
-      ),
+      minWidth: 200,
+      render: (m) => <b className="cb-clip">{m.title}</b>,
     },
+    { key: 'content', header: t('memory.form.content'), flexible: true, minWidth: 220, render: (m) => <span className="cb-long">{m.content}</span> },
+    // Only when the list mixes states: in the other views every row has the same one.
+    ...(status === 'all' ? [{ key: 'status', header: t('memory.status'), minWidth: 120, render: (m: Memory) => <span className="cb-muted">{t(`memory.statuses.${m.status}`, { defaultValue: m.status })}</span> }] : []),
     { key: 'context', header: t('memory.context'), sortable: true, minWidth: 140, render: (m) => <Badge>{m.context}</Badge> },
     { key: 'type', header: t('memory.type'), sortable: true, minWidth: 130, render: (m) => <TypePill type={m.type} /> },
     {

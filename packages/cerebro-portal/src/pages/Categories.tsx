@@ -128,19 +128,13 @@ export function Categories() {
     {
       key: 'name',
       header: t('docs.category'),
-      flexible: true,
       sortable: true,
       fixed: true,
-      minWidth: 220,
-      render: (c) => (
-        <>
-          <span className="cb-cell__line">
-            <b>{c.name}</b> <code>{c.slug}</code>
-          </span>
-          <small>{c.description}</small>
-        </>
-      ),
+      minWidth: 180,
+      render: (c) => <b className="cb-clip">{c.name}</b>,
     },
+    { key: 'slug', header: t('docs.cat.slug'), minWidth: 120, render: (c) => <code>{c.slug}</code> },
+    { key: 'description', header: t('docs.cat.description'), flexible: true, minWidth: 220, render: (c) => <span className="cb-long">{c.description || '\u2014'}</span> },
     { key: 'documents', header: t('docs.cat.documents'), sortable: true, minWidth: 110, align: 'end', render: (c) => c.documents },
     { key: 'weight', header: t('docs.cat.weight'), minWidth: 100, render: (c) => <Bar value={c.documents / largest} className="cb-bar--wide" /> },
     { key: 'updated', header: t('docs.updated'), sortable: true, minWidth: 130, render: (c) => <span className="cb-muted">{c.updated ? date(c.updated) : '—'}</span> },

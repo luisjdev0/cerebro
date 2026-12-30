@@ -181,20 +181,14 @@ export function Documents() {
     {
       key: 'title',
       header: t('docs.document'),
-      flexible: true,
       sortable: !searching,
       fixed: true,
-      minWidth: 220,
-      render: (d) => (
-        <>
-          <span className="cb-cell__line">
-            <b>{d.title}</b>
-            {d.status === 'archived' && <span className="cb-pill" data-type="superseded">{t('docs.statuses.archived')}</span>}
-          </span>
-          <small>{bodyExcerpt(d)}</small>
-        </>
-      ),
+      minWidth: 200,
+      render: (d) => <b className="cb-clip">{d.title}</b>,
     },
+    { key: 'excerpt', header: t('memory.form.content'), flexible: true, minWidth: 220, render: (d) => <span className="cb-long">{bodyExcerpt(d)}</span> },
+    // Only when the list mixes states: in the other views every row has the same one.
+    ...(status === 'all' ? [{ key: 'status', header: t('docs.status'), minWidth: 120, render: (d: DocumentSummary) => <span className="cb-muted">{t(`docs.statuses.${d.status}`)}</span> }] : []),
     { key: 'category', header: t('docs.category'), sortable: !searching, minWidth: 140, render: (d) => <Badge>{d.category}</Badge> },
     // One key for both, so the column keeps its place and width while searching.
     searching
