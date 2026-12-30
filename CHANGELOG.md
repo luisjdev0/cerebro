@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - **Portal: Tabdeck UI added as a dependency**, as a built package committed in `packages/cerebro-portal/vendor/`, until the library is published to npm. It draws the shell, the Overview, the Memory, Documents, Flows and Administration screens.
 
 ### Changed
+- Portal tables hold one value per column: names, identifiers, descriptions, content and run ids that were stacked in one cell are now separate columns, and the status of records and documents is a column when the list mixes states.
 - **Portal: the Overview is the Home tab, redesigned.** Figures with links to each module, the activity calendar with its module filter and a period selector (replacing the Years card), and line/donut chart cards, all with animated entrances (not with reduced motion). Block handles show only after "Reorder blocks"; the saved order is kept. The sidebar no longer has an Overview entry.
 - **Portal: the address of a module the account cannot use now goes to the Overview** instead of showing the screen with errors.
 - **Portal: IBM Plex is the font of every screen.**

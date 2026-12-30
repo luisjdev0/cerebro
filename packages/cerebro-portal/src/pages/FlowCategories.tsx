@@ -116,19 +116,14 @@ export function FlowCategories() {
     {
       key: 'name',
       header: t('docs.category'),
-      flexible: true,
       sortable: true,
       fixed: true,
-      minWidth: 220,
-      render: (c) => (
-        <>
-          <span className="cb-cell__line">
-            <b>{c.name}</b> <code>{c.code} · {c.slug}</code>
-          </span>
-          <small>{c.description}</small>
-        </>
-      ),
+      minWidth: 180,
+      render: (c) => <b className="cb-clip">{c.name}</b>,
     },
+    { key: 'code', header: t('flows.cat.code'), minWidth: 120, render: (c) => <code>{c.code}</code> },
+    { key: 'slug', header: t('flows.cat.slug'), minWidth: 120, render: (c) => <code>{c.slug}</code> },
+    { key: 'description', header: t('docs.cat.description'), flexible: true, minWidth: 220, render: (c) => <span className="cb-long">{c.description || '\u2014'}</span> },
     { key: 'flows', header: t('flows.cat.flows'), sortable: true, minWidth: 100, align: 'end', render: (c) => c.flows },
     { key: 'weight', header: t('docs.cat.weight'), minWidth: 100, render: (c) => <Bar value={c.flows / largest} className="cb-bar--wide" /> },
     { key: 'updated', header: t('docs.updated'), sortable: true, minWidth: 130, render: (c) => <span className="cb-muted">{c.updated ? date(c.updated) : '\u2014'}</span> },

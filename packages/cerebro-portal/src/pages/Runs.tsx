@@ -180,23 +180,9 @@ export function Runs() {
   const sortable = !awaiting;
 
   const columns: TableColumn<RunSummary>[] = [
-    {
-      key: 'flow_code',
-      header: t('flows.flow'),
-      flexible: true,
-      sortable,
-      fixed: true,
-      minWidth: 220,
-      render: (r) => (
-        <>
-          <span className="cb-cell__line">
-            <FlowCode code={r.flow_code} />
-            <b>{r.flow_name}</b>
-          </span>
-          <small className="cb-mono">{r.run_id}</small>
-        </>
-      ),
-    },
+    { key: 'flow_code', header: t('flows.cat.code'), sortable, fixed: true, minWidth: 100, render: (r) => <FlowCode code={r.flow_code} /> },
+    { key: 'flow', header: t('flows.flow'), flexible: true, fixed: true, minWidth: 220, render: (r) => <b className="cb-long">{r.flow_name}</b> },
+    { key: 'run_id', header: t('flows.run.id'), minWidth: 110, render: (r) => <span className="cb-muted cb-mono">{r.run_id}</span> },
     { key: 'status', header: t('docs.status'), sortable, minWidth: 130, render: (r) => <RunStatus run={r} /> },
     { key: 'step', header: t('flows.runs.step'), minWidth: 130, render: (r) => <span className="cb-muted cb-mono">{r.current_step_id ?? '\u2014'}</span> },
     { key: 'started_at', header: t('flows.runs.started'), sortable, minWidth: 140, render: (r) => <span className="cb-muted">{when(r.started_at)}</span> },
