@@ -737,7 +737,7 @@ the route; `admin` does **not** imply `read`/`write`.
 | GET | `/flows/{code}/references` | read | `cerebro-docs://` URIs the current definition points at (`metadata.references`, delegate `prompt_ref`); portal-only |
 | GET | `/flows/browse` | read | portal-only: paginated/sortable/searchable list with `total` |
 | GET | `/flows/{code}/versions` | read | portal-only: every saved version, newest first |
-| GET | `/runs` | read | portal-only: runs with live position (`current_step_id`, `awaiting_approval`, `expired`); `status`, `awaiting`, `flow`, `category` filters |
+| GET | `/runs` | read | runs with live position (`current_step_id`, `awaiting_approval`, `expired`), for the portal and `cerebro-clients` (`browse_runs`); `status`, `awaiting`, `flow`, `category` filters and `q`, a case and accent insensitive substring of the flow code, the flow name or the run id (`unaccent`, migration `006_unaccent.sql`). It narrows what the caller can already see and the totals follow it; no MCP or CLI mirror |
 | GET | `/runs/{run_id}/events` | read | portal-only: the run's audit trail |
 | GET | `/flows` | read | list definitions (`category?`, `limit?`, `offset?`, `view?`: `summary` omits `yaml_content`, adds `size_chars`) |
 | PATCH | `/flows/{code}` | write | replace the YAML — creates a new version; in-progress runs keep the version they started with |
@@ -1219,6 +1219,16 @@ portal, which is how closing a tab with unsaved changes asks first. Headings, an
 of contents come from `src/lib/outline.ts`. Its side bar takes its width, resize handle and narrow
 layout from `useSidePanel` (`SplitView.tsx`), the same as the docked panels. Archiving a category has no API yet.
 
+The Flows screens are `src/pages/FlowCategories.tsx` (`/workflows/categories`), `src/pages/Flows.tsx`
+(`/workflows`; its panel id stays `workflows`, which browsers have stored) and `src/pages/Runs.tsx`
+(`/workflows/runs`; `?run=<id>` opens the side panel, `?flow=<code>` narrows the list). A flow is an item
+tab (`src/components/FlowTab.tsx`) at `/workflows?flow=<code>`, sharing the tab ids, the unsaved-changes
+guard and `useSidePanel` with documents. The old `/workflows?tab=runs` redirects to `/workflows/runs`
+(`redirectFor` in `lib/shell.ts`, which also converts a saved shell state). `localStorage` keeps
+`cerebro.flows.categoriesView`, `cerebro.flows.categoriesColumns`, `cerebro.flows.listColumns`,
+`cerebro.flows.pageSize`, `cerebro.runs.listColumns` and `cerebro.runs.pageSize`. Archiving a flow
+category has no API yet.
+
 Theme and language preferences have one owner, `src/lib/preferences.ts`: `localStorage`
 `cerebro.themePreference` (`light`, `dark`, `system`) and `cerebro.langPreference` (`en`, `es`,
 `system`), where a missing value means `system`. The older `cerebro.theme` and `cerebro.lang` held
@@ -1239,8 +1249,8 @@ Vite (its Docker build context is only that folder); `version.test.ts` fails whe
 newest release heading in `CHANGELOG.md`. The portal's fonts (IBM Plex) come from the
 `@fontsource` packages, so they are part of the build.
 
-Tabdeck UI (the React library of the portal's shell, Home, Memory and Documents screens; the other screens
-still use Ixchel) is not
+Tabdeck UI (the React library of the portal's shell, Home, Memory, Documents and Flows screens; the
+administration screens still use Ixchel) is not
 published to npm, so its built package is committed as
 `packages/cerebro-portal/vendor/tabdeck-ui-<version>.tgz` and referenced with a `file:`
 dependency; the Dockerfile copies `vendor/` before installing. To update it, replace the tarball

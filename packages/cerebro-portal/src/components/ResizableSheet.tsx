@@ -37,14 +37,24 @@ export function ResizableSheet({ open, onClose, children }: { open: boolean; onC
     e.currentTarget.setPointerCapture(e.pointerId);
   };
   const onPointerMove = (e: RPointerEvent<HTMLDivElement>) => {
-    if (drag.current) setWidth(clamp(drag.current.startW + (drag.current.startX - e.clientX)));
+    // A click, and so a double click, must not change the size.
+    if (drag.current && e.clientX !== drag.current.startX) setWidth(clamp(drag.current.startW + (drag.current.startX - e.clientX)));
   };
   const onPointerUp = () => {
     if (!drag.current) return;
     drag.current = null;
     saveWidth(width);
   };
+  const reset = () => {
+    setWidth(clamp(DEFAULT_W));
+    saveWidth(DEFAULT_W);
+  };
   const onKeyDown = (e: KeyboardEvent) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      reset();
+      return;
+    }
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
     e.preventDefault();
     const w = clamp(width + (e.key === 'ArrowLeft' ? 24 : -24));
@@ -66,6 +76,7 @@ export function ResizableSheet({ open, onClose, children }: { open: boolean; onC
           onPointerUp={onPointerUp}
           onPointerCancel={onPointerUp}
           onKeyDown={onKeyDown}
+          onDoubleClick={reset}
           className="group absolute inset-y-0 left-0 z-10 hidden w-2 cursor-col-resize touch-none items-center justify-center sm:flex"
         >
           <span className="h-12 w-1 rounded-full bg-border transition-colors group-hover:bg-brand-soft group-focus-visible:bg-brand-soft" />

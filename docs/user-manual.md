@@ -475,9 +475,9 @@ is allowed to use.
 
 The top bar has the search field (`Ctrl+K`, or `⌘K` on a Mac, finds any screen), the theme and
 language buttons and your account menu (name, access level, sign out). The sidebar has three
-categories, **Memory** (Contexts and Records), **Documents** (Categories and Documents), **Flows** and
-**Administration** (administrators only): pick one and then a screen below it. Every screen opens in its own **tab**, once: choosing it again takes you to that tab.
-A document also opens in a tab of its own. Switching tabs brings back what was open in the screen (a memory, a flow, a sub-tab), but not
+categories, **Memory** (Contexts and Records), **Documents** (Categories and Documents), **Flows**
+(Categories, Flows and Runs) and **Administration** (administrators only): pick one and then a screen below it. Every screen opens in its own **tab**, once: choosing it again takes you to that tab.
+A document or a flow also opens in a tab of its own. Switching tabs brings back what was open in the screen (a memory, a category, a run), but not
 what you had typed in its filters (the context filter of Records, which is part of the address, is
 kept). **Home** is always the first tab. Each screen keeps its own address,
 so links, the browser's back and forward buttons and reloading work as usual. Open tabs and the
@@ -526,12 +526,25 @@ sidebar sizes are remembered per user in that browser.
   hold). With the keyboard, each header has a handle to move and one to resize. The first column, and
   the row actions of Contexts, stay where they are. The layout is kept in the browser for each table;
   **Reset columns** restores it. Records starts ordered by the last update, newest first.
-- **Flows** — two tabs. *Flows*: the definitions, shown as YAML or as a flowchart you can zoom
-  and export (PNG, SVG, PDF, or the Mermaid source as a `.mmd` file), with version history, validation before saving, the documents each
-  flow references (and an Upload button when one is missing) and category management. *Runs*: the
-  runs in progress or finished, with their timeline, and a badge for those waiting for your
-  approval. Runs are read-only here: approving or rejecting a checkpoint is done through the
-  assistant or the CLI.
+- **Flows › Categories** — your flow categories as cards or as a sortable table, with how many flows
+  each holds, and search. Create, edit or delete one in the panel at the side (the identifier and the
+  run code cannot change once created). **View flows** opens the list filtered by it. Archiving a
+  category is not available yet ("Coming soon").
+- **Flows › Flows** — the definitions as a table (code, name and description, category, version,
+  last update), with search, a category filter, sorting and paging. **New flow** opens a panel at the
+  side where you write the YAML, validate it and save it.
+- **A flow** — picking one in the list opens it in its own tab, with its diagram (zoom, drag, full
+  screen, export to PNG, SVG or PDF, or the Mermaid source as a `.mmd` file) or its YAML. The sidebar
+  lists its steps (pick one to find it in the diagram or the YAML), its details, the documents it
+  references (with an **Upload** button when one is missing), its previous versions and **Delete**.
+  **Edit** changes the YAML in the same tab; unsaved changes are kept and asked about as in documents.
+- **Flows › Runs** — runs in progress or finished (status, current step, start and duration), filtered
+  by category, status or those awaiting your approval, and searched by flow name, flow code or run id.
+  Pick one to see its details and timeline in the panel at the side, and **Open the flow** from there.
+  Runs are read-only here: approving or rejecting a checkpoint is done through the assistant or the
+  CLI.
+
+  The tables of Flows and Runs have resizable and movable columns too, as described above.
 
 Administrators also see an **Administration** group:
 

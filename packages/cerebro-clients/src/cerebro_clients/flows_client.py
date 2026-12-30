@@ -104,6 +104,29 @@ class FlowsClient(BaseClient):
     def abort_run(self, run_id: str, *, reason: str | None = None) -> dict[str, Any]:
         return self._request("POST", f"/runs/{run_id}/abort", json={"reason": reason}).json()
 
+    def browse_runs(
+        self,
+        *,
+        q: str | None = None,
+        status: str = "all",
+        awaiting: bool = False,
+        flow: str | None = None,
+        category: str | None = None,
+        sort: str = "started_at",
+        order: str = "desc",
+        limit: int = 20,
+        offset: int = 0,
+    ) -> dict[str, Any]:
+        """`{items, total}` of the visible runs. `q` matches flow code, flow name or run id
+        (case and accent insensitive)."""
+        params: dict[str, Any] = {"status": status, "sort": sort, "order": order, "limit": limit, "offset": offset}
+        if awaiting:
+            params["awaiting"] = True
+        for name, value in (("q", q), ("flow", flow), ("category", category)):
+            if value is not None:
+                params[name] = value
+        return self._request("GET", "/runs", params=params).json()
+
     def get_run(self, run_id: str) -> dict[str, Any]:
         return self._request("GET", f"/runs/{run_id}").json()
 

@@ -2305,6 +2305,12 @@
                       "description": ""
                     },
                     {
+                      "key": "q",
+                      "value": "string",
+                      "disabled": true,
+                      "description": ""
+                    },
+                    {
                       "key": "sort",
                       "value": "started_at",
                       "disabled": true,
@@ -2330,7 +2336,7 @@
                     }
                   ]
                 },
-                "description": "Runs of the flows the caller can see. `awaiting=true` keeps only in-progress runs\nstopped at a checkpoint nobody approved (the approval queue); that position lives in\nRedis, so that mode is filtered in memory (capped to the 1000 most recent in-progress runs)."
+                "description": "Runs of the flows the caller can see. `q` is a case and accent insensitive substring of the\nflow code, the flow name or the run id. `awaiting=true` keeps only in-progress runs\nstopped at a checkpoint nobody approved (the approval queue); that position lives in\nRedis, so that mode is filtered in memory (capped to the 1000 most recent in-progress runs)."
               }
             },
             {

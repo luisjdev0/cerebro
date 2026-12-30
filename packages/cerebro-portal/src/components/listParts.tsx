@@ -1,8 +1,9 @@
 // What the list screens share: filter chips, the pager, and what they remember.
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from 'tabdeck-ui';
 import type { DataView } from 'tabdeck-ui/data';
+import { getOpen, setOpen } from '../lib/drafts';
 
 export const PAGE_SIZES = [10, 20, 50, 100];
 
@@ -99,3 +100,36 @@ export const Skeleton = ({ rows }: { rows: number }) => (
     {Array.from({ length: rows }, (_, i) => <i key={i} />)}
   </span>
 );
+
+/** What a list was showing when it was left (for a document's or a flow's tab), if anything. */
+export function useLeftList<T>(screen: string) {
+  return useState(() => getOpen<T & { scroll: number }>(screen))[0];
+}
+
+/**
+ * Remembers on the way out what a list is showing, its scroll position included, and puts the
+ * position back once the rows have arrived. The returned ref goes around the `SplitView`.
+ */
+export function useKeptList<T extends object>(screen: string, latest: T, scrollFrom: number, loading: boolean) {
+  const root = useRef<HTMLDivElement>(null);
+  const scroll = useRef(scrollFrom);
+  const kept = useRef(latest);
+  kept.current = latest;
+  useLayoutEffect(() => {
+    const box = root.current?.querySelector<HTMLElement>('.cb-main');
+    const onScroll = () => (scroll.current = box!.scrollTop);
+    box?.addEventListener('scroll', onScroll);
+    return () => {
+      box?.removeEventListener('scroll', onScroll);
+      setOpen(screen, { ...kept.current, scroll: scroll.current });
+    };
+  }, [screen]);
+  const restored = useRef(false);
+  useLayoutEffect(() => {
+    if (loading || restored.current) return;
+    restored.current = true;
+    const box = root.current?.querySelector<HTMLElement>('.cb-main');
+    if (box && scroll.current) box.scrollTop = scroll.current;
+  }, [loading]);
+  return root;
+}

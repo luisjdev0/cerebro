@@ -3,7 +3,7 @@ import { Check, ChevronDown, Copy, Download, Focus, Maximize, Minimize, ZoomIn, 
 import { useTranslation } from 'react-i18next';
 import { copyText } from '../lib/clipboard';
 import { canvasBlob, mermaidBlob, pdfFromCanvas, renderExportSvg, saveBlob, svgSize, svgToCanvas, withPixelSize, type Size } from '../lib/diagramExport';
-import { getFlowDiagram } from '../lib/flows';
+import { diagramNodeId, getFlowDiagram } from '../lib/flows';
 
 let counter = 0;
 const MIN = 0.05;
@@ -23,10 +23,12 @@ function useIsDark(): boolean {
 }
 
 type View = { s: number; x: number; y: number };
+/** A step to bring to the middle of the canvas; `n` tells one request from the next. */
+export type DiagramFocus = { step: string; n: number };
 const clamp = (s: number) => Math.min(MAX, Math.max(MIN, s));
 
 /** Pan / zoom canvas for one SVG: drag to pan, wheel or +/- to zoom around the pointer, fit, 100%, fullscreen. */
-function Viewer({ svg, size, fillHeight }: { svg: string; size: Size; fillHeight: boolean }) {
+function Viewer({ svg, size, focus, actions }: { svg: string; size: Size; focus: DiagramFocus | null; actions: ReactNode }) {
   const { t } = useTranslation();
   const box = useRef<HTMLDivElement>(null);
   const [view, setView] = useState<View>({ s: 1, x: 0, y: 0 });
@@ -47,7 +49,35 @@ function Viewer({ svg, size, fillHeight }: { svg: string; size: Size; fillHeight
     },
     [size.w, size.h],
   );
-  useLayoutEffect(() => fit('width'), [fit]);
+  // A canvas in a tab out of sight measures nothing: it is fitted when it has a size.
+  useLayoutEffect(() => {
+    const el = box.current!;
+    if (el.clientWidth) return fit('width');
+    const observer = new ResizeObserver(() => {
+      if (!el.clientWidth) return;
+      observer.disconnect();
+      fit('width');
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [fit]);
+
+  useEffect(() => {
+    const el = box.current;
+    const node = focus && el?.querySelector(`g.node[id*="flowchart-${diagramNodeId(focus.step)}-"]`);
+    if (!el || !node) return;
+    const b = el.getBoundingClientRect();
+    const n = node.getBoundingClientRect();
+    if (!b.width) return;
+    setView((v) => {
+      // Where the node is in the diagram's own units, to centre it at a readable scale.
+      const cx = (n.left + n.width / 2 - b.left - v.x) / v.s;
+      const cy = (n.top + n.height / 2 - b.top - v.y) / v.s;
+      const s = clamp(Math.max(v.s, 0.75));
+      return { s, x: b.width / 2 - cx * s, y: b.height / 2 - cy * s };
+    });
+    el.scrollIntoView({ block: 'nearest' });
+  }, [focus?.step, focus?.n]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const zoomAt = (factor: number, cx?: number, cy?: number) =>
     setView((v) => {
@@ -94,8 +124,8 @@ function Viewer({ svg, size, fillHeight }: { svg: string; size: Size; fillHeight
   const html = withPixelSize(svg, size);
 
   return (
-    <div ref={wrap} className={`flex flex-col gap-2 bg-background ${full ? 'h-screen p-4' : ''}`}>
-      <div className="flex flex-wrap items-center gap-1.5">
+    <div ref={wrap} className={`cb-canvas ${full ? 'cb-canvas--full' : ''}`}>
+      <div className="cb-canvas__tools">
         <button type="button" className={BTN} title={t('flows.diagram.zoomOut')} aria-label={t('flows.diagram.zoomOut')} onClick={() => zoomAt(1 / 1.25)}><ZoomOut className="size-4" /></button>
         <span className="min-w-12 text-center text-xs text-muted-foreground tabular-nums">{Math.round(view.s * 100)}%</span>
         <button type="button" className={BTN} title={t('flows.diagram.zoomIn')} aria-label={t('flows.diagram.zoomIn')} onClick={() => zoomAt(1.25)}><ZoomIn className="size-4" /></button>
@@ -112,6 +142,7 @@ function Viewer({ svg, size, fillHeight }: { svg: string; size: Size; fillHeight
             {full ? <Minimize className="size-4" /> : <Maximize className="size-4" />}
           </button>
         )}
+        {actions}
       </div>
       <div
         ref={box}
@@ -140,7 +171,7 @@ function Viewer({ svg, size, fillHeight }: { svg: string; size: Size; fillHeight
           else return;
           e.preventDefault();
         }}
-        className={`relative cursor-grab touch-none overflow-hidden rounded-xl border bg-card outline-none focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing ${fillHeight || full ? 'min-h-0 flex-1' : 'h-[32rem]'}`}
+        className="cb-canvas__box"
       >
         <div
           className="absolute top-0 left-0 origin-top-left select-none"
@@ -148,7 +179,7 @@ function Viewer({ svg, size, fillHeight }: { svg: string; size: Size; fillHeight
           dangerouslySetInnerHTML={{ __html: html }}
         />
       </div>
-      <p className="text-[11px] text-muted-foreground">{t('flows.diagram.hint')}</p>
+      <p className="cb-canvas__hint">{t('flows.diagram.hint')}</p>
     </div>
   );
 }
@@ -233,7 +264,7 @@ function Actions({ source, basename }: { source: string; basename: string }) {
 
 /** The flow drawn as a flowchart. The API generates the Mermaid source from the complete
  *  definition; the Mermaid library (large) is only loaded when someone opens this view. */
-export function FlowDiagram({ code, version, leading }: { code: string; version?: number; leading?: ReactNode }) {
+export function FlowDiagram({ code, version, focus = null }: { code: string; version?: number; focus?: DiagramFocus | null }) {
   const { t } = useTranslation();
   const dark = useIsDark();
   const [source, setSource] = useState<string | null>(null);
@@ -272,24 +303,7 @@ export function FlowDiagram({ code, version, leading }: { code: string; version?
     };
   }, [source, dark]);
 
-  const header = (
-    <div className="flex items-center justify-between gap-2">
-      <div>{leading}</div>
-      {source && <Actions source={source} basename={`${code}${version ? `-v${version}` : ''}`} />}
-    </div>
-  );
-  if (error) {
-    return (
-      <div className="space-y-2">
-        {header}
-        <p className="rounded-xl border p-4 text-sm text-muted-foreground">{t('flows.diagram.error')}</p>
-      </div>
-    );
-  }
-  return (
-    <div className="space-y-2">
-      {header}
-      {svg ? <Viewer key={svg} svg={svg} size={svgSize(svg)} fillHeight={false} /> : <div className="h-40 animate-pulse rounded-xl bg-muted" />}
-    </div>
-  );
+  if (error) return <p className="cb-note">{t('flows.diagram.error')}</p>;
+  if (!svg || source === null) return <div className="h-40 animate-pulse rounded-xl bg-muted" />;
+  return <Viewer key={svg} svg={svg} size={svgSize(svg)} focus={focus} actions={<Actions source={source} basename={`${code}${version ? `-v${version}` : ''}`} />} />;
 }
