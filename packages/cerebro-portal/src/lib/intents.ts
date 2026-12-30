@@ -3,21 +3,24 @@
 import { useEffect, useRef } from 'react';
 import type { PanelId } from './shell';
 
-const pending = new Set<PanelId>();
+/** A screen's action, or a part of a screen to go to. */
+export type Intent = PanelId | 'sessions';
+
+const pending = new Set<Intent>();
 const listeners = new Set<() => void>();
 
-export function requestIntent(panel: PanelId): void {
+export function requestIntent(panel: Intent): void {
   pending.add(panel);
   listeners.forEach((notify) => notify());
 }
 
 /** True once per request. */
-export function takeIntent(panel: PanelId): boolean {
+export function takeIntent(panel: Intent): boolean {
   return pending.delete(panel);
 }
 
 /** Runs `act` when the search asks for this screen's action, on mount or while it is on view. */
-export function useIntent(panel: PanelId, act: () => void): void {
+export function useIntent(panel: Intent, act: () => void): void {
   const latest = useRef(act);
   latest.current = act;
   useEffect(() => {
