@@ -1,0 +1,914 @@
+{
+  "memory": {
+    "tags": {
+      "Service": "Servicio",
+      "Contexts": "Contextos",
+      "Memories": "Memorias",
+      "Disambiguation": "Desambiguación",
+      "Audit": "Registro",
+      "Insights": "Métricas",
+      "Relations": "Relaciones"
+    },
+    "operations": {
+      "health_health_get": {
+        "summary": "Comprobar que el servicio funciona",
+        "description": "Responde `ok` cuando el servicio puede llegar a su base de datos. No necesita token."
+      },
+      "create_context_contexts_post": {
+        "summary": "Crear un contexto",
+        "description": "Crea un contexto, el proyecto o ámbito de la vida donde se archivan las memorias. El slug debe ser único.",
+        "params": {
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "list_contexts_contexts_get": {
+        "summary": "Listar contextos",
+        "description": "Lista los contextos que el token puede ver, del más antiguo al más nuevo.",
+        "params": {
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "update_context_contexts__slug__patch": {
+        "summary": "Editar un contexto",
+        "description": "Cambia el nombre, el tipo o la descripción de un contexto. Solo puede hacerlo quien lo creó o un administrador. El slug nunca cambia.",
+        "params": {
+          "slug": "Slug del contexto.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "delete_context_contexts__slug__delete": {
+        "summary": "Borrar un contexto",
+        "description": "Borra un contexto de forma permanente. Falla con 409 mientras tenga memorias, salvo con `force=true`, que también las borra. Solo administradores.",
+        "params": {
+          "slug": "Slug del contexto.",
+          "force": "Borrar también, de forma permanente, todas las memorias del contexto.",
+          "x-agent-name": "Nombre del agente que llama, para registrarlo como autor. Solo se usa con el token raíz; cualquier otro token queda registrado con su propio nombre.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "create_memory_memories_post": {
+        "summary": "Crear una memoria",
+        "description": "Guarda un hecho, evento, procedimiento o decisión en un contexto. Se rechaza el contenido que parezca una contraseña o un secreto.",
+        "params": {
+          "x-agent-name": "Nombre del agente que llama, para registrarlo como autor. Solo se usa con el token raíz; cualquier otro token queda registrado con su propio nombre.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "list_memories_memories_get": {
+        "summary": "Listar memorias",
+        "description": "Lista paginada de memorias, por defecto de la más nueva a la más antigua, con el total que cumple los filtros. No ordena por significado; para eso usa la búsqueda.",
+        "params": {
+          "context": "Solo este contexto (slug).",
+          "type": "Solo este tipo de memoria.",
+          "status": "Solo memorias en este estado; `all` para todos.",
+          "sort": "Campo por el que se ordena.",
+          "order": "Dirección del orden.",
+          "limit": "Cantidad máxima de elementos a devolver.",
+          "offset": "Cantidad de elementos a saltar, para paginar.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "search_memories_memories_search_get": {
+        "summary": "Buscar memorias",
+        "description": "Busca por significado y por palabras clave. Con `scope=auto` el contexto se elige por ti; si la consulta encaja en varios, `results` llega vacío y `scope_decision` lista los candidatos.",
+        "params": {
+          "q": "Qué buscar.",
+          "context": "Buscar solo en este contexto (slug).",
+          "scope": "`auto` elige el contexto, `all` busca en todos, o el slug de un contexto.",
+          "type": "Solo este tipo de memoria.",
+          "limit": "Cantidad máxima de resultados.",
+          "include_superseded": "Devolver también versiones antiguas ya reemplazadas.",
+          "expand": "Devolver además, en `related`, las memorias vinculadas a los primeros resultados.",
+          "x-agent-name": "Nombre del agente que llama, para registrarlo como autor. Solo se usa con el token raíz; cualquier otro token queda registrado con su propio nombre.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "resolve_disambiguation_endpoint_disambiguations__disambiguation_id__resolve_post": {
+        "summary": "Resolver una búsqueda ambigua",
+        "description": "Registra a qué contexto se refería una búsqueda ambigua, para que las siguientes elijan mejor.",
+        "params": {
+          "disambiguation_id": "El `disambiguation_id` que devolvió la búsqueda.",
+          "x-agent-name": "Nombre del agente que llama, para registrarlo como autor. Solo se usa con el token raíz; cualquier otro token queda registrado con su propio nombre.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "get_memory_memories__memory_id__get": {
+        "summary": "Obtener una memoria",
+        "description": "Devuelve una memoria por su id.",
+        "params": {
+          "memory_id": "Id de la memoria.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "update_memory_memories__memory_id__patch": {
+        "summary": "Actualizar una memoria",
+        "description": "Cambia una memoria activa. Un contenido nuevo crea una versión nueva y marca la anterior como reemplazada; los demás campos se editan en el lugar.",
+        "params": {
+          "memory_id": "Id de la memoria.",
+          "x-agent-name": "Nombre del agente que llama, para registrarlo como autor. Solo se usa con el token raíz; cualquier otro token queda registrado con su propio nombre.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "delete_memory_memories__memory_id__delete": {
+        "summary": "Olvidar una memoria",
+        "description": "Archiva la memoria. Con `hard=true` se borra de forma permanente.",
+        "params": {
+          "memory_id": "Id de la memoria.",
+          "hard": "Borrar de forma permanente en lugar de archivar.",
+          "x-agent-name": "Nombre del agente que llama, para registrarlo como autor. Solo se usa con el token raíz; cualquier otro token queda registrado con su propio nombre.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "get_logs_logs_get": {
+        "summary": "Ver el registro de auditoría",
+        "description": "Qué agente hizo qué, de lo más nuevo a lo más antiguo. Incluye las búsquedas, por eso es solo para administradores.",
+        "params": {
+          "limit": "Cantidad máxima de elementos a devolver.",
+          "before": "Cursor: pasa el valor `next` de la página anterior para leer entradas más antiguas.",
+          "agent": "Solo las entradas de este agente.",
+          "action": "Solo esta acción, por ejemplo `search` o `remember`.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "get_stats_stats_get": {
+        "summary": "Ver estadísticas de memoria",
+        "description": "Cantidad de memorias por contexto y estado, de búsquedas ambiguas y las preferencias aprendidas de ellas.",
+        "params": {
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "get_size_size_get": {
+        "summary": "Ver el tamaño almacenado",
+        "description": "Caracteres guardados por contexto, de mayor a menor, y en total.",
+        "params": {
+          "context": "Solo este contexto (slug).",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "export_disambiguations_disambiguations_export_get": {
+        "summary": "Exportar el registro de desambiguación",
+        "description": "Devuelve todas las desambiguaciones de búsqueda registradas. Requiere el permiso `admin`.",
+        "params": {
+          "resolved_only": "Solo las que ya se resolvieron.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "create_edge_memories__memory_id__edges_post": {
+        "summary": "Vincular dos memorias",
+        "description": "Crea una relación con dirección desde esta memoria hacia otra.",
+        "params": {
+          "memory_id": "Id de la memoria.",
+          "x-agent-name": "Nombre del agente que llama, para registrarlo como autor. Solo se usa con el token raíz; cualquier otro token queda registrado con su propio nombre.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "delete_edge_endpoint_memories__memory_id__edges__edge_id__delete": {
+        "summary": "Quitar un vínculo",
+        "description": "Borra una relación que toca esta memoria. Las memorias se conservan.",
+        "params": {
+          "memory_id": "Id de la memoria.",
+          "edge_id": "Id de la relación.",
+          "x-agent-name": "Nombre del agente que llama, para registrarlo como autor. Solo se usa con el token raíz; cualquier otro token queda registrado con su propio nombre.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "get_related_endpoint_memories__memory_id__related_get": {
+        "summary": "Listar memorias relacionadas",
+        "description": "Vecinos directos de una memoria en ambas direcciones, además de las versiones que reemplazó o que la reemplazaron.",
+        "params": {
+          "memory_id": "Id de la memoria.",
+          "relation": "Solo esta relación, incluida `supersedes`.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "timeline_timeline_get": {
+        "summary": "Ver la línea de tiempo",
+        "description": "Eventos y decisiones ordenados por cuándo ocurrieron, del más reciente al más antiguo.",
+        "params": {
+          "context": "Solo este contexto (slug).",
+          "from": "Solo desde esta fecha y hora.",
+          "to": "Solo hasta esta fecha y hora.",
+          "limit": "Cantidad máxima de elementos a devolver.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "activity_activity_get": {
+        "summary": "Ver la actividad por día",
+        "description": "Memorias creadas y editadas en cada día con actividad, y los años que la tienen.",
+        "params": {
+          "days": "Tamaño de la ventana móvil en días. Se ignora si se indica `year`.",
+          "year": "Año calendario (UTC) a informar en lugar de la ventana móvil.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      }
+    },
+    "fields": {
+      "ContextCreate.slug": "Identificador único usado en las URL. Los alcances de tokens y grupos lo referencian.",
+      "ContextCreate.name": "Nombre visible.",
+      "ContextCreate.kind": "Etiqueta libre para la clase de contexto, por ejemplo `project` o `client`.",
+      "ContextCreate.description": "Qué va en este contexto. Ayuda a que la búsqueda lo elija.",
+      "ContextUpdate.name": "Nuevo nombre visible.",
+      "ContextUpdate.kind": "Nuevo tipo.",
+      "ContextUpdate.description": "Nueva descripción.",
+      "MemoryCreate.content": "La memoria en sí, idealmente en una a tres frases.",
+      "MemoryCreate.context": "Slug de un contexto existente.",
+      "MemoryCreate.type": "Tipo de memoria.",
+      "MemoryCreate.title": "Título corto. Si falta, se toma del contenido.",
+      "MemoryCreate.importance": "Peso de 0 a 1; 0.5 si falta.",
+      "MemoryCreate.source": "De dónde salió. Si falta, el agente que llama.",
+      "MemoryCreate.occurred_at": "Cuándo ocurrió el hecho.",
+      "DisambiguationResolveIn.context": "Slug del contexto al que se refería la búsqueda.",
+      "MemoryUpdate.content": "Contenido nuevo. Crea una versión nueva de la memoria.",
+      "MemoryUpdate.title": "Nuevo título.",
+      "MemoryUpdate.type": "Nuevo tipo de memoria.",
+      "MemoryUpdate.importance": "Nuevo peso de 0 a 1.",
+      "MemoryUpdate.confidence": "Qué tan seguro es, de 0 a 1.",
+      "MemoryUpdate.occurred_at": "Nueva fecha del hecho; null la borra.",
+      "EdgeCreate.to_memory": "Id de la memoria a vincular.",
+      "EdgeCreate.relation": "Tipo de relación.",
+      "EdgeCreate.note": "Por qué están relacionadas."
+    }
+  },
+  "docs": {
+    "tags": {
+      "Service": "Servicio",
+      "Insights": "Métricas",
+      "Categories": "Categorías",
+      "Documents": "Documentos"
+    },
+    "operations": {
+      "health_health_get": {
+        "summary": "Comprobar que el servicio funciona",
+        "description": "Responde `ok` cuando el servicio puede llegar a su base de datos. No necesita token."
+      },
+      "get_stats_stats_get": {
+        "summary": "Ver estadísticas de documentos",
+        "description": "Cantidad de categorías, documentos y versiones que el token puede ver.",
+        "params": {
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "get_size_size_get": {
+        "summary": "Ver el tamaño almacenado",
+        "description": "Caracteres guardados por categoría, de mayor a menor, en total, y los documentos más grandes.",
+        "params": {
+          "category": "Solo esta categoría (slug).",
+          "top": "Cuántos de los elementos más grandes listar.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "activity_activity_get": {
+        "summary": "Ver la actividad por día",
+        "description": "Documentos creados y editados en cada día con actividad, y los años que la tienen.",
+        "params": {
+          "days": "Tamaño de la ventana móvil en días. Se ignora si se indica `year`.",
+          "year": "Año calendario (UTC) a informar en lugar de la ventana móvil.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "create_category_categories_post": {
+        "summary": "Crear una categoría",
+        "description": "Crea una categoría donde archivar documentos. El slug debe ser único.",
+        "params": {
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "list_categories_categories_get": {
+        "summary": "Listar categorías",
+        "description": "Lista las categorías que el token puede ver. Las ocultas no aparecen salvo que las pidas.",
+        "params": {
+          "include_hidden": "Listar también las categorías ocultas.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "update_category_categories__slug__patch": {
+        "summary": "Editar una categoría",
+        "description": "Cambia una categoría. Si cambia el slug, las rutas antiguas de sus documentos siguen funcionando. Solo puede quien la creó o un administrador.",
+        "params": {
+          "slug": "Slug de la categoría.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "delete_category_categories__slug__delete": {
+        "summary": "Borrar una categoría",
+        "description": "Borra una categoría de forma permanente. Falla con 409 mientras tenga documentos, salvo con `force=true`, que los borra junto con su historial. Solo administradores.",
+        "params": {
+          "slug": "Slug de la categoría.",
+          "force": "Borrar también, de forma permanente, sus documentos y su historial.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "create_document_documents_post": {
+        "summary": "Crear un documento",
+        "description": "Guarda un documento Markdown nuevo en una categoría existente. Falla con 409 si el slug ya está en uso.",
+        "params": {
+          "x-agent-name": "Nombre del agente que llama, para registrarlo como autor. Solo se usa con el token raíz; cualquier otro token queda registrado con su propio nombre.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "list_documents_documents_get": {
+        "summary": "Listar o buscar documentos",
+        "description": "Documentos activos, del actualizado más recientemente al más antiguo, o por relevancia si se indica `q`.",
+        "params": {
+          "category": "Solo esta categoría (slug).",
+          "q": "Texto a buscar. Admite comillas, `-palabra` y `or`.",
+          "limit": "Cantidad máxima de elementos a devolver.",
+          "offset": "Cantidad de elementos a saltar, para paginar.",
+          "view": "`summary` devuelve un extracto y el tamaño en lugar del contenido.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "get_document_versions_documents__document_id__versions_get": {
+        "summary": "Listar las versiones de un documento",
+        "description": "Contenidos anteriores de un documento, del más nuevo al más antiguo. La API no permite restaurarlos.",
+        "params": {
+          "document_id": "Id del documento.",
+          "view": "`summary` devuelve tamaños en lugar de contenidos.",
+          "version": "Devolver solo este número de versión.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "get_document_documents__category___slug__get": {
+        "summary": "Obtener un documento",
+        "description": "Lee un documento por categoría y slug, completo, como esquema o una sola sección. La ruta antigua de un documento movido sigue funcionando y lo indica en `redirected_from`.",
+        "params": {
+          "category": "Slug de la categoría.",
+          "slug": "Slug del documento.",
+          "view": "`outline` devuelve los títulos y sus tamaños en lugar del contenido.",
+          "section": "Devolver solo la sección bajo este título. No se combina con `view=outline`.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "browse_documents_documents_browse_get": {
+        "summary": "Explorar documentos",
+        "description": "Lista paginada y ordenable con total, pensada para tablas. La búsqueda también encuentra partes de palabras.",
+        "params": {
+          "category": "Solo esta categoría (slug).",
+          "q": "Texto a buscar, incluso palabras incompletas.",
+          "status": "Activos, archivados o ambos.",
+          "sort": "Campo por el que se ordena.",
+          "order": "Dirección del orden.",
+          "limit": "Cantidad máxima de elementos a devolver.",
+          "offset": "Cantidad de elementos a saltar, para paginar.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "list_archived_documents_documents_archived_get": {
+        "summary": "Listar documentos archivados",
+        "description": "Documentos que se archivaron.",
+        "params": {
+          "category": "Solo esta categoría (slug).",
+          "limit": "Cantidad máxima de elementos a devolver.",
+          "offset": "Cantidad de elementos a saltar, para paginar.",
+          "view": "`summary` devuelve un extracto y el tamaño en lugar del contenido.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "replace_document_documents__document_id__patch": {
+        "summary": "Reemplazar un documento",
+        "description": "Reemplaza el título, el contenido y la categoría, y guarda el contenido anterior como una versión.",
+        "params": {
+          "document_id": "Id del documento.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "delete_document_documents__document_id__delete": {
+        "summary": "Borrar un documento",
+        "description": "Borra de forma permanente un documento y su historial de versiones.",
+        "params": {
+          "document_id": "Id del documento.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "patch_document_section_documents__document_id__section_patch": {
+        "summary": "Editar una sección",
+        "description": "Cambia solo la sección bajo un título y guarda el contenido anterior como una versión.",
+        "params": {
+          "document_id": "Id del documento.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "archive_document_documents__document_id__archive_post": {
+        "summary": "Archivar un documento",
+        "description": "Saca el documento de los listados y de la búsqueda. Se puede recuperar.",
+        "params": {
+          "document_id": "Id del documento.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "unarchive_document_documents__document_id__unarchive_post": {
+        "summary": "Desarchivar un documento",
+        "description": "Recupera un documento archivado.",
+        "params": {
+          "document_id": "Id del documento.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      }
+    },
+    "fields": {
+      "CategoryCreate.slug": "Identificador único usado en las URL. Los alcances de tokens y grupos lo referencian.",
+      "CategoryCreate.name": "Nombre visible.",
+      "CategoryCreate.description": "Qué contiene la categoría.",
+      "CategoryCreate.hidden": "Dejarla fuera de los listados normales.",
+      "CategoryCreate.locked": "Nunca se podrá volver visible. Requiere `hidden`.",
+      "CategoryUpdate.slug": "Nuevo slug. Las rutas antiguas de los documentos siguen funcionando.",
+      "CategoryUpdate.name": "Nuevo nombre visible.",
+      "CategoryUpdate.description": "Nueva descripción.",
+      "CategoryUpdate.hidden": "Ocultar o mostrar la categoría.",
+      "DocumentCreate.title": "Título del documento.",
+      "DocumentCreate.content": "Cuerpo en Markdown.",
+      "DocumentCreate.category": "Slug de una categoría existente.",
+      "DocumentCreate.slug": "Identificador en la URL. Si falta, se genera a partir del título.",
+      "DocumentReplace.title": "Nuevo título.",
+      "DocumentReplace.content": "Nuevo cuerpo en Markdown; reemplaza todo el contenido.",
+      "DocumentReplace.category": "Categoría del documento. Cámbiala para moverlo.",
+      "DocumentReplace.slug": "Nuevo slug. Si falta, se conserva el actual.",
+      "SectionPatchIn.heading": "Texto exacto del título. Debe aparecer una sola vez.",
+      "SectionPatchIn.operation": "Qué hacer con la sección.",
+      "SectionPatchIn.body": "Markdown a colocar. `delete` no lo usa.",
+      "SectionPatchIn.create_if_missing": "Agregar la sección al final si el título no existe.",
+      "SectionPatchIn.new_heading_level": "Nivel del título de una sección creada así."
+    }
+  },
+  "flows": {
+    "tags": {
+      "Service": "Servicio",
+      "Insights": "Métricas",
+      "Categories": "Categorías",
+      "Flows": "Flujos",
+      "Runs": "Ejecuciones",
+      "Audit": "Registro"
+    },
+    "operations": {
+      "health_health_get": {
+        "summary": "Comprobar que el servicio funciona",
+        "description": "Responde `ok` cuando el servicio puede llegar a su base de datos. No necesita token."
+      },
+      "get_stats_stats_get": {
+        "summary": "Ver estadísticas de flujos",
+        "description": "Cantidad de categorías, flujos y ejecuciones que el token puede ver.",
+        "params": {
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "get_size_size_get": {
+        "summary": "Ver el tamaño almacenado",
+        "description": "Caracteres de YAML de flujos por categoría, en total, y los flujos más grandes.",
+        "params": {
+          "category": "Solo esta categoría (slug).",
+          "top": "Cuántos de los elementos más grandes listar.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "activity_activity_get": {
+        "summary": "Ver la actividad por día",
+        "description": "Flujos creados y ejecuciones iniciadas en cada día con actividad, y los años que la tienen.",
+        "params": {
+          "days": "Tamaño de la ventana móvil en días. Se ignora si se indica `year`.",
+          "year": "Año calendario (UTC) a informar en lugar de la ventana móvil.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "create_category_categories_post": {
+        "summary": "Crear una categoría",
+        "description": "Crea una categoría de flujos. Su código es el prefijo de los códigos de flujo.",
+        "params": {
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "list_categories_categories_get": {
+        "summary": "Listar categorías",
+        "description": "Lista las categorías de flujos que el token puede ver.",
+        "params": {
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "update_category_categories__slug__patch": {
+        "summary": "Editar una categoría",
+        "description": "Cambia el nombre o la descripción. Solo puede quien la creó o un administrador.",
+        "params": {
+          "slug": "Slug de la categoría.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "delete_category_categories__slug__delete": {
+        "summary": "Borrar una categoría",
+        "description": "Borra una categoría de forma permanente. Falla con 409 mientras tenga flujos, salvo con `force=true`, que los borra con sus versiones y ejecuciones. Solo administradores.",
+        "params": {
+          "slug": "Slug de la categoría.",
+          "force": "Borrar también, de forma permanente, sus flujos, versiones y ejecuciones.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "validate_flow_flows_validate_post": {
+        "summary": "Validar un flujo",
+        "description": "Revisa la definición de un flujo sin guardarla. Los errores indican el paso y el campo con el problema.",
+        "params": {
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "create_flow_flows_post": {
+        "summary": "Crear un flujo",
+        "description": "Guarda un flujo nuevo a partir de su YAML. El código se asigna según la categoría, salvo que indiques uno.",
+        "params": {
+          "x-agent-name": "Nombre del agente que llama, para registrarlo como autor. Solo se usa con el token raíz; cualquier otro token queda registrado con su propio nombre.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "list_flows_flows_get": {
+        "summary": "Listar flujos",
+        "description": "Flujos, del actualizado más recientemente al más antiguo.",
+        "params": {
+          "category": "Solo esta categoría (slug).",
+          "limit": "Cantidad máxima de elementos a devolver.",
+          "offset": "Cantidad de elementos a saltar, para paginar.",
+          "view": "`summary` devuelve el tamaño en lugar del YAML.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "browse_flows_flows_browse_get": {
+        "summary": "Explorar flujos",
+        "description": "Lista paginada, ordenable y con búsqueda, con total, pensada para tablas.",
+        "params": {
+          "category": "Solo esta categoría (slug).",
+          "q": "Parte del nombre, código o descripción.",
+          "sort": "Campo por el que se ordena.",
+          "order": "Dirección del orden.",
+          "limit": "Cantidad máxima de elementos a devolver.",
+          "offset": "Cantidad de elementos a saltar, para paginar.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "browse_runs_runs_get": {
+        "summary": "Listar ejecuciones",
+        "description": "Ejecuciones de los flujos que el token puede ver, por defecto de la más nueva a la más antigua.",
+        "params": {
+          "status": "Solo ejecuciones en este estado.",
+          "awaiting": "Solo ejecuciones que esperan que alguien apruebe un punto de control.",
+          "flow": "Solo ejecuciones de este flujo (código).",
+          "category": "Solo esta categoría (slug).",
+          "q": "Parte del código o nombre del flujo, o del id de ejecución.",
+          "sort": "Campo por el que se ordena.",
+          "order": "Dirección del orden.",
+          "limit": "Cantidad máxima de elementos a devolver.",
+          "offset": "Cantidad de elementos a saltar, para paginar.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "get_logs_logs_get": {
+        "summary": "Ver los eventos de ejecución",
+        "description": "Todos los eventos de todas las ejecuciones, del más nuevo al más antiguo. Solo administradores.",
+        "params": {
+          "limit": "Cantidad máxima de elementos a devolver.",
+          "before": "Cursor: pasa el valor `next` de la página anterior para leer entradas más antiguas.",
+          "flow": "Solo eventos de este flujo (código).",
+          "event_type": "Solo este tipo de evento.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "run_events_runs__run_id__events_get": {
+        "summary": "Listar los eventos de una ejecución",
+        "description": "El historial de una ejecución, del evento más antiguo al más nuevo.",
+        "params": {
+          "run_id": "Id de la ejecución, devuelto al iniciar el flujo.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "get_flow_flows__code__get": {
+        "summary": "Obtener un flujo",
+        "description": "Devuelve un flujo con el YAML de su versión actual.",
+        "params": {
+          "code": "Código del flujo, por ejemplo `OPS-1`.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "update_flow_flows__code__patch": {
+        "summary": "Actualizar un flujo",
+        "description": "Guarda el YAML nuevo como la siguiente versión. Las ejecuciones ya iniciadas conservan la suya.",
+        "params": {
+          "code": "Código del flujo, por ejemplo `OPS-1`.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "delete_flow_flows__code__delete": {
+        "summary": "Borrar un flujo",
+        "description": "Borra de forma permanente un flujo con sus versiones y ejecuciones.",
+        "params": {
+          "code": "Código del flujo, por ejemplo `OPS-1`.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "flow_diagram_flows__code__diagram_get": {
+        "summary": "Obtener el diagrama de un flujo",
+        "description": "Diagrama de flujo Mermaid de la definición completa.",
+        "params": {
+          "code": "Código del flujo, por ejemplo `OPS-1`.",
+          "format": "Formato del diagrama.",
+          "version": "Versión a dibujar; por defecto la actual.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "flow_refs_flows__code__references_get": {
+        "summary": "Listar las referencias de un flujo",
+        "description": "Documentos a los que apunta la definición actual.",
+        "params": {
+          "code": "Código del flujo, por ejemplo `OPS-1`.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "flow_versions_flows__code__versions_get": {
+        "summary": "Listar las versiones de un flujo",
+        "description": "Todas las versiones guardadas de la definición, de la más nueva a la más antigua.",
+        "params": {
+          "code": "Código del flujo, por ejemplo `OPS-1`.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "start_flow_flows__code__start_post": {
+        "summary": "Iniciar una ejecución",
+        "description": "Inicia una ejecución de la versión actual y devuelve su primer paso.",
+        "params": {
+          "code": "Código del flujo, por ejemplo `OPS-1`.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "next_step_runs__run_id__next_post": {
+        "summary": "Avanzar al siguiente paso",
+        "description": "Hace avanzar la ejecución. Un paso de decisión necesita `decision`; un punto de control pendiente se aprueba o rechaza antes.",
+        "params": {
+          "run_id": "Id de la ejecución, devuelto al iniciar el flujo.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "approve_checkpoint_runs__run_id__approve_checkpoint_post": {
+        "summary": "Aprobar un punto de control",
+        "description": "Aprueba el punto de control del paso actual para que la ejecución pueda avanzar.",
+        "params": {
+          "run_id": "Id de la ejecución, devuelto al iniciar el flujo.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "reject_checkpoint_runs__run_id__reject_checkpoint_post": {
+        "summary": "Rechazar un punto de control",
+        "description": "Rechaza el punto de control y envía la ejecución al paso definido para los rechazos.",
+        "params": {
+          "run_id": "Id de la ejecución, devuelto al iniciar el flujo.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "abort_run_runs__run_id__abort_post": {
+        "summary": "Abortar una ejecución",
+        "description": "Termina de forma definitiva una ejecución en curso.",
+        "params": {
+          "run_id": "Id de la ejecución, devuelto al iniciar el flujo.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "get_run_runs__run_id__get": {
+        "summary": "Ver el estado de una ejecución",
+        "description": "Devuelve el estado y el paso actual de una ejecución sin hacerla avanzar.",
+        "params": {
+          "run_id": "Id de la ejecución, devuelto al iniciar el flujo.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      }
+    },
+    "fields": {
+      "CategoryCreate.slug": "Identificador único usado en las URL. Los alcances de tokens y grupos lo referencian.",
+      "CategoryCreate.code": "Prefijo corto de los códigos de flujo, por ejemplo `OPS`. Se guarda en mayúsculas.",
+      "CategoryCreate.name": "Nombre visible.",
+      "CategoryCreate.description": "Qué contiene la categoría.",
+      "CategoryUpdate.name": "Nuevo nombre visible.",
+      "CategoryUpdate.description": "Nueva descripción; una cadena vacía la borra.",
+      "FlowValidateIn.yaml_content": "Definición del flujo en YAML.",
+      "FlowCreate.category": "Slug de una categoría existente.",
+      "FlowCreate.yaml_content": "Definición del flujo en YAML.",
+      "FlowCreate.code": "Código del flujo. Si falta, se asigna según la categoría.",
+      "FlowUpdate.yaml_content": "Nueva definición en YAML, guardada como la siguiente versión.",
+      "DecisionIn.decision": "Rama a seguir. Obligatorio en un paso de decisión.",
+      "ReasonIn.reason": "Por qué se rechaza el punto de control.",
+      "OptionalReasonIn.reason": "Por qué se aborta la ejecución."
+    }
+  },
+  "auth": {
+    "tags": {
+      "Service": "Servicio",
+      "Sessions": "Sesiones",
+      "My account": "Mi cuenta",
+      "Users": "Usuarios",
+      "Groups": "Grupos",
+      "Tokens": "Tokens",
+      "Backup": "Respaldo"
+    },
+    "operations": {
+      "health_health_get": {
+        "summary": "Comprobar que el servicio funciona",
+        "description": "Responde `ok` cuando el servicio puede llegar a su base de datos. No necesita token."
+      },
+      "login_login_post": {
+        "summary": "Verificar un token",
+        "description": "Indica de quién es un token y a qué tiene acceso. No necesita la cabecera `Authorization`."
+      },
+      "login_password_login_password_post": {
+        "summary": "Iniciar sesión con contraseña",
+        "description": "Devuelve un token de sesión. Tras demasiados intentos fallidos la cuenta se bloquea un tiempo (429)."
+      },
+      "logout_logout_post": {
+        "summary": "Cerrar sesión",
+        "description": "Revoca el token de sesión usado en esta petición. Los demás tokens se revocan por nombre.",
+        "params": {
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "get_me_me_get": {
+        "summary": "Ver mi perfil",
+        "description": "El perfil del dueño del token.",
+        "params": {
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "update_me_me_patch": {
+        "summary": "Cambiar mi correo",
+        "description": "Cambia tu propio correo. Es solo un dato de contacto. Requiere un token de sesión.",
+        "params": {
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "list_my_sessions_me_sessions_get": {
+        "summary": "Listar mis sesiones",
+        "description": "Tus sesiones abiertas y conexiones de conectores.",
+        "params": {
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "close_my_other_sessions_me_sessions_delete": {
+        "summary": "Cerrar todas mis otras sesiones",
+        "description": "Cierra todas tus sesiones y conexiones salvo la que estás usando. Requiere un token de sesión.",
+        "params": {
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "close_my_session_me_sessions__session_id__delete": {
+        "summary": "Cerrar una de mis sesiones",
+        "description": "Cierra otra sesión o conexión tuya. La actual se cierra al cerrar sesión. Requiere un token de sesión.",
+        "params": {
+          "session_id": "Id de la sesión, tomado de la lista de sesiones.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "create_user_users_post": {
+        "summary": "Crear un usuario",
+        "description": "Crea un usuario. Con contraseña, puede iniciar sesión. Solo administradores.",
+        "params": {
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "list_users_users_get": {
+        "summary": "Listar usuarios",
+        "description": "Todos los usuarios con sus grupos. Solo administradores.",
+        "params": {
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "update_user_users__name__patch": {
+        "summary": "Editar un usuario",
+        "description": "Cambia el correo o el nivel de acceso, o desactiva la cuenta. No se puede quitar al último administrador activo. Solo administradores.",
+        "params": {
+          "name": "Nombre del usuario.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "set_password_users__name__password_post": {
+        "summary": "Definir una contraseña",
+        "description": "Define la contraseña de un usuario. Puedes cambiar la tuya indicando la actual; solo los administradores cambian las de otros.",
+        "params": {
+          "name": "Nombre del usuario.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "create_group_groups_post": {
+        "summary": "Crear un grupo",
+        "description": "Crea un grupo de usuarios. Solo administradores.",
+        "params": {
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "list_groups_groups_get": {
+        "summary": "Listar grupos",
+        "description": "Todos los grupos con sus integrantes y el acceso que dan. Solo administradores.",
+        "params": {
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "update_group_groups__slug__patch": {
+        "summary": "Renombrar un grupo",
+        "description": "Cambia el nombre de un grupo. Solo administradores.",
+        "params": {
+          "slug": "Slug del grupo.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "delete_group_groups__slug__delete": {
+        "summary": "Borrar un grupo",
+        "description": "Borra un grupo, sus membresías y su acceso. Los usuarios se conservan. Solo administradores.",
+        "params": {
+          "slug": "Slug del grupo.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "remove_group_member_groups__slug__members__user__delete": {
+        "summary": "Quitar un integrante",
+        "description": "Saca a un usuario de un grupo. Solo administradores.",
+        "params": {
+          "slug": "Slug del grupo.",
+          "user": "Nombre del usuario.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "set_group_scopes_groups__slug__scopes_post": {
+        "summary": "Definir el acceso de un grupo",
+        "description": "Reemplaza los módulos y alcances que da el grupo. Solo administradores.",
+        "params": {
+          "slug": "Slug del grupo.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "add_group_member_groups__slug__members_post": {
+        "summary": "Agregar un integrante",
+        "description": "Agrega un usuario a un grupo. Solo administradores.",
+        "params": {
+          "slug": "Slug del grupo.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "create_token_tokens_post": {
+        "summary": "Crear un token",
+        "description": "Crea un token de API, para un usuario o para un servicio. El secreto se devuelve una sola vez. Solo administradores.",
+        "params": {
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "list_tokens_tokens_get": {
+        "summary": "Listar tokens",
+        "description": "Todos los tokens, sin su secreto. Solo administradores.",
+        "params": {
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "set_token_active_tokens__token_id__patch": {
+        "summary": "Activar o desactivar un token",
+        "description": "Desactiva o activa un token sin cambiar su secreto. Un token revocado no se puede volver a activar. Solo administradores.",
+        "params": {
+          "token_id": "Id del token.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "revoke_token_tokens__name__delete": {
+        "summary": "Revocar un token",
+        "description": "Revoca de forma definitiva el token activo con este nombre. Solo administradores.",
+        "params": {
+          "name": "Nombre del token.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "backup_backup_post": {
+        "summary": "Descargar un respaldo de la base de datos",
+        "description": "Envía un volcado SQL de toda la base de datos como archivo descargable. Solo administradores.",
+        "params": {
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      }
+    },
+    "fields": {
+      "LoginIn.token": "El token a verificar.",
+      "PasswordLoginIn.name": "Nombre de usuario.",
+      "PasswordLoginIn.password": "Contraseña del usuario.",
+      "PasswordLoginIn.remember": "Crear una sesión que no vence; solo termina al revocarla.",
+      "PasswordLoginIn.origin": "Desde dónde se abre la sesión; se muestra en la lista de sesiones.",
+      "MeUpdate.email": "Tu correo; null o una cadena vacía lo borra.",
+      "UserCreate.name": "Nombre de usuario. No se puede cambiar después.",
+      "UserCreate.email": "Correo de contacto.",
+      "UserCreate.access_level": "`user` ve lo propio, `owner` lo de sus grupos y `admin` todo.",
+      "UserCreate.password": "Permite que el usuario inicie sesión con nombre y contraseña.",
+      "UserUpdate.email": "Nuevo correo; una cadena vacía lo borra.",
+      "UserUpdate.access_level": "Nuevo nivel de acceso.",
+      "UserUpdate.active": "`false` desactiva la cuenta y todos sus tokens; `true` la reactiva.",
+      "PasswordSetIn.password": "Nueva contraseña.",
+      "PasswordSetIn.current_password": "Tu contraseña actual. Obligatoria para cambiar la propia si no eres administrador.",
+      "GroupCreate.slug": "Identificador único del grupo.",
+      "GroupCreate.name": "Nombre visible.",
+      "GroupUpdate.name": "Nuevo nombre visible.",
+      "GroupScopesIn.allowed_modules": "Módulos que puede usar el grupo.",
+      "GroupScopesIn.module_scopes": "Limita el acceso dentro de un módulo, por ejemplo `{\"memory\": {\"contexts\": [\"mi-proyecto\"]}}`.",
+      "GroupMemberIn.user": "Nombre del usuario.",
+      "TokenCreate.name": "Nombre del token, único entre los activos. Queda registrado como autor.",
+      "TokenCreate.scopes": "Qué puede hacer el token: `read`, `write` o ambos.",
+      "TokenCreate.allowed_modules": "Módulos que puede usar el token. Obligatorio sin `user`.",
+      "TokenCreate.module_scopes": "Limita el acceso dentro de un módulo, por ejemplo `{\"memory\": {\"contexts\": [\"mi-proyecto\"]}}`.",
+      "TokenCreate.user": "Usuario dueño del token. Omítelo para un token de servicio.",
+      "TokenCreate.access_level": "Solo para tokens de servicio: el token de un usuario toma el nivel del usuario.",
+      "TokenCreate.value": "Secreto a usar en lugar de uno generado.",
+      "TokenToggle.active": "`true` activa el token, `false` lo desactiva."
+    }
+  }
+}

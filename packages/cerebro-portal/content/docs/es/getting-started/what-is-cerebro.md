@@ -37,7 +37,7 @@ asistente / CLI / navegador
        gateway            un solo puerto
           |-- /api/memory  /api/docs  /api/flows  /api/auth
           |-- /mcp         herramientas para asistentes
-          |-- /api/        referencia interactiva de la API
+          |-- /docs/api    referencia interactiva de la API
           |-- /docs        esta documentación
           `-- /            portal web
 ```

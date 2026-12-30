@@ -18,8 +18,8 @@ from typing import Annotated, Any
 from uuid import UUID
 
 import asyncpg
-from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
-from pydantic import BaseModel, ConfigDict
+from fastapi import APIRouter, Depends, Header, HTTPException, Path, Request, status
+from pydantic import BaseModel, ConfigDict, Field
 
 from cerebro_auth.auth import Principal, get_principal, hash_token
 from cerebro_auth.config import Settings
@@ -43,7 +43,7 @@ class MeOut(BaseModel):
 class MeUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    email: str | None  # null or an empty string clears it
+    email: str | None = Field(description="Your email; null or an empty string clears it.")
 
 
 class SessionOut(BaseModel):
@@ -145,7 +145,7 @@ def build_router(get_pool: Any, settings: Settings) -> APIRouter:
     async def current_account(
         request: Request,
         principal: Annotated[Principal, Depends(get_principal)],
-        authorization: Annotated[str | None, Header()] = None,
+        authorization: Annotated[str | None, Header(description="`Bearer <token>`: an API token or a session token.")] = None,
     ) -> Account:
         no_account = HTTPException(
             status_code=status.HTTP_403_FORBIDDEN, detail="this token does not belong to a user account"
@@ -196,12 +196,24 @@ def build_router(get_pool: Any, settings: Settings) -> APIRouter:
         )
         return MeOut(**dict(row), master=False)
 
-    @router.get("/me", response_model=MeOut)
+    @router.get(
+        "/me",
+        response_model=MeOut,
+        tags=["My account"],
+        summary="Get my profile",
+        description="The profile of whoever owns the token.",
+    )
     async def get_me(request: Request, account: Annotated[Account, Depends(current_account)]):
         """The caller's own profile."""
         return await _profile(get_pool(request), account)
 
-    @router.patch("/me", response_model=MeOut)
+    @router.patch(
+        "/me",
+        response_model=MeOut,
+        tags=["My account"],
+        summary="Change my email",
+        description="Changes your own email. It is contact data only. Needs a session token.",
+    )
     async def update_me(request: Request, body: MeUpdate, account: Annotated[Account, Depends(signed_in)]):
         """Change the caller's own email. It is contact data only: it is not used to sign in."""
         if account.master:
@@ -226,14 +238,29 @@ def build_router(get_pool: Any, settings: Settings) -> APIRouter:
             await conn.execute("UPDATE users SET email = $1 WHERE id = $2", email, account.user_id)
         return await _profile(pool, account)
 
-    @router.get("/me/sessions", response_model=list[SessionOut])
+    @router.get(
+        "/me/sessions",
+        response_model=list[SessionOut],
+        tags=["My account"],
+        summary="List my sessions",
+        description="Your open sessions and connector connections.",
+    )
     async def list_my_sessions(request: Request, account: Annotated[Account, Depends(current_account)]):
         """The caller's open sessions and OAuth connections, the one in use marked `current`."""
         async with get_pool(request).acquire() as conn:
             return [e.out for e in await _entries(conn, account)]
 
-    @router.delete("/me/sessions/{session_id}", status_code=status.HTTP_204_NO_CONTENT)
-    async def close_my_session(request: Request, session_id: UUID, account: Annotated[Account, Depends(signed_in)]):
+    @router.delete(
+        "/me/sessions/{session_id}",
+        status_code=status.HTTP_204_NO_CONTENT,
+        tags=["My account"],
+        summary="Close one of my sessions",
+        description=(
+            "Closes another session or connection of yours. The current one is closed by signing "
+            "out. Needs a session token."
+        ),
+    )
+    async def close_my_session(request: Request, session_id: Annotated[UUID, Path(description="Id of the session, from the session list.")], account: Annotated[Account, Depends(signed_in)]):
         """Close one of the caller's sessions; an OAuth connection loses its refresh token too.
         The current one is closed with `POST /logout`. Anything else is a 404."""
         async with get_pool(request).acquire() as conn, conn.transaction():
@@ -253,7 +280,13 @@ def build_router(get_pool: Any, settings: Settings) -> APIRouter:
                     entry.token_hash,
                 )
 
-    @router.delete("/me/sessions", response_model=SessionsClosedOut)
+    @router.delete(
+        "/me/sessions",
+        response_model=SessionsClosedOut,
+        tags=["My account"],
+        summary="Close all my other sessions",
+        description="Closes every session and connection of yours except the one in use. Needs a session token.",
+    )
     async def close_my_other_sessions(request: Request, account: Annotated[Account, Depends(signed_in)]):
         """Close every session and OAuth connection of the caller except the one in use."""
         async with get_pool(request).acquire() as conn, conn.transaction():

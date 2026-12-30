@@ -10,7 +10,7 @@ Qué protege una instancia y de qué tienes que ocuparte.
 - La memoria rechaza contenido que parezca un secreto. Los documentos y los flujos no se filtran.
 - Cambiar una contraseña cierra las sesiones de ese usuario.
 
-Esta documentación en `/docs` y la página de referencia de la API en `/api/` son públicas. Los datos que hay detrás no.
+Esta documentación en `/docs`, incluida su referencia de la API, y el documento OpenAPI de cada servicio son públicos. Los datos que hay detrás no.
 
 ## El token raíz {#the-root-token}
 

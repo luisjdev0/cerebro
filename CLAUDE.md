@@ -95,8 +95,14 @@ pytest
   endpoint or a request/response contract (path, method, parameters, body or auth), run
   `python scripts/generate_postman.py` and commit the result in the same change (needs the four
   API packages installed; no database). Never edit the JSON by hand. CI runs
-  `python scripts/generate_postman.py --check` and fails when it is stale. The same applies to
-  the `/api/` Swagger page, which reads the live OpenAPI and needs nothing extra.
+  `python scripts/generate_postman.py --check` and fails when it is stale. The API reference of the
+  documentation site (`/docs/api`) reads the live OpenAPI, but its texts are written by hand: give every
+  new endpoint a `summary`, a `description` and a resource tag, and every parameter and request field a
+  `description`, in the `api.py`, and their Spanish in
+  `packages/cerebro-portal/content/docs/es/api-reference.json` (keyed by service + `operationId` /
+  `Model.field`; `packages/cerebro-cli/tests/test_api_reference_translations.py` fails otherwise). An
+  endpoint that deletes or cuts off without being a `DELETE` goes in the `DESTRUCTIVE` set of
+  `src/docs/api/model.ts`, so "Try it" asks first.
 - **Delete the branch once its PR is merged** (remote and local). Before deleting, confirm it has no
   unmerged commits; a branch with unmerged work and no PR is reported to the owner, not deleted.
 - **The green criterion is GitHub Actions** (`.github/workflows/tests.yml`: Postgres
@@ -117,8 +123,8 @@ pytest
 ## Internal gateway (`gateway/`)
 
 `gateway` service in `compose.yaml` (Caddy, `full` profile): routes `/api/memory`,
-`/api/docs`, `/api/flows`, `/api/auth` by prefix (`handle_path`) to each API, serves the Swagger
-documentation at `/api/` (`gateway/apidocs`, vendored Swagger UI) and the MCP server at `/mcp`
+`/api/docs`, `/api/flows`, `/api/auth` by prefix (`handle_path`) to each API, redirects `/api/`
+to the API reference of the documentation site (`/docs/api`) and serves the MCP server at `/mcp`
 (`cerebro-mcp` container, token on every request), keeps the old unprefixed `/memory` etc. as
 aliases (under `/docs` only the docs API's own paths, listed in the `@docs_api` matcher: add new top-level
 `cerebro-docs` routes there; the rest of `/docs` is the portal's documentation site), and exposes a single port (`CEREBRO_GATEWAY_HOST_PORT`). Clients/CLI/portal use the

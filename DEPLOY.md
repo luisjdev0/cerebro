@@ -165,7 +165,8 @@ In that case there's no need to run the `gateway` container at all.
 > tailnet via `http://<ip-tailscale>:8080` without exposing anything to the internet
 > (in that case bind the gateway port to the tailscale IP or use `tailscale serve`).
 
-The gateway also serves the **API documentation at `/api/`** (Swagger UI) and the **MCP server
+The gateway also serves the public documentation site with the **API reference at `/docs/api`**
+(`/api/` redirects there) and the **MCP server
 at `/mcp`** (streamable HTTP, token on every request) through that same single block, and keeps
 the old unprefixed `/memory`, `/docs`, `/flows`, `/auth` as aliases of `/api/<service>` (under
 `/docs` only the docs API's own paths are forwarded; the rest is the public documentation site,

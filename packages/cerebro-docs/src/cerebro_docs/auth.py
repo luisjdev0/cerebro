@@ -196,7 +196,7 @@ def _narrow_allowed_modules(base: set[str], narrow: list[str] | None) -> set[str
 
 async def get_principal(
     request: Request,
-    authorization: Annotated[str | None, Header()] = None,
+    authorization: Annotated[str | None, Header(description="`Bearer <token>`: an API token or a session token.")] = None,
 ) -> Principal:
     """FastAPI dependency: resolve `Authorization: Bearer <token>` to a `Principal`.
 

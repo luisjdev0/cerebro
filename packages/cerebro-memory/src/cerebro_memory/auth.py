@@ -228,7 +228,7 @@ async def _resolve_owner_mates(pool: asyncpg.Pool, user_id: uuid.UUID) -> list[u
 
 async def get_principal(
     request: Request,
-    authorization: Annotated[str | None, Header()] = None,
+    authorization: Annotated[str | None, Header(description="`Bearer <token>`: an API token or a session token.")] = None,
 ) -> Principal:
     """FastAPI dependency: resolve `Authorization: Bearer <token>` to a `Principal`.
 

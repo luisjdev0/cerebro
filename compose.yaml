@@ -299,7 +299,6 @@ services:
     volumes:
       - ./gateway/Caddyfile:/etc/caddy/Caddyfile:ro
       - ./gateway/install:/srv/install:ro
-      - ./gateway/apidocs:/srv/apidocs:ro
     ports:
       # Host-side port made configurable via CEREBRO_GATEWAY_HOST_PORT (default
       # 8080) - same reason as POSTGRES_HOST_PORT above. The bind address defaults

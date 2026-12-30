@@ -91,8 +91,8 @@ Then open `http://localhost:8080/` for the web portal (see "Web portal" below). 
 The `gateway` service (Caddy, `gateway/Caddyfile`) routes by prefix to each internal
 API and exposes everything on a single port (`CEREBRO_GATEWAY_HOST_PORT`, default `8080`):
 `/api/memory` → `cerebro-memory-api`, `/api/docs` → `cerebro-docs-api`, `/api/flows` →
-`cerebro-flows-api`, `/api/auth` → `cerebro-auth-api`. **`/api/` is the API documentation**
-(Swagger UI with a how-to and a token box, no internet needed), **`/mcp` is the MCP server over
+`cerebro-flows-api`, `/api/auth` → `cerebro-auth-api`. **the API reference is at `/docs/api`**
+(part of the documentation site, with a "Try it" panel; `/api/` redirects there), **`/mcp` is the MCP server over
 HTTP** (see "MCP over HTTP" below), and everything else is the web portal. The old prefixes
 without `/api` (`/memory`, `/docs`, `/flows`, `/auth`) remain as aliases, so nothing existing
 breaks. The

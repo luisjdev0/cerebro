@@ -19,7 +19,7 @@ from typing import Annotated, Any, Literal
 from uuid import UUID
 
 import asyncpg
-from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, status
+from fastapi import Depends, FastAPI, Header, HTTPException, Path, Query, Request, status
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from cerebro_docs.auth import Principal, get_principal, require_admin, require_scope
@@ -120,15 +120,19 @@ class StrictIn(BaseModel):
 
 
 class CategoryCreate(StrictIn):
-    slug: str = Field(min_length=1, max_length=100)
-    name: str = Field(min_length=1)
-    description: str | None = None
-    hidden: bool = False
+    slug: str = Field(
+        min_length=1,
+        max_length=100,
+        description="Unique identifier used in URLs. It is referenced by token and group scopes.",
+    )
+    name: str = Field(min_length=1, description="Display name.")
+    description: str | None = Field(default=None, description="What the category holds.")
+    hidden: bool = Field(default=False, description="Leave it out of normal listings.")
     # `locked` is only set here, at creation -- it's not part of CategoryUpdate and has no
     # endpoint of its own: if it could be unlocked later, "locked" wouldn't mean
     # anything. For categories that must never be able to be revealed (e.g. cerebro-flows'
     # reference categories), see luisjdev-pendientes/ecosistema-cerebro.
-    locked: bool = False
+    locked: bool = Field(default=False, description="It can never be made visible again. Needs `hidden`.")
 
     @model_validator(mode="after")
     def _locked_requires_hidden(self) -> "CategoryCreate":
@@ -138,10 +142,15 @@ class CategoryCreate(StrictIn):
 
 
 class CategoryUpdate(StrictIn):
-    slug: str | None = Field(default=None, min_length=1, max_length=100)
-    name: str | None = Field(default=None, min_length=1)
-    description: str | None = None
-    hidden: bool | None = None
+    slug: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=100,
+        description="New slug. Old document routes keep working.",
+    )
+    name: str | None = Field(default=None, min_length=1, description="New display name.")
+    description: str | None = Field(default=None, description="New description.")
+    hidden: bool | None = Field(default=None, description="Hide or show the category.")
 
 
 class CategoryOut(BaseModel):
@@ -162,17 +171,17 @@ class CategoryDeleteOut(BaseModel):
 
 
 class DocumentCreate(StrictIn):
-    title: str = Field(min_length=1)
-    content: str = Field(min_length=1)
-    category: str = Field(min_length=1)
-    slug: str | None = None
+    title: str = Field(min_length=1, description="Title of the document.")
+    content: str = Field(min_length=1, description="Body in Markdown.")
+    category: str = Field(min_length=1, description="Slug of an existing category.")
+    slug: str | None = Field(default=None, description="Identifier in the URL. Made from the title when missing.")
 
 
 class DocumentReplace(StrictIn):
-    title: str = Field(min_length=1)
-    content: str = Field(min_length=1)
-    category: str = Field(min_length=1)
-    slug: str | None = None  # None keeps the document's current slug
+    title: str = Field(min_length=1, description="New title.")
+    content: str = Field(min_length=1, description="New body in Markdown, replacing the whole content.")
+    category: str = Field(min_length=1, description="Category of the document. Change it to move it.")
+    slug: str | None = Field(default=None, description="New slug. The current one is kept when missing.")
 
 
 class DocumentOut(BaseModel):
@@ -281,11 +290,14 @@ class DocumentVersionSummary(BaseModel):
 
 
 class SectionPatchIn(StrictIn):
-    heading: str = Field(min_length=1)
-    operation: Operation
-    body: str = ""
-    create_if_missing: bool = False
-    new_heading_level: int = Field(default=2, ge=1, le=6)
+    heading: str = Field(min_length=1, description="Exact text of the heading. It must appear only once.")
+    operation: Operation = Field(description="What to do with the section.")
+    body: str = Field(default="", description="Markdown to put in. Not used by `delete`.")
+    create_if_missing: bool = Field(
+        default=False,
+        description="Add the section at the end if the heading does not exist.",
+    )
+    new_heading_level: int = Field(default=2, ge=1, le=6, description="Heading level of a section created this way.")
 
 
 class ActivityDay(BaseModel):
@@ -375,7 +387,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     def created_by_name(
         principal: Annotated[Principal, Depends(get_principal)],
-        x_agent_name: Annotated[str | None, Header()] = None,
+        x_agent_name: Annotated[str | None, Header(description=(
+            "Name of the calling agent, recorded as the author. Only used with the root token; any "
+            "other token is recorded under its own name."
+        ))] = None,
     ) -> str:
         """Identity used for `documents.created_by`. A named token always
         overrides the header (same rule as `agent_name()` in cerebro-memory); the
@@ -439,7 +454,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     # ---------------------------------------------------------------- health
 
-    @app.get("/health")
+    @app.get(
+        "/health",
+        tags=["Service"],
+        summary="Check that the service is up",
+        description="Answers `ok` when the service can reach its database. Needs no token.",
+    )
     async def health(request: Request) -> dict[str, Any]:
         ok = await check_health(request.app.state.pool)
         if not ok:
@@ -448,7 +468,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     # ---------------------------------------------------------------- stats
 
-    @app.get("/stats", response_model=StatsOut)
+    @app.get(
+        "/stats",
+        response_model=StatsOut,
+        tags=["Insights"],
+        summary="Get document statistics",
+        description="Counts of categories, documents and versions visible to the token.",
+    )
     async def get_stats(
         pool: Annotated[asyncpg.Pool, Depends(get_pool)],
         principal: Annotated[Principal, Depends(require_scope("read"))],
@@ -492,12 +518,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     # ---------------------------------------------------------------- size
 
-    @app.get("/size", response_model=DocsSizeOut)
+    @app.get(
+        "/size",
+        response_model=DocsSizeOut,
+        tags=["Insights"],
+        summary="Get stored size",
+        description="Characters stored per category, largest first, in total, and the largest documents.",
+    )
     async def get_size(
         pool: Annotated[asyncpg.Pool, Depends(get_pool)],
         principal: Annotated[Principal, Depends(require_scope("read"))],
-        category: str | None = None,
-        top: Annotated[int, Query(ge=1, le=50)] = 10,
+        category: Annotated[str | None, Query(description="Only this category (slug).")] = None,
+        top: Annotated[int, Query(ge=1, le=50, description="How many of the largest items to list.")] = 10,
     ):
         """Size in characters of the stored documents, per category (largest first) and in
         total, plus the `top` largest active documents. Same visibility as `GET /documents`:
@@ -558,12 +590,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     # ---------------------------------------------------------------- activity
 
-    @app.get("/activity", response_model=ActivityResponse)
+    @app.get(
+        "/activity",
+        response_model=ActivityResponse,
+        tags=["Insights"],
+        summary="Get activity per day",
+        description="Documents created and edited on each day with activity, and the years that have any.",
+    )
     async def activity(
         pool: Annotated[asyncpg.Pool, Depends(get_pool)],
         principal: Annotated[Principal, Depends(require_scope("read"))],
-        days: Annotated[int, Query(ge=1, le=730)] = 365,
-        year: Annotated[int | None, Query(ge=2000, le=2100)] = None,
+        days: Annotated[int, Query(ge=1, le=730, description="Size of the rolling window in days. Ignored when `year` is given.")] = 365,
+        year: Annotated[int | None, Query(ge=2000, le=2100, description="Calendar year (UTC) to report instead of the rolling window.")] = None,
     ):
         """Per-day counts of documents created and of documents edited on a later
         UTC day, for the last `days` days or for the calendar `year` (days without
@@ -624,7 +662,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     # ---------------------------------------------------------------- categories
 
-    @app.post("/categories", status_code=status.HTTP_201_CREATED, response_model=CategoryOut)
+    @app.post(
+        "/categories",
+        status_code=status.HTTP_201_CREATED,
+        response_model=CategoryOut,
+        tags=["Categories"],
+        summary="Create a category",
+        description="Creates a category to file documents under. The slug must be unique.",
+    )
     async def create_category(
         body: CategoryCreate,
         pool: Annotated[asyncpg.Pool, Depends(get_pool)],
@@ -652,11 +697,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             ) from exc
         return dict(row)
 
-    @app.get("/categories", response_model=list[CategoryOut])
+    @app.get(
+        "/categories",
+        response_model=list[CategoryOut],
+        tags=["Categories"],
+        summary="List categories",
+        description="Lists the categories the token can see. Hidden ones are left out unless you ask for them.",
+    )
     async def list_categories(
         pool: Annotated[asyncpg.Pool, Depends(get_pool)],
         principal: Annotated[Principal, Depends(require_scope("read"))],
-        include_hidden: bool = False,
+        include_hidden: Annotated[bool, Query(description="Also list hidden categories.")] = False,
     ):
         """`hidden` categories are left out unless `include_hidden=true`, which the
         portal uses to manage them (locked ones included, though they can never be
@@ -672,9 +723,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         )
         return [dict(r) for r in rows if principal.category_allowed(r["slug"])]
 
-    @app.patch("/categories/{slug}", response_model=CategoryOut)
+    @app.patch(
+        "/categories/{slug}",
+        response_model=CategoryOut,
+        tags=["Categories"],
+        summary="Edit a category",
+        description=(
+            "Changes a category. If the slug changes, the old routes of its documents keep working. "
+            "Only its creator or an admin can."
+        ),
+    )
     async def update_category(
-        slug: str,
+        slug: Annotated[str, Path(description="Slug of the category.")],
         body: CategoryUpdate,
         pool: Annotated[asyncpg.Pool, Depends(get_pool)],
         principal: Annotated[Principal, Depends(require_scope("write"))],
@@ -764,12 +824,21 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
         return dict(row)
 
-    @app.delete("/categories/{slug}", response_model=CategoryDeleteOut)
+    @app.delete(
+        "/categories/{slug}",
+        response_model=CategoryDeleteOut,
+        tags=["Categories"],
+        summary="Delete a category",
+        description=(
+            "Permanently deletes a category. It fails with 409 while it has documents, unless "
+            "`force=true`, which deletes them and their history. Admins only."
+        ),
+    )
     async def delete_category(
-        slug: str,
+        slug: Annotated[str, Path(description="Slug of the category.")],
         pool: Annotated[asyncpg.Pool, Depends(get_pool)],
         principal: Annotated[Principal, Depends(require_admin())],
-        force: bool = False,
+        force: Annotated[bool, Query(description="Also permanently delete its documents and their history.")] = False,
     ):
         """409 if the category still has documents, unless `?force=true` - in which
         case `documents.category_id`'s `ON DELETE CASCADE` (and
@@ -798,7 +867,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     # ---------------------------------------------------------------- documents: create/read/list
 
-    @app.post("/documents", status_code=status.HTTP_201_CREATED, response_model=DocumentOut)
+    @app.post(
+        "/documents",
+        status_code=status.HTTP_201_CREATED,
+        response_model=DocumentOut,
+        tags=["Documents"],
+        summary="Create a document",
+        description="Saves a new Markdown document in an existing category. Fails with 409 if the slug is taken.",
+    )
     async def create_document(
         body: DocumentCreate,
         pool: Annotated[asyncpg.Pool, Depends(get_pool)],
@@ -844,13 +920,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get(
         "/documents/{document_id}/versions",
         response_model=list[DocumentVersionSummary] | list[DocumentVersionOut],
+        tags=["Documents"],
+        summary="List the versions of a document",
+        description="Previous contents of a document, newest first. Versions cannot be restored through the API.",
     )
     async def get_document_versions(
-        document_id: UUID,
+        document_id: Annotated[UUID, Path(description="Id of the document.")],
         pool: Annotated[asyncpg.Pool, Depends(get_pool)],
         principal: Annotated[Principal, Depends(require_scope("read"))],
-        view: Literal["full", "summary"] = "full",
-        version: Annotated[int | None, Query(ge=1)] = None,
+        view: Annotated[Literal["full", "summary"], Query(description="`summary` returns sizes instead of contents.")] = "full",
+        version: Annotated[int | None, Query(ge=1, description="Return only this version number.")] = None,
     ):
         """`view=summary` omits `content` and adds `size_chars`; `version` returns only that
         version number (404 if the document has no such version).
@@ -912,14 +991,20 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get(
         "/documents/{category}/{slug}",
         response_model=DocumentSectionOut | DocumentOutlineOut | DocumentOut,
+        tags=["Documents"],
+        summary="Get a document",
+        description=(
+            "Reads a document by category and slug, whole, as an outline or one section. An old "
+            "route of a moved document still resolves and says so in `redirected_from`."
+        ),
     )
     async def get_document(
-        category: str,
-        slug: str,
+        category: Annotated[str, Path(description="Slug of the category.")],
+        slug: Annotated[str, Path(description="Slug of the document.")],
         pool: Annotated[asyncpg.Pool, Depends(get_pool)],
         principal: Annotated[Principal, Depends(require_scope("read"))],
-        view: Literal["full", "outline"] = "full",
-        section: str | None = None,
+        view: Annotated[Literal["full", "outline"], Query(description="`outline` returns the headings and their sizes instead of the content.")] = "full",
+        section: Annotated[str | None, Query(description="Return only the section under this heading. Cannot be combined with `view=outline`.")] = None,
     ):
         """`view=outline` omits `content` and adds `size_chars`, `preamble_chars` and `outline`
         (`heading`, `level`, `size_chars` of each section). `section=<heading>` returns only that
@@ -1056,15 +1141,21 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         rows = await pool.fetch(sql, *params)
         return [row_to_document_out(r) for r in rows]
 
-    @app.get("/documents", response_model=list[DocumentOut] | list[DocumentListSummary])
+    @app.get(
+        "/documents",
+        response_model=list[DocumentOut] | list[DocumentListSummary],
+        tags=["Documents"],
+        summary="List or search documents",
+        description="Active documents, most recently updated first, or by relevance when `q` is given.",
+    )
     async def list_documents(
         pool: Annotated[asyncpg.Pool, Depends(get_pool)],
         principal: Annotated[Principal, Depends(require_scope("read"))],
-        category: str | None = None,
-        q: str | None = None,
-        limit: Annotated[int, Query(ge=1, le=100)] = 20,
-        offset: Annotated[int, Query(ge=0)] = 0,
-        view: Literal["full", "summary"] = "full",
+        category: Annotated[str | None, Query(description="Only this category (slug).")] = None,
+        q: Annotated[str | None, Query(description="Text to search for. Accepts quotes, `-word` and `or`.")] = None,
+        limit: Annotated[int, Query(ge=1, le=100, description="Maximum number of items to return.")] = 20,
+        offset: Annotated[int, Query(ge=0, description="Number of items to skip, for pagination.")] = 0,
+        view: Annotated[Literal["full", "summary"], Query(description="`summary` returns an excerpt and the size instead of the content.")] = "full",
     ):
         """`view=summary` omits `content` and adds `size_chars` and `excerpt` (the first
         characters, or fragments around the match when `q` is given).
@@ -1078,17 +1169,26 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             pool, principal, doc_status="active", category=category, q=q, limit=limit, offset=offset, view=view
         )
 
-    @app.get("/documents/browse", response_model=DocumentBrowseResponse)
+    @app.get(
+        "/documents/browse",
+        response_model=DocumentBrowseResponse,
+        tags=["Documents"],
+        summary="Browse documents",
+        description=(
+            "Paginated and sortable list with a total, for tables. The search also matches parts of "
+            "words."
+        ),
+    )
     async def browse_documents(
         pool: Annotated[asyncpg.Pool, Depends(get_pool)],
         principal: Annotated[Principal, Depends(require_scope("read"))],
-        category: str | None = None,
-        q: str | None = None,
-        status_: Annotated[Literal["active", "archived", "all"], Query(alias="status")] = "active",
-        sort: Literal["updated_at", "created_at", "title", "category"] = "updated_at",
-        order: Literal["asc", "desc"] = "desc",
-        limit: Annotated[int, Query(ge=1, le=100)] = 25,
-        offset: Annotated[int, Query(ge=0)] = 0,
+        category: Annotated[str | None, Query(description="Only this category (slug).")] = None,
+        q: Annotated[str | None, Query(description="Text to search for, including partial words.")] = None,
+        status_: Annotated[Literal["active", "archived", "all"], Query(alias="status", description="Active, archived or both.")] = "active",
+        sort: Annotated[Literal["updated_at", "created_at", "title", "category"], Query(description="Field to sort by.")] = "updated_at",
+        order: Annotated[Literal["asc", "desc"], Query(description="Sort direction.")] = "desc",
+        limit: Annotated[int, Query(ge=1, le=100, description="Maximum number of items to return.")] = 25,
+        offset: Annotated[int, Query(ge=0, description="Number of items to skip, for pagination.")] = 0,
     ):
         """Paginated browse for the portal's table (active, archived or both, sortable, with
         a total). Same visibility rules as `GET /documents`: an explicit `category` is taken
@@ -1151,14 +1251,20 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         )
         return {"items": [dict(r) for r in rows], "total": total}
 
-    @app.get("/documents/archived", response_model=list[DocumentOut] | list[DocumentListSummary])
+    @app.get(
+        "/documents/archived",
+        response_model=list[DocumentOut] | list[DocumentListSummary],
+        tags=["Documents"],
+        summary="List archived documents",
+        description="Documents that were archived.",
+    )
     async def list_archived_documents(
         pool: Annotated[asyncpg.Pool, Depends(get_pool)],
         principal: Annotated[Principal, Depends(require_scope("read"))],
-        category: str | None = None,
-        limit: Annotated[int, Query(ge=1, le=100)] = 20,
-        offset: Annotated[int, Query(ge=0)] = 0,
-        view: Literal["full", "summary"] = "full",
+        category: Annotated[str | None, Query(description="Only this category (slug).")] = None,
+        limit: Annotated[int, Query(ge=1, le=100, description="Maximum number of items to return.")] = 20,
+        offset: Annotated[int, Query(ge=0, description="Number of items to skip, for pagination.")] = 0,
+        view: Annotated[Literal["full", "summary"], Query(description="`summary` returns an excerpt and the size instead of the content.")] = "full",
     ):
         """Dedicated listing of archived documents (never mixed with
         `GET /documents`) - see luisjdev-pendientes/ecosistema-cerebro, "Archiving".
@@ -1171,9 +1277,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     # ---------------------------------------------------------------- documents: write (versioned)
 
-    @app.patch("/documents/{document_id}", response_model=DocumentOut)
+    @app.patch(
+        "/documents/{document_id}",
+        response_model=DocumentOut,
+        tags=["Documents"],
+        summary="Replace a document",
+        description="Replaces title, content and category, keeping the previous content as a version.",
+    )
     async def replace_document(
-        document_id: UUID,
+        document_id: Annotated[UUID, Path(description="Id of the document.")],
         body: DocumentReplace,
         pool: Annotated[asyncpg.Pool, Depends(get_pool)],
         principal: Annotated[Principal, Depends(require_scope("write"))],
@@ -1251,9 +1363,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
         return row_to_document_out({**dict(new_row), "category": new_category["slug"]})
 
-    @app.patch("/documents/{document_id}/section", response_model=DocumentOut)
+    @app.patch(
+        "/documents/{document_id}/section",
+        response_model=DocumentOut,
+        tags=["Documents"],
+        summary="Edit one section",
+        description="Changes only the section under a heading, keeping the previous content as a version.",
+    )
     async def patch_document_section(
-        document_id: UUID,
+        document_id: Annotated[UUID, Path(description="Id of the document.")],
         body: SectionPatchIn,
         pool: Annotated[asyncpg.Pool, Depends(get_pool)],
         principal: Annotated[Principal, Depends(require_scope("write"))],
@@ -1335,25 +1453,42 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         )
         return row_to_document_out({**dict(new_row), "category": row["category"]})
 
-    @app.post("/documents/{document_id}/archive", response_model=DocumentOut)
+    @app.post(
+        "/documents/{document_id}/archive",
+        response_model=DocumentOut,
+        tags=["Documents"],
+        summary="Archive a document",
+        description="Takes the document out of listings and search. It can be brought back.",
+    )
     async def archive_document(
-        document_id: UUID,
+        document_id: Annotated[UUID, Path(description="Id of the document.")],
         pool: Annotated[asyncpg.Pool, Depends(get_pool)],
         principal: Annotated[Principal, Depends(require_scope("write"))],
     ):
         return await _set_document_status(document_id, "archived", pool, principal)
 
-    @app.post("/documents/{document_id}/unarchive", response_model=DocumentOut)
+    @app.post(
+        "/documents/{document_id}/unarchive",
+        response_model=DocumentOut,
+        tags=["Documents"],
+        summary="Unarchive a document",
+        description="Brings an archived document back.",
+    )
     async def unarchive_document(
-        document_id: UUID,
+        document_id: Annotated[UUID, Path(description="Id of the document.")],
         pool: Annotated[asyncpg.Pool, Depends(get_pool)],
         principal: Annotated[Principal, Depends(require_scope("write"))],
     ):
         return await _set_document_status(document_id, "active", pool, principal)
 
-    @app.delete("/documents/{document_id}")
+    @app.delete(
+        "/documents/{document_id}",
+        tags=["Documents"],
+        summary="Delete a document",
+        description="Permanently deletes a document and its version history.",
+    )
     async def delete_document(
-        document_id: UUID,
+        document_id: Annotated[UUID, Path(description="Id of the document.")],
         pool: Annotated[asyncpg.Pool, Depends(get_pool)],
         principal: Annotated[Principal, Depends(require_scope("write"))],
     ):

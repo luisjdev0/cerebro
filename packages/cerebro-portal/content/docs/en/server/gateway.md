@@ -7,7 +7,7 @@ A Caddy service that puts every part behind one port. Its configuration is `gate
 | Path | Goes to |
 |---|---|
 | `/api/memory/`, `/api/docs/`, `/api/flows/`, `/api/auth/` | Each API, with the prefix removed |
-| `/api/` | The interactive [API reference](/api/) |
+| `/api` and `/api/` | A redirect to the [API reference](/docs/api/overview) |
 | `/mcp` | The MCP server |
 | `/.well-known/oauth-*` | Discovery for connectors, answered by `cerebro-auth` |
 | `/install/` | The install scripts of the command line |

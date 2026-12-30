@@ -121,8 +121,9 @@ tools at `https://your-cerebro-host/mcp`. Two ways to connect:
   example `claude mcp add --transport http cerebro https://your-cerebro-host/mcp --header
   "Authorization: Bearer <token>"`.
 
-Without either the server answers 401. The `/api/` page of your instance shows the same examples,
-next to the full HTTP API reference.
+Without either the server answers 401. The documentation of your instance (`/docs`) shows the same examples,
+and its API section (`/docs/api`) lists every endpoint of the HTTP API, in English or Spanish, with a
+**Try it** panel that runs it with your token.
 
 ### B. Through the `cerebro` CLI
 

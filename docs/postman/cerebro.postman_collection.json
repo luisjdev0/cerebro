@@ -33,7 +33,7 @@
           "name": "activity",
           "item": [
             {
-              "name": "Activity",
+              "name": "Get activity per day",
               "request": {
                 "method": "GET",
                 "header": [],
@@ -52,17 +52,17 @@
                       "key": "days",
                       "value": "365",
                       "disabled": true,
-                      "description": ""
+                      "description": "Size of the rolling window in days. Ignored when `year` is given."
                     },
                     {
                       "key": "year",
                       "value": "2000",
                       "disabled": true,
-                      "description": ""
+                      "description": "Calendar year (UTC) to report instead of the rolling window."
                     }
                   ]
                 },
-                "description": "Per-day counts of memories created and of memories edited on a later day\n(`updated_at` on a different UTC day than `created_at`), for the last `days`\ndays or for the calendar `year`, plus the years that have any visible\nactivity. Days with no activity are omitted. Honors the token's context scope\nand the ownership gate, like `/timeline`."
+                "description": "Memories created and edited on each day with activity, and the years that have any."
               }
             }
           ]
@@ -71,7 +71,7 @@
           "name": "contexts",
           "item": [
             {
-              "name": "List Contexts",
+              "name": "List contexts",
               "request": {
                 "method": "GET",
                 "header": [],
@@ -86,11 +86,11 @@
                     "contexts"
                   ]
                 },
-                "description": "List Contexts"
+                "description": "Lists the contexts the token can see, oldest first."
               }
             },
             {
-              "name": "Create Context",
+              "name": "Create a context",
               "request": {
                 "method": "POST",
                 "header": [
@@ -110,7 +110,7 @@
                     "contexts"
                   ]
                 },
-                "description": "Create Context",
+                "description": "Creates a context, the project or area of life that memories are filed under. The slug must be unique.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"slug\": \"string\",\n  \"name\": \"string\",\n  \"kind\": \"string\",\n  \"description\": \"string\"\n}",
@@ -123,7 +123,7 @@
               }
             },
             {
-              "name": "Update Context",
+              "name": "Edit a context",
               "request": {
                 "method": "PATCH",
                 "header": [
@@ -151,7 +151,7 @@
                     }
                   ]
                 },
-                "description": "Edits a context. Only the user who created it, or an admin, can.",
+                "description": "Changes the name, kind or description of a context. Only the user who created it, or an admin, can. The slug never changes.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"name\": \"string\",\n  \"kind\": \"string\",\n  \"description\": \"string\"\n}",
@@ -164,7 +164,7 @@
               }
             },
             {
-              "name": "Delete Context",
+              "name": "Delete a context",
               "request": {
                 "method": "DELETE",
                 "header": [
@@ -197,11 +197,11 @@
                       "key": "force",
                       "value": "false",
                       "disabled": true,
-                      "description": ""
+                      "description": "Also permanently delete every memory of the context."
                     }
                   ]
                 },
-                "description": "Hard-deletes a context. 409 if it still has memories (of any status),\nunless `?force=true` - in which case those memories (and, via cascade, their\n`memory_edges`) are hard-deleted first. `admin`-only (plan_v2.md SS9: token\nmanagement-adjacent, destructive), regardless of `write` scope."
+                "description": "Permanently deletes a context. It fails with 409 while it still has memories, unless `force=true`, which deletes them too. Admins only."
               }
             }
           ]
@@ -210,7 +210,7 @@
           "name": "disambiguations",
           "item": [
             {
-              "name": "Export Disambiguations",
+              "name": "Export the disambiguation log",
               "request": {
                 "method": "GET",
                 "header": [],
@@ -230,15 +230,15 @@
                       "key": "resolved_only",
                       "value": "false",
                       "disabled": true,
-                      "description": ""
+                      "description": "Only the ones already resolved."
                     }
                   ]
                 },
-                "description": "Dumps the complete `disambiguation_log` (or only the resolved rows with\n`resolved_only=true`) as {query, candidates, chosen_context, resolved_by,\ncreated_at} -- the raw dataset that `cerebro-memory export-disambiguations`\n(CLI) converts to JSONL for a future local fine-tuning (Phase 4,\nplan_v2.md SS8). Does not filter by agent nor paginate: it's a full export,\nmeant to be run once there is real volume."
+                "description": "Returns every recorded search disambiguation. Needs the `admin` scope."
               }
             },
             {
-              "name": "Resolve Disambiguation Endpoint",
+              "name": "Resolve an ambiguous search",
               "request": {
                 "method": "POST",
                 "header": [
@@ -272,7 +272,7 @@
                     }
                   ]
                 },
-                "description": "Resolve Disambiguation Endpoint",
+                "description": "Records which context an ambiguous search was about, so later searches choose better.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"context\": \"string\"\n}",
@@ -290,7 +290,7 @@
           "name": "health",
           "item": [
             {
-              "name": "Health",
+              "name": "Check that the service is up",
               "request": {
                 "method": "GET",
                 "header": [],
@@ -305,7 +305,7 @@
                     "health"
                   ]
                 },
-                "description": "Health"
+                "description": "Answers `ok` when the service can reach its database. Needs no token."
               }
             }
           ]
@@ -314,7 +314,7 @@
           "name": "logs",
           "item": [
             {
-              "name": "Get Logs",
+              "name": "List the audit log",
               "request": {
                 "method": "GET",
                 "header": [],
@@ -333,29 +333,29 @@
                       "key": "limit",
                       "value": "200",
                       "disabled": true,
-                      "description": ""
+                      "description": "Maximum number of items to return."
                     },
                     {
                       "key": "before",
                       "value": "1",
                       "disabled": true,
-                      "description": ""
+                      "description": "Cursor: pass the `next` value of the previous page to read older entries."
                     },
                     {
                       "key": "agent",
                       "value": "string",
                       "disabled": true,
-                      "description": ""
+                      "description": "Only entries of this agent."
                     },
                     {
                       "key": "action",
                       "value": "string",
                       "disabled": true,
-                      "description": ""
+                      "description": "Only this action, such as `search` or `remember`."
                     }
                   ]
                 },
-                "description": "Portal-only (no client/MCP/CLI mirror): the `audit_log` (which agent did what), newest\nfirst, keyset-paginated by id. Admin only: search queries are in there."
+                "description": "Which agent did what, newest first. Includes search queries, so it is for admins only."
               }
             }
           ]
@@ -364,7 +364,7 @@
           "name": "memories",
           "item": [
             {
-              "name": "List Memories",
+              "name": "List memories",
               "request": {
                 "method": "GET",
                 "header": [],
@@ -383,51 +383,51 @@
                       "key": "context",
                       "value": "string",
                       "disabled": true,
-                      "description": ""
+                      "description": "Only this context (slug)."
                     },
                     {
                       "key": "type",
                       "value": "string",
                       "disabled": true,
-                      "description": ""
+                      "description": "Only this kind of memory."
                     },
                     {
                       "key": "status",
                       "value": "active",
                       "disabled": true,
-                      "description": ""
+                      "description": "Only memories in this state; `all` for every state."
                     },
                     {
                       "key": "sort",
                       "value": "created_at",
                       "disabled": true,
-                      "description": ""
+                      "description": "Field to sort by."
                     },
                     {
                       "key": "order",
                       "value": "desc",
                       "disabled": true,
-                      "description": ""
+                      "description": "Sort direction."
                     },
                     {
                       "key": "limit",
                       "value": "25",
                       "disabled": true,
-                      "description": ""
+                      "description": "Maximum number of items to return."
                     },
                     {
                       "key": "offset",
                       "value": "0",
                       "disabled": true,
-                      "description": ""
+                      "description": "Number of items to skip, for pagination."
                     }
                   ]
                 },
-                "description": "Paginated browse of memories (no semantic ranking -- that is `/memories/search`),\nnewest first by default. Filters: `context` (slug), `type`, `status` (default\n`active`; `all` for every status). Honors the token's context scope (a restricted\ntoken asking for an out-of-scope `context` gets 403) and the ownership gate."
+                "description": "Paginated list of memories, newest first by default, with the total that matches the filters. It does not rank by meaning; use the search for that."
               }
             },
             {
-              "name": "Create Memory",
+              "name": "Create a memory",
               "request": {
                 "method": "POST",
                 "header": [
@@ -452,7 +452,7 @@
                     "memories"
                   ]
                 },
-                "description": "Create Memory",
+                "description": "Saves a fact, event, procedure or decision in a context. Content that looks like a password or secret is rejected.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"content\": \"string\",\n  \"context\": \"string\",\n  \"type\": \"semantic\",\n  \"title\": \"string\",\n  \"importance\": 0.0,\n  \"source\": \"string\",\n  \"occurred_at\": \"2026-01-01T00:00:00Z\"\n}",
@@ -465,7 +465,7 @@
               }
             },
             {
-              "name": "Search Memories",
+              "name": "Search memories",
               "request": {
                 "method": "GET",
                 "header": [
@@ -491,51 +491,51 @@
                       "key": "q",
                       "value": "string",
                       "disabled": false,
-                      "description": ""
+                      "description": "What to search for."
                     },
                     {
                       "key": "context",
                       "value": "string",
                       "disabled": true,
-                      "description": ""
+                      "description": "Search only this context (slug)."
                     },
                     {
                       "key": "scope",
                       "value": "auto",
                       "disabled": true,
-                      "description": ""
+                      "description": "`auto` picks the context, `all` searches every one, or a context slug."
                     },
                     {
                       "key": "type",
                       "value": "string",
                       "disabled": true,
-                      "description": ""
+                      "description": "Only this kind of memory."
                     },
                     {
                       "key": "limit",
                       "value": "5",
                       "disabled": true,
-                      "description": ""
+                      "description": "Maximum number of results."
                     },
                     {
                       "key": "include_superseded",
                       "value": "false",
                       "disabled": true,
-                      "description": ""
+                      "description": "Also return old versions that were replaced."
                     },
                     {
                       "key": "expand",
                       "value": "false",
                       "disabled": true,
-                      "description": ""
+                      "description": "Also return, in `related`, the memories linked to the top results."
                     }
                   ]
                 },
-                "description": "Hybrid retrieval. `scope` controls the Context Engine (plan_v2.md SS7):\n\n- explicit `context=<slug>` (or `scope=<slug>` not equal to auto/all) filters\n  directly, no engine involved - `scope_decision.mode == \"explicit\"`.\n- `scope=all` (default off) is the Fase 1 behavior: unfiltered hybrid search\n  across every context - kept for the benchmark's control arm.\n- `scope=auto` (default) runs the Context Engine: a cheap deterministic\n  preliminary scoring decides whether one context clearly dominates\n  (`mode == \"auto\"`, results already filtered to it) or the query is\n  ambiguous between 2-4 contexts (`mode == \"ambiguous\"`, `results` comes back\n  empty on purpose - see `results_by_candidate` for a few results per\n  candidate instead, and `disambiguation_id` to resolve the choice later via\n  POST /disambiguations/{id}/resolve).\n\n`expand` (Fase 3, default False): when True, adds a separate `related` block\nwith the 1-hop neighbors (memory_edges + the virtual supersedence chain) of\nthe top 3 `results`, deduplicated, capped at 5. `related` is NEVER merged into\n`results` - it must not perturb retrieval metrics. Neighbors from a different\ncontext than the one this search resolved to (if any) are included only when\nreached via an explicit edge (`cross_context: true` on that entry) - explicit\nedges are intentional user-made bridges, not contamination."
+                "description": "Searches by meaning and keywords. With `scope=auto` the context is chosen for you; if the query fits several, `results` is empty and `scope_decision` lists the candidates."
               }
             },
             {
-              "name": "Get Memory",
+              "name": "Get a memory",
               "request": {
                 "method": "GET",
                 "header": [],
@@ -558,11 +558,11 @@
                     }
                   ]
                 },
-                "description": "One memory by id, with the same context-scope and ownership checks as\n`/memories/{id}/related`."
+                "description": "Returns one memory by its id."
               }
             },
             {
-              "name": "Update Memory",
+              "name": "Update a memory",
               "request": {
                 "method": "PATCH",
                 "header": [
@@ -595,7 +595,7 @@
                     }
                   ]
                 },
-                "description": "Update Memory",
+                "description": "Changes an active memory. New content creates a new version and marks the old one as superseded; other fields are edited in place.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"content\": \"string\",\n  \"title\": \"string\",\n  \"type\": \"semantic\",\n  \"importance\": 0.0,\n  \"confidence\": 0.0,\n  \"occurred_at\": \"2026-01-01T00:00:00Z\"\n}",
@@ -608,7 +608,7 @@
               }
             },
             {
-              "name": "Delete Memory",
+              "name": "Forget a memory",
               "request": {
                 "method": "DELETE",
                 "header": [
@@ -641,15 +641,15 @@
                       "key": "hard",
                       "value": "false",
                       "disabled": true,
-                      "description": ""
+                      "description": "Delete permanently instead of archiving."
                     }
                   ]
                 },
-                "description": "Delete Memory"
+                "description": "Archives the memory. With `hard=true` it is deleted permanently."
               }
             },
             {
-              "name": "Create Edge",
+              "name": "Link two memories",
               "request": {
                 "method": "POST",
                 "header": [
@@ -683,7 +683,7 @@
                     }
                   ]
                 },
-                "description": "Create Edge",
+                "description": "Creates a directed relation from this memory to another one.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"to_memory\": \"00000000-0000-0000-0000-000000000000\",\n  \"relation\": \"relates_to\",\n  \"note\": \"string\"\n}",
@@ -696,7 +696,7 @@
               }
             },
             {
-              "name": "Delete Edge Endpoint",
+              "name": "Remove a link",
               "request": {
                 "method": "DELETE",
                 "header": [
@@ -732,11 +732,11 @@
                     }
                   ]
                 },
-                "description": "Delete Edge Endpoint"
+                "description": "Deletes a relation that touches this memory. The memories stay."
               }
             },
             {
-              "name": "Get Related Endpoint",
+              "name": "List related memories",
               "request": {
                 "method": "GET",
                 "header": [],
@@ -764,11 +764,11 @@
                       "key": "relation",
                       "value": "string",
                       "disabled": true,
-                      "description": ""
+                      "description": "Only this relation, including `supersedes`."
                     }
                   ]
                 },
-                "description": "1-hop neighbors of `memory_id`, both directions, plus the derived\nsupersedence chain (`relation=\"supersedes\"`) - see `graph.get_related`.\n\nSomeone else's `memory_id` is a 404, like a missing one.\n\n`allowed_contexts` (plan_v2.md SS9): 403 if `memory_id` itself sits in a\ndisallowed context (a missing memory still 404s normally, below - a\nrestricted token can't tell \"forbidden\" from \"doesn't exist\" from this check\nalone). Neighbors from a disallowed context are dropped from `related`\nentirely, even ones reached via an explicit edge - `cross_context` marks an\nintentional bridge for tokens that CAN see both sides, it is not an allowlist\nbypass for tokens that can't."
+                "description": "Direct neighbors of a memory in both directions, plus the versions it replaced or was replaced by."
               }
             }
           ]
@@ -777,7 +777,7 @@
           "name": "size",
           "item": [
             {
-              "name": "Get Size",
+              "name": "Get stored size",
               "request": {
                 "method": "GET",
                 "header": [],
@@ -796,11 +796,11 @@
                       "key": "context",
                       "value": "string",
                       "disabled": true,
-                      "description": ""
+                      "description": "Only this context (slug)."
                     }
                   ]
                 },
-                "description": "Size in characters of the stored memory content, per context (largest first) and in\ntotal. Same visibility as `GET /memories`: a `context` outside the token's scope is a\n403, and the ownership gate applies. Contexts with nothing visible are left out."
+                "description": "Characters stored per context, largest first, and in total."
               }
             }
           ]
@@ -809,7 +809,7 @@
           "name": "stats",
           "item": [
             {
-              "name": "Get Stats",
+              "name": "Get memory statistics",
               "request": {
                 "method": "GET",
                 "header": [],
@@ -824,7 +824,7 @@
                     "stats"
                   ]
                 },
-                "description": "Get Stats"
+                "description": "Counts of memories by context and state, of ambiguous searches, and the preferences learned from them."
               }
             }
           ]
@@ -833,7 +833,7 @@
           "name": "timeline",
           "item": [
             {
-              "name": "Timeline",
+              "name": "Get the timeline",
               "request": {
                 "method": "GET",
                 "header": [],
@@ -852,29 +852,29 @@
                       "key": "context",
                       "value": "string",
                       "disabled": true,
-                      "description": ""
+                      "description": "Only this context (slug)."
                     },
                     {
                       "key": "from",
                       "value": "2026-01-01T00:00:00Z",
                       "disabled": true,
-                      "description": ""
+                      "description": "Only from this date and time on."
                     },
                     {
                       "key": "to",
                       "value": "2026-01-01T00:00:00Z",
                       "disabled": true,
-                      "description": ""
+                      "description": "Only up to this date and time."
                     },
                     {
                       "key": "limit",
                       "value": "50",
                       "disabled": true,
-                      "description": ""
+                      "description": "Maximum number of items to return."
                     }
                   ]
                 },
-                "description": "`episodic`/`decision` memories, ordered by effective date\n(`occurred_at`, or `created_at` if there is no `occurred_at`) most recent first -\nmeant for \"what happened in X over the last few weeks\". Filters: `context` (slug),\n`from`/`to` (effective date range), `limit` (default 50)."
+                "description": "Events and decisions ordered by when they happened, most recent first."
               }
             }
           ]
@@ -889,7 +889,7 @@
           "name": "activity",
           "item": [
             {
-              "name": "Activity",
+              "name": "Get activity per day",
               "request": {
                 "method": "GET",
                 "header": [],
@@ -908,17 +908,17 @@
                       "key": "days",
                       "value": "365",
                       "disabled": true,
-                      "description": ""
+                      "description": "Size of the rolling window in days. Ignored when `year` is given."
                     },
                     {
                       "key": "year",
                       "value": "2000",
                       "disabled": true,
-                      "description": ""
+                      "description": "Calendar year (UTC) to report instead of the rolling window."
                     }
                   ]
                 },
-                "description": "Per-day counts of documents created and of documents edited on a later\nUTC day, for the last `days` days or for the calendar `year` (days without\nactivity are omitted), plus the years that have any visible activity.\nHonors the token's category scope and the ownership gate."
+                "description": "Documents created and edited on each day with activity, and the years that have any."
               }
             }
           ]
@@ -927,7 +927,7 @@
           "name": "categories",
           "item": [
             {
-              "name": "List Categories",
+              "name": "List categories",
               "request": {
                 "method": "GET",
                 "header": [],
@@ -946,15 +946,15 @@
                       "key": "include_hidden",
                       "value": "false",
                       "disabled": true,
-                      "description": ""
+                      "description": "Also list hidden categories."
                     }
                   ]
                 },
-                "description": "`hidden` categories are left out unless `include_hidden=true`, which the\nportal uses to manage them (locked ones included, though they can never be\nrevealed). Without it a hidden category is only reachable by knowing its\nexact slug in advance (create_document/get_document don't filter by\n`hidden`, only listings do). The category scope applies either way."
+                "description": "Lists the categories the token can see. Hidden ones are left out unless you ask for them."
               }
             },
             {
-              "name": "Create Category",
+              "name": "Create a category",
               "request": {
                 "method": "POST",
                 "header": [
@@ -974,7 +974,7 @@
                     "categories"
                   ]
                 },
-                "description": "Create Category",
+                "description": "Creates a category to file documents under. The slug must be unique.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"slug\": \"string\",\n  \"name\": \"string\",\n  \"description\": \"string\",\n  \"hidden\": false,\n  \"locked\": false\n}",
@@ -987,7 +987,7 @@
               }
             },
             {
-              "name": "Update Category",
+              "name": "Edit a category",
               "request": {
                 "method": "PATCH",
                 "header": [
@@ -1015,7 +1015,7 @@
                     }
                   ]
                 },
-                "description": "Only the user who created the category, or an admin, can do this.\n\nRenames/edits a category WITHOUT touching `documents` - its documents'\n`/{category}/{slug}` routes change for free when the join resolves,\nbecause `category_id` is an FK, never copied text (ecosistema-cerebro.md\nSS6). If the slug changes, registers a redirect for each document in the\ncategory (its external route moves even though `category_id` doesn't change) - see\nluisjdev-pendientes/ecosistema-cerebro, \"Slug redirects\".",
+                "description": "Changes a category. If the slug changes, the old routes of its documents keep working. Only its creator or an admin can.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"slug\": \"string\",\n  \"name\": \"string\",\n  \"description\": \"string\",\n  \"hidden\": false\n}",
@@ -1028,7 +1028,7 @@
               }
             },
             {
-              "name": "Delete Category",
+              "name": "Delete a category",
               "request": {
                 "method": "DELETE",
                 "header": [],
@@ -1055,11 +1055,11 @@
                       "key": "force",
                       "value": "false",
                       "disabled": true,
-                      "description": ""
+                      "description": "Also permanently delete its documents and their history."
                     }
                   ]
                 },
-                "description": "409 if the category still has documents, unless `?force=true` - in which\ncase `documents.category_id`'s `ON DELETE CASCADE` (and\n`document_versions.document_id`'s over those documents) does the full\ncascade with a single DELETE. `admin`-only, same criterion as\n`DELETE /contexts/{slug}` in cerebro-memory (destructive)."
+                "description": "Permanently deletes a category. It fails with 409 while it has documents, unless `force=true`, which deletes them and their history. Admins only."
               }
             }
           ]
@@ -1068,7 +1068,7 @@
           "name": "documents",
           "item": [
             {
-              "name": "List Documents",
+              "name": "List or search documents",
               "request": {
                 "method": "GET",
                 "header": [],
@@ -1087,39 +1087,39 @@
                       "key": "category",
                       "value": "string",
                       "disabled": true,
-                      "description": ""
+                      "description": "Only this category (slug)."
                     },
                     {
                       "key": "q",
                       "value": "string",
                       "disabled": true,
-                      "description": ""
+                      "description": "Text to search for. Accepts quotes, `-word` and `or`."
                     },
                     {
                       "key": "limit",
                       "value": "20",
                       "disabled": true,
-                      "description": ""
+                      "description": "Maximum number of items to return."
                     },
                     {
                       "key": "offset",
                       "value": "0",
                       "disabled": true,
-                      "description": ""
+                      "description": "Number of items to skip, for pagination."
                     },
                     {
                       "key": "view",
                       "value": "full",
                       "disabled": true,
-                      "description": ""
+                      "description": "`summary` returns an excerpt and the size instead of the content."
                     }
                   ]
                 },
-                "description": "`view=summary` omits `content` and adds `size_chars` and `excerpt` (the first\ncharacters, or fragments around the match when `q` is given).\n\n`q` ignores accents and Spanish plurals/inflections and takes quotes, `-word` and `or`.\nIf no document has every word, those with at least half of them are returned (not when\n`q` uses an operator)."
+                "description": "Active documents, most recently updated first, or by relevance when `q` is given."
               }
             },
             {
-              "name": "Create Document",
+              "name": "Create a document",
               "request": {
                 "method": "POST",
                 "header": [
@@ -1144,7 +1144,7 @@
                     "documents"
                   ]
                 },
-                "description": "Create Document",
+                "description": "Saves a new Markdown document in an existing category. Fails with 409 if the slug is taken.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"title\": \"string\",\n  \"content\": \"string\",\n  \"category\": \"string\",\n  \"slug\": \"string\"\n}",
@@ -1157,7 +1157,7 @@
               }
             },
             {
-              "name": "List Archived Documents",
+              "name": "List archived documents",
               "request": {
                 "method": "GET",
                 "header": [],
@@ -1177,33 +1177,33 @@
                       "key": "category",
                       "value": "string",
                       "disabled": true,
-                      "description": ""
+                      "description": "Only this category (slug)."
                     },
                     {
                       "key": "limit",
                       "value": "20",
                       "disabled": true,
-                      "description": ""
+                      "description": "Maximum number of items to return."
                     },
                     {
                       "key": "offset",
                       "value": "0",
                       "disabled": true,
-                      "description": ""
+                      "description": "Number of items to skip, for pagination."
                     },
                     {
                       "key": "view",
                       "value": "full",
                       "disabled": true,
-                      "description": ""
+                      "description": "`summary` returns an excerpt and the size instead of the content."
                     }
                   ]
                 },
-                "description": "Dedicated listing of archived documents (never mixed with\n`GET /documents`) - see luisjdev-pendientes/ecosistema-cerebro, \"Archiving\".\n`view=summary` behaves as in `GET /documents`."
+                "description": "Documents that were archived."
               }
             },
             {
-              "name": "Browse Documents",
+              "name": "Browse documents",
               "request": {
                 "method": "GET",
                 "header": [],
@@ -1223,51 +1223,51 @@
                       "key": "category",
                       "value": "string",
                       "disabled": true,
-                      "description": ""
+                      "description": "Only this category (slug)."
                     },
                     {
                       "key": "q",
                       "value": "string",
                       "disabled": true,
-                      "description": ""
+                      "description": "Text to search for, including partial words."
                     },
                     {
                       "key": "status",
                       "value": "active",
                       "disabled": true,
-                      "description": ""
+                      "description": "Active, archived or both."
                     },
                     {
                       "key": "sort",
                       "value": "updated_at",
                       "disabled": true,
-                      "description": ""
+                      "description": "Field to sort by."
                     },
                     {
                       "key": "order",
                       "value": "desc",
                       "disabled": true,
-                      "description": ""
+                      "description": "Sort direction."
                     },
                     {
                       "key": "limit",
                       "value": "25",
                       "disabled": true,
-                      "description": ""
+                      "description": "Maximum number of items to return."
                     },
                     {
                       "key": "offset",
                       "value": "0",
                       "disabled": true,
-                      "description": ""
+                      "description": "Number of items to skip, for pagination."
                     }
                   ]
                 },
-                "description": "Paginated browse for the portal's table (active, archived or both, sortable, with\na total). Same visibility rules as `GET /documents`: an explicit `category` is taken\nas-is, otherwise `hidden` categories are left out and `allowed_categories` applies;\n`owner_filter` stacks on top. `q` searches as in `GET /documents` and also matches\nfragments of words in the title or content (search as you type); when given, results\nare ordered by relevance.\nOnly the portal consumes it, so it has no client/MCP/CLI mirror."
+                "description": "Paginated and sortable list with a total, for tables. The search also matches parts of words."
               }
             },
             {
-              "name": "Get Document",
+              "name": "Get a document",
               "request": {
                 "method": "GET",
                 "header": [],
@@ -1300,21 +1300,21 @@
                       "key": "view",
                       "value": "full",
                       "disabled": true,
-                      "description": ""
+                      "description": "`outline` returns the headings and their sizes instead of the content."
                     },
                     {
                       "key": "section",
                       "value": "string",
                       "disabled": true,
-                      "description": ""
+                      "description": "Return only the section under this heading. Cannot be combined with `view=outline`."
                     }
                   ]
                 },
-                "description": "`view=outline` omits `content` and adds `size_chars`, `preamble_chars` and `outline`\n(`heading`, `level`, `size_chars` of each section). `section=<heading>` returns only that\nsection in `content` (with `size_chars` of the whole document): 404 if there is no such\nheading, 409 if it is duplicated, both listing the available ones. The two are exclusive.\n\nExact route: works the same for archived documents and for `hidden`\ncategories (neither is filtered here, only in listings) -- but it DOES\nrespect `principal.owner_filter` (a separate, additional gate from the\ncategory one): reading a document by its exact known path must not bypass\nownership. If there's no direct match, falls back to `slug_redirects` --\nthe real document at its current route ALWAYS wins over a redirect; the\nfallback only runs when the direct lookup already returned a 404 (see\nluisjdev-pendientes/ecosistema-cerebro) -- and a redirected document must\nALSO pass the ownership check before being returned."
+                "description": "Reads a document by category and slug, whole, as an outline or one section. An old route of a moved document still resolves and says so in `redirected_from`."
               }
             },
             {
-              "name": "Replace Document",
+              "name": "Replace a document",
               "request": {
                 "method": "PATCH",
                 "header": [
@@ -1342,7 +1342,7 @@
                     }
                   ]
                 },
-                "description": "Full replacement (includes moving categories). Mandatory transactionality\n(ecosistema-cerebro.md SS12): `SELECT ... FOR UPDATE` of the row,\nINSERT of the prior snapshot into `document_versions`, and the `UPDATE`, all in ONE\nsingle transaction - content is never read in a separate query without a lock.",
+                "description": "Replaces title, content and category, keeping the previous content as a version.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"title\": \"string\",\n  \"content\": \"string\",\n  \"category\": \"string\",\n  \"slug\": \"string\"\n}",
@@ -1355,7 +1355,7 @@
               }
             },
             {
-              "name": "Delete Document",
+              "name": "Delete a document",
               "request": {
                 "method": "DELETE",
                 "header": [],
@@ -1378,11 +1378,11 @@
                     }
                   ]
                 },
-                "description": "Delete Document"
+                "description": "Permanently deletes a document and its version history."
               }
             },
             {
-              "name": "Archive Document",
+              "name": "Archive a document",
               "request": {
                 "method": "POST",
                 "header": [],
@@ -1406,11 +1406,11 @@
                     }
                   ]
                 },
-                "description": "Archive Document"
+                "description": "Takes the document out of listings and search. It can be brought back."
               }
             },
             {
-              "name": "Patch Document Section",
+              "name": "Edit one section",
               "request": {
                 "method": "PATCH",
                 "header": [
@@ -1439,7 +1439,7 @@
                     }
                   ]
                 },
-                "description": "Partial patch by heading (ecosistema-cerebro.md SS12): section = from the\nheading to the next one at the same level or higher. Same mandatory\ntransactionality as `replace_document` - `FOR UPDATE` + snapshot + UPDATE in one\nsingle transaction.",
+                "description": "Changes only the section under a heading, keeping the previous content as a version.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"heading\": \"string\",\n  \"operation\": \"replace\",\n  \"body\": \"\",\n  \"create_if_missing\": false,\n  \"new_heading_level\": 2\n}",
@@ -1452,7 +1452,7 @@
               }
             },
             {
-              "name": "Unarchive Document",
+              "name": "Unarchive a document",
               "request": {
                 "method": "POST",
                 "header": [],
@@ -1476,11 +1476,11 @@
                     }
                   ]
                 },
-                "description": "Unarchive Document"
+                "description": "Brings an archived document back."
               }
             },
             {
-              "name": "Get Document Versions",
+              "name": "List the versions of a document",
               "request": {
                 "method": "GET",
                 "header": [],
@@ -1508,17 +1508,17 @@
                       "key": "view",
                       "value": "full",
                       "disabled": true,
-                      "description": ""
+                      "description": "`summary` returns sizes instead of contents."
                     },
                     {
                       "key": "version",
                       "value": "1",
                       "disabled": true,
-                      "description": ""
+                      "description": "Return only this version number."
                     }
                   ]
                 },
-                "description": "`view=summary` omits `content` and adds `size_chars`; `version` returns only that\nversion number (404 if the document has no such version).\n\nRegistered BEFORE `GET /documents/{category}/{slug}` on purpose: both\nroutes have 2 segments after `/documents/`, and this one must win over that\n(more generic) one so `/documents/<uuid>/versions` doesn't get interpreted as\ncategory='<uuid>', slug='versions'. Read-only -- no restore endpoint,\nsee luisjdev-pendientes/ecosistema-cerebro, \"document_versions with no\nway to read it\"."
+                "description": "Previous contents of a document, newest first. Versions cannot be restored through the API."
               }
             }
           ]
@@ -1527,7 +1527,7 @@
           "name": "health",
           "item": [
             {
-              "name": "Health",
+              "name": "Check that the service is up",
               "request": {
                 "method": "GET",
                 "header": [],
@@ -1542,7 +1542,7 @@
                     "health"
                   ]
                 },
-                "description": "Health"
+                "description": "Answers `ok` when the service can reach its database. Needs no token."
               }
             }
           ]
@@ -1551,7 +1551,7 @@
           "name": "size",
           "item": [
             {
-              "name": "Get Size",
+              "name": "Get stored size",
               "request": {
                 "method": "GET",
                 "header": [],
@@ -1570,17 +1570,17 @@
                       "key": "category",
                       "value": "string",
                       "disabled": true,
-                      "description": ""
+                      "description": "Only this category (slug)."
                     },
                     {
                       "key": "top",
                       "value": "10",
                       "disabled": true,
-                      "description": ""
+                      "description": "How many of the largest items to list."
                     }
                   ]
                 },
-                "description": "Size in characters of the stored documents, per category (largest first) and in\ntotal, plus the `top` largest active documents. Same visibility as `GET /documents`:\nan explicit `category` is taken as-is (403 outside the token's scope), otherwise\n`hidden` categories are left out and `allowed_categories` applies; the ownership gate\nstacks on top, version history included."
+                "description": "Characters stored per category, largest first, in total, and the largest documents."
               }
             }
           ]
@@ -1589,7 +1589,7 @@
           "name": "stats",
           "item": [
             {
-              "name": "Get Stats",
+              "name": "Get document statistics",
               "request": {
                 "method": "GET",
                 "header": [],
@@ -1604,7 +1604,7 @@
                     "stats"
                   ]
                 },
-                "description": "Counts of categories/documents/versions (minimal mirror of cerebro-memory's\nGET /stats). Counts only what's visible to the caller (category scope and\nownership) -- same silent-filtering criterion as the rest of cerebro-docs'\nlistings (never a 403 on an aggregate, it's just narrowed)."
+                "description": "Counts of categories, documents and versions visible to the token."
               }
             }
           ]
@@ -1619,7 +1619,7 @@
           "name": "activity",
           "item": [
             {
-              "name": "Activity",
+              "name": "Get activity per day",
               "request": {
                 "method": "GET",
                 "header": [],
@@ -1638,17 +1638,17 @@
                       "key": "days",
                       "value": "365",
                       "disabled": true,
-                      "description": ""
+                      "description": "Size of the rolling window in days. Ignored when `year` is given."
                     },
                     {
                       "key": "year",
                       "value": "2000",
                       "disabled": true,
-                      "description": ""
+                      "description": "Calendar year (UTC) to report instead of the rolling window."
                     }
                   ]
                 },
-                "description": "Per-day counts of flow definitions created (`created`) and runs started\n(`updated`), for the last `days` days or for the calendar `year` (days without\nactivity are omitted), plus the years that have any visible activity. Honors\nthe token's category scope and the ownership gate on definitions."
+                "description": "Flows created and runs started on each day with activity, and the years that have any."
               }
             }
           ]
@@ -1657,7 +1657,7 @@
           "name": "categories",
           "item": [
             {
-              "name": "List Categories",
+              "name": "List categories",
               "request": {
                 "method": "GET",
                 "header": [],
@@ -1672,11 +1672,11 @@
                     "categories"
                   ]
                 },
-                "description": "List Categories"
+                "description": "Lists the flow categories the token can see."
               }
             },
             {
-              "name": "Create Category",
+              "name": "Create a category",
               "request": {
                 "method": "POST",
                 "header": [
@@ -1696,7 +1696,7 @@
                     "categories"
                   ]
                 },
-                "description": "Create Category",
+                "description": "Creates a category of flows. Its code is the prefix of the flow codes.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"slug\": \"string\",\n  \"code\": \"string\",\n  \"name\": \"string\",\n  \"description\": \"string\"\n}",
@@ -1709,7 +1709,7 @@
               }
             },
             {
-              "name": "Update Category",
+              "name": "Edit a category",
               "request": {
                 "method": "PATCH",
                 "header": [
@@ -1737,7 +1737,7 @@
                     }
                   ]
                 },
-                "description": "Edits a category's name/description (portal-only, no client/MCP/CLI mirror). Only\nthe user who created the category, or an admin, can.",
+                "description": "Changes the name or description. Only its creator or an admin can.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"name\": \"string\",\n  \"description\": \"string\"\n}",
@@ -1750,7 +1750,7 @@
               }
             },
             {
-              "name": "Delete Category",
+              "name": "Delete a category",
               "request": {
                 "method": "DELETE",
                 "header": [],
@@ -1777,11 +1777,11 @@
                       "key": "force",
                       "value": "false",
                       "disabled": true,
-                      "description": ""
+                      "description": "Also permanently delete its flows, versions and runs."
                     }
                   ]
                 },
-                "description": "409 while the category still has flows, unless `?force=true`: the FKs' ON DELETE\nCASCADE then remove its flows, their versions and their runs. `admin`-only, like\ndeleting a docs category or a memory context (destructive)."
+                "description": "Permanently deletes a category. It fails with 409 while it has flows, unless `force=true`, which deletes them with their versions and runs. Admins only."
               }
             }
           ]
@@ -1790,7 +1790,7 @@
           "name": "flows",
           "item": [
             {
-              "name": "List Flows",
+              "name": "List flows",
               "request": {
                 "method": "GET",
                 "header": [],
@@ -1809,33 +1809,33 @@
                       "key": "category",
                       "value": "string",
                       "disabled": true,
-                      "description": ""
+                      "description": "Only this category (slug)."
                     },
                     {
                       "key": "limit",
                       "value": "20",
                       "disabled": true,
-                      "description": ""
+                      "description": "Maximum number of items to return."
                     },
                     {
                       "key": "offset",
                       "value": "0",
                       "disabled": true,
-                      "description": ""
+                      "description": "Number of items to skip, for pagination."
                     },
                     {
                       "key": "view",
                       "value": "full",
                       "disabled": true,
-                      "description": ""
+                      "description": "`summary` returns the size instead of the YAML."
                     }
                   ]
                 },
-                "description": "`view=summary` omits `yaml_content` and adds its length as `size_chars`."
+                "description": "Flows, most recently updated first."
               }
             },
             {
-              "name": "Create Flow",
+              "name": "Create a flow",
               "request": {
                 "method": "POST",
                 "header": [
@@ -1860,7 +1860,7 @@
                     "flows"
                   ]
                 },
-                "description": "Create Flow",
+                "description": "Saves a new flow from its YAML. The code is assigned from the category unless you give one.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"category\": \"string\",\n  \"yaml_content\": \"string\",\n  \"code\": \"string\"\n}",
@@ -1873,7 +1873,7 @@
               }
             },
             {
-              "name": "Browse Flows",
+              "name": "Browse flows",
               "request": {
                 "method": "GET",
                 "header": [],
@@ -1893,45 +1893,45 @@
                       "key": "category",
                       "value": "string",
                       "disabled": true,
-                      "description": ""
+                      "description": "Only this category (slug)."
                     },
                     {
                       "key": "q",
                       "value": "string",
                       "disabled": true,
-                      "description": ""
+                      "description": "Part of the name, code or description."
                     },
                     {
                       "key": "sort",
                       "value": "updated_at",
                       "disabled": true,
-                      "description": ""
+                      "description": "Field to sort by."
                     },
                     {
                       "key": "order",
                       "value": "desc",
                       "disabled": true,
-                      "description": ""
+                      "description": "Sort direction."
                     },
                     {
                       "key": "limit",
                       "value": "20",
                       "disabled": true,
-                      "description": ""
+                      "description": "Maximum number of items to return."
                     },
                     {
                       "key": "offset",
                       "value": "0",
                       "disabled": true,
-                      "description": ""
+                      "description": "Number of items to skip, for pagination."
                     }
                   ]
                 },
-                "description": "Browse Flows"
+                "description": "Paginated, sortable and searchable list with a total, for tables."
               }
             },
             {
-              "name": "Validate Flow",
+              "name": "Validate a flow",
               "request": {
                 "method": "POST",
                 "header": [
@@ -1952,7 +1952,7 @@
                     "validate"
                   ]
                 },
-                "description": "Validate Flow",
+                "description": "Checks a flow definition without saving it. Errors name the step and field at fault.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"yaml_content\": \"string\"\n}",
@@ -1965,7 +1965,7 @@
               }
             },
             {
-              "name": "Get Flow",
+              "name": "Get a flow",
               "request": {
                 "method": "GET",
                 "header": [],
@@ -1988,11 +1988,11 @@
                     }
                   ]
                 },
-                "description": "Get Flow"
+                "description": "Returns a flow with the YAML of its current version."
               }
             },
             {
-              "name": "Update Flow",
+              "name": "Update a flow",
               "request": {
                 "method": "PATCH",
                 "header": [
@@ -2020,7 +2020,7 @@
                     }
                   ]
                 },
-                "description": "Update Flow",
+                "description": "Saves new YAML as the next version. Runs already started keep their version.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"yaml_content\": \"string\"\n}",
@@ -2033,7 +2033,7 @@
               }
             },
             {
-              "name": "Delete Flow",
+              "name": "Delete a flow",
               "request": {
                 "method": "DELETE",
                 "header": [],
@@ -2056,11 +2056,11 @@
                     }
                   ]
                 },
-                "description": "Delete Flow"
+                "description": "Permanently deletes a flow with its versions and runs."
               }
             },
             {
-              "name": "Flow Diagram",
+              "name": "Get the diagram of a flow",
               "request": {
                 "method": "GET",
                 "header": [],
@@ -2088,21 +2088,21 @@
                       "key": "format",
                       "value": "mermaid",
                       "disabled": true,
-                      "description": ""
+                      "description": "Diagram format."
                     },
                     {
                       "key": "version",
                       "value": "1",
                       "disabled": true,
-                      "description": ""
+                      "description": "Version to draw; the current one by default."
                     }
                   ]
                 },
-                "description": "Mermaid flowchart of the COMPLETE definition (for people; execution still reveals one step at a time)."
+                "description": "Mermaid flowchart of the whole definition."
               }
             },
             {
-              "name": "Flow Refs",
+              "name": "List the references of a flow",
               "request": {
                 "method": "GET",
                 "header": [],
@@ -2126,11 +2126,11 @@
                     }
                   ]
                 },
-                "description": "cerebro-docs URIs the current definition points at (metadata references and delegate prompts)."
+                "description": "Documents that the current definition points at."
               }
             },
             {
-              "name": "Start Flow",
+              "name": "Start a run",
               "request": {
                 "method": "POST",
                 "header": [],
@@ -2154,11 +2154,11 @@
                     }
                   ]
                 },
-                "description": "Start Flow"
+                "description": "Starts a run of the current version and returns its first step."
               }
             },
             {
-              "name": "Flow Versions",
+              "name": "List the versions of a flow",
               "request": {
                 "method": "GET",
                 "header": [],
@@ -2191,7 +2191,7 @@
           "name": "health",
           "item": [
             {
-              "name": "Health",
+              "name": "Check that the service is up",
               "request": {
                 "method": "GET",
                 "header": [],
@@ -2206,7 +2206,7 @@
                     "health"
                   ]
                 },
-                "description": "Health"
+                "description": "Answers `ok` when the service can reach its database. Needs no token."
               }
             }
           ]
@@ -2215,7 +2215,7 @@
           "name": "logs",
           "item": [
             {
-              "name": "Get Logs",
+              "name": "List run events",
               "request": {
                 "method": "GET",
                 "header": [],
@@ -2234,29 +2234,29 @@
                       "key": "limit",
                       "value": "200",
                       "disabled": true,
-                      "description": ""
+                      "description": "Maximum number of items to return."
                     },
                     {
                       "key": "before",
                       "value": "1",
                       "disabled": true,
-                      "description": ""
+                      "description": "Cursor: pass the `next` value of the previous page to read older entries."
                     },
                     {
                       "key": "flow",
                       "value": "string",
                       "disabled": true,
-                      "description": ""
+                      "description": "Only events of this flow (code)."
                     },
                     {
                       "key": "event_type",
                       "value": "string",
                       "disabled": true,
-                      "description": ""
+                      "description": "Only this kind of event."
                     }
                   ]
                 },
-                "description": "Portal-only (no client/MCP/CLI mirror): every run event across all flows (`flow_run_events`),\nnewest first (insertion order), keyset-paginated by `seq`. Admin only."
+                "description": "Every event of every run, newest first. Admins only."
               }
             }
           ]
@@ -2265,7 +2265,7 @@
           "name": "runs",
           "item": [
             {
-              "name": "Browse Runs",
+              "name": "List runs",
               "request": {
                 "method": "GET",
                 "header": [],
@@ -2284,63 +2284,63 @@
                       "key": "status",
                       "value": "all",
                       "disabled": true,
-                      "description": ""
+                      "description": "Only runs in this state."
                     },
                     {
                       "key": "awaiting",
                       "value": "false",
                       "disabled": true,
-                      "description": ""
+                      "description": "Only runs waiting for someone to approve a checkpoint."
                     },
                     {
                       "key": "flow",
                       "value": "string",
                       "disabled": true,
-                      "description": ""
+                      "description": "Only runs of this flow (code)."
                     },
                     {
                       "key": "category",
                       "value": "string",
                       "disabled": true,
-                      "description": ""
+                      "description": "Only this category (slug)."
                     },
                     {
                       "key": "q",
                       "value": "string",
                       "disabled": true,
-                      "description": ""
+                      "description": "Part of the flow code, flow name or run id."
                     },
                     {
                       "key": "sort",
                       "value": "started_at",
                       "disabled": true,
-                      "description": ""
+                      "description": "Field to sort by."
                     },
                     {
                       "key": "order",
                       "value": "desc",
                       "disabled": true,
-                      "description": ""
+                      "description": "Sort direction."
                     },
                     {
                       "key": "limit",
                       "value": "20",
                       "disabled": true,
-                      "description": ""
+                      "description": "Maximum number of items to return."
                     },
                     {
                       "key": "offset",
                       "value": "0",
                       "disabled": true,
-                      "description": ""
+                      "description": "Number of items to skip, for pagination."
                     }
                   ]
                 },
-                "description": "Runs of the flows the caller can see. `q` is a case and accent insensitive substring of the\nflow code, the flow name or the run id. `awaiting=true` keeps only in-progress runs\nstopped at a checkpoint nobody approved (the approval queue); that position lives in\nRedis, so that mode is filtered in memory (capped to the 1000 most recent in-progress runs)."
+                "description": "Runs of the flows the token can see, newest first by default."
               }
             },
             {
-              "name": "Get Run",
+              "name": "Get the state of a run",
               "request": {
                 "method": "GET",
                 "header": [],
@@ -2363,11 +2363,11 @@
                     }
                   ]
                 },
-                "description": "Get Run"
+                "description": "Returns the status and current step of a run without advancing it."
               }
             },
             {
-              "name": "Abort Run",
+              "name": "Abort a run",
               "request": {
                 "method": "POST",
                 "header": [
@@ -2396,7 +2396,7 @@
                     }
                   ]
                 },
-                "description": "Abort Run",
+                "description": "Ends a run in progress for good.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"reason\": \"string\"\n}",
@@ -2409,7 +2409,7 @@
               }
             },
             {
-              "name": "Approve Checkpoint",
+              "name": "Approve a checkpoint",
               "request": {
                 "method": "POST",
                 "header": [],
@@ -2433,11 +2433,11 @@
                     }
                   ]
                 },
-                "description": "Approve Checkpoint"
+                "description": "Approves the checkpoint of the current step, so the run can advance."
               }
             },
             {
-              "name": "Run Events",
+              "name": "List the events of a run",
               "request": {
                 "method": "GET",
                 "header": [],
@@ -2461,11 +2461,11 @@
                     }
                   ]
                 },
-                "description": "The run's audit trail, oldest first (`flow_run_events`)."
+                "description": "The history of one run, oldest first."
               }
             },
             {
-              "name": "Next Step",
+              "name": "Advance to the next step",
               "request": {
                 "method": "POST",
                 "header": [
@@ -2494,7 +2494,7 @@
                     }
                   ]
                 },
-                "description": "Next Step",
+                "description": "Moves the run forward. A decision step needs `decision`; a pending checkpoint must be approved or rejected first.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"decision\": \"string\"\n}",
@@ -2507,7 +2507,7 @@
               }
             },
             {
-              "name": "Reject Checkpoint",
+              "name": "Reject a checkpoint",
               "request": {
                 "method": "POST",
                 "header": [
@@ -2536,7 +2536,7 @@
                     }
                   ]
                 },
-                "description": "Reject Checkpoint",
+                "description": "Rejects the checkpoint and sends the run to the step set for rejections.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"reason\": \"string\"\n}",
@@ -2554,7 +2554,7 @@
           "name": "size",
           "item": [
             {
-              "name": "Get Size",
+              "name": "Get stored size",
               "request": {
                 "method": "GET",
                 "header": [],
@@ -2573,17 +2573,17 @@
                       "key": "category",
                       "value": "string",
                       "disabled": true,
-                      "description": ""
+                      "description": "Only this category (slug)."
                     },
                     {
                       "key": "top",
                       "value": "10",
                       "disabled": true,
-                      "description": ""
+                      "description": "How many of the largest items to list."
                     }
                   ]
                 },
-                "description": "Size in characters of the stored flow YAML, per category (largest first) and in\ntotal, plus the `top` largest flows. Same visibility as `GET /flows`: a `category`\noutside the token's scope is a 403, and the ownership gate applies."
+                "description": "Characters of flow YAML per category, in total, and the largest flows."
               }
             }
           ]
@@ -2592,7 +2592,7 @@
           "name": "stats",
           "item": [
             {
-              "name": "Get Stats",
+              "name": "Get flow statistics",
               "request": {
                 "method": "GET",
                 "header": [],
@@ -2607,7 +2607,7 @@
                     "stats"
                   ]
                 },
-                "description": "Get Stats"
+                "description": "Counts of categories, flows and runs visible to the token."
               }
             }
           ]
@@ -2622,7 +2622,7 @@
           "name": "backup",
           "item": [
             {
-              "name": "Backup",
+              "name": "Download a database backup",
               "request": {
                 "method": "POST",
                 "header": [],
@@ -2637,7 +2637,7 @@
                     "backup"
                   ]
                 },
-                "description": "Backup"
+                "description": "Streams a SQL dump of the whole database as a file download. Admins only."
               }
             }
           ]
@@ -2646,7 +2646,7 @@
           "name": "groups",
           "item": [
             {
-              "name": "List Groups",
+              "name": "List groups",
               "request": {
                 "method": "GET",
                 "header": [],
@@ -2661,11 +2661,11 @@
                     "groups"
                   ]
                 },
-                "description": "Portal-only: every group with its members and the modules/scopes it grants."
+                "description": "Every group with its members and the access it grants. Admins only."
               }
             },
             {
-              "name": "Create Group",
+              "name": "Create a group",
               "request": {
                 "method": "POST",
                 "header": [
@@ -2685,7 +2685,7 @@
                     "groups"
                   ]
                 },
-                "description": "Create Group",
+                "description": "Creates a group of users. Admins only.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"slug\": \"string\",\n  \"name\": \"string\"\n}",
@@ -2698,7 +2698,7 @@
               }
             },
             {
-              "name": "Update Group",
+              "name": "Rename a group",
               "request": {
                 "method": "PATCH",
                 "header": [
@@ -2726,7 +2726,7 @@
                     }
                   ]
                 },
-                "description": "Update Group",
+                "description": "Changes the name of a group. Admins only.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"name\": \"string\"\n}",
@@ -2739,7 +2739,7 @@
               }
             },
             {
-              "name": "Delete Group",
+              "name": "Delete a group",
               "request": {
                 "method": "DELETE",
                 "header": [],
@@ -2762,11 +2762,11 @@
                     }
                   ]
                 },
-                "description": "Memberships and the group's scopes go with it (FK cascade); the users stay."
+                "description": "Deletes a group, its memberships and its access. The users stay. Admins only."
               }
             },
             {
-              "name": "Add Group Member",
+              "name": "Add a member",
               "request": {
                 "method": "POST",
                 "header": [
@@ -2795,7 +2795,7 @@
                     }
                   ]
                 },
-                "description": "Add Group Member",
+                "description": "Adds a user to a group. Admins only.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"user\": \"string\"\n}",
@@ -2808,7 +2808,7 @@
               }
             },
             {
-              "name": "Remove Group Member",
+              "name": "Remove a member",
               "request": {
                 "method": "DELETE",
                 "header": [],
@@ -2838,11 +2838,11 @@
                     }
                   ]
                 },
-                "description": "Remove Group Member"
+                "description": "Takes a user out of a group. Admins only."
               }
             },
             {
-              "name": "Set Group Scopes",
+              "name": "Set the access of a group",
               "request": {
                 "method": "POST",
                 "header": [
@@ -2871,7 +2871,7 @@
                     }
                   ]
                 },
-                "description": "Set Group Scopes",
+                "description": "Replaces the modules and scopes the group grants. Admins only.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"allowed_modules\": [\n    \"memory\"\n  ],\n  \"module_scopes\": {}\n}",
@@ -2889,7 +2889,7 @@
           "name": "health",
           "item": [
             {
-              "name": "Health",
+              "name": "Check that the service is up",
               "request": {
                 "method": "GET",
                 "header": [],
@@ -2904,7 +2904,7 @@
                     "health"
                   ]
                 },
-                "description": "Health"
+                "description": "Answers `ok` when the service can reach its database. Needs no token."
               }
             }
           ]
@@ -2913,7 +2913,7 @@
           "name": "login",
           "item": [
             {
-              "name": "Login",
+              "name": "Check a token",
               "request": {
                 "method": "POST",
                 "header": [
@@ -2933,7 +2933,7 @@
                     "login"
                   ]
                 },
-                "description": "Login",
+                "description": "Says who a token belongs to and what it can access. Needs no `Authorization` header.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"token\": \"string\"\n}",
@@ -2967,7 +2967,7 @@
                     "password"
                   ]
                 },
-                "description": "Username + password login. Returns a session token that expires after\n`session_ttl_hours`, or, with `remember`, one that does not expire\n(`expires_at` is null). Any failure (unknown user, wrong password, revoked\nuser, user with no password) answers the same 401; a locked account\nanswers 429 with `Retry-After`.",
+                "description": "Returns a session token. After too many failed attempts the account is locked for a while (429).",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"name\": \"string\",\n  \"password\": \"string\",\n  \"remember\": false,\n  \"origin\": \"portal\"\n}",
@@ -3001,7 +3001,7 @@
           "name": "logout",
           "item": [
             {
-              "name": "Logout",
+              "name": "Sign out",
               "request": {
                 "method": "POST",
                 "header": [],
@@ -3016,7 +3016,7 @@
                     "logout"
                   ]
                 },
-                "description": "Revoke the session token used for this request. Only session tokens\n(minted by a password login) can be logged out; any other token is\nrevoked by name with `DELETE /tokens/{name}`."
+                "description": "Revokes the session token used for this request. Other tokens are revoked by name."
               }
             }
           ]
@@ -3025,7 +3025,7 @@
           "name": "me",
           "item": [
             {
-              "name": "Get Me",
+              "name": "Get my profile",
               "request": {
                 "method": "GET",
                 "header": [],
@@ -3040,11 +3040,11 @@
                     "me"
                   ]
                 },
-                "description": "The caller's own profile."
+                "description": "The profile of whoever owns the token."
               }
             },
             {
-              "name": "Update Me",
+              "name": "Change my email",
               "request": {
                 "method": "PATCH",
                 "header": [
@@ -3064,7 +3064,7 @@
                     "me"
                   ]
                 },
-                "description": "Change the caller's own email. It is contact data only: it is not used to sign in.",
+                "description": "Changes your own email. It is contact data only. Needs a session token.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"email\": \"string\"\n}",
@@ -3077,7 +3077,7 @@
               }
             },
             {
-              "name": "List My Sessions",
+              "name": "List my sessions",
               "request": {
                 "method": "GET",
                 "header": [],
@@ -3093,11 +3093,11 @@
                     "sessions"
                   ]
                 },
-                "description": "The caller's open sessions and OAuth connections, the one in use marked `current`."
+                "description": "Your open sessions and connector connections."
               }
             },
             {
-              "name": "Close My Other Sessions",
+              "name": "Close all my other sessions",
               "request": {
                 "method": "DELETE",
                 "header": [],
@@ -3113,11 +3113,11 @@
                     "sessions"
                   ]
                 },
-                "description": "Close every session and OAuth connection of the caller except the one in use."
+                "description": "Closes every session and connection of yours except the one in use. Needs a session token."
               }
             },
             {
-              "name": "Close My Session",
+              "name": "Close one of my sessions",
               "request": {
                 "method": "DELETE",
                 "header": [],
@@ -3141,7 +3141,7 @@
                     }
                   ]
                 },
-                "description": "Close one of the caller's sessions; an OAuth connection loses its refresh token too.\nThe current one is closed with `POST /logout`. Anything else is a 404."
+                "description": "Closes another session or connection of yours. The current one is closed by signing out. Needs a session token."
               }
             }
           ]
@@ -3150,7 +3150,7 @@
           "name": "tokens",
           "item": [
             {
-              "name": "List Tokens",
+              "name": "List tokens",
               "request": {
                 "method": "GET",
                 "header": [],
@@ -3165,11 +3165,11 @@
                     "tokens"
                   ]
                 },
-                "description": "List Tokens"
+                "description": "Every token, without its secret. Admins only."
               }
             },
             {
-              "name": "Create Token",
+              "name": "Create a token",
               "request": {
                 "method": "POST",
                 "header": [
@@ -3189,7 +3189,7 @@
                     "tokens"
                   ]
                 },
-                "description": "Create Token",
+                "description": "Creates an API token, for a user or for a service. The secret is returned only once. Admins only.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"name\": \"string\",\n  \"scopes\": [\n    \"read\"\n  ],\n  \"allowed_modules\": [\n    \"memory\"\n  ],\n  \"module_scopes\": {},\n  \"user\": \"string\",\n  \"access_level\": \"user\",\n  \"value\": \"string\"\n}",
@@ -3202,7 +3202,7 @@
               }
             },
             {
-              "name": "Revoke Token",
+              "name": "Revoke a token",
               "request": {
                 "method": "DELETE",
                 "header": [],
@@ -3225,11 +3225,11 @@
                     }
                   ]
                 },
-                "description": "Revoke Token"
+                "description": "Revokes the active token with this name, for good. Admins only."
               }
             },
             {
-              "name": "Set Token Active",
+              "name": "Turn a token on or off",
               "request": {
                 "method": "PATCH",
                 "header": [
@@ -3257,7 +3257,7 @@
                     }
                   ]
                 },
-                "description": "Portal-only (no client/MCP/CLI mirror): switch a token off (`disabled_at = now()`) or back\non (`disabled_at = NULL`); the secret never changes. Different from revoking, which is\npermanent: a revoked token cannot be switched (409).",
+                "description": "Disables or enables a token without changing its secret. A revoked token cannot be turned on again. Admins only.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"active\": false\n}",
@@ -3275,7 +3275,7 @@
           "name": "users",
           "item": [
             {
-              "name": "List Users",
+              "name": "List users",
               "request": {
                 "method": "GET",
                 "header": [],
@@ -3290,11 +3290,11 @@
                     "users"
                   ]
                 },
-                "description": "List Users"
+                "description": "Every user with their groups. Admins only."
               }
             },
             {
-              "name": "Create User",
+              "name": "Create a user",
               "request": {
                 "method": "POST",
                 "header": [
@@ -3314,7 +3314,7 @@
                     "users"
                   ]
                 },
-                "description": "Create User",
+                "description": "Creates a user. With a password, the user can sign in. Admins only.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"name\": \"string\",\n  \"email\": \"string\",\n  \"access_level\": \"user\",\n  \"password\": \"string\"\n}",
@@ -3327,7 +3327,7 @@
               }
             },
             {
-              "name": "Update User",
+              "name": "Edit a user",
               "request": {
                 "method": "PATCH",
                 "header": [
@@ -3355,7 +3355,7 @@
                     }
                   ]
                 },
-                "description": "Portal-only (no client/MCP/CLI mirror). Refuses to leave the system without an\nactive admin: demoting or deactivating the last one is a 409.",
+                "description": "Changes email or access level, or deactivates the account. The last active admin cannot be removed. Admins only.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"email\": \"string\",\n  \"access_level\": \"user\",\n  \"active\": false\n}",
@@ -3368,7 +3368,7 @@
               }
             },
             {
-              "name": "Set Password",
+              "name": "Set a password",
               "request": {
                 "method": "POST",
                 "header": [
@@ -3397,7 +3397,7 @@
                     }
                   ]
                 },
-                "description": "Set a user's password. An admin may set anyone's. A non-admin may only\nchange their own, and must prove the current one (which counts toward the\nsame lockout as a login); an admin changing their own has it checked too when\nthey send it. Every session of the user is closed, OAuth connections included.",
+                "description": "Sets the password of a user. You can change your own with the current one; only admins can change other people's.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"password\": \"string\",\n  \"current_password\": \"string\"\n}",
