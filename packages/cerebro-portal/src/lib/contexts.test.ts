@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { contextRows, filterContexts, nextContextSort, sortContexts } from './contexts';
+import { contextRows, filterContexts, nextContextSort, sortContexts, canonicalKind, kindsOf } from './contexts';
 
 const context = (slug: string, name: string, kind: string, created_at: string, description: string | null = null) => ({ slug, name, kind, created_at, description });
 const rows = contextRows(
@@ -37,5 +37,13 @@ describe('contexts', () => {
     expect(nextContextSort(byActive, 'active').direction).toBe('ascending');
     expect(nextContextSort(byActive, 'name').direction).toBe('ascending');
     expect(nextContextSort(byActive, 'created').direction).toBe('descending');
+  });
+});
+
+describe('context types', () => {
+  it('reads Spanish and English spellings as one type', () => {
+    const rows = [{ kind: 'proyecto' }, { kind: 'Project' }, { kind: 'Organización' }, { kind: 'perfil' }];
+    expect(kindsOf(rows)).toEqual(['project', 'org', 'perfil']);
+    expect(canonicalKind('dominio')).toBe('domain');
   });
 });

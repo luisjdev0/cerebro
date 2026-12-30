@@ -5,15 +5,15 @@ import { useTranslation } from 'react-i18next';
 import { Button } from 'tabdeck-ui';
 import { Card, CardGrid, Table, ViewSwitch, type TableColumn } from 'tabdeck-ui/data';
 import { ContextPanel, contextDraftKey } from '../components/ContextPanel';
-import { useDataView } from '../components/listParts';
+import { Filter, useDataView } from '../components/listParts';
 import { Badge, Bar, ComingSoon, useDiscardGuard } from '../components/parts';
 import { useShortDate } from '../components/dates';
 import { useColumnLayout } from '../components/useColumnLayout';
 import { focusHeading, SplitView } from '../components/SplitView';
-import { contextRows, filterContexts, nextContextSort, sortContexts, type ContextRow, type ContextSort, type ContextSortKey } from '../lib/contexts';
+import { canonicalKind, contextRows, filterContexts, kindsOf, nextContextSort, sortContexts, type ContextRow, type ContextSort, type ContextSortKey } from '../lib/contexts';
 import { dropDraft, getDraft, getOpen, saveDraft, setOpen } from '../lib/drafts';
 import { useLocale } from '../lib/i18n';
-import { CONTEXT_KINDS, getContextCounts, listContexts } from '../lib/memories';
+import { getContextCounts, listContexts } from '../lib/memories';
 import { NEW_MEMORY, emptyMemory } from '../components/NewMemoryPanel';
 import { useIntent } from '../lib/intents';
 
@@ -66,7 +66,7 @@ export function Contexts() {
   const shown = sortContexts(filterContexts(rows ?? [], search, kind), sort, lang);
   const largest = Math.max(1, ...(rows ?? []).map((c) => c.active));
   const selected = open?.slug ? rows?.find((c) => c.slug === open.slug) : undefined;
-  const kindName = (k: string) => t(`memory.form.kinds.${k}`, { defaultValue: k });
+  const kindName = (k: string) => t(`memory.form.kinds.${canonicalKind(k)}`, { defaultValue: k });
   const emptyText = error ? t('memory.contexts.loadError') : rows === null ? '…' : rows.length === 0 ? t('memory.contexts.empty') : t('memory.contexts.noMatch');
 
   const panel =
@@ -166,13 +166,12 @@ export function Contexts() {
           <Search size={15} aria-hidden />
           <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t('memory.contexts.search')} aria-label={t('memory.contexts.search')} />
         </label>
-        <div className="cb-seg" role="group" aria-label={t('memory.contexts.kindFilter')}>
-          {['', ...CONTEXT_KINDS].map((k) => (
-            <button key={k} type="button" aria-pressed={kind === k} onClick={() => setKind(k)}>
-              {k ? kindName(k) : t('memory.contexts.allKinds')}
-            </button>
+        <Filter label={t('memory.contexts.kindFilter')} value={kind} onChange={setKind}>
+          <option value="">{t('memory.contexts.allKinds')}</option>
+          {kindsOf(rows ?? []).map((k) => (
+            <option key={k} value={k}>{kindName(k)}</option>
           ))}
-        </div>
+        </Filter>
         <div className="cb-toolbar__end">
           <ViewSwitch value={view} onChange={setView} />
         </div>
