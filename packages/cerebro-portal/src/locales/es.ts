@@ -208,6 +208,7 @@ export const es = {
     next: 'Siguiente',
     actions: { newDocument: 'Nuevo documento', newCategory: 'Nueva categoría', edit: 'Editar', archive: 'Archivar', unarchive: 'Restaurar', delete: 'Eliminar', cancel: 'Cancelar', save: 'Guardar', saving: 'Guardando…', create: 'Crear', creating: 'Creando…', clearFilters: 'Limpiar filtros' },
     form: {
+      openInTab: 'Abrir en una pestaña',
       newTitle: 'Nuevo documento',
       newDesc: 'Escríbelo en Markdown. La primera versión se guarda al crearlo.',
       editTitle: 'Editar documento',

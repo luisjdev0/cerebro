@@ -12,6 +12,7 @@ import { SplitView, type Panel } from '../components/SplitView';
 import { useColumnLayout } from '../components/useColumnLayout';
 import { useTableAnchor } from '../components/useTableAnchor';
 import { bodyExcerpt, browseDocuments, docUrl, listCategories, type Category, type DocSortKey, type DocumentSummary } from '../lib/documents';
+import { PANEL_PATHS } from '../lib/shell';
 import { dropDraft, getOpen, setOpen } from '../lib/drafts';
 import type { CategoriesOpen } from './Categories';
 import { useIntent } from '../lib/intents';
@@ -167,6 +168,10 @@ export function Documents() {
             onImported={() => {
               refresh();
               void loadCategories();
+            }}
+            onExpand={() => {
+              closePanel();
+              navigate(PANEL_PATHS.newDocument);
             }}
             onNewCategory={() => {
               setOpen('categories', { slug: null, fromDocuments: true } satisfies CategoriesOpen);
