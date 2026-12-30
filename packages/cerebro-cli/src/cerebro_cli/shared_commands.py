@@ -114,15 +114,17 @@ def cmd_restore(args: argparse.Namespace) -> None:
 
     if not args.yes:
         answer = input(
-            f"This will OVERWRITE the database '{POSTGRES_DB}' (schemas cerebro_memory and "
-            f"cerebro_docs) with the contents of '{path}'. This action is DESTRUCTIVE and "
-            "irreversible.\nType 'yes' to continue: "
+            f"This will load '{path}' into the database '{POSTGRES_DB}', which must be empty: "
+            "over existing data the restore stops at the first conflict and changes nothing."
+            "\nType 'yes' to continue: "
         )
         if answer.strip().lower() != "yes":
             print("Cancelled.")
             return
 
-    cmd = ["docker", "compose", "exec", "-T", "postgres", "psql", "-U", POSTGRES_USER, "-d", POSTGRES_DB]
+    cmd = ["docker", "compose", "exec", "-T", "postgres", "psql", "-U", POSTGRES_USER, "-d", POSTGRES_DB,
+           # All or nothing: without these psql carries on past errors and exits 0.
+           "-v", "ON_ERROR_STOP=1", "--single-transaction"]
     print(f"Running: {' '.join(cmd)} < {path}")
     try:
         with open(path, "rb") as fh:
@@ -132,7 +134,10 @@ def cmd_restore(args: argparse.Namespace) -> None:
         sys.exit(1)
 
     if result.returncode != 0:
-        print(f"Restore failed (exit {result.returncode}): {result.stderr.decode(errors='replace')}", file=sys.stderr)
+        print(
+            f"Restore failed, nothing was changed (exit {result.returncode}): {result.stderr.decode(errors='replace')}",
+            file=sys.stderr,
+        )
         sys.exit(1)
 
     print("Restore completed.")

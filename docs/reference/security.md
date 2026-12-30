@@ -17,23 +17,14 @@ Two valid credential types in the same header, in each API:
   -- don't hand it out to individual agents. `cerebro-memory` and
   `cerebro-docs` each have their own `API_TOKEN` (see the "cerebro-docs" section of the
   `.env.example`) -- **it is not the same value by default**.
-- **Named tokens**, created with `cerebro memory token create` (cerebro-memory
-  only), `cerebro docs` doesn't yet have its own `token` subcommand -- use
-  `POST /tokens` directly or the **cross-cutting** command below --, or the
-  **cross-cutting** command `cerebro token create` (registers the same secret in both
-  services at once, see below). They are stored as their SHA-256 hash -- **the plaintext
+- **Named tokens**, created with `cerebro token create` (one token for the whole ecosystem).
+  They are stored as their SHA-256 hash -- **the plaintext
   value is shown only once, at creation time**, and cannot be recovered afterward (only
   revoked and a new one created).
 
 ```bash
-# token scoped ONLY to cerebro-memory
-cerebro memory token create claude-desktop --scopes read,write
-cerebro memory token create agente-trabajo --scopes read --contexts cliente-acme,infraestructura
-cerebro memory token list      # no hashes or plaintext values
-cerebro memory token revoke agente-trabajo
-
-# CROSS-CUTTING token: a single secret, registered in cerebro-memory AND cerebro-docs
-cerebro token create claude-desktop --scopes read,write --contexts cliente-acme --categories infraestructura
+# one secret for every service it is allowed into
+cerebro token create claude-desktop --scopes read,write --access-level user --modules memory,docs --memory-contexts cliente-acme --docs-categories infraestructura
 cerebro token revoke claude-desktop
 ```
 

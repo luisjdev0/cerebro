@@ -48,4 +48,4 @@ docker compose --profile full up -d
 
 > `dropdb` destruye los datos actuales. Haz antes una copia.
 
-`cerebro restore` solo ejecuta el paso de carga, e informa que terminó bien aunque algunas sentencias hayan fallado. Lee su salida.
+`cerebro restore` solo ejecuta el paso de carga, en una sola transacción: si una sentencia falla, se detiene, lo informa y no cambia nada.

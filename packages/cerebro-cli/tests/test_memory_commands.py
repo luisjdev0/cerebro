@@ -53,32 +53,6 @@ def test_export_disambiguations_writes_jsonl(tmp_path):
     assert "q1" in lines[0]
 
 
-class TestTokenCommands:
-    def test_create_routes_and_parses_csv(self, capsys):
-        client = MagicMock()
-        client.create_token.return_value = {
-            "name": "agente-x",
-            "scopes": ["read"],
-            "allowed_contexts": ["ctx-a"],
-            "token": "kos_abc",
-        }
-        args = argparse.Namespace(name="agente-x", scopes="read", contexts="ctx-a")
-        memory_commands.cmd_token_create(args, client=client)
-        client.create_token.assert_called_once_with("agente-x", ["read"], allowed_contexts=["ctx-a"])
-        assert "kos_abc" in capsys.readouterr().out
-
-    def test_list_routes(self, capsys):
-        client = MagicMock()
-        client.list_tokens.return_value = []
-        memory_commands.cmd_token_list(argparse.Namespace(), client=client)
-        client.list_tokens.assert_called_once_with()
-
-    def test_revoke_routes(self, capsys):
-        client = MagicMock()
-        memory_commands.cmd_token_revoke(argparse.Namespace(name="agente-x"), client=client)
-        client.revoke_token.assert_called_once_with("agente-x")
-
-
 class TestImportMarkdown:
     def test_missing_path_exits(self, tmp_path):
         args = argparse.Namespace(path=str(tmp_path / "does-not-exist"), context="ctx", dry_run=False)

@@ -90,22 +90,6 @@ def _add_memory_subparser(sub: argparse._SubParsersAction) -> None:
     p_import.add_argument("--context-description", default=None, help="description of the new context (with --create-context)")
     p_import.set_defaults(func=memory_commands.cmd_import_markdown)
 
-    p_token = memory_sub.add_parser("token", help="Manage tokens SCOPED to cerebro-memory (for a cross-service one, use `cerebro token`)")
-    token_sub = p_token.add_subparsers(dest="token_command", required=True)
-
-    p_token_create = token_sub.add_parser("create", help="Create a new token, valid for cerebro-memory only (printed ONCE)")
-    p_token_create.add_argument("name", help="agent identity, e.g. 'claude-desktop' (unique among active tokens)")
-    p_token_create.add_argument("--scopes", required=True, help="comma-separated list: read,write,admin")
-    p_token_create.add_argument("--contexts", default=None, help="comma-separated list of slugs; if omitted, the token sees every context")
-    p_token_create.set_defaults(func=memory_commands.cmd_token_create)
-
-    p_token_list = token_sub.add_parser("list", help="List cerebro-memory tokens (no hashes or plaintext values)")
-    p_token_list.set_defaults(func=memory_commands.cmd_token_list)
-
-    p_token_revoke = token_sub.add_parser("revoke", help="Revoke a cerebro-memory token by name")
-    p_token_revoke.add_argument("name", help="name of the token to revoke")
-    p_token_revoke.set_defaults(func=memory_commands.cmd_token_revoke)
-
 
 def _add_docs_subparser(sub: argparse._SubParsersAction) -> None:
     p_docs = sub.add_parser("docs", help="cerebro-docs subcommands")

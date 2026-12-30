@@ -38,5 +38,3 @@ cerebro memory export-disambiguations [--output FILE] [--resolved-only]
 ```
 
 Escribe el registro de las [búsquedas ambiguas](/docs/concepts/contexts#searching-without-naming-a-context) como líneas JSON. Requiere el token raíz.
-
-> `cerebro memory token` quedó de una versión anterior y no funciona. Usa [`cerebro token`](/docs/cli/access#tokens).

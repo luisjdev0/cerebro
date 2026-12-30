@@ -27,19 +27,6 @@ class TestMemorySubcommands:
         assert args.func is memory_commands.cmd_import_markdown
         assert args.context == "notas-personales"
 
-    def test_token_create(self):
-        args = _parse(["memory", "token", "create", "claude-code", "--scopes", "read,write"])
-        assert args.func is memory_commands.cmd_token_create
-
-    def test_token_list(self):
-        args = _parse(["memory", "token", "list"])
-        assert args.func is memory_commands.cmd_token_list
-
-    def test_token_revoke(self):
-        args = _parse(["memory", "token", "revoke", "claude-code"])
-        assert args.func is memory_commands.cmd_token_revoke
-
-
 class TestDocsSubcommands:
     def test_category_create(self):
         args = _parse(["docs", "category", "create", "ecosistema", "--description", "algo"])

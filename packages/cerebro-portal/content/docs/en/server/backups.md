@@ -48,4 +48,4 @@ docker compose --profile full up -d
 
 > `dropdb` destroys the current data. Make a copy of it first.
 
-`cerebro restore` runs only the loading step, and reports success even if some statements failed. Read its output.
+`cerebro restore` runs only the loading step, in one transaction: if any statement fails it stops, says so and changes nothing.

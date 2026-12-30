@@ -39,6 +39,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - **Portal: new sign-in screen.** A header with the theme and language selectors (icons and flags), a form card with a show/hide password button, a hero with a terminal for the Windows CLI, the Linux CLI and MCP (with the address of the instance), three cards for memory, documents and flows, and the credits. From about 1280x720 up it is one 1600x900 composition scaled to the window and centred, so it keeps the same proportions on any screen; smaller windows and phones get a fluid layout. The "Could not reach the server" message is now translated. It uses the IBM Plex fonts, bundled with the portal (`@fontsource`, no external requests).
 
 ### Fixed
+- CLI: `cerebro restore` stops at the first SQL error, runs in one transaction and reports the failure, instead of saying it completed.
+- CLI: removed `cerebro memory token create|list|revoke`, which called functions that no longer exist; use `cerebro token`.
+- Portal: the texts about who can delete categories and records now match what the API enforces.
 - **Auth: a password change now deletes the user's OAuth refresh tokens and pending authorization codes** (security). Connectors authorized before migration `005` kept a working refresh token after it.
 - **Auth: refreshing an OAuth token ends the previous access token** (change in behavior), so one connection has one live session.
 - **Auth: `current_password` is checked whenever a user sends it for their own account**, admins included; it used to be ignored for them.

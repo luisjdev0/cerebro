@@ -4,11 +4,6 @@
 Markdown importer's orchestration (`_collect_memories`/`_ensure_context`/
 `_is_duplicate`), same as in the original: the pure parsing still lives in
 `cerebro_memory.markdown_importer`, it isn't duplicated.
-
-`token create/list/revoke` here are SCOPED to cerebro-memory only (same
-behavior as the original `cerebro-memory token`) -- distinct from the root-level
-`cerebro token create/revoke`, which is CROSS-CUTTING (see shared_commands.py and
-ecosistema-cerebro.md SS13).
 """
 
 from __future__ import annotations
@@ -294,71 +289,3 @@ def cmd_import_markdown(args: argparse.Namespace, *, client: MemoryClient | None
 
     print()
     print(f"Summary: {imported} imported, {duplicated} duplicates (skipped), {rejected} rejected.")
-
-
-# --------------------------------------------------------------------------- token (escopado a memory)
-
-
-def cmd_token_create(args: argparse.Namespace, *, client: MemoryClient | None = None) -> None:
-    client = client or _client()
-    scopes = [s.strip() for s in args.scopes.split(",") if s.strip()]
-    contexts = [c.strip() for c in args.contexts.split(",") if c.strip()] if args.contexts else None
-
-    try:
-        data = client.create_token(args.name, scopes, allowed_contexts=contexts)
-    except CerebroConnectionError as exc:
-        print(f"Could not connect to cerebro-memory: {exc}", file=sys.stderr)
-        sys.exit(1)
-    except CerebroAPIError as exc:
-        print(f"The API returned {exc.status_code}: {exc.detail}", file=sys.stderr)
-        sys.exit(1)
-
-    contexts_desc = ", ".join(data["allowed_contexts"]) if data.get("allowed_contexts") else "todos"
-    print(f"Token created for '{data['name']}' (scopes: {', '.join(data['scopes'])}; contexts: {contexts_desc}).")
-    print()
-    print(f"  {data['token']}")
-    print()
-    print(
-        "Save this token now - cerebro-memory only stores its SHA-256 hash and cannot "
-        "show it again. Use it as CEREBRO_TOKEN or Authorization: Bearer <token> "
-        "(valid for cerebro-memory only; for a token that works across services "
-        "use `cerebro token create`, without the `memory` subcommand)."
-    )
-
-
-def cmd_token_list(args: argparse.Namespace, *, client: MemoryClient | None = None) -> None:
-    client = client or _client()
-    try:
-        tokens = client.list_tokens()
-    except CerebroConnectionError as exc:
-        print(f"Could not connect to cerebro-memory: {exc}", file=sys.stderr)
-        sys.exit(1)
-    except CerebroAPIError as exc:
-        print(f"The API returned {exc.status_code}: {exc.detail}", file=sys.stderr)
-        sys.exit(1)
-
-    if not tokens:
-        print("(no tokens yet; the root token from .env keeps working separately)")
-        return
-
-    print(f"{'name':<25} {'scopes':<20} {'contexts':<30} {'status':<10} created_at")
-    print("-" * 110)
-    for t in tokens:
-        scopes = ",".join(t["scopes"])
-        contexts = ",".join(t["allowed_contexts"]) if t.get("allowed_contexts") else "*"
-        status = "revocado" if t.get("revoked_at") else "activo"
-        print(f"{t['name']:<25} {scopes:<20} {contexts:<30} {status:<10} {t['created_at']}")
-
-
-def cmd_token_revoke(args: argparse.Namespace, *, client: MemoryClient | None = None) -> None:
-    client = client or _client()
-    try:
-        client.revoke_token(args.name)
-    except CerebroConnectionError as exc:
-        print(f"Could not connect to cerebro-memory: {exc}", file=sys.stderr)
-        sys.exit(1)
-    except CerebroAPIError as exc:
-        print(f"The API returned {exc.status_code}: {exc.detail}", file=sys.stderr)
-        sys.exit(1)
-
-    print(f"Token '{args.name}' revoked (cerebro-memory).")
