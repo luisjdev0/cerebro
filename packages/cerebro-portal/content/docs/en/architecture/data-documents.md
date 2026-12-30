@@ -20,6 +20,7 @@ erDiagram
     boolean hidden
     boolean locked
     uuid created_by_user_id
+    timestamptz archived_at
   }
   documents {
     uuid id PK
@@ -71,12 +72,13 @@ The first level of a document's address.
 | `hidden` | `boolean` | no | `false` | Left out of the general listings and searches; still reachable by its path. |
 | `locked` | `boolean` | no | `false` | A locked category can never be revealed: `hidden=false` answers 409. The API has no way to set it. |
 | `created_by_user_id` | `uuid` | yes | none | Creator (no FK). Only they or an admin change the category. |
+| `archived_at` | `timestamptz` | yes | none | Set when the category is archived; NULL = not. |
 
 **Constraints and indexes.**
 
 - `UNIQUE (slug)`. `categories_locked_requires_hidden`: `NOT locked OR hidden`.
 
-**Lifecycle.** Renaming the slug records a redirect for each of its documents. Deleting is for admins and cascades to documents, versions and redirects.
+**Lifecycle.** Renaming the slug records a redirect for each of its documents. Deleting is for admins and cascades to documents, versions and redirects. Archiving (`/categories/{slug}/archive`) sets `archived_at`: the category and its documents leave listings and search, and nothing is created or edited in it.
 
 **Code.** `api.py` (`create_category`, `update_category`, `delete_category`, `list_categories`).
 

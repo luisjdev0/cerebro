@@ -98,6 +98,13 @@ def _compact_neighbor(neighbor: dict[str, Any]) -> dict[str, Any]:
     return result
 
 
+def _without_archive_date(item: dict[str, Any]) -> dict[str, Any]:
+    """A context or category without its `archived_at` when it is not archived."""
+    if item.get("archived_at") is not None:
+        return item
+    return {key: value for key, value in item.items() if key != "archived_at"}
+
+
 def _evidence(memory: dict[str, Any]) -> dict[str, Any]:
     """A memory shown only to tell contexts apart: the context is already its key."""
     result = _compact_memory(memory)
@@ -616,12 +623,15 @@ def memory_timeline(
 
 
 @_tool
-def memory_contexts() -> dict[str, Any]:
+def memory_contexts(include_archived: bool = False) -> dict[str, Any]:
     """Lists the memory contexts (slug, kind, description). Call it before memory_remember or
     memory_create_context if you don't know which context applies.
+
+    Args:
+        include_archived: also list archived ones (they have `archived_at`).
     """
     try:
-        contexts = _memory.list_contexts()
+        contexts = _memory.list_contexts(include_archived=True) if include_archived else _memory.list_contexts()
     except CerebroConnectionError as exc:
         return {"error": _connection_error_message("cerebro-memory", exc)}
     except CerebroAPIError as exc:
@@ -629,7 +639,7 @@ def memory_contexts() -> dict[str, Any]:
             return {"error": _auth_error_message("cerebro-memory", exc)}
         return {"error": _http_error_message("cerebro-memory", exc)}
 
-    return {"contexts": contexts}
+    return {"contexts": [_without_archive_date(c) for c in contexts]}
 
 
 @_tool
@@ -659,20 +669,32 @@ def memory_create_context(slug: str, name: str, kind: str, description: str | No
 
 @_tool
 def memory_update_context(
-    slug: str, name: str | None = None, kind: str | None = None, description: str | None = None
+    slug: str,
+    name: str | None = None,
+    kind: str | None = None,
+    description: str | None = None,
+    archived: bool | None = None,
 ) -> dict[str, Any]:
-    """Edits a context's name, kind or description (the slug never changes); give at least one.
-    Descriptions guide automatic scoping. Only the context's creator or an admin can edit it; on
-    that error, don't retry or work around it, tell the user.
+    """Edits, archives or restores a context (the slug never changes); give at least one field.
+    Descriptions guide automatic scoping. Archiving (only when the user asks) hides it from lists,
+    searches and auto-scoping and blocks new or edited memories; nothing is deleted and naming it
+    still returns its memories. Only its creator or an admin can; on that error, don't retry or
+    work around it, tell the user.
 
     Args:
         slug: existing context.
         name: new name.
         kind: new kind, e.g. "project", "domain", "person", "org".
         description: new description.
+        archived: true archives, false restores.
     """
     try:
-        context = _memory.update_context(slug, name=name, kind=kind, description=description)
+        if archived is False:  # restore first, so the edit below finds it active
+            context = _memory.unarchive_context(slug)
+        if name is not None or kind is not None or description is not None or archived is None:
+            context = _memory.update_context(slug, name=name, kind=kind, description=description)
+        if archived is True:
+            context = _memory.archive_context(slug)
     except CerebroConnectionError as exc:
         return {"error": _connection_error_message("cerebro-memory", exc)}
     except CerebroAPIError as exc:
@@ -682,7 +704,7 @@ def memory_update_context(
             return {"error": f"No context exists with slug '{slug}'."}
         return {"error": _http_error_message("cerebro-memory", exc)}
 
-    return {"context": context}
+    return {"context": _without_archive_date(context)}
 
 
 @_tool
@@ -765,12 +787,15 @@ def docs_create_category(
 
 
 @_tool
-def docs_categories() -> dict[str, Any]:
+def docs_categories(include_archived: bool = False) -> dict[str, Any]:
     """Lists the document categories with descriptions. Call it before docs_save if you don't know
     which category to use.
+
+    Args:
+        include_archived: also list archived ones (they have `archived_at`).
     """
     try:
-        categories = _docs.list_categories()
+        categories = _docs.list_categories(include_archived=True) if include_archived else _docs.list_categories()
     except CerebroConnectionError as exc:
         return {"error": _connection_error_message("cerebro-docs", exc)}
     except CerebroAPIError as exc:
@@ -778,7 +803,7 @@ def docs_categories() -> dict[str, Any]:
             return {"error": _auth_error_message("cerebro-docs", exc)}
         return {"error": _http_error_message("cerebro-docs", exc)}
 
-    return {"categories": categories}
+    return {"categories": [_without_archive_date(c) for c in categories]}
 
 
 @_tool
@@ -1035,48 +1060,52 @@ def docs_delete(document_id: str) -> dict[str, Any]:
         return {"error": _http_error_message("cerebro-docs", exc)}
 
 
-@_tool
-def docs_archive(document_id: str) -> dict[str, Any]:
-    """Archives a document (reversible with docs_unarchive): hidden from docs_list/docs_search,
-    still readable by exact path with docs_get. Prefer it over docs_delete to put something out
-    of the way.
-
-    Args:
-        document_id: UUID of the document.
-    """
+def _set_docs_archived(document_id: str | None, category: str | None, archived: bool) -> dict[str, Any]:
+    if (document_id is None) == (category is None):
+        return {"error": "give either document_id or category."}
     try:
-        document = _docs.archive_document(document_id)
+        if category is not None:
+            change = _docs.archive_category if archived else _docs.unarchive_category
+            return {"category": _without_archive_date(change(category))}
+        change = _docs.archive_document if archived else _docs.unarchive_document
+        document = change(document_id)
     except CerebroConnectionError as exc:
         return {"error": _connection_error_message("cerebro-docs", exc)}
     except CerebroAPIError as exc:
         if exc.status_code == 401:
             return {"error": _auth_error_message("cerebro-docs", exc)}
         if exc.status_code == 404:
-            return {"error": f"No document exists with id '{document_id}'."}
+            what = f"category with slug '{category}'" if category is not None else f"document with id '{document_id}'"
+            return {"error": f"No {what} exists."}
+        if exc.status_code in (403, 409):
+            return {"error": str(exc.detail)}
         return {"error": _http_error_message("cerebro-docs", exc)}
 
     return {"document": _without_body(document, "content")}
 
 
 @_tool
-def docs_unarchive(document_id: str) -> dict[str, Any]:
-    """Restores an archived document to docs_list/docs_search.
+def docs_archive(document_id: str | None = None, category: str | None = None) -> dict[str, Any]:
+    """Archives a document or a whole category (reversible with docs_unarchive): hidden from lists
+    and search, still readable with docs_get. A category also takes no new or edited documents,
+    and only its creator or an admin can archive it. Prefer it over docs_delete.
 
     Args:
-        document_id: UUID of the document.
+        document_id: UUID of one document.
+        category: or a category slug.
     """
-    try:
-        document = _docs.unarchive_document(document_id)
-    except CerebroConnectionError as exc:
-        return {"error": _connection_error_message("cerebro-docs", exc)}
-    except CerebroAPIError as exc:
-        if exc.status_code == 401:
-            return {"error": _auth_error_message("cerebro-docs", exc)}
-        if exc.status_code == 404:
-            return {"error": f"No document exists with id '{document_id}'."}
-        return {"error": _http_error_message("cerebro-docs", exc)}
+    return _set_docs_archived(document_id, category, True)
 
-    return {"document": _without_body(document, "content")}
+
+@_tool
+def docs_unarchive(document_id: str | None = None, category: str | None = None) -> dict[str, Any]:
+    """Restores an archived document or category.
+
+    Args:
+        document_id: UUID of one document.
+        category: or a category slug.
+    """
+    return _set_docs_archived(document_id, category, False)
 
 
 @_tool
@@ -1162,12 +1191,15 @@ def flow_create_category(slug: str, code: str, name: str, description: str | Non
 
 
 @_tool
-def flow_categories() -> dict[str, Any]:
+def flow_categories(include_archived: bool = False) -> dict[str, Any]:
     """Lists the flow categories and their `code`. Call it before flow_save if you don't know which
     category applies.
+
+    Args:
+        include_archived: also list archived ones (they have `archived_at`).
     """
     try:
-        categories = _flows.list_categories()
+        categories = _flows.list_categories(include_archived=True) if include_archived else _flows.list_categories()
     except CerebroConnectionError as exc:
         return {"error": _connection_error_message("cerebro-flows", exc)}
     except CerebroAPIError as exc:
@@ -1175,7 +1207,7 @@ def flow_categories() -> dict[str, Any]:
             return {"error": _auth_error_message("cerebro-flows", exc)}
         return {"error": _http_error_message("cerebro-flows", exc)}
 
-    return {"categories": categories}
+    return {"categories": [_without_archive_date(c) for c in categories]}
 
 
 @_tool
@@ -1282,16 +1314,20 @@ def flow_diagram(code: str, version: int | None = None) -> dict[str, Any]:
 
 
 @_tool
-def flow_list(category: str | None = None, limit: int = 20, offset: int = 0) -> dict[str, Any]:
+def flow_list(
+    category: str | None = None, limit: int = 20, offset: int = 0, include_archived: bool = False
+) -> dict[str, Any]:
     """Lists flow definitions (summaries, no YAML), most recent first.
 
     Args:
         category: optional category slug.
         limit: page size (default 20, max 100).
         offset: results to skip.
+        include_archived: also list archived flows.
     """
     try:
-        flows = _flows.list_flows(category=category, limit=limit, offset=offset, view="summary")
+        extra = {"include_archived": True} if include_archived else {}
+        flows = _flows.list_flows(category=category, limit=limit, offset=offset, view="summary", **extra)
     except CerebroConnectionError as exc:
         return {"error": _connection_error_message("cerebro-flows", exc)}
     except CerebroAPIError as exc:
@@ -1323,6 +1359,40 @@ def flow_update(code: str, yaml_content: str) -> dict[str, Any]:
         if exc.status_code == 404:
             return {"error": f"No flow exists with code '{code}'."}
         if exc.status_code == 422:
+            return {"error": str(exc.detail)}
+        return {"error": _http_error_message("cerebro-flows", exc)}
+
+    return {"flow": _without_body(flow, "yaml_content")}
+
+
+@_tool
+def flow_archive(code: str | None = None, category: str | None = None, restore: bool = False) -> dict[str, Any]:
+    """Archives a flow or a whole flow category, or restores it. Archived: left out of lists, no
+    edits and no new runs (runs in progress go on); nothing is deleted. A category only by its
+    creator or an admin.
+
+    Args:
+        code: flow id.
+        category: or a category slug.
+        restore: true to restore.
+    """
+    if (code is None) == (category is None):
+        return {"error": "give either code or category."}
+    try:
+        if category is not None:
+            change = _flows.unarchive_category if restore else _flows.archive_category
+            return {"category": _without_archive_date(change(category))}
+        change = _flows.unarchive_flow if restore else _flows.archive_flow
+        flow = change(code)
+    except CerebroConnectionError as exc:
+        return {"error": _connection_error_message("cerebro-flows", exc)}
+    except CerebroAPIError as exc:
+        if exc.status_code == 401:
+            return {"error": _auth_error_message("cerebro-flows", exc)}
+        if exc.status_code == 404:
+            what = f"category with slug '{category}'" if category is not None else f"flow with code '{code}'"
+            return {"error": f"No {what} exists."}
+        if exc.status_code in (403, 409):
             return {"error": str(exc.detail)}
         return {"error": _http_error_message("cerebro-flows", exc)}
 

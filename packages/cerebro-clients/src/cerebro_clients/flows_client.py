@@ -46,8 +46,21 @@ class FlowsClient(BaseClient):
             body["description"] = description
         return self._request("POST", "/categories", json=body).json()
 
-    def list_categories(self) -> list[dict[str, Any]]:
-        return self._request("GET", "/categories").json()
+    def list_categories(self, *, include_archived: bool = False) -> list[dict[str, Any]]:
+        params = {"include_archived": True} if include_archived else None
+        return self._request("GET", "/categories", params=params).json()
+
+    def archive_category(self, slug: str) -> dict[str, Any]:
+        return self._request("POST", f"/categories/{slug}/archive").json()
+
+    def unarchive_category(self, slug: str) -> dict[str, Any]:
+        return self._request("POST", f"/categories/{slug}/unarchive").json()
+
+    def archive_flow(self, code: str) -> dict[str, Any]:
+        return self._request("POST", f"/flows/{code}/archive").json()
+
+    def unarchive_flow(self, code: str) -> dict[str, Any]:
+        return self._request("POST", f"/flows/{code}/unarchive").json()
 
     # --------------------------------------------------------------------- flow definitions
 
@@ -71,7 +84,13 @@ class FlowsClient(BaseClient):
         return self._request("GET", f"/flows/{code}/diagram", params=params).json()
 
     def list_flows(
-        self, *, category: str | None = None, limit: int = 20, offset: int = 0, view: str = "full"
+        self,
+        *,
+        category: str | None = None,
+        limit: int = 20,
+        offset: int = 0,
+        view: str = "full",
+        include_archived: bool = False,
     ) -> list[dict[str, Any]]:
         """`view="summary"` returns `size_chars` instead of `yaml_content`."""
         params: dict[str, Any] = {"limit": limit, "offset": offset}
@@ -79,6 +98,8 @@ class FlowsClient(BaseClient):
             params["category"] = category
         if view != "full":
             params["view"] = view
+        if include_archived:
+            params["include_archived"] = True
         return self._request("GET", "/flows", params=params).json()
 
     def update_flow(self, code: str, yaml_content: str) -> dict[str, Any]:

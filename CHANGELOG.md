@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added (archive)
+
+- **Memory contexts, document categories, flow categories and single flows can be archived and restored**
+  (`POST .../archive` and `.../unarchive`), by their creator or an administrator (a single flow: whoever can edit
+  it). Archived things leave listings, searches, automatic context scoping, statistics and current activity
+  (`include_archived=true` shows them) but stay readable by id or path, and naming a context or category still
+  returns its content. Creating or editing inside one answers 409, and an archived flow starts no new runs.
+  Nothing is deleted. Each service has one new migration.
+- MCP: `include_archived` on the listing tools, `archived` on `memory_update_context`, `category` on
+  `docs_archive`/`docs_unarchive`, and the new `flow_archive`. CLI: `archive`/`unarchive` commands for contexts,
+  categories and flows. The skill changed: upload it again.
+
 ### Security
 
 **Behavior changes to review before upgrading**

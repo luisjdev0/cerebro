@@ -1068,3 +1068,24 @@ class TestContentSize:
         memory.size.assert_not_called()
         memory.size.side_effect = _api_error(401)
         assert set(server.content_size()) == {"error"}
+
+
+def test_archiving_goes_through_the_existing_tools(fake_clients):
+    memory, docs, flows, _ = fake_clients
+    memory.archive_context.return_value = {"slug": "a", "archived_at": "2026-01-01T00:00:00Z"}
+    assert server.memory_update_context("a", archived=True)["context"]["archived_at"]
+    memory.update_context.assert_not_called()
+    memory.unarchive_context.return_value = {"slug": "a", "archived_at": None}
+    assert server.memory_update_context("a", archived=False) == {"context": {"slug": "a"}}
+
+    docs.archive_category.return_value = {"slug": "c", "archived_at": "2026-01-01T00:00:00Z"}
+    assert server.docs_archive(category="c")["category"]["slug"] == "c"
+    assert "error" in server.docs_archive()
+    assert "error" in server.docs_unarchive("id", category="c")
+
+    flows.archive_flow.return_value = {"code": "A-1", "status": "archived", "yaml_content": "x"}
+    assert server.flow_archive(code="A-1")["flow"]["size_chars"] == 1
+    flows.unarchive_category.return_value = {"slug": "c", "archived_at": None}
+    assert server.flow_archive(category="c", restore=True) == {"category": {"slug": "c"}}
+    flows.archive_category.side_effect = _api_error(403, "only the creator")
+    assert server.flow_archive(category="c") == {"error": "only the creator"}

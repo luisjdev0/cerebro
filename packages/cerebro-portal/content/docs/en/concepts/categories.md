@@ -8,7 +8,11 @@ A category has a slug, a name and a description. Anyone allowed to use it can ad
 
 ## Archived documents
 
-Archived is a state of a document, not of a category. An archived document leaves lists and searches but can still be opened by its address, and unarchived at any time.
+An archived document leaves lists and searches but can still be opened by its address, and unarchived at any time.
+
+## Archived categories and flows {#archived-categories-and-flows}
+
+A whole category, of documents or of flows, can be archived, and so can a single flow. What is archived leaves lists, searches and statistics, and cannot be created or edited, but it still opens by its address, and naming the category still shows what is in it. An archived flow cannot start new runs; runs already in progress can be finished or aborted. A category is archived and restored by its creator or an administrator, a single flow by whoever can edit it.
 
 ## Hidden categories
 

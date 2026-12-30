@@ -23,9 +23,10 @@
       },
       "list_contexts_contexts_get": {
         "summary": "Listar contextos",
-        "description": "Lista los contextos que el token puede ver, del más antiguo al más nuevo.",
+        "description": "Lista los contextos que el token puede ver, del más antiguo al más reciente. Los archivados no aparecen salvo que los pidas.",
         "params": {
-          "authorization": "`Bearer <token>`: un token de API o de sesión."
+          "authorization": "`Bearer <token>`: un token de API o de sesión.",
+          "include_archived": "Listar también los contextos archivados."
         }
       },
       "update_context_contexts__slug__patch": {
@@ -65,7 +66,8 @@
           "order": "Dirección del orden.",
           "limit": "Cantidad máxima de elementos a devolver.",
           "offset": "Cantidad de elementos a saltar, para paginar.",
-          "authorization": "`Bearer <token>`: un token de API o de sesión."
+          "authorization": "`Bearer <token>`: un token de API o de sesión.",
+          "include_archived": "Listar también las memorias de contextos archivados. Al nombrar uno en `context` se lista de todos modos."
         }
       },
       "search_memories_memories_search_get": {
@@ -134,7 +136,8 @@
         "summary": "Ver estadísticas de memoria",
         "description": "Cantidad de memorias por contexto y estado, de búsquedas ambiguas y las preferencias aprendidas de ellas.",
         "params": {
-          "authorization": "`Bearer <token>`: un token de API o de sesión."
+          "authorization": "`Bearer <token>`: un token de API o de sesión.",
+          "include_archived": "Contar también los contextos archivados."
         }
       },
       "get_size_size_get": {
@@ -142,7 +145,8 @@
         "description": "Caracteres guardados por contexto, de mayor a menor, y en total.",
         "params": {
           "context": "Solo este contexto (slug).",
-          "authorization": "`Bearer <token>`: un token de API o de sesión."
+          "authorization": "`Bearer <token>`: un token de API o de sesión.",
+          "include_archived": "Contar también los contextos archivados."
         }
       },
       "export_disambiguations_disambiguations_export_get": {
@@ -189,7 +193,8 @@
           "from": "Solo desde esta fecha y hora.",
           "to": "Solo hasta esta fecha y hora.",
           "limit": "Cantidad máxima de elementos a devolver.",
-          "authorization": "`Bearer <token>`: un token de API o de sesión."
+          "authorization": "`Bearer <token>`: un token de API o de sesión.",
+          "include_archived": "Incluir también los contextos archivados. Al nombrar uno en `context` se incluye de todos modos."
         }
       },
       "activity_activity_get": {
@@ -198,6 +203,24 @@
         "params": {
           "days": "Tamaño de la ventana móvil en días. Se ignora si se indica `year`.",
           "year": "Año calendario (UTC) a informar en lugar de la ventana móvil.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "archive_context_contexts__slug__archive_post": {
+        "summary": "Archivar un contexto",
+        "description": "Saca un contexto de las listas, las búsquedas y la elección automática, y rechaza memorias nuevas o editadas en él. No se borra nada: al nombrarlo sigue devolviendo sus memorias. Solo su creador o un admin.",
+        "params": {
+          "slug": "Slug del contexto.",
+          "x-agent-name": "Nombre del agente que llama, para registrarlo como autor. Solo se usa con el token raíz; cualquier otro token queda registrado con su propio nombre.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "unarchive_context_contexts__slug__unarchive_post": {
+        "summary": "Restaurar un contexto",
+        "description": "Devuelve un contexto archivado. Solo su creador o un admin.",
+        "params": {
+          "slug": "Slug del contexto.",
+          "x-agent-name": "Nombre del agente que llama, para registrarlo como autor. Solo se usa con el token raíz; cualquier otro token queda registrado con su propio nombre.",
           "authorization": "`Bearer <token>`: un token de API o de sesión."
         }
       }
@@ -245,7 +268,8 @@
         "summary": "Ver estadísticas de documentos",
         "description": "Cantidad de categorías, documentos y versiones que el token puede ver.",
         "params": {
-          "authorization": "`Bearer <token>`: un token de API o de sesión."
+          "authorization": "`Bearer <token>`: un token de API o de sesión.",
+          "include_archived": "Contar también las categorías archivadas."
         }
       },
       "get_size_size_get": {
@@ -254,7 +278,8 @@
         "params": {
           "category": "Solo esta categoría (slug).",
           "top": "Cuántos de los elementos más grandes listar.",
-          "authorization": "`Bearer <token>`: un token de API o de sesión."
+          "authorization": "`Bearer <token>`: un token de API o de sesión.",
+          "include_archived": "Contar también las categorías archivadas."
         }
       },
       "activity_activity_get": {
@@ -278,7 +303,8 @@
         "description": "Lista las categorías que el token puede ver. Las ocultas no aparecen salvo que las pidas.",
         "params": {
           "include_hidden": "Listar también las categorías ocultas.",
-          "authorization": "`Bearer <token>`: un token de API o de sesión."
+          "authorization": "`Bearer <token>`: un token de API o de sesión.",
+          "include_archived": "Listar también las categorías archivadas."
         }
       },
       "update_category_categories__slug__patch": {
@@ -315,7 +341,8 @@
           "limit": "Cantidad máxima de elementos a devolver.",
           "offset": "Cantidad de elementos a saltar, para paginar.",
           "view": "`summary` devuelve un extracto y el tamaño en lugar del contenido.",
-          "authorization": "`Bearer <token>`: un token de API o de sesión."
+          "authorization": "`Bearer <token>`: un token de API o de sesión.",
+          "include_archived": "Incluir también las categorías archivadas. Al nombrar una en `category` se incluye de todos modos."
         }
       },
       "get_document_versions_documents__document_id__versions_get": {
@@ -350,7 +377,8 @@
           "order": "Dirección del orden.",
           "limit": "Cantidad máxima de elementos a devolver.",
           "offset": "Cantidad de elementos a saltar, para paginar.",
-          "authorization": "`Bearer <token>`: un token de API o de sesión."
+          "authorization": "`Bearer <token>`: un token de API o de sesión.",
+          "include_archived": "Incluir también las categorías archivadas. Al nombrar una en `category` se incluye de todos modos."
         }
       },
       "list_archived_documents_documents_archived_get": {
@@ -361,7 +389,8 @@
           "limit": "Cantidad máxima de elementos a devolver.",
           "offset": "Cantidad de elementos a saltar, para paginar.",
           "view": "`summary` devuelve un extracto y el tamaño en lugar del contenido.",
-          "authorization": "`Bearer <token>`: un token de API o de sesión."
+          "authorization": "`Bearer <token>`: un token de API o de sesión.",
+          "include_archived": "Incluir también las categorías archivadas. Al nombrar una en `category` se incluye de todos modos."
         }
       },
       "replace_document_documents__document_id__patch": {
@@ -401,6 +430,22 @@
         "description": "Recupera un documento archivado.",
         "params": {
           "document_id": "Id del documento.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "archive_category_categories__slug__archive_post": {
+        "summary": "Archivar una categoría",
+        "description": "Saca una categoría y sus documentos de las listas y la búsqueda, y rechaza documentos nuevos o editados en ella. No se borra nada: sus documentos se siguen leyendo por su ruta, y al nombrarla se listan y se buscan. Solo su creador o un admin.",
+        "params": {
+          "slug": "Slug de la categoría.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "unarchive_category_categories__slug__unarchive_post": {
+        "summary": "Restaurar una categoría",
+        "description": "Devuelve una categoría archivada. Solo su creador o un admin.",
+        "params": {
+          "slug": "Slug de la categoría.",
           "authorization": "`Bearer <token>`: un token de API o de sesión."
         }
       }
@@ -448,7 +493,8 @@
         "summary": "Ver estadísticas de flujos",
         "description": "Cantidad de categorías, flujos y ejecuciones que el token puede ver.",
         "params": {
-          "authorization": "`Bearer <token>`: un token de API o de sesión."
+          "authorization": "`Bearer <token>`: un token de API o de sesión.",
+          "include_archived": "Incluir también los flujos y categorías archivados."
         }
       },
       "get_size_size_get": {
@@ -457,7 +503,8 @@
         "params": {
           "category": "Solo esta categoría (slug).",
           "top": "Cuántos de los elementos más grandes listar.",
-          "authorization": "`Bearer <token>`: un token de API o de sesión."
+          "authorization": "`Bearer <token>`: un token de API o de sesión.",
+          "include_archived": "Incluir también los flujos y categorías archivados."
         }
       },
       "activity_activity_get": {
@@ -480,7 +527,8 @@
         "summary": "Listar categorías",
         "description": "Lista las categorías de flujos que el token puede ver.",
         "params": {
-          "authorization": "`Bearer <token>`: un token de API o de sesión."
+          "authorization": "`Bearer <token>`: un token de API o de sesión.",
+          "include_archived": "Listar también las categorías archivadas."
         }
       },
       "update_category_categories__slug__patch": {
@@ -523,7 +571,8 @@
           "limit": "Cantidad máxima de elementos a devolver.",
           "offset": "Cantidad de elementos a saltar, para paginar.",
           "view": "`summary` devuelve el tamaño en lugar del YAML.",
-          "authorization": "`Bearer <token>`: un token de API o de sesión."
+          "authorization": "`Bearer <token>`: un token de API o de sesión.",
+          "include_archived": "Incluir también los flujos y categorías archivados."
         }
       },
       "browse_flows_flows_browse_get": {
@@ -536,7 +585,8 @@
           "order": "Dirección del orden.",
           "limit": "Cantidad máxima de elementos a devolver.",
           "offset": "Cantidad de elementos a saltar, para paginar.",
-          "authorization": "`Bearer <token>`: un token de API o de sesión."
+          "authorization": "`Bearer <token>`: un token de API o de sesión.",
+          "include_archived": "Incluir también los flujos y categorías archivados."
         }
       },
       "browse_runs_runs_get": {
@@ -552,7 +602,8 @@
           "order": "Dirección del orden.",
           "limit": "Cantidad máxima de elementos a devolver.",
           "offset": "Cantidad de elementos a saltar, para paginar.",
-          "authorization": "`Bearer <token>`: un token de API o de sesión."
+          "authorization": "`Bearer <token>`: un token de API o de sesión.",
+          "include_archived": "Listar también las ejecuciones terminadas de flujos archivados. Las que están en curso y las de un `flow` o `category` nombrado se listan siempre."
         }
       },
       "get_logs_logs_get": {
@@ -671,6 +722,38 @@
         "description": "Devuelve el estado y el paso actual de una ejecución sin hacerla avanzar.",
         "params": {
           "run_id": "Id de la ejecución, devuelto al iniciar el flujo.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "archive_category_categories__slug__archive_post": {
+        "summary": "Archivar una categoría",
+        "description": "Saca una categoría y sus flujos de las listas, y rechaza crear, editar o iniciar flujos en ella. No se borra nada y las ejecuciones en curso siguen. Solo su creador o un admin.",
+        "params": {
+          "slug": "Slug de la categoría.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "unarchive_category_categories__slug__unarchive_post": {
+        "summary": "Restaurar una categoría",
+        "description": "Devuelve una categoría archivada. Solo su creador o un admin.",
+        "params": {
+          "slug": "Slug de la categoría.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "archive_flow_flows__code__archive_post": {
+        "summary": "Archivar un flujo",
+        "description": "Saca un flujo de las listas y rechaza editarlo o iniciar ejecuciones nuevas. Las que están en curso siguen y no se borra nada.",
+        "params": {
+          "code": "Código del flujo, por ejemplo `OPS-1`.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "unarchive_flow_flows__code__unarchive_post": {
+        "summary": "Restaurar un flujo",
+        "description": "Devuelve un flujo archivado.",
+        "params": {
+          "code": "Código del flujo, por ejemplo `OPS-1`.",
           "authorization": "`Bearer <token>`: un token de API o de sesión."
         }
       }

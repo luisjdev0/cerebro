@@ -20,6 +20,7 @@ erDiagram
     timestamptz created_at
     timestamptz updated_at
     uuid created_by_user_id
+    timestamptz archived_at
   }
   flow_definitions {
     uuid id PK
@@ -78,12 +79,13 @@ Agrupa flujos y da el prefijo a sus códigos.
 | `created_at` | `timestamptz` | no | `now()` | Momento de creación. |
 | `updated_at` | `timestamptz` | no | `now()` | Último cambio. |
 | `created_by_user_id` | `uuid` | sí | ninguno | Creador (sin FK). Solo él o un admin la cambian. |
+| `archived_at` | `timestamptz` | sí | ninguno | Fecha en que se archivó la categoría; NULL = no está archivada. |
 
 **Restricciones e índices.**
 
 - `UNIQUE (slug)` y `UNIQUE (code)`.
 
-**Ciclo de vida.** Borrar es de admins y arrastra definiciones, versiones, ejecuciones y eventos.
+**Ciclo de vida.** Borrar es de admins y arrastra definiciones, versiones, ejecuciones y eventos. Archivar pone `archived_at`: la categoría y sus flujos salen de las listas y no se crea, edita ni inicia ningún flujo en ella. Un flujo suelto se archiva con `flow_definitions.status`.
 
 **Código.** `api.py` (`/categories`).
 
@@ -98,7 +100,7 @@ Un flujo. Su contenido está en la tabla de versiones.
 | `code` | `text` | no | ninguno | Identificador público, como `OPS-1`: código de categoría y número siguiente. |
 | `name` | `text` | no | ninguno | Sale de `metadata.name` del YAML. |
 | `description` | `text` | sí | ninguno | Sale de `metadata.description`. |
-| `status` | `text` | no | `'active'` | `active` o `archived`. Ningún endpoint fija `archived`, e iniciar una ejecución no lo comprueba. |
+| `status` | `text` | no | `'active'` | `active` o `archived`; lo fijan los endpoints de archivado. Un flujo archivado sale de las listas y no admite ejecuciones ni versiones nuevas. |
 | `current_version` | `integer` | no | `1` | Versión que usarán las ejecuciones nuevas. |
 | `created_by` | `text` | sí | ninguno | Nombre registrado como autor. |
 | `created_at` | `timestamptz` | no | `now()` | Momento de creación. |

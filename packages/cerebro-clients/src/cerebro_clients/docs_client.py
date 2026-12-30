@@ -57,8 +57,15 @@ class DocsClient(BaseClient):
             body["description"] = description
         return self._request("POST", "/categories", json=body).json()
 
-    def list_categories(self) -> list[dict[str, Any]]:
-        return self._request("GET", "/categories").json()
+    def list_categories(self, *, include_archived: bool = False) -> list[dict[str, Any]]:
+        params = {"include_archived": True} if include_archived else None
+        return self._request("GET", "/categories", params=params).json()
+
+    def archive_category(self, slug: str) -> dict[str, Any]:
+        return self._request("POST", f"/categories/{slug}/archive").json()
+
+    def unarchive_category(self, slug: str) -> dict[str, Any]:
+        return self._request("POST", f"/categories/{slug}/unarchive").json()
 
     def update_category(
         self,

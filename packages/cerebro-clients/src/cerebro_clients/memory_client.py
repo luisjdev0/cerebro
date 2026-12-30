@@ -170,8 +170,15 @@ class MemoryClient(BaseClient):
 
     # --------------------------------------------------------------------- contexts
 
-    def list_contexts(self) -> list[dict[str, Any]]:
-        return self._request("GET", "/contexts").json()
+    def list_contexts(self, *, include_archived: bool = False) -> list[dict[str, Any]]:
+        params = {"include_archived": True} if include_archived else None
+        return self._request("GET", "/contexts", params=params).json()
+
+    def archive_context(self, slug: str) -> dict[str, Any]:
+        return self._request("POST", f"/contexts/{slug}/archive").json()
+
+    def unarchive_context(self, slug: str) -> dict[str, Any]:
+        return self._request("POST", f"/contexts/{slug}/unarchive").json()
 
     def create_context(self, slug: str, name: str, kind: str, *, description: str | None = None) -> dict[str, Any]:
         body: dict[str, Any] = {"slug": slug, "name": name, "kind": kind}

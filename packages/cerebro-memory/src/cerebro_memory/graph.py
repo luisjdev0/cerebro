@@ -261,6 +261,7 @@ async def get_timeline(
     limit: int,
     allowed_contexts: list[str] | None = None,
     owner_filter: dict[str, Any] | None = None,
+    include_archived: bool = False,
 ) -> list[dict[str, Any]]:
     """Episodic (and decision) memories ordered by "effective date"
     (occurred_at, falling back to created_at when occurred_at is NULL), most recent
@@ -294,6 +295,8 @@ async def get_timeline(
         owned = owned_memory_condition(owner_filter, params)
         if owned:
             filters.append(owned)
+        if context is None and not include_archived:
+            filters.append("c.archived_at IS NULL")
         if from_date is not None:
             params.append(from_date)
             filters.append(f"COALESCE(m.occurred_at, m.created_at) >= ${len(params)}")
@@ -346,6 +349,9 @@ async def get_search_related(
     result_ids = {str(r["id"]) for r in top_results}
     seen: set[str] = set()
     out: list[dict[str, Any]] = []
+    # A search does not bring in memories of archived contexts, unless that context was named.
+    archived = {r["slug"] for r in await pool.fetch("SELECT slug FROM contexts WHERE archived_at IS NOT NULL")}
+    archived.discard(decided_context)
 
     for res in top_results[:top_n]:
         if len(out) >= max_neighbors:
@@ -359,7 +365,7 @@ async def get_search_related(
             if len(out) >= max_neighbors:
                 break
             neighbor = item["memory"]
-            if neighbor.get("status") != "active":
+            if neighbor.get("status") != "active" or neighbor.get("context") in archived:
                 continue
             neighbor_id = str(neighbor["id"])
             if neighbor_id in seen or neighbor_id in result_ids:

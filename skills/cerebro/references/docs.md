@@ -88,6 +88,12 @@ or a section.
 
 ## Archive instead of deleting
 
+A whole finished category is archived with `docs_archive(category=...)` (and
+restored with `docs_unarchive(category=...)`), only when the user asks; its
+creator or an admin. Its documents leave listings and searches and cannot be
+created or edited there, but still open by path, and naming the category still
+lists them. `docs_categories(include_archived=True)` shows archived ones.
+
 `docs_archive`/`docs_unarchive` are cerebro-docs' equivalent of
 `memory_forget`: an archived document disappears from `docs_list`/
 `docs_search` but stays reachable by its exact path (`docs_get`) and can be

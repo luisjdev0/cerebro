@@ -65,7 +65,8 @@ def cmd_update(args: argparse.Namespace, *, client: MemoryClient | None = None) 
 def cmd_context_list(args: argparse.Namespace, *, client: MemoryClient | None = None) -> None:
     client = client or _client()
     try:
-        contexts = client.list_contexts()
+        include_archived = getattr(args, "include_archived", False)
+        contexts = client.list_contexts(include_archived=True) if include_archived else client.list_contexts()
     except (CerebroConnectionError, CerebroAPIError) as exc:
         _fail(exc)
         return
@@ -75,7 +76,8 @@ def cmd_context_list(args: argparse.Namespace, *, client: MemoryClient | None = 
     print(f"{'slug':<30} {'kind':<10} description")
     print("-" * 80)
     for c in contexts:
-        print(f"{c['slug']:<30} {c['kind']:<10} {c.get('description') or ''}")
+        mark = "[archived] " if c.get("archived_at") else ""
+        print(f"{c['slug']:<30} {c['kind']:<10} {mark}{c.get('description') or ''}")
 
 
 def cmd_context_create(args: argparse.Namespace, *, client: MemoryClient | None = None) -> None:
@@ -96,6 +98,26 @@ def cmd_context_update(args: argparse.Namespace, *, client: MemoryClient | None 
         _fail(exc)
         return
     print(f"Context '{context['slug']}' updated.")
+
+
+def cmd_context_archive(args: argparse.Namespace, *, client: MemoryClient | None = None) -> None:
+    client = client or _client()
+    try:
+        context = client.archive_context(args.slug)
+    except (CerebroConnectionError, CerebroAPIError) as exc:
+        _fail(exc)
+        return
+    print(f"Context '{context['slug']}' archived.")
+
+
+def cmd_context_unarchive(args: argparse.Namespace, *, client: MemoryClient | None = None) -> None:
+    client = client or _client()
+    try:
+        context = client.unarchive_context(args.slug)
+    except (CerebroConnectionError, CerebroAPIError) as exc:
+        _fail(exc)
+        return
+    print(f"Context '{context['slug']}' restored.")
 
 
 def cmd_context_delete(args: argparse.Namespace, *, client: MemoryClient | None = None) -> None:

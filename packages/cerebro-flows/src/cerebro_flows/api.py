@@ -71,6 +71,7 @@ class CategoryOut(BaseModel):
     description: str | None
     created_at: datetime
     updated_at: datetime
+    archived_at: datetime | None = None
 
 
 class RunLogEntry(BaseModel):
@@ -292,6 +293,11 @@ class FlowsSizeOut(BaseModel):
     top: list[LargestFlow]
 
 
+# What is not archived, on `flow_definitions f` joined to `flow_categories c`: the flow itself, then
+# its category.
+_CURRENT = ["f.status = 'active'", "c.archived_at IS NULL"]
+
+
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
 
@@ -427,6 +433,25 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 detail=f"category slug '{slug}' is reserved by a group's access - only an admin can use it",
             )
 
+    def refuse_archived_category(slug: str) -> None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=(
+                f"category '{slug}' is archived - no flow in it can be created, edited or started until "
+                "it is restored (POST /categories/{slug}/unarchive)"
+            ),
+        )
+
+    def require_flow_active(code: str, flow_status: str, category: str, category_archived_at: datetime | None) -> None:
+        """409 when the flow or its category is archived."""
+        if category_archived_at is not None:
+            refuse_archived_category(category)
+        if flow_status == "archived":
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=f"flow '{code}' is archived - restore it first (POST /flows/{code}/unarchive)",
+            )
+
     async def require_response_size(pool: asyncpg.Pool, sql: str, params: list[Any], advice: str) -> None:
         """413 when the `yaml_content` of the rows of `sql` is too much for one response."""
         row = await pool.fetchrow(
@@ -467,14 +492,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def get_stats(
         pool: Annotated[asyncpg.Pool, Depends(get_pool)],
         principal: Annotated[Principal, Depends(require_scope("read"))],
+        include_archived: Annotated[bool, Query(description="Also include archived flows and categories.")] = False,
     ):
         # Categories have no owner; flows and runs are counted through the same category
         # scope and ownership gate as the listings (a run belongs to its definition).
         category_params: list[Any] = []
-        category_filters: list[str] = []
+        category_filters: list[str] = [] if include_archived else ["c.archived_at IS NULL"]
         if principal.allowed_categories is not None:
             category_params.append(list(principal.allowed_categories))
-            category_filters.append("c.slug = ANY($1::text[])")
+            category_filters.append(f"c.slug = ANY(${len(category_params)}::text[])")
         listed = listed_condition(principal, category_params)
         if listed:
             category_filters.append(listed)
@@ -485,6 +511,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         )
         params: list[Any] = []
         filters = _scope_filters(principal, params)
+        if not include_archived:
+            filters += _CURRENT
         where = f"WHERE {' AND '.join(filters)}" if filters else ""
         visible = "FROM flow_definitions f JOIN flow_categories c ON c.id = f.category_id"
         flows = await pool.fetchval(f"SELECT count(*) {visible} {where}", *params)
@@ -519,6 +547,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         principal: Annotated[Principal, Depends(require_scope("read"))],
         category: Annotated[str | None, Query(description="Only this category (slug).")] = None,
         top: Annotated[int, Query(ge=1, le=50, description="How many of the largest items to list.")] = 10,
+        include_archived: Annotated[bool, Query(description="Also include archived flows and categories.")] = False,
     ):
         """Size in characters of the stored flow YAML, per category (largest first) and in
         total, plus the `top` largest flows. Same visibility as `GET /flows`: a `category`
@@ -530,6 +559,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if category is not None:
             params.append(category)
             filters.append(f"c.slug = ${len(params)}")
+        if not include_archived:
+            # Naming an archived category still shows what it holds; a flow archived on its own does not.
+            filters += _CURRENT if category is None else _CURRENT[:1]
         where = f"WHERE {' AND '.join(filters)}" if filters else ""
 
         rows = await pool.fetch(
@@ -599,7 +631,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             start = end - timedelta(days=days + 1)
 
         def scope(params: list[Any]) -> str:
-            filters: list[str] = []
+            filters: list[str] = list(_CURRENT)
             if principal.allowed_categories is not None:
                 params.append(list(principal.allowed_categories))
                 filters.append(f"c.slug = ANY(${len(params)}::text[])")
@@ -671,7 +703,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 """
                 INSERT INTO flow_categories (slug, code, name, description, created_by_user_id)
                 VALUES ($1, $2, $3, $4, $5)
-                RETURNING id, slug, code, name, description, created_at, updated_at
+                RETURNING id, slug, code, name, description, created_at, updated_at, archived_at
                 """,
                 body.slug,
                 body.code.upper(),
@@ -728,11 +760,68 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 row = await conn.fetchrow(
                     f"""
                     UPDATE flow_categories SET {", ".join(sets)}, updated_at = now() WHERE slug = ${len(params)}
-                    RETURNING id, slug, code, name, description, created_at, updated_at
+                    RETURNING id, slug, code, name, description, created_at, updated_at, archived_at
                     """,
                     *params,
                 )
         return dict(row)
+
+    async def set_category_archived(
+        pool: asyncpg.Pool, principal: Principal, slug: str, archived: bool
+    ) -> dict[str, Any]:
+        require_category_allowed(principal, slug)
+        async with pool.acquire() as conn:
+            async with conn.transaction():
+                old = await conn.fetchrow(
+                    "SELECT created_by_user_id FROM flow_categories WHERE slug = $1 FOR UPDATE", slug
+                )
+                if old is None:
+                    raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"category '{slug}' not found")
+                if not principal.may_modify(old["created_by_user_id"]):
+                    raise HTTPException(
+                        status_code=status.HTTP_403_FORBIDDEN,
+                        detail=f"only the user who created category '{slug}', or an admin, can modify it",
+                    )
+                # Archiving twice keeps the first date.
+                row = await conn.fetchrow(
+                    "UPDATE flow_categories SET archived_at = CASE WHEN $2 THEN coalesce(archived_at, now()) END, "
+                    "updated_at = now() WHERE slug = $1 "
+                    "RETURNING id, slug, code, name, description, created_at, updated_at, archived_at",
+                    slug,
+                    archived,
+                )
+        return dict(row)
+
+    @app.post(
+        "/categories/{slug}/archive",
+        response_model=CategoryOut,
+        tags=["Categories"],
+        summary="Archive a category",
+        description=(
+            "Takes a category and its flows out of listings, and refuses new, edited or started flows in "
+            "it. Nothing is deleted and runs in progress go on. Only its creator or an admin can."
+        ),
+    )
+    async def archive_category(
+        slug: Annotated[str, Path(description="Slug of the category.")],
+        pool: Annotated[asyncpg.Pool, Depends(get_pool)],
+        principal: Annotated[Principal, Depends(require_scope("write"))],
+    ):
+        return await set_category_archived(pool, principal, slug, True)
+
+    @app.post(
+        "/categories/{slug}/unarchive",
+        response_model=CategoryOut,
+        tags=["Categories"],
+        summary="Restore a category",
+        description="Brings an archived category back. Only its creator or an admin can.",
+    )
+    async def unarchive_category(
+        slug: Annotated[str, Path(description="Slug of the category.")],
+        pool: Annotated[asyncpg.Pool, Depends(get_pool)],
+        principal: Annotated[Principal, Depends(require_scope("write"))],
+    ):
+        return await set_category_archived(pool, principal, slug, False)
 
     @app.delete(
         "/categories/{slug}",
@@ -781,12 +870,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def list_categories(
         pool: Annotated[asyncpg.Pool, Depends(get_pool)],
         principal: Annotated[Principal, Depends(require_scope("read"))],
+        include_archived: Annotated[bool, Query(description="Also list archived categories.")] = False,
     ):
         params: list[Any] = []
-        listed = listed_condition(principal, params)
+        conditions = [c for c in (listed_condition(principal, params),) if c]
+        if not include_archived:
+            conditions.append("c.archived_at IS NULL")
         rows = await pool.fetch(
-            "SELECT c.id, c.slug, c.code, c.name, c.description, c.created_at, c.updated_at "
-            f"FROM flow_categories c {f'WHERE {listed}' if listed else ''} ORDER BY c.created_at",
+            "SELECT c.id, c.slug, c.code, c.name, c.description, c.created_at, c.updated_at, c.archived_at "
+            f"FROM flow_categories c {'WHERE ' + ' AND '.join(conditions) if conditions else ''} ORDER BY c.created_at",
             *params,
         )
         return [dict(r) for r in rows if principal.category_allowed(r["slug"])]
@@ -829,13 +921,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         async with pool.acquire() as conn:
             async with conn.transaction():
                 category = await conn.fetchrow(
-                    "SELECT id, slug, code FROM flow_categories WHERE slug = $1 FOR UPDATE", body.category
+                    "SELECT id, slug, code, archived_at FROM flow_categories WHERE slug = $1 FOR UPDATE",
+                    body.category,
                 )
                 if category is None:
                     raise HTTPException(
                         status_code=status.HTTP_404_NOT_FOUND,
                         detail=f"category '{body.category}' does not exist - create it first with flow_create_category",
                     )
+
+                if category["archived_at"] is not None:
+                    refuse_archived_category(category["slug"])
 
                 # Codes are unique across categories, so each category only uses its own prefix:
                 # nobody can take the codes another category is going to be given. Flows saved
@@ -945,6 +1041,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         order: Annotated[Literal["asc", "desc"], Query(description="Sort direction.")] = "desc",
         limit: Annotated[int, Query(ge=1, le=100, description="Maximum number of items to return.")] = 20,
         offset: Annotated[int, Query(ge=0, description="Number of items to skip, for pagination.")] = 0,
+        include_archived: Annotated[bool, Query(description="Also include archived flows and categories.")] = False,
     ):
         if category is not None:
             require_category_allowed(principal, category)
@@ -953,6 +1050,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if category is not None:
             params.append(category)
             filters.append(f"c.slug = ${len(params)}")
+        if not include_archived:
+            filters += _CURRENT if category is None else _CURRENT[:1]
         if q and q.strip():
             escaped = q.strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
             params.append(f"%{escaped}%")
@@ -1005,6 +1104,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         order: Annotated[Literal["asc", "desc"], Query(description="Sort direction.")] = "desc",
         limit: Annotated[int, Query(ge=1, le=100, description="Maximum number of items to return.")] = 20,
         offset: Annotated[int, Query(ge=0, description="Number of items to skip, for pagination.")] = 0,
+        include_archived: Annotated[bool, Query(description="Also list finished runs of archived flows. Runs in progress and runs of a named `flow` or `category` are always listed.")] = False,
     ):
         """Runs of the flows the caller can see. `q` is a case and accent insensitive substring of the
         flow code, the flow name or the run id. `awaiting=true` keeps only in-progress runs
@@ -1029,6 +1129,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 + " OR ".join(f"public.unaccent({column}) ILIKE public.unaccent(${n})" for column in ("f.code", "f.name", "r.run_id::text"))
                 + ")"
             )
+        if flow is None and category is None and not include_archived:
+            filters.append(f"(r.status = 'in_progress' OR ({' AND '.join(_CURRENT)}))")
         if awaiting:
             run_status = "in_progress"
         if run_status != "all":
@@ -1282,6 +1384,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         limit: Annotated[int, Query(ge=1, le=100, description="Maximum number of items to return.")] = 20,
         offset: Annotated[int, Query(ge=0, description="Number of items to skip, for pagination.")] = 0,
         view: Annotated[Literal["full", "summary"], Query(description="`summary` returns the size instead of the YAML.")] = "full",
+        include_archived: Annotated[bool, Query(description="Also include archived flows and categories.")] = False,
     ):
         """`view=summary` omits `yaml_content` and adds its length as `size_chars`."""
         if category is not None:
@@ -1299,6 +1402,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         owned = read_condition(principal, params)
         if owned:
             filters.append(owned)
+        if not include_archived:
+            filters += _CURRENT if category is None else _CURRENT[:1]
 
         where_clause = (" WHERE " + " AND ".join(filters)) if filters else ""
 
@@ -1347,7 +1452,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             async with conn.transaction():
                 old = await conn.fetchrow(
                     """
-                    SELECT f.id, c.slug AS category, f.current_version, f.owner_user_id
+                    SELECT f.id, c.slug AS category, f.current_version, f.owner_user_id, f.status, c.archived_at
                     FROM flow_definitions f JOIN flow_categories c ON c.id = f.category_id
                     WHERE f.code = $1
                     FOR UPDATE OF f
@@ -1358,6 +1463,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="flow not found")
                 require_writable(principal, old["owner_user_id"], old["category"])
                 require_category_allowed(principal, old["category"])
+                require_flow_active(code, old["status"], old["category"], old["archived_at"])
 
                 next_version = old["current_version"] + 1
                 await conn.execute(
@@ -1380,6 +1486,62 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
         row = await _fetch_flow(pool, code)
         return dict(row)
+
+    async def set_flow_status(
+        pool: asyncpg.Pool, principal: Principal, code: str, new_status: str
+    ) -> dict[str, Any]:
+        async with pool.acquire() as conn:
+            async with conn.transaction():
+                row = await conn.fetchrow(
+                    """
+                    SELECT f.id, c.slug AS category, f.owner_user_id, c.archived_at
+                    FROM flow_definitions f JOIN flow_categories c ON c.id = f.category_id
+                    WHERE f.code = $1
+                    FOR UPDATE OF f
+                    """,
+                    code,
+                )
+                if row is None:
+                    raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="flow not found")
+                require_writable(principal, row["owner_user_id"], row["category"])
+                require_category_allowed(principal, row["category"])
+                if row["archived_at"] is not None:
+                    refuse_archived_category(row["category"])
+                await conn.execute(
+                    "UPDATE flow_definitions SET status = $1, updated_at = now() WHERE id = $2", new_status, row["id"]
+                )
+        return dict(await _fetch_flow(pool, code))
+
+    @app.post(
+        "/flows/{code}/archive",
+        response_model=FlowOut,
+        tags=["Flows"],
+        summary="Archive a flow",
+        description=(
+            "Takes a flow out of listings and refuses to edit it or start new runs. Runs in progress go "
+            "on, and nothing is deleted."
+        ),
+    )
+    async def archive_flow(
+        code: Annotated[str, Path(description="Code of the flow, such as `OPS-1`.")],
+        pool: Annotated[asyncpg.Pool, Depends(get_pool)],
+        principal: Annotated[Principal, Depends(require_scope("write"))],
+    ):
+        return await set_flow_status(pool, principal, code, "archived")
+
+    @app.post(
+        "/flows/{code}/unarchive",
+        response_model=FlowOut,
+        tags=["Flows"],
+        summary="Restore a flow",
+        description="Brings an archived flow back.",
+    )
+    async def unarchive_flow(
+        code: Annotated[str, Path(description="Code of the flow, such as `OPS-1`.")],
+        pool: Annotated[asyncpg.Pool, Depends(get_pool)],
+        principal: Annotated[Principal, Depends(require_scope("write"))],
+    ):
+        return await set_flow_status(pool, principal, code, "active")
 
     @app.delete(
         "/flows/{code}",
@@ -1415,7 +1577,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def _flow_category_and_owner(pool: asyncpg.Pool, code: str) -> asyncpg.Record | None:
         return await pool.fetchrow(
             """
-            SELECT c.slug, f.owner_user_id
+            SELECT c.slug, f.owner_user_id, f.status, c.archived_at
             FROM flow_definitions f JOIN flow_categories c ON c.id = f.category_id
             WHERE f.code = $1
             """,
@@ -1461,6 +1623,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"flow '{code}' not found")
         require_writable(principal, info["owner_user_id"], info["slug"], detail=f"flow '{code}' not found")
         require_category_allowed(principal, info["slug"])
+        require_flow_active(code, info["status"], info["slug"], info["archived_at"])
         try:
             return await engine.start_run(pool, redis_client, settings, code)
         except engine.FlowNotFoundError as exc:

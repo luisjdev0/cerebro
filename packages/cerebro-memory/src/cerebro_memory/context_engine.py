@@ -363,9 +363,12 @@ def listed_condition(listed_for: tuple[UUID, list[str]] | None, params: list[Any
 
 async def _fetch_contexts(pool: asyncpg.Pool, listed_for: tuple[UUID, list[str]] | None) -> list[_ContextRow]:
     params: list[Any] = []
+    conditions = ["c.archived_at IS NULL"]
     listed = listed_condition(listed_for, params)
+    if listed:
+        conditions.append(listed)
     rows = await pool.fetch(
-        f"SELECT c.id, c.slug, c.name, c.description FROM contexts c {f'WHERE {listed}' if listed else ''} "
+        f"SELECT c.id, c.slug, c.name, c.description FROM contexts c WHERE {' AND '.join(conditions)} "
         "ORDER BY c.slug",
         *params,
     )

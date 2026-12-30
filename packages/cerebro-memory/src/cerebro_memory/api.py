@@ -108,6 +108,7 @@ class ContextOut(BaseModel):
     kind: str
     description: str | None
     created_at: datetime
+    archived_at: datetime | None = None
 
 
 class MemoryCreate(BaseModel):
@@ -431,6 +432,23 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 detail=f"context slug '{slug}' is reserved by a group's access - only an admin can use it",
             )
 
+    def refuse_archived(slug: str) -> None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=(
+                f"context '{slug}' is archived - nothing can be created or edited in it until it is "
+                "restored (POST /contexts/{slug}/unarchive)"
+            ),
+        )
+
+    async def require_context_active(
+        db: asyncpg.Pool | asyncpg.Connection, context_id: UUID
+    ) -> None:
+        """409 when the context is archived."""
+        row = await db.fetchrow("SELECT slug, archived_at FROM contexts WHERE id = $1", context_id)
+        if row is not None and row["archived_at"] is not None:
+            refuse_archived(row["slug"])
+
     def require_context_allowed(principal: Principal, ctx_slug: str | None, *, memory_id: UUID | str) -> None:
         """403 if `ctx_slug` is not None and outside `principal.allowed_contexts`. A
         None slug (memory not found) is deliberately NOT an error here - callers let
@@ -536,7 +554,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 """
                 INSERT INTO contexts (slug, name, kind, description, created_by_user_id)
                 VALUES ($1, $2, $3, $4, $5)
-                RETURNING id, slug, name, kind, description, created_at
+                RETURNING id, slug, name, kind, description, created_at, archived_at
                 """,
                 body.slug,
                 body.name,
@@ -593,7 +611,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     )
                 row = await conn.fetchrow(
                     f"UPDATE contexts SET {sets} WHERE slug = $1 "
-                    "RETURNING id, slug, name, kind, description, created_at",
+                    "RETURNING id, slug, name, kind, description, created_at, archived_at",
                     slug,
                     *changes.values(),
                 )
@@ -604,20 +622,91 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         response_model=list[ContextOut],
         tags=["Contexts"],
         summary="List contexts",
-        description="Lists the contexts the token can see, oldest first.",
+        description="Lists the contexts the token can see, oldest first. Archived ones are left out unless you ask.",
     )
     async def list_contexts(
         pool: Annotated[asyncpg.Pool, Depends(get_pool)],
         principal: Annotated[Principal, Depends(require_scope("read"))],
+        include_archived: Annotated[bool, Query(description="Also list archived contexts.")] = False,
     ):
         params: list[Any] = []
-        listed = listed_condition(listed_for(principal), params)
+        conditions = [c for c in (listed_condition(listed_for(principal), params),) if c]
+        if not include_archived:
+            conditions.append("c.archived_at IS NULL")
         rows = await pool.fetch(
-            "SELECT c.id, c.slug, c.name, c.kind, c.description, c.created_at FROM contexts c "
-            f"{f'WHERE {listed}' if listed else ''} ORDER BY c.created_at",
+            "SELECT c.id, c.slug, c.name, c.kind, c.description, c.created_at, c.archived_at FROM contexts c "
+            f"{'WHERE ' + ' AND '.join(conditions) if conditions else ''} ORDER BY c.created_at",
             *params,
         )
         return [dict(r) for r in rows if principal.context_allowed(r["slug"])]
+
+    async def set_context_archived(
+        pool: asyncpg.Pool, agent: str, principal: Principal, slug: str, archived: bool
+    ) -> dict[str, Any]:
+        if not principal.context_allowed(slug):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=f"token '{principal.name}' is not allowed to modify context '{slug}'",
+            )
+        async with pool.acquire() as conn:
+            async with conn.transaction():
+                old = await conn.fetchrow("SELECT created_by_user_id FROM contexts WHERE slug = $1 FOR UPDATE", slug)
+                if old is None:
+                    raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"context '{slug}' not found")
+                if not principal.may_modify(old["created_by_user_id"]):
+                    raise HTTPException(
+                        status_code=status.HTTP_403_FORBIDDEN,
+                        detail=f"only the user who created context '{slug}', or an admin, can modify it",
+                    )
+                # Archiving twice keeps the first date.
+                row = await conn.fetchrow(
+                    "UPDATE contexts SET archived_at = CASE WHEN $2 THEN coalesce(archived_at, now()) END "
+                    "WHERE slug = $1 RETURNING id, slug, name, kind, description, created_at, archived_at",
+                    slug,
+                    archived,
+                )
+        await log_audit(
+            pool,
+            agent=agent,
+            action="archive_context" if archived else "unarchive_context",
+            memory_id=None,
+            detail={"context": slug},
+        )
+        return dict(row)
+
+    @app.post(
+        "/contexts/{slug}/archive",
+        response_model=ContextOut,
+        tags=["Contexts"],
+        summary="Archive a context",
+        description=(
+            "Takes a context out of listings, searches and automatic scoping, and refuses new or edited "
+            "memories in it. Nothing is deleted: naming it still returns its memories. Only its creator "
+            "or an admin can."
+        ),
+    )
+    async def archive_context(
+        slug: Annotated[str, Path(description="Slug of the context.")],
+        pool: Annotated[asyncpg.Pool, Depends(get_pool)],
+        agent: Annotated[str, Depends(agent_name)],
+        principal: Annotated[Principal, Depends(require_scope("write"))],
+    ):
+        return await set_context_archived(pool, agent, principal, slug, True)
+
+    @app.post(
+        "/contexts/{slug}/unarchive",
+        response_model=ContextOut,
+        tags=["Contexts"],
+        summary="Restore a context",
+        description="Brings an archived context back. Only its creator or an admin can.",
+    )
+    async def unarchive_context(
+        slug: Annotated[str, Path(description="Slug of the context.")],
+        pool: Annotated[asyncpg.Pool, Depends(get_pool)],
+        agent: Annotated[str, Depends(agent_name)],
+        principal: Annotated[Principal, Depends(require_scope("write"))],
+    ):
+        return await set_context_archived(pool, agent, principal, slug, False)
 
     @app.delete(
         "/contexts/{slug}",
@@ -710,12 +799,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 detail=credential_rejection_message(leak),
             )
 
-        context_id = await pool.fetchval("SELECT id FROM contexts WHERE slug = $1", body.context)
-        if context_id is None:
+        context_row = await pool.fetchrow("SELECT id, archived_at FROM contexts WHERE slug = $1", body.context)
+        if context_row is None:
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
                 detail=f"unknown context '{body.context}': create it first with POST /contexts",
             )
+        if context_row["archived_at"] is not None:
+            refuse_archived(body.context)
+        context_id = context_row["id"]
 
         title = body.title or (
             body.content if len(body.content) <= TITLE_TRUNCATE_LEN else body.content[: TITLE_TRUNCATE_LEN - 1].rstrip() + "…"
@@ -1018,6 +1110,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         order: Annotated[Literal["asc", "desc"], Query(description="Sort direction.")] = "desc",
         limit: Annotated[int, Query(ge=1, le=100, description="Maximum number of items to return.")] = 25,
         offset: Annotated[int, Query(ge=0, description="Number of items to skip, for pagination.")] = 0,
+        include_archived: Annotated[bool, Query(description="Also list memories of archived contexts. Naming one in `context` lists it anyway.")] = False,
     ):
         """Paginated browse of memories (no semantic ranking -- that is `/memories/search`),
         newest first by default. Filters: `context` (slug), `type`, `status` (default
@@ -1036,6 +1129,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         elif principal.allowed_contexts is not None:
             params.append(list(principal.allowed_contexts))
             filters.append(f"c.slug = ANY(${len(params)}::text[])")
+        if context is None and not include_archived:
+            filters.append("c.archived_at IS NULL")
         if type is not None:
             params.append(type)
             filters.append(f"m.type = ${len(params)}")
@@ -1154,10 +1249,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def get_stats(
         pool: Annotated[asyncpg.Pool, Depends(get_pool)],
         principal: Annotated[Principal, Depends(require_scope("read"))],
+        include_archived: Annotated[bool, Query(description="Also count archived contexts.")] = False,
     ):
         params: list[Any] = []
-        condition = owned_memory_condition(principal.read_filter, params)
-        owned = f"WHERE {condition}" if condition else ""
+        conditions = [c for c in (owned_memory_condition(principal.read_filter, params),) if c]
+        if not include_archived:
+            conditions.append("c.archived_at IS NULL")
+        owned = f"WHERE {' AND '.join(conditions)}" if conditions else ""
         memory_rows = await pool.fetch(
             f"""
             SELECT c.slug AS context, m.status, count(*) AS count
@@ -1187,12 +1285,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         preference_params: list[Any] = []
         preference_owned = owner_condition(principal.owner_filter, preference_params, "cp.owner_user_id")
         # A caller who sees several owners gets one entry per (context, term), as scoring does.
+        preference_conditions = [c for c in (preference_owned,) if c]
+        if not include_archived:
+            preference_conditions.append("c.archived_at IS NULL")
         preference_rows = await pool.fetch(
             f"""
             SELECT c.slug AS context, cp.term, sum(cp.weight)::real AS weight
             FROM context_preferences cp
             JOIN contexts c ON c.id = cp.context_id
-            {f"WHERE {preference_owned}" if preference_owned else ""}
+            {"WHERE " + " AND ".join(preference_conditions) if preference_conditions else ""}
             GROUP BY c.slug, cp.term
             ORDER BY weight DESC, c.slug, cp.term
             LIMIT 100
@@ -1224,6 +1325,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         pool: Annotated[asyncpg.Pool, Depends(get_pool)],
         principal: Annotated[Principal, Depends(require_scope("read"))],
         context: Annotated[str | None, Query(description="Only this context (slug).")] = None,
+        include_archived: Annotated[bool, Query(description="Also count archived contexts.")] = False,
     ):
         """Size in characters of the stored memory content, per context (largest first) and in
         total. Same visibility as `GET /memories`: a `context` outside the token's scope is a
@@ -1244,6 +1346,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         owned = owned_memory_condition(principal.read_filter, params)
         if owned:
             filters.append(owned)
+        if context is None and not include_archived:
+            filters.append("c.archived_at IS NULL")
         where = f"WHERE {' AND '.join(filters)}" if filters else ""
         rows = await pool.fetch(
             f"""
@@ -1366,6 +1470,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                             status_code=status.HTTP_403_FORBIDDEN,
                             detail=f"token '{principal.name}' is not allowed to write to context '{ctx_slug}'",
                         )
+
+                await require_context_active(conn, old["context_id"])
 
                 metadata_only = body.content is None or body.content == old["content"]
                 if metadata_only:
@@ -1519,6 +1625,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             require_context_allowed(principal, from_ctx, memory_id=memory_id)
             to_ctx = await context_slug_of_memory(pool, body.to_memory)
             require_context_allowed(principal, to_ctx, memory_id=body.to_memory)
+        for end in (memory_id, body.to_memory):
+            context_id = await pool.fetchval("SELECT context_id FROM memories WHERE id = $1", end)
+            if context_id is not None:
+                await require_context_active(pool, context_id)
         try:
             row = await add_edge(
                 pool,
@@ -1684,6 +1794,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         from_: Annotated[datetime | None, Query(alias="from", description="Only from this date and time on.")] = None,
         to: Annotated[datetime | None, Query(description="Only up to this date and time.")] = None,
         limit: Annotated[int, Query(ge=1, le=200, description="Maximum number of items to return.")] = 50,
+        include_archived: Annotated[bool, Query(description="Also include archived contexts. Naming one in `context` includes it anyway.")] = False,
     ):
         """`episodic`/`decision` memories, ordered by effective date
         (`occurred_at`, or `created_at` if there is no `occurred_at`) most recent first -
@@ -1707,6 +1818,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 limit=limit,
                 allowed_contexts=allowed_contexts,
                 owner_filter=principal.read_filter,
+                include_archived=include_archived,
             )
         except GraphUnknownContextError as exc:
             raise HTTPException(
@@ -1742,7 +1854,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             start = end - timedelta(days=days + 1)
 
         def scope(params: list[Any]) -> str:
-            extra: list[str] = []
+            extra: list[str] = ["c.archived_at IS NULL"]
             if principal.allowed_contexts is not None:
                 params.append(list(principal.allowed_contexts))
                 extra.append(f"c.slug = ANY(${len(params)}::text[])")

@@ -22,7 +22,7 @@ En un documento largo, de más de 12,000 caracteres, `docs_get` devuelve primero
 | `docs_save` | Crea un documento: `title`, `content`, `category` y, opcionalmente, `slug` |
 | `docs_update` | Reemplaza un documento entero |
 | `docs_patch_section` | Edita la parte bajo un `heading`: `replace`, `append`, `insert_after`, `insert_before` o `delete` |
-| `docs_archive` | Saca un documento de las listas y búsquedas |
+| `docs_archive` | Saca un documento, o una `category` entera, de las listas y búsquedas |
 | `docs_unarchive` | Lo devuelve |
 | `docs_delete` | Lo elimina con su historial. No se puede deshacer |
 | `docs_create_category` | Crea una categoría, opcionalmente `hidden` o `locked` |

@@ -5,9 +5,11 @@
 ## Categories
 
 ```bash
-cerebro docs category list
+cerebro docs category list [--include-archived]
 cerebro docs category create <slug> [--name TEXT] [--description TEXT] [--hidden] [--locked]
 cerebro docs category rename <slug> <new_slug> [--name TEXT] [--description TEXT] [--hidden | --visible]
+cerebro docs category archive <slug>
+cerebro docs category unarchive <slug>
 cerebro docs category delete <slug> [--force]
 ```
 
