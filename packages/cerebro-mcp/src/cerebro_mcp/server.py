@@ -333,6 +333,7 @@ def memory_search(
     type: str | None = None,  # noqa: A002 - nombre alineado con la API/plan_v2
     limit: int = 5,
     expand: bool = False,
+    include_expired: bool = False,
 ) -> dict[str, Any]:
     """Searches saved memories (hybrid vector + full text). Use it before answering anything that
     may depend on what the user said before (preferences, decisions, facts about them or their
@@ -353,11 +354,13 @@ def memory_search(
         limit: maximum results (default 5).
         expand: also return `related`, the 1-hop neighbors of the top results. They are linked
             memories, NOT search matches (`cross_context: true` = from another context).
+        include_expired: also return expired short-term memories.
     """
     caller = _caller_key()
 
     try:
-        data = _memory.search_memories(query, context=context, type=type, limit=limit, expand=expand)
+        extra = {"include_expired": True} if include_expired else {}
+        data = _memory.search_memories(query, context=context, type=type, limit=limit, expand=expand, **extra)
     except CerebroConnectionError as exc:
         return {"error": _connection_error_message("cerebro-memory", exc)}
     except CerebroAPIError as exc:
@@ -414,9 +417,11 @@ def memory_remember(
     type: str,  # noqa: A002
     title: str | None = None,
     importance: float | None = None,
+    short_term: bool = False,
+    expires_in_days: int | None = None,
 ) -> dict[str, Any]:
-    """Saves a new memory permanently: a fact, preference, decision (with its reason) or event
-    worth keeping long-term, not ephemeral details of the conversation. Full documents go in
+    """Saves a new memory: a fact, preference, decision (with its reason) or event
+    worth keeping, not ephemeral details of the conversation. Full documents go in
     docs_save; a stored fact that changed goes in memory_update.
 
     NEVER put secrets (passwords, API keys, tokens) in `content`: the API rejects them; save a
@@ -428,12 +433,17 @@ def memory_remember(
         type: "semantic", "episodic", "procedural" or "decision".
         title: optional short title (derived from content if omitted).
         importance: 0.0-1.0 (default 0.5).
+        short_term: for something that only matters for a while; it expires in 7 days.
+        expires_in_days: expire after this many days instead. Expired ones are hidden, not deleted.
     """
     if type not in MEMORY_TYPES:
         return {"error": f"invalid type: '{type}'. Must be one of: {', '.join(MEMORY_TYPES)}."}
 
     try:
-        memory = _memory.create_memory(content, context, type, title=title, importance=importance)
+        extra: dict[str, Any] = {"short_term": True} if short_term else {}
+        if expires_in_days is not None:
+            extra["expires_in_days"] = expires_in_days
+        memory = _memory.create_memory(content, context, type, title=title, importance=importance, **extra)
     except CerebroConnectionError as exc:
         return {"error": _connection_error_message("cerebro-memory", exc)}
     except CerebroAPIError as exc:
@@ -468,6 +478,8 @@ def memory_update(
     importance: float | None = None,
     confidence: float | None = None,
     occurred_at: str | None = None,
+    permanent: bool = False,
+    expires_in_days: int | None = None,
 ) -> dict[str, Any]:
     """Updates a memory when something saved is no longer true, or edits its metadata (use this
     instead of saving a competing new memory). Changing `content` creates a new version with a
@@ -482,12 +494,18 @@ def memory_update(
         importance: 0.0-1.0.
         confidence: 0.0-1.0.
         occurred_at: ISO 8601 date/time the event happened.
+        permanent: true stops a short-term memory from expiring.
+        expires_in_days: expire this many days from now.
     """
     if type is not None and type not in MEMORY_TYPES:
         return {"error": f"invalid type: '{type}'. Must be one of: {', '.join(MEMORY_TYPES)}."}
     try:
+        extra: dict[str, Any] = {"permanent": True} if permanent else {}
+        if expires_in_days is not None:
+            extra["expires_in_days"] = expires_in_days
         memory = _memory.update_memory(
-            memory_id, content, title=title, type=type, importance=importance, confidence=confidence, occurred_at=occurred_at
+            memory_id, content, title=title, type=type, importance=importance, confidence=confidence,
+            occurred_at=occurred_at, **extra,
         )
     except CerebroConnectionError as exc:
         return {"error": _connection_error_message("cerebro-memory", exc)}

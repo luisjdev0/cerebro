@@ -88,6 +88,13 @@ Writing rules:
 - If you saved something, tell the user in one line ("saved in `<context>`").
   The memory belongs to the user, not to you: no silent writes.
 
+## Short-term memories
+
+Save with `short_term=true` (7 days) or `expires_in_days=N` what only matters for a while: a
+temporary state, an errand, this week's blocker. Preferences, decisions and lasting facts stay
+permanent. An expired memory is hidden, not deleted: `memory_search(include_expired=true)` finds
+it, and `memory_update(memory_id, permanent=true)` keeps it.
+
 ## Compacting a context: `memory_compact`
 
 Only when the user asks to compact, condense or tidy a context's memories.

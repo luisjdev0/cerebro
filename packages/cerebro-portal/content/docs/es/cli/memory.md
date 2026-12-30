@@ -21,6 +21,7 @@ Eliminar requiere un administrador, y `--force` si el contexto tiene memorias.
 cerebro memory stats
 cerebro memory update <memory_id> [--content TEXT] [--title TEXT] [--type TYPE]
                       [--importance N] [--confidence N] [--occurred-at DATE]
+                      [--expires-in-days N | --permanent]
 ```
 
 Los tipos son `semantic`, `episodic`, `procedural` y `decision`. Para buscar y agregar memorias, usa el portal o un asistente.

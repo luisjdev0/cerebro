@@ -1110,3 +1110,16 @@ def test_compaction_reads_previews_applies_and_undoes(fake_clients):
     memory.undo_compaction.assert_called_with("a", "k")
     memory.compact.side_effect = _api_error(409, "not active")
     assert "not active" in server.memory_compact("a", summaries=plan)["error"]
+
+
+def test_short_term_goes_through_the_existing_tools(fake_clients):
+    memory, _, _, _ = fake_clients
+    memory.create_memory.return_value = {"id": "1"}
+    server.memory_remember("x", "a", "semantic", short_term=True)
+    memory.create_memory.assert_called_with("x", "a", "semantic", title=None, importance=None, short_term=True)
+    memory.update_memory.return_value = {"id": "1"}
+    server.memory_update("1", permanent=True)
+    assert memory.update_memory.call_args.kwargs["permanent"] is True
+    memory.search_memories.return_value = {"results": [], "scope_decision": {"mode": "explicit"}}
+    server.memory_search("q", context="a", include_expired=True)
+    assert memory.search_memories.call_args.kwargs["include_expired"] is True

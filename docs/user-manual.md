@@ -207,6 +207,9 @@ searches are scoped.
   permanent/hard delete if you specifically need something sensitive
   (accidentally stored) gone for good, and expect the assistant to confirm
   before doing that.
+- **Something only matters for a while** → the assistant can save it as
+  short-term: after 7 days (or the days you say) it stops showing up, without
+  being deleted, and you can ask to keep it for good.
 - **A context has grown long** → ask the assistant to compact it. It writes a
   few summaries that replace many memories, shows you before and after, and
   applies them only when you confirm. Nothing is deleted and it can be undone.

@@ -1,6 +1,6 @@
 # Esquema de memoria {#data-memory}
 
-Pertenece a `cerebro-memory`. Migraciones: `packages/cerebro-memory/db/migrations/` (de `001` a `010`), aplicadas por `cerebro_memory.db.apply_migrations`. Las cuatro primeras crearon las tablas en `public`; `005_schema_cerebro_memory.sql` las movió aquí. El pool de conexiones fija `search_path = cerebro_memory, public` (en `public` vive el tipo `vector`).
+Pertenece a `cerebro-memory`. Migraciones: `packages/cerebro-memory/db/migrations/` (de `001` a `011`), aplicadas por `cerebro_memory.db.apply_migrations`. Las cuatro primeras crearon las tablas en `public`; `005_schema_cerebro_memory.sql` las movió aquí. El pool de conexiones fija `search_path = cerebro_memory, public` (en `public` vive el tipo `vector`).
 
 ## Diagrama {#diagram}
 
@@ -42,6 +42,7 @@ erDiagram
     vector_384 embedding
     uuid owner_user_id
     uuid compaction_id FK
+    timestamptz expires_at
   }
   compactions {
     uuid id PK
@@ -139,6 +140,7 @@ Un hecho, evento, procedimiento o decisión, con su embedding.
 | `owner_user_id` | `uuid` | sí | ninguno | Dueño (`cerebro_auth.users.id`, sin FK); NULL si la escribió el token root o uno de servicio, y entonces solo la ven quienes no tienen restricción. |
 | `client_source` | `text` | sí | ninguno | Lo que el cliente declaró sobre su origen. Al escribir admite hasta 500 caracteres (lo comprueba la API). |
 | `compaction_id` | `uuid` | sí | ninguno | Se fija en un resumen escrito por una compactación: la compactación que lo creó. |
+| `expires_at` | `timestamptz` | sí | ninguno | Memorias de corto plazo: desde ese momento la fila queda fuera de la búsqueda, las listas, la línea de tiempo y las relaciones salvo que se pida. NULL = permanente. |
 
 **Restricciones e índices.**
 

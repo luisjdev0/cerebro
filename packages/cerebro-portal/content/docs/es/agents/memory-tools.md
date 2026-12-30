@@ -6,7 +6,7 @@ Las herramientas `memory_*` y `content_size`.
 
 | Herramienta | Qué hace |
 |---|---|
-| `memory_search` | Busca por significado y palabras. `query` y, opcionalmente, `context`, `type`, `limit` (5) y `expand` |
+| `memory_search` | Busca por significado y palabras. `query` y, opcionalmente, `context`, `type`, `limit` (5) y `expand`. `include_expired` añade las [memorias caducadas de corto plazo](/docs/concepts/memory#short-term-memories) |
 | `memory_related` | Las memorias vinculadas a una, opcionalmente por `relation` |
 | `memory_timeline` | Eventos y decisiones por orden de fecha, con `context`, `from_date` y `to_date` |
 | `memory_contexts` | Lista los contextos |
@@ -18,8 +18,8 @@ Cuando una búsqueda sin contexto es [ambigua](/docs/concepts/contexts#searching
 
 | Herramienta | Qué hace |
 |---|---|
-| `memory_remember` | Guarda una memoria: `content`, `context`, `type` y, opcionalmente, `title` e `importance` |
-| `memory_update` | Cambia contenido, título, tipo, importancia, confianza o fecha |
+| `memory_remember` | Guarda una memoria: `content`, `context`, `type` y, opcionalmente, `title` e `importance`. `short_term` (7 días) o `expires_in_days` hacen que [caduque](/docs/concepts/memory#short-term-memories) |
+| `memory_update` | Cambia contenido, título, tipo, importancia, confianza o fecha. `permanent` o `expires_in_days` cambian su caducidad |
 | `memory_forget` | Archiva una memoria. Con `hard` la elimina para siempre |
 | `memory_link` | Vincula dos memorias: `caused_by`, `part_of`, `follows`, `contradicts` o `relates_to` |
 | `memory_compact` | [Reemplaza muchas memorias de un `context` por resúmenes](/docs/concepts/memory#compacting-a-context): leer, previsualizar, `apply`, `undo` |

@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added (short-term memories)
+
+- **A memory can expire**: `short_term` (7 days) or `expires_in_days` when saving it. Expired memories leave
+  search, listings, the timeline, relations and compaction, but are not deleted: `include_expired=true` shows
+  them and editing the expiry to null makes them permanent. Statistics report them as `expired`. MCP:
+  `memory_remember(short_term, expires_in_days)`, `memory_update(permanent, expires_in_days)`,
+  `memory_search(include_expired)`; CLI: `memory update --expires-in-days`/`--permanent`. One new migration.
+  The skill changed: upload it again.
+
 ### Added (compaction)
 
 - **A memory context can be compacted by the calling model**: read its active memories in batches, preview,

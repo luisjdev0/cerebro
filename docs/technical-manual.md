@@ -684,9 +684,9 @@ the route; `admin` does **not** imply `read`/`write`.
 | GET | `/contexts` | read | list contexts (filtered to `allowed_contexts`) |
 | DELETE | `/contexts/{slug}` | admin | delete a context; 409 if it has memories unless `?force=true` (cascades hard-delete of its memories + their edges) |
 | POST | `/contexts/{slug}/archive`, `/unarchive` | write | creator or admin; an archived context takes no new or changed memories or edges (409) and is left out of listings, unnamed searches and stats (`include_archived`) |
-| POST | `/memories` | write | create a memory; rejects credential-looking content (422) |
-| GET | `/memories/search` | read | hybrid retrieval: `q`, `context?`, `scope?` (`auto`\|`all`\|`<slug>`, default `auto`), `type?`, `limit?` (1–50, default 5), `include_superseded?`, `expand?` |
-| PATCH | `/memories/{id}` | write | creates a new version and supersedes the old one (never edits in place) |
+| POST | `/memories` | write | create a memory; rejects credential-looking content (422); `short_term` (7 days) or `expires_in_days` set `expires_at` |
+| GET | `/memories/search` | read | hybrid retrieval: `q`, `context?`, `scope?` (`auto`\|`all`\|`<slug>`, default `auto`), `type?`, `limit?` (1–50, default 5), `include_superseded?`, `expand?`; expired memories are left out unless `include_expired` (also on `/memories`, `/timeline` and `/related`) |
+| PATCH | `/memories/{id}` | write | creates a new version and supersedes the old one (never edits in place); `expires_in_days` changes the expiry, `null` makes it permanent |
 | DELETE | `/memories/{id}` | write | `?hard=false` (default) archives; `?hard=true` hard-deletes (cascades edges) |
 | GET | `/contexts/{slug}/compaction` | read | active memories the caller may write, oldest first, in batches (`limit`, `after`, at most 12,000 characters); the first one lists compactions that can be undone |
 | POST | `/contexts/{slug}/compaction` | write | `{summaries:[{content,type,title?,importance?,replaces}], dry_run}`: summaries replace memories in one transaction (originals `superseded`); one owner per summary |

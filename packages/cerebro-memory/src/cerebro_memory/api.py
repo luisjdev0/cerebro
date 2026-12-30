@@ -48,7 +48,7 @@ from cerebro_memory.graph import (
     get_timeline,
 )
 from cerebro_memory.graph import UnknownContextError as GraphUnknownContextError
-from cerebro_memory.retrieval import UnknownContextError, hybrid_search, owned_memory_condition
+from cerebro_memory.retrieval import NOT_EXPIRED, UnknownContextError, hybrid_search, owned_memory_condition
 from cerebro_memory.security import credential_rejection_message, find_credential_leak
 
 logger = logging.getLogger("cerebro_memory.api")
@@ -74,6 +74,9 @@ MAX_QUERY_CHARS = 2000
 MAX_SUMMARIES = 50
 MAX_REPLACED = 500
 COMPACTION_BATCH_CHARS = 12_000
+# How long a short-term memory lasts, and the most that can be asked for.
+SHORT_TERM_DAYS = 7
+MAX_EXPIRY_DAYS = 3650
 
 
 class ContextCreate(BaseModel):
@@ -127,6 +130,10 @@ class MemoryCreate(BaseModel):
         description="Where it came from, as the client tells it. Kept in `client_source`: `source` is always the caller.",
     )
     occurred_at: datetime | None = Field(default=None, description="When the event happened.")
+    short_term: bool = Field(default=False, description="Keep it only for 7 days.")
+    expires_in_days: int | None = Field(
+        default=None, ge=1, le=MAX_EXPIRY_DAYS, description="Keep it only this many days; overrides `short_term`."
+    )
 
 
 class MemoryUpdate(BaseModel):
@@ -145,6 +152,12 @@ class MemoryUpdate(BaseModel):
     importance: float | None = Field(default=None, ge=0.0, le=1.0, description="New weight from 0 to 1.")
     confidence: float | None = Field(default=None, ge=0.0, le=1.0, description="How certain it is, from 0 to 1.")
     occurred_at: datetime | None = Field(default=None, description="New date of the event; null clears it.")
+    expires_in_days: int | None = Field(
+        default=None,
+        ge=1,
+        le=MAX_EXPIRY_DAYS,
+        description="Expires this many days from now; null makes it permanent.",
+    )
 
 
 class ContextUpdate(BaseModel):
@@ -170,6 +183,7 @@ class MemoryOut(BaseModel):
     occurred_at: datetime | None
     created_at: datetime
     updated_at: datetime
+    expires_at: datetime | None = None  # null = permanent
 
 
 class CompactionItem(BaseModel):
@@ -538,6 +552,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def default_title(content: str) -> str:
         return content if len(content) <= TITLE_TRUNCATE_LEN else content[: TITLE_TRUNCATE_LEN - 1].rstrip() + "…"
 
+    def expiry_in(days: int | None) -> datetime | None:
+        return None if days is None else datetime.now(timezone.utc) + timedelta(days=days)
+
+    def expired(expires_at: datetime | None) -> bool:
+        return expires_at is not None and expires_at <= datetime.now(timezone.utc)
+
     def readable(principal: Principal, owner_user_id: UUID | None, ctx_slug: str | None) -> bool:
         return ctx_slug in principal.shared_contexts or owner_allows(principal, owner_user_id)
 
@@ -819,7 +839,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     ):
         context_id = await compaction_context(pool, principal, slug)
         params: list[Any] = [context_id]
-        filters = ["m.context_id = $1", "m.status = 'active'"]
+        filters = ["m.context_id = $1", "m.status = 'active'", NOT_EXPIRED]
         # Only what can be written: the ownership gate, not the wider read one.
         owned = owned_memory_condition(principal.owner_filter, params)
         if owned:
@@ -934,7 +954,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 rows = await conn.fetch(
                     """
                     SELECT m.id, m.context_id, c.slug AS context, m.title, m.content, m.importance,
-                           m.occurred_at, m.status, m.owner_user_id
+                           m.occurred_at, m.status, m.owner_user_id, m.expires_at
                     FROM memories m JOIN contexts c ON c.id = m.context_id
                     WHERE m.id = ANY($1::uuid[]) ORDER BY m.id FOR UPDATE OF m
                     """,
@@ -966,6 +986,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                             status_code=status.HTTP_409_CONFLICT,
                             detail=f"memory {memory_id} is '{row['status']}', not 'active' - cannot compact",
                         )
+                    if expired(row["expires_at"]):
+                        raise HTTPException(
+                            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                            detail=f"memory {memory_id} has expired - make it permanent first",
+                        )
                 planned = []
                 for summary in body.summaries:
                     originals = [found[i] for i in summary.replaces]
@@ -985,6 +1010,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                             else max(o["importance"] for o in originals),
                             "occurred_at": max((o["occurred_at"] for o in originals if o["occurred_at"]), default=None),
                             "owner_user_id": originals[0]["owner_user_id"],
+                            # It expires only if everything it replaces does, with the last of them.
+                            "expires_at": max(o["expires_at"] for o in originals)
+                            if all(o["expires_at"] for o in originals)
+                            else None,
                             "replaces": [{"id": o["id"], "title": o["title"]} for o in originals],
                         }
                     )
@@ -999,8 +1028,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                         plan["id"] = await conn.fetchval(
                             """
                             INSERT INTO memories (context_id, type, title, content, importance, source,
-                                                  occurred_at, embedding, owner_user_id, compaction_id)
-                            VALUES ($1, $2, $3, $4, $5, $6, $7, $8::vector, $9, $10)
+                                                  occurred_at, embedding, owner_user_id, compaction_id, expires_at)
+                            VALUES ($1, $2, $3, $4, $5, $6, $7, $8::vector, $9, $10, $11)
                             RETURNING id
                             """,
                             context_id,
@@ -1013,6 +1042,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                             _vector_literal(vector),
                             plan["owner_user_id"],
                             compaction_id,
+                            plan["expires_at"],
                         )
                         await conn.execute(
                             "UPDATE memories SET status = 'superseded', superseded_by = $1, updated_at = now() "
@@ -1222,10 +1252,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         row = await pool.fetchrow(
             f"""
             WITH ins AS (
-                INSERT INTO memories (context_id, type, title, content, importance, source, occurred_at, embedding, owner_user_id, client_source)
-                VALUES ($1, $2, $3, $4, $5, $6, $7, $8::vector, $9, $10)
+                INSERT INTO memories (context_id, type, title, content, importance, source, occurred_at, embedding, owner_user_id, client_source, expires_at)
+                VALUES ($1, $2, $3, $4, $5, $6, $7, $8::vector, $9, $10, $11)
                 RETURNING id, context_id, type, title, content, importance, confidence, source, client_source,
-                          status, superseded_by, occurred_at, created_at, updated_at
+                          status, superseded_by, occurred_at, created_at, updated_at, expires_at
             )
             SELECT ins.*, c.slug AS context FROM ins JOIN contexts c ON c.id = ins.context_id
             """,
@@ -1239,6 +1269,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             _vector_literal(embedding),
             principal.user_id,
             body.source,
+            expiry_in(body.expires_in_days or (SHORT_TERM_DAYS if body.short_term else None)),
         )
 
         await log_audit(
@@ -1273,6 +1304,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         limit: Annotated[int, Query(ge=1, le=50, description="Maximum number of results.")] = 5,
         include_superseded: Annotated[bool, Query(description="Also return old versions that were replaced.")] = False,
         expand: Annotated[bool, Query(description="Also return, in `related`, the memories linked to the top results.")] = False,
+        include_expired: Annotated[bool, Query(description="Also return expired short-term memories.")] = False,
     ):
         """Hybrid retrieval. `scope` controls the Context Engine (plan_v2.md SS7):
 
@@ -1321,6 +1353,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     type_=type,
                     limit=limit,
                     include_superseded=include_superseded,
+                    include_expired=include_expired,
                     owner_filter=principal.read_filter,
                 )
                 scope_decision = ScopeDecisionOut(mode="explicit", context=explicit_context)
@@ -1335,6 +1368,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     type_=type,
                     limit=limit,
                     include_superseded=include_superseded,
+                    include_expired=include_expired,
                     allowed_contexts=allowed_contexts,
                     owner_filter=principal.read_filter,
                 )
@@ -1347,6 +1381,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     query=q,
                     type_=type,
                     include_superseded=include_superseded,
+                    include_expired=include_expired,
                     settings=settings_dep,
                     agent=agent,
                     limit=limit,
@@ -1365,6 +1400,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                             type_=type,
                             limit=limit,
                             include_superseded=include_superseded,
+                            include_expired=include_expired,
                             owner_filter=principal.read_filter,
                         )
                     else:
@@ -1398,6 +1434,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 pool,
                 top_results=results,
                 decided_context=decided_context,
+                include_expired=include_expired,
             )
             if principal.allowed_contexts is not None:
                 # A restricted token must never see a neighbor from a context outside
@@ -1512,6 +1549,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         limit: Annotated[int, Query(ge=1, le=100, description="Maximum number of items to return.")] = 25,
         offset: Annotated[int, Query(ge=0, description="Number of items to skip, for pagination.")] = 0,
         include_archived: Annotated[bool, Query(description="Also list memories of archived contexts. Naming one in `context` lists it anyway.")] = False,
+        include_expired: Annotated[bool, Query(description="Also list expired short-term memories.")] = False,
     ):
         """Paginated browse of memories (no semantic ranking -- that is `/memories/search`),
         newest first by default. Filters: `context` (slug), `type`, `status` (default
@@ -1532,6 +1570,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             filters.append(f"c.slug = ANY(${len(params)}::text[])")
         if context is None and not include_archived:
             filters.append("c.archived_at IS NULL")
+        if not include_expired:
+            filters.append(NOT_EXPIRED)
         if type is not None:
             params.append(type)
             filters.append(f"m.type = ${len(params)}")
@@ -1550,7 +1590,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         rows = await pool.fetch(
             f"""
             SELECT m.id, c.slug AS context, m.type, m.title, m.content, m.importance, m.confidence,
-                   m.source, m.client_source, m.status, m.superseded_by, m.occurred_at, m.created_at, m.updated_at
+                   m.source, m.client_source, m.status, m.superseded_by, m.occurred_at, m.created_at, m.updated_at, m.expires_at
             FROM memories m JOIN contexts c ON c.id = m.context_id
             {where}
             ORDER BY {sort_column} {order.upper()}, m.id
@@ -1582,7 +1622,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         row = await pool.fetchrow(
             """
             SELECT m.id, c.slug AS context, m.type, m.title, m.content, m.importance, m.confidence,
-                   m.source, m.client_source, m.status, m.superseded_by, m.occurred_at, m.created_at, m.updated_at
+                   m.source, m.client_source, m.status, m.superseded_by, m.occurred_at, m.created_at, m.updated_at, m.expires_at
             FROM memories m JOIN contexts c ON c.id = m.context_id WHERE m.id = $1
             """,
             memory_id,
@@ -1659,11 +1699,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         owned = f"WHERE {' AND '.join(conditions)}" if conditions else ""
         memory_rows = await pool.fetch(
             f"""
-            SELECT c.slug AS context, m.status, count(*) AS count
+            SELECT c.slug AS context,
+                   CASE WHEN m.status = 'active' AND NOT {NOT_EXPIRED} THEN 'expired' ELSE m.status END AS status,
+                   count(*) AS count
             FROM memories m JOIN contexts c ON c.id = m.context_id
             {owned}
-            GROUP BY c.slug, m.status
-            ORDER BY c.slug, m.status
+            GROUP BY 1, 2
+            ORDER BY 1, 2
             """,
             *params,
         )
@@ -1753,9 +1795,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         rows = await pool.fetch(
             f"""
             SELECT c.slug AS context,
-                   count(*) FILTER (WHERE m.status = 'active') AS active_memories,
-                   coalesce(sum(char_length(m.content)) FILTER (WHERE m.status = 'active'), 0) AS active_chars,
-                   coalesce(sum(char_length(m.content)) FILTER (WHERE m.status IS DISTINCT FROM 'active'), 0)
+                   count(*) FILTER (WHERE m.status = 'active' AND {NOT_EXPIRED}) AS active_memories,
+                   coalesce(sum(char_length(m.content)) FILTER (WHERE m.status = 'active' AND {NOT_EXPIRED}), 0)
+                       AS active_chars,
+                   coalesce(sum(char_length(m.content))
+                            FILTER (WHERE m.status IS DISTINCT FROM 'active' OR NOT {NOT_EXPIRED}), 0)
                        AS inactive_chars
             FROM memories m JOIN contexts c ON c.id = m.context_id
             {where}
@@ -1878,7 +1922,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 if metadata_only:
                     # Metadata-only edit: same knowledge, so no new version (an importance
                     # tweak must not fill the history with superseded rows).
-                    meta = {k: v for k, v in changes.items() if k != "content"}
+                    meta = {k: v for k, v in changes.items() if k not in ("content", "expires_in_days")}
+                    if "expires_in_days" in changes:
+                        meta["expires_at"] = expiry_in(changes["expires_in_days"])
                     if not meta:
                         raise HTTPException(
                             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
@@ -1891,7 +1937,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                         WITH upd AS (
                             UPDATE memories SET {sets}, updated_at = now() WHERE id = $1
                             RETURNING id, context_id, type, title, content, importance, confidence, source, client_source,
-                                      status, superseded_by, occurred_at, created_at, updated_at
+                                      status, superseded_by, occurred_at, created_at, updated_at, expires_at
                         )
                         SELECT upd.*, c.slug AS context FROM upd JOIN contexts c ON c.id = upd.context_id
                         """,
@@ -1906,10 +1952,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     new_row = await conn.fetchrow(
                         f"""
                         WITH ins AS (
-                            INSERT INTO memories (context_id, type, title, content, importance, confidence, source, occurred_at, embedding, owner_user_id, client_source)
-                            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::vector, $10, $11)
+                            INSERT INTO memories (context_id, type, title, content, importance, confidence, source, occurred_at, embedding, owner_user_id, client_source, expires_at)
+                            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::vector, $10, $11, $12)
                             RETURNING id, context_id, type, title, content, importance, confidence, source, client_source,
-                                      status, superseded_by, occurred_at, created_at, updated_at
+                                      status, superseded_by, occurred_at, created_at, updated_at, expires_at
                         )
                         SELECT ins.*, c.slug AS context FROM ins JOIN contexts c ON c.id = ins.context_id
                         """,
@@ -1924,6 +1970,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                         _vector_literal(embedding),
                         old["owner_user_id"],
                         old["client_source"],
+                        expiry_in(changes["expires_in_days"]) if "expires_in_days" in changes else old["expires_at"],
                     )
 
                     await conn.execute(
@@ -2132,6 +2179,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         pool: Annotated[asyncpg.Pool, Depends(get_pool)],
         principal: Annotated[Principal, Depends(require_scope("read"))],
         relation: Annotated[str | None, Query(description="Only this relation, including `supersedes`.")] = None,
+        include_expired: Annotated[bool, Query(description="Also return expired short-term memories.")] = False,
     ):
         """1-hop neighbors of `memory_id`, both directions, plus the derived
         supersedence chain (`relation="supersedes"`) - see `graph.get_related`.
@@ -2152,7 +2200,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             require_context_allowed(principal, ctx_slug, memory_id=memory_id)
 
         try:
-            neighbors = await get_related(pool, memory_id=memory_id, relation=relation)
+            neighbors = await get_related(pool, memory_id=memory_id, relation=relation, include_expired=include_expired)
         except MemoryNotFoundError as exc:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
@@ -2196,6 +2244,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         to: Annotated[datetime | None, Query(description="Only up to this date and time.")] = None,
         limit: Annotated[int, Query(ge=1, le=200, description="Maximum number of items to return.")] = 50,
         include_archived: Annotated[bool, Query(description="Also include archived contexts. Naming one in `context` includes it anyway.")] = False,
+        include_expired: Annotated[bool, Query(description="Also return expired short-term memories.")] = False,
     ):
         """`episodic`/`decision` memories, ordered by effective date
         (`occurred_at`, or `created_at` if there is no `occurred_at`) most recent first -
@@ -2220,6 +2269,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 allowed_contexts=allowed_contexts,
                 owner_filter=principal.read_filter,
                 include_archived=include_archived,
+                include_expired=include_expired,
             )
         except GraphUnknownContextError as exc:
             raise HTTPException(

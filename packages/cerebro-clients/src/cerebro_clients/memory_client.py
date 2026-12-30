@@ -54,8 +54,11 @@ class MemoryClient(BaseClient):
         limit: int = 5,
         include_superseded: bool = False,
         expand: bool = False,
+        include_expired: bool = False,
     ) -> dict[str, Any]:
         params: dict[str, Any] = {"q": query, "limit": limit}
+        if include_expired:
+            params["include_expired"] = True
         if context is not None:
             params["context"] = context
         if scope is not None:
@@ -78,8 +81,14 @@ class MemoryClient(BaseClient):
         importance: float | None = None,
         occurred_at: str | None = None,
         source: str | None = None,
+        short_term: bool = False,
+        expires_in_days: int | None = None,
     ) -> dict[str, Any]:
         body: dict[str, Any] = {"content": content, "context": context, "type": type}
+        if short_term:
+            body["short_term"] = True
+        if expires_in_days is not None:
+            body["expires_in_days"] = expires_in_days
         if title is not None:
             body["title"] = title
         if importance is not None:
@@ -100,6 +109,8 @@ class MemoryClient(BaseClient):
         importance: float | None = None,
         confidence: float | None = None,
         occurred_at: str | None = None,
+        expires_in_days: int | None = None,
+        permanent: bool = False,
     ) -> dict[str, Any]:
         body: dict[str, Any] = {
             k: v
@@ -113,6 +124,10 @@ class MemoryClient(BaseClient):
             }.items()
             if v is not None
         }
+        if permanent:
+            body["expires_in_days"] = None  # an explicit null clears the expiry
+        elif expires_in_days is not None:
+            body["expires_in_days"] = expires_in_days
         return self._request("PATCH", f"/memories/{memory_id}", json=body).json()
 
     def delete_memory(self, memory_id: str, *, hard: bool = False) -> dict[str, Any]:
@@ -145,8 +160,12 @@ class MemoryClient(BaseClient):
     def delete_edge(self, memory_id: str, edge_id: str) -> dict[str, Any]:
         return self._request("DELETE", f"/memories/{memory_id}/edges/{edge_id}").json()
 
-    def get_related(self, memory_id: str, *, relation: str | None = None) -> dict[str, Any]:
+    def get_related(
+        self, memory_id: str, *, relation: str | None = None, include_expired: bool = False
+    ) -> dict[str, Any]:
         params: dict[str, Any] = {}
+        if include_expired:
+            params["include_expired"] = True
         if relation is not None:
             params["relation"] = relation
         return self._request("GET", f"/memories/{memory_id}/related", params=params).json()
@@ -158,8 +177,11 @@ class MemoryClient(BaseClient):
         from_date: str | None = None,
         to_date: str | None = None,
         limit: int = 50,
+        include_expired: bool = False,
     ) -> dict[str, Any]:
         params: dict[str, Any] = {"limit": limit}
+        if include_expired:
+            params["include_expired"] = True
         if context is not None:
             params["context"] = context
         if from_date is not None:
