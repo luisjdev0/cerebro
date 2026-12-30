@@ -99,6 +99,7 @@ class TestRestore:
         args = argparse.Namespace(file=str(dump), yes=True)
         shared_commands.cmd_restore(args)
         assert "psql" in captured["cmd"]
+        assert "ON_ERROR_STOP=1" in captured["cmd"] and "--single-transaction" in captured["cmd"]
 
     def test_declines_without_yes_flag_when_user_says_no(self, monkeypatch, tmp_path):
         dump = tmp_path / "backup.sql"

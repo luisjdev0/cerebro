@@ -431,7 +431,7 @@ export const en = {
       search: 'Search by token or owner…', empty: 'No tokens match.', token: 'Token', name: 'Name', nameHint: 'A label you will recognise, e.g. claude-desktop.',
       owner: 'Owner', service: 'Service', permissions: 'Permissions', scope: 'Scope', createdCol: 'Created', expiresCol: 'Expires', noExpiry: 'No expiry', active: 'Active',
       allOfUser: 'All of the user\'s', inheritsUser: 'Everything the user can reach.', fixed: 'The secret cannot be shown again. The scope of a token cannot be edited: create a new one.',
-      read: 'Read', write: 'Write', permissionsHint: 'Write includes creating and editing; deleting needs an admin.',
+      read: 'Read', write: 'Write', permissionsHint: 'Write includes creating, editing and deleting records; deleting contexts and categories needs an admin.',
       kind: 'Type', kinds: {
         user: 'Belongs to a user', userHint: 'Acts as that person: it gets their level and can be narrowed, never widened.',
         service: 'Service', serviceHint: 'Not tied to a person: you set its level and modules directly.',
@@ -494,7 +494,7 @@ export const en = {
       flows: 'Flows', viewFlows: 'View flows', viewFlowsOf: 'View the flows of {{name}}',
       unit_one: 'flow', unit_other: 'flows',
       editDenied: 'Only the person who created this category, or an administrator, can edit it.',
-      deleteDenied: 'Only the person who created this category, or an administrator, can delete it.',
+      deleteDenied: 'Only an administrator can delete a category.',
       deleteOpen: 'Delete…',
       description: 'Description',
       none: 'No categories yet.',

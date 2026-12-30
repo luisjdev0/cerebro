@@ -335,9 +335,6 @@ often edited directly as files.
 | `cerebro memory stats` | System statistics (same as the API's `/stats`). |
 | `cerebro memory export-disambiguations [--output FILE] [--resolved-only]` | Exports the context-disambiguation log to JSONL. |
 | `cerebro memory import-markdown <path> --context SLUG [--type TYPE] [--dry-run] [--create-context] [--context-description TEXT]` | Bulk-imports memories from existing Markdown files (a file or a directory, recursively). |
-| `cerebro memory token create <name> --scopes read,write[,admin] [--contexts slug1,slug2]` | Creates a token valid for cerebro-memory only; prints the secret once. |
-| `cerebro memory token list` | Lists memory tokens (no secrets shown). |
-| `cerebro memory token revoke <name>` | Revokes a memory-only token by name. |
 
 ### `cerebro docs ...`
 
@@ -613,9 +610,6 @@ server's `.env`:
 ```bash
 # One token, registered on every module that supports it:
 cerebro token create claude-desktop --scopes read,write
-
-# Or a token scoped to one module only:
-cerebro memory token create claude-desktop --scopes read,write
 ```
 
 The secret is printed **once** — save it somewhere safe (a password manager),
@@ -626,7 +620,7 @@ keep `admin`-scoped tokens (and the root token) for actual administration.
 ### What can mine do?
 
 If you're not sure what a token you're using is scoped to, ask whoever set it
-up, or (if you have CLI access) list tokens with `cerebro memory token list`
+up, or (if you are an admin) look at Administration › Tokens in the portal
 (the value itself is never shown again, only its name and scopes). If the
 assistant reports a permission-denied error when trying to do something (e.g.
 save a memory with a `read`-only token), that's this scoping working as

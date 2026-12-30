@@ -431,7 +431,7 @@ export const es = {
       search: 'Buscar por token o dueño…', empty: 'Ningún token coincide.', token: 'Token', name: 'Nombre', nameHint: 'Una etiqueta que reconozcas, p. ej. claude-desktop.',
       owner: 'Dueño', service: 'Servicio', permissions: 'Permisos', scope: 'Alcance', createdCol: 'Creado', expiresCol: 'Vence', noExpiry: 'No vence', active: 'Activo',
       allOfUser: 'Todo lo del usuario', inheritsUser: 'Todo lo que el usuario alcanza.', fixed: 'El secreto no se puede volver a ver. El alcance de un token no se edita: crea uno nuevo.',
-      read: 'Lectura', write: 'Escritura', permissionsHint: 'Escritura incluye crear y editar; borrar requiere un admin.',
+      read: 'Lectura', write: 'Escritura', permissionsHint: 'Escritura incluye crear, editar y borrar registros; borrar contextos y categorías requiere un admin.',
       kind: 'Tipo', kinds: {
         user: 'De un usuario', userHint: 'Actúa como esa persona: toma su nivel y se puede acotar, nunca ampliar.',
         service: 'Servicio', serviceHint: 'No está ligado a una persona: defines su nivel y sus módulos directamente.',
@@ -494,7 +494,7 @@ export const es = {
       flows: 'Flujos', viewFlows: 'Ver flujos', viewFlowsOf: 'Ver los flujos de {{name}}',
       unit_one: 'flujo', unit_other: 'flujos',
       editDenied: 'Solo quien creó esta categoría, o un administrador, puede editarla.',
-      deleteDenied: 'Solo quien creó esta categoría, o un administrador, puede eliminarla.',
+      deleteDenied: 'Solo un administrador puede eliminar una categoría.',
       deleteOpen: 'Eliminar…',
       description: 'Descripción',
       none: 'Aún no hay categorías.',

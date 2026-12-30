@@ -262,21 +262,16 @@ set CEREBRO_DOCS_URL=https://cerebro.luisjdev.com/api/docs
 set CEREBRO_FLOWS_URL=https://cerebro.luisjdev.com/api/flows
 set CEREBRO_TOKEN=<your root token, the API_TOKEN from .env>
 
-# Token SCOPED to a single service (cerebro-memory):
-cerebro memory token create claude-desktop --scopes read,write
-
 # CROSS-SERVICE token: a single secret (prefix cbr_), registered across the services
 # that support it in the same operation (ecosistema-cerebro.md SS13):
-cerebro token create automatizacion-x --scopes read --contexts infraestructura
+cerebro token create automatizacion-x --scopes read --access-level user --modules memory --memory-contexts infraestructura
 ```
 
 (URLs above: with the gateway from step 5. If you deployed with separate subdomains
 instead, use those -- see the alternative in that same step.)
 
-`cerebro token create` (cross-service) prints the secret **only once**; use it as
-`CEREBRO_TOKEN`. `cerebro memory token create`, on the other hand, generates a token
-valid only for cerebro-memory. Both are revocable: `cerebro token revoke <name>`
-(cross-service) or `cerebro memory token revoke <name>` (memory only).
+`cerebro token create` prints the secret **only once**; use it as
+`CEREBRO_TOKEN`. Revoke it with `cerebro token revoke <name>`.
 
 If `cerebro token create` fails on one service and succeeds on the other (partial
 failure), the CLI reports it explicitly per service and exits with an error; retry

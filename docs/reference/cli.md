@@ -27,12 +27,6 @@ cross-cutting commands with no prefix.
 cerebro memory stats                                              # same as GET /stats from cerebro-memory
 cerebro memory export-disambiguations --output disambiguations.jsonl
 cerebro memory export-disambiguations --resolved-only
-
-# tokens SCOPED only to cerebro-memory - requires admin auth
-cerebro memory token create claude-desktop --scopes read,write
-cerebro memory token create agente-trabajo --scopes read --contexts cliente-acme,infraestructura
-cerebro memory token list
-cerebro memory token revoke agente-trabajo
 ```
 
 `export-disambiguations` always prints how many examples exist against the plan's
