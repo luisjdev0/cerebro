@@ -77,7 +77,7 @@ export const en = {
     pager: 'Previous and next page',
     missing: 'That page does not exist. These are the ones there are.',
     section: { 'getting-started': 'Getting started', concepts: 'Concepts', 'web-portal': 'Web portal', agents: 'Agents (MCP)', cli: 'CLI', api: 'API', server: 'Server' },
-    group: { memory: 'Memory', documents: 'Documents', flows: 'Flows', access: 'Access' },
+    group: { memory: 'Memory', documents: 'Documents', flows: 'Flows', access: 'Access', connecting: 'Connecting', tools: 'Tools', operate: 'Operating', internals: 'Internals' },
   },
   ui: {
     comingSoon: 'Coming soon',

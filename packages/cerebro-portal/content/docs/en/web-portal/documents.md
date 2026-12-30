@@ -1,0 +1,32 @@
+# Document screens
+
+Write, import, read and edit documents and their categories.
+
+## Categories
+
+**Documents › Categories** shows each category with its number of documents. Filter by all, visible or hidden.
+
+A new category has a name, an identifier that cannot change later, a description and the option **Hidden from normal lists**. The creator or an administrator can edit it, and only an administrator can delete it, together with its documents. A [locked category](/docs/concepts/categories#locked-categories) cannot be created from the portal.
+
+Archiving a category is not available yet.
+
+## The document list
+
+**Documents › Documents** has a search box and filters by category and by status: active, archived or any. Selecting a document opens it in its own tab.
+
+## New document
+
+**New document** opens a panel where you can write in Markdown, with a preview. **Open in a tab** continues in a full tab, keeping what you typed.
+
+You can also drop files, `.md` or `.txt`, of up to 2 MB each:
+
+- One file fills the form, so you can check it before creating it.
+- Several files are imported as a batch into one category. The title is the first `# heading` or the file name, and the identifier comes from the file name. Choose whether to skip or update the ones that already exist.
+
+## Reading and editing
+
+A document tab shows the text as a **Preview** or as **Markdown**, with buttons to copy or download it. At the side are its table of contents, its details and its versions; selecting an old version shows it.
+
+**Edit** changes the title, category and content, and saves a new version. Changing the category [moves the document](/docs/concepts/moved-documents).
+
+**Archive** takes it out of lists and searches, and **Restore** brings it back. **Delete** removes it with its whole history and cannot be undone.

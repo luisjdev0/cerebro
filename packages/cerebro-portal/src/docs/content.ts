@@ -1,14 +1,60 @@
-// The pages, read at build time from content/docs.
+// The pages, read at build time from content/docs/<language> and loaded when a language is first shown.
+import { useEffect, useState } from 'react';
+import type { Lang } from '../lib/preferences';
 import { PAGES, type Page } from './manifest';
-import { parts, titleOf, type Part } from './text';
+import { readPage, type Part } from './text';
 
-const files = import.meta.glob<string>('../../content/docs/*/*.md', { query: '?raw', import: 'default', eager: true });
+export type Content = {
+  /** Markdown of each page by its id, without the `{#anchor}` marks of the headings. */
+  markdown: Record<string, string>;
+  /** The anchor of each heading of a page, in order. They are the same in every language. */
+  anchors: Record<string, string[]>;
+  titles: Record<string, string>;
+  /** What the search looks into: the text under every heading of every page. */
+  searchable: { page: Page; part: Part }[];
+};
 
-export const CONTENT: Record<string, string> = Object.fromEntries(
-  Object.entries(files).map(([path, markdown]) => [path.replace(/^.*content\/docs\/|\.md$/g, ''), markdown]),
-);
+export const EMPTY_CONTENT: Content = { markdown: {}, anchors: {}, titles: {}, searchable: [] };
 
-export const TITLES: Record<string, string> = Object.fromEntries(PAGES.map((page) => [page.id, titleOf(CONTENT[page.id] ?? '')]));
+/** Makes a language's content out of its files, keyed by path. */
+export function readContent(files: Record<string, string>): Content {
+  const pages = Object.fromEntries(
+    Object.entries(files).map(([path, source]) => [path.replace(/^.*content\/docs\/[a-z]+\/|\.md$/g, ''), readPage(source)]),
+  );
+  return {
+    markdown: Object.fromEntries(Object.entries(pages).map(([id, page]) => [id, page.markdown])),
+    anchors: Object.fromEntries(Object.entries(pages).map(([id, page]) => [id, page.parts.map((part) => part.id)])),
+    titles: Object.fromEntries(Object.entries(pages).map(([id, page]) => [id, page.parts.find((part) => part.level === 1)?.heading ?? ''])),
+    searchable: PAGES.flatMap((page) => (pages[page.id]?.parts ?? []).map((part) => ({ page, part }))),
+  };
+}
 
-/** What the search looks into: the text under every heading of every page. */
-export const SEARCHABLE: { page: Page; part: Part }[] = PAGES.flatMap((page) => parts(CONTENT[page.id] ?? '').map((part) => ({ page, part })));
+const files: Record<Lang, () => Promise<{ default: Record<string, string> }>> = {
+  en: () => import('./content.en'),
+  es: () => import('./content.es'),
+};
+const loaded = new Map<Lang, Content>();
+
+export async function loadContent(lang: Lang): Promise<Content> {
+  const found = loaded.get(lang);
+  if (found) return found;
+  const content = readContent((await files[lang]()).default);
+  loaded.set(lang, content);
+  return content;
+}
+
+/** The content of a language. While it is on its way, what was on screen stays. */
+export function useContent(lang: Lang): Content {
+  const [last, setLast] = useState(() => loaded.get(lang) ?? EMPTY_CONTENT);
+  useEffect(() => {
+    let cancelled = false;
+    loadContent(lang).then(
+      (content) => !cancelled && setLast(content),
+      () => undefined, // unreachable server: the page stays in the language it had
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [lang]);
+  return loaded.get(lang) ?? last;
+}

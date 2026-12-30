@@ -4,17 +4,17 @@ import { createPortal } from 'react-dom';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { useLocale } from '../lib/i18n';
 import { Credits } from '../components/Credits';
 import { Markdown } from '../components/Markdown';
 import { activeHeading, tocEntries, type Heading } from '../lib/outline';
-import { CONTENT, TITLES } from './content';
+import { useContent } from './content';
 import { PAGES, pageUrl } from './manifest';
 
 const smooth = (): ScrollBehavior => (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth');
 
-function PageLink({ id, back }: { id: string; back?: boolean }) {
+function PageLink({ id, title, back, onGo }: { id: string; title: string; back?: boolean; onGo: () => void }) {
   const { t } = useTranslation();
-  const navigate = useNavigate();
   return (
     <a
       className={back ? 'cb-pagelink' : 'cb-pagelink cb-pagelink--next'}
@@ -22,27 +22,45 @@ function PageLink({ id, back }: { id: string; back?: boolean }) {
       onClick={(e) => {
         if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
         e.preventDefault();
-        navigate(pageUrl(id));
+        onGo();
       }}
     >
       <small>{t(back ? 'site.previous' : 'site.next')}</small>
       <span>
         {back && <ArrowLeft size={14} aria-hidden />}
-        {TITLES[id]}
+        {title}
         {!back && <ArrowRight size={14} aria-hidden />}
       </span>
     </a>
   );
 }
 
-export function DocPage({ id, active, side }: { id: string; active: boolean; side: HTMLElement | null }) {
+/**
+ * Where the reader is, as a heading and how far into its section: it survives a change of language,
+ * where the same sections have other lengths.
+ */
+type Place = { section: number; into: number };
+
+/** Where each section of the page starts, in scroll pixels: the top, one per heading and the end. */
+function sections(box: HTMLElement): number[] {
+  const top = box.getBoundingClientRect().top - box.scrollTop;
+  const headings = [...box.querySelectorAll('.md :is(h1, h2, h3, h4, h5, h6)')];
+  return [0, ...headings.map((h) => h.getBoundingClientRect().top - top), box.scrollHeight];
+}
+
+export function DocPage({ id, active, side, onStep }: { id: string; active: boolean; side: HTMLElement | null; onStep: (from: string, to: string) => void }) {
   const { t } = useTranslation();
+  const { lang } = useLocale();
+  const content = useContent(lang);
+  const markdown = content.markdown[id] ?? '';
   const navigate = useNavigate();
   const location = useLocation();
   const [headings, setHeadings] = useState<Heading[]>([]);
   const [current, setCurrent] = useState(0);
   const scroller = useRef<HTMLDivElement>(null);
-  const position = useRef(0);
+  const place = useRef<Place>({ section: 0, into: 0 });
+  // The history entry whose anchor was already followed: a change of language must not follow it again.
+  const followed = useRef<string>(undefined);
   // A section picked in the list stays marked until the person scrolls again.
   const picked = useRef(false);
   const toc = tocEntries(headings);
@@ -69,13 +87,27 @@ export function DocPage({ id, active, side }: { id: string; active: boolean; sid
     picked.current = false;
   };
 
-  // A hidden tab loses its scroll position: put it back when it is shown.
+  const keepPlace = () => {
+    const box = scroller.current!;
+    const starts = sections(box);
+    // The last entry is the end of the page, not a section.
+    const section = Math.max(0, starts.slice(0, -1).filter((start) => start <= box.scrollTop + 1).length - 1);
+    const length = starts[section + 1]! - starts[section]!;
+    place.current = { section, into: length > 0 ? (box.scrollTop - starts[section]!) / length : 0 };
+  };
+  // A hidden tab loses its scroll position, and another language moves it: put the reader back.
   useLayoutEffect(() => {
-    if (active && scroller.current) scroller.current.scrollTop = position.current;
-  }, [active]);
+    const box = scroller.current;
+    if (!active || !box) return;
+    const starts = sections(box);
+    const { section, into } = place.current;
+    if (section < starts.length - 1) box.scrollTop = starts[section]! + into * (starts[section + 1]! - starts[section]!);
+  }, [active, markdown]);
   // An address with an anchor goes to its heading (a link, a search result, a reload).
   useEffect(() => {
-    if (!active || !headings.length || !location.hash) return;
+    if (!active || !headings.length || followed.current === location.key) return;
+    followed.current = location.key;
+    if (!location.hash) return;
     let anchor = location.hash.slice(1);
     try {
       anchor = decodeURIComponent(anchor);
@@ -83,7 +115,7 @@ export function DocPage({ id, active, side }: { id: string; active: boolean; sid
       /* keep the raw fragment */
     }
     jump(anchor, 'auto');
-  }, [location.key, headings]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [location.key, headings, active]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(spy, [headings, active]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
@@ -92,7 +124,7 @@ export function DocPage({ id, active, side }: { id: string; active: boolean; sid
       className="cb-docpage"
       onScroll={() => {
         if (!active || !scroller.current) return;
-        position.current = scroller.current.scrollTop;
+        keepPlace();
         spy();
       }}
       onWheel={release}
@@ -101,12 +133,12 @@ export function DocPage({ id, active, side }: { id: string; active: boolean; sid
       onKeyDown={release}
     >
       <article className="cb-docpage__column">
-        <Markdown onHeadings={setHeadings} onSiteLink={navigate} copyCode>
-          {CONTENT[id] ?? ''}
+        <Markdown anchors={content.anchors[id]} onHeadings={setHeadings} onSiteLink={navigate} copyCode>
+          {markdown}
         </Markdown>
         <nav className="cb-pager-links" aria-label={t('site.pager')}>
-          {previous && <PageLink id={previous.id} back />}
-          {next && <PageLink id={next.id} />}
+          {previous && <PageLink id={previous.id} title={content.titles[previous.id] ?? ''} back onGo={() => onStep(id, previous.id)} />}
+          {next && <PageLink id={next.id} title={content.titles[next.id] ?? ''} onGo={() => onStep(id, next.id)} />}
         </nav>
         <Credits className="cb-credits" />
       </article>

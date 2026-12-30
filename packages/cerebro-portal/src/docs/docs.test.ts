@@ -3,22 +3,42 @@ import docsHtml from '../../docs.html?raw';
 import indexHtml from '../../index.html?raw';
 import caddyfile from '../../../../gateway/Caddyfile?raw';
 import docsApi from '../../../cerebro-docs/src/cerebro_docs/api.py?raw';
-import { CONTENT, SEARCHABLE, TITLES } from './content';
+import en from './content.en';
+import es from './content.es';
+import { loadContent, readContent } from './content';
 import { PAGES, pageById, parsePath, SECTIONS } from './manifest';
 import { EMPTY_STATE, fromShellState, parseState, toShellState, visit } from './state';
-import { parts, titleOf } from './text';
+import { parts, readPage } from './text';
+
+const CONTENT = { en: readContent(en), es: readContent(es) };
+const LANGUAGES = ['en', 'es'] as const;
 
 describe('manifest', () => {
-  it('lists exactly the Markdown files there are, each with a title', () => {
-    expect(Object.keys(CONTENT).sort()).toEqual(PAGES.map((page) => page.id).sort());
-    for (const page of PAGES) expect(TITLES[page.id], page.id).toBeTruthy();
+  it('has a file for every page in every language, each with a title', () => {
+    for (const lang of LANGUAGES) {
+      expect(Object.keys(CONTENT[lang].markdown).sort(), lang).toEqual(PAGES.map((page) => page.id).sort());
+      for (const page of PAGES) expect(CONTENT[lang].titles[page.id], `${lang} ${page.id}`).toBeTruthy();
+    }
+  });
+
+  // The anchors are what the address carries, so they are shared: a translated heading states the
+  // anchor of the English one.
+  it('has the same headings, levels and anchors in every language', () => {
+    const shape = (lang: 'en' | 'es', id: string) => CONTENT[lang].searchable.filter(({ page }) => page.id === id).map(({ part }) => `${part.level} #${part.id}`);
+    for (const page of PAGES) expect(shape('es', page.id), page.id).toEqual(shape('en', page.id));
   });
 
   it('links only to pages and headings that exist', () => {
-    for (const [id, markdown] of Object.entries(CONTENT)) {
-      for (const [, path, anchor] of markdown.matchAll(/\]\(\/docs\/([^)#]+)(?:#([^)]+))?\)/g)) {
-        expect(pageById(path!), `${id} links to ${path}`).toBeDefined();
-        if (anchor) expect(parts(CONTENT[path!]!).map((part) => part.id), `${id} links to ${path}#${anchor}`).toContain(anchor);
+    for (const lang of LANGUAGES) {
+      const { markdown, anchors } = CONTENT[lang];
+      for (const [id, text] of Object.entries(markdown)) {
+        for (const [, target] of text.matchAll(/\]\(([^)\s]+)\)/g)) {
+          if (/^(https?:|mailto:)/.test(target!) || target === '/api/') continue;
+          const [path, anchor] = target!.split('#');
+          const page = path ? path.replace(/^\/docs\//, '') : id;
+          expect(pageById(page), `${lang} ${id} links to ${target}`).toBeDefined();
+          if (anchor) expect(anchors[page], `${lang} ${id} links to ${target}`).toContain(anchor);
+        }
       }
     }
   });
@@ -29,7 +49,8 @@ describe('manifest', () => {
     expect(parsePath('/docs/concepts/memory/')).toMatchObject({ kind: 'page', page: { id: 'concepts/memory' } });
     expect(parsePath('/docs/concepts')).toMatchObject({ kind: 'section', section: { id: 'concepts' } });
     expect(parsePath('/docs/api')).toMatchObject({ kind: 'section', section: { href: '/api/' } });
-    for (const path of ['/docs/server', '/docs/concepts/nothing', '/docs/nothing', '/documents']) {
+    expect(parsePath('/docs/server')).toMatchObject({ kind: 'section', section: { id: 'server' } });
+    for (const path of ['/docs/concepts/nothing', '/docs/nothing', '/documents']) {
       expect(parsePath(path), path).toEqual({ kind: 'missing' });
     }
   });
@@ -59,19 +80,30 @@ describe('page text', () => {
       { id: 'same', heading: 'Same', level: 2, text: '# not a heading' },
       { id: 'same-1', heading: 'Same', level: 2, text: 'a b bold flow_next' },
     ]);
-    expect(titleOf(markdown)).toBe('The title');
   });
 
-  it('finds words of the text', () => {
-    const found = SEARCHABLE.filter(({ part }) => part.text.includes('secret://')).map(({ page }) => page.id);
-    expect(found).toContain('concepts/memory');
+  it('takes the anchor a heading states and hides the mark', () => {
+    const page = readPage('# Título {#title}\n\n## Igual {#same}\n\n```\n# {#kept}\n```\n');
+    expect(page.markdown).toBe('# Título\n\n## Igual\n\n```\n# {#kept}\n```\n');
+    expect(page.parts.map(({ id, heading }) => [id, heading])).toEqual([
+      ['title', 'Título'],
+      ['same', 'Igual'],
+    ]);
+  });
+
+  it('finds words of the text in each language', async () => {
+    for (const lang of LANGUAGES) {
+      const { searchable } = await loadContent(lang);
+      const found = searchable.filter(({ part }) => part.text.includes('secret://')).map(({ page }) => page.id);
+      expect(found, lang).toContain('concepts/memory');
+    }
   });
 });
 
 describe('site state', () => {
   it('keeps only well formed, existing tabs', () => {
     expect(parseState('nonsense')).toEqual(EMPTY_STATE);
-    expect(parseState('{"tabs":["concepts/memory","concepts/memory","gone",3],"categoryId":"server","sidebarWidth":220,"asideHidden":true}')).toEqual({
+    expect(parseState('{"tabs":["concepts/memory","concepts/memory","gone",3],"categoryId":"api","sidebarWidth":220,"asideHidden":true}')).toEqual({
       tabs: ['concepts/memory'],
       categoryId: null,
       sidebarWidth: 220,
@@ -93,11 +125,28 @@ describe('site state', () => {
       ...(next as Required<typeof next>),
       tabs: [...next.tabs!, { id: 'tab-9', view: { type: 'panel', id: 'getting-started/install' } }],
       activeTabId: 'tab-9',
-      categoryId: 'cli',
+      categoryId: 'api',
     });
     expect(change.active).toBe('getting-started/install');
     expect(change.state.tabs).toEqual(['concepts/memory', 'getting-started/install']);
     expect(change.state.categoryId).toBe('concepts');
+  });
+});
+
+describe('previous and next', () => {
+  const tabs = ['concepts/memory', 'concepts/contexts', 'concepts/roles'];
+  const state = { tabs, categoryId: 'concepts' as const };
+
+  it('takes the place of the tab it comes from', () => {
+    expect(visit(state, 'concepts/documents', { swap: 'concepts/contexts' }).tabs).toEqual(['concepts/memory', 'concepts/documents', 'concepts/roles']);
+  });
+
+  it('only switches to a page that is already open', () => {
+    expect(visit(state, 'concepts/roles', { swap: 'concepts/contexts' }).tabs).toEqual(tabs);
+  });
+
+  it('opens a closed page where it was', () => {
+    expect(visit({ ...state, tabs: ['concepts/memory'] }, 'concepts/roles', { at: 0 }).tabs).toEqual(['concepts/roles', 'concepts/memory']);
   });
 });
 

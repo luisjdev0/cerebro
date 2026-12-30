@@ -2,12 +2,15 @@
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { Credits } from '../components/Credits';
-import { TITLES } from './content';
+import { useLocale } from '../lib/i18n';
+import { useContent } from './content';
 import { pageUrl, SECTIONS } from './manifest';
 
 export function DocsHome({ missing }: { missing: boolean }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const { lang } = useLocale();
+  const { titles } = useContent(lang);
   return (
     <div className="cb-docpage__column">
       {missing && <p role="alert" className="cb-note">{t('site.missing')}</p>}
@@ -35,7 +38,7 @@ export function DocsHome({ missing }: { missing: boolean }) {
                             navigate(pageUrl(id));
                           }}
                         >
-                          {TITLES[id]}
+                          {titles[id]}
                         </a>
                       </li>
                     );

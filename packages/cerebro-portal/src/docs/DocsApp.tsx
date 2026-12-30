@@ -1,6 +1,6 @@
 // The documentation site: public, with the portal's shell and no session. It must not import anything
 // that calls the APIs (lib/api, lib/auth) or a screen of the portal.
-import { useEffect, useMemo, useState, useSyncExternalStore, type CSSProperties } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { AppShell, TabdeckProvider, useShell, type AppCommand, type NavCategory, type ShellState } from 'tabdeck-ui';
 import { ArrowUpRight, ExternalLink } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -9,11 +9,11 @@ import { TopBarControls } from '../components/TopBarControls';
 import { useLocale } from '../lib/i18n';
 import { getPaintedTheme } from '../lib/preferences';
 import { subscribeTheme, THEME } from '../lib/theme';
-import { SEARCHABLE, TITLES } from './content';
+import { useContent } from './content';
 import { DocPage } from './DocPage';
 import { DocsHome } from './DocsHome';
-import { HOME_URL, isSoon, pageById, pageUrl, parsePath, sectionById, SECTIONS } from './manifest';
-import { cardId, fromShellState, parseState, STATE_KEY, toShellState, visit } from './state';
+import { HOME_URL, pageById, pageUrl, parsePath, sectionById, SECTIONS } from './manifest';
+import { cardId, closeTab, fromShellState, parseState, STATE_KEY, toShellState, visit, type TabHint } from './state';
 
 const read = (): string | null => {
   try {
@@ -24,11 +24,11 @@ const read = (): string | null => {
 };
 
 /** Only the pages that were shown are mounted; each keeps its place while its tab is open. */
-function PageView({ id, tabId, side }: { id: string; tabId: string; side: HTMLElement | null }) {
+function PageView({ id, tabId, side, onStep }: { id: string; tabId: string; side: HTMLElement | null; onStep: (from: string, to: string) => void }) {
   const { state } = useShell();
   return (
     <div className="cb-flush">
-      <DocPage id={id} active={state.activeTabId === tabId} side={side} />
+      <DocPage id={id} active={state.activeTabId === tabId} side={side} onStep={onStep} />
     </div>
   );
 }
@@ -36,6 +36,7 @@ function PageView({ id, tabId, side }: { id: string; tabId: string; side: HTMLEl
 export function DocsApp() {
   const { t } = useTranslation();
   const { lang } = useLocale();
+  const content = useContent(lang);
   const theme = useSyncExternalStore(subscribeTheme, getPaintedTheme);
   const location = useLocation();
   const navigate = useNavigate();
@@ -43,10 +44,30 @@ export function DocsApp() {
   const active = route.kind === 'page' ? route.page.id : null;
   const [side, setSide] = useState<HTMLDivElement | null>(null);
 
-  const [stored, setStored] = useState(() => ({ shell: visit(parseState(read()), active), path: location.pathname }));
+  const hint = location.state as TabHint | null;
+  const [stored, setStored] = useState(() => ({ shell: visit(parseState(read()), active, hint), path: location.pathname }));
   // Followed during render (not in an effect), so the tabs never lag one frame behind the address.
-  if (stored.path !== location.pathname) setStored({ shell: visit(stored.shell, active), path: location.pathname });
+  if (stored.path !== location.pathname) setStored({ shell: visit(stored.shell, active, hint), path: location.pathname });
   const { shell } = stored;
+  // For the pages, which may keep the callback of an earlier render.
+  const latest = useRef({ shell, location });
+  latest.current = { shell, location };
+
+  // "Previous" and "next" keep the tab: the new page takes its place, unless it is already open, and
+  // then this one closes. Both history entries are told, so that back and forward do the same.
+  const step = (from: string, to: string) => {
+    const { shell: now, location: where } = latest.current;
+    const here = where.pathname + where.hash;
+    const at = now.tabs.indexOf(from);
+    if (now.tabs.includes(to)) {
+      setStored((current) => ({ ...current, shell: closeTab(current.shell, from) }));
+      navigate(here, { replace: true, state: { at } satisfies TabHint });
+      navigate(pageUrl(to));
+    } else {
+      navigate(here, { replace: true, state: { swap: to, at } satisfies TabHint });
+      navigate(pageUrl(to), { state: { swap: from } satisfies TabHint });
+    }
+  };
 
   useEffect(() => {
     try {
@@ -57,47 +78,37 @@ export function DocsApp() {
   }, [shell]);
 
   useEffect(() => {
-    document.title = active ? `${TITLES[active]} · cerebro docs` : 'cerebro docs';
-  }, [active]);
-
-  // The shell has no notion of a section that cannot be opened: it is marked on its button.
-  useEffect(() => {
-    const buttons = document.querySelectorAll<HTMLElement>('.td-sidebar__area--categories .td-item');
-    buttons.forEach((button, i) => {
-      const soon = SECTIONS[i] && isSoon(SECTIONS[i]);
-      if (!soon) return;
-      button.setAttribute('aria-disabled', 'true');
-      button.title = t('ui.comingSoon');
-    });
-  });
+    document.title = active ? `${content.titles[active] ?? ''} · cerebro docs` : 'cerebro docs';
+  }, [active, content]);
 
   const navigation = useMemo<NavCategory[]>(
     () =>
       SECTIONS.map((section) => ({
         id: section.id,
         label: t(`site.section.${section.id}`),
-        icon: isSoon(section) ? <i className="cb-soonmark" /> : section.href ? <ArrowUpRight className="cb-extmark" size={14} /> : undefined,
+        icon: section.href ? <ArrowUpRight className="cb-extmark" size={14} /> : undefined,
         panels: section.groups.flatMap((group) =>
           group.slugs.map((slug, i) => {
             const id = `${section.id}/${slug}`;
+            const title = content.titles[id] ?? '';
             return {
               id,
-              label: TITLES[id]!,
+              label: title,
               // The first page of a group carries its heading (see docs.css).
               icon: group.id && i === 0 ? <i className="cb-groupmark" data-group={t(`site.group.${group.id}`)} /> : undefined,
-              cards: [{ id: cardId(id), label: TITLES[id]!, hideHeader: true }],
+              cards: [{ id: cardId(id), label: title, hideHeader: true }],
             };
           }),
         ),
       })),
-    [t, lang], // eslint-disable-line react-hooks/exhaustive-deps
+    [t, lang, content], // eslint-disable-line react-hooks/exhaustive-deps
   );
 
   // The shell's search finds sections and titles; these add the headings and the text.
   const commands = useMemo<AppCommand[]>(
     () =>
-      SEARCHABLE.filter(({ part }) => part.level > 1 || part.text).map(({ page, part }) => {
-        const title = TITLES[page.id]!;
+      content.searchable.filter(({ part }) => part.level > 1 || part.text).map(({ page, part }) => {
+        const title = content.titles[page.id]!;
         const top = part.level === 1;
         return {
           id: `${page.id}#${part.id}`,
@@ -108,7 +119,7 @@ export function DocsApp() {
           run: () => navigate(pageUrl(page.id) + (top ? '' : `#${part.id}`)),
         };
       }),
-    [t, lang, navigate], // eslint-disable-line react-hooks/exhaustive-deps
+    [t, lang, navigate, content], // eslint-disable-line react-hooks/exhaustive-deps
   );
 
   // Tabdeck's own words for the two areas of the sidebar and the search.
@@ -146,13 +157,12 @@ export function DocsApp() {
     <TabdeckProvider mode={theme} locale={lang} theme={THEME} locales={locales}>
       <AppShell
         className="cb-docs"
-        style={{ '--cb-soon': JSON.stringify(t('ui.comingSoon')) } as CSSProperties}
         navigation={navigation}
         state={toShellState(shell, active)}
         onStateChange={onStateChange}
         renderView={({ card, tabId }) => {
           const id = card.id.replace(/#page$/, '');
-          return pageById(id) ? <PageView id={id} tabId={tabId} side={side} /> : null;
+          return pageById(id) ? <PageView id={id} tabId={tabId} side={side} onStep={step} /> : null;
         }}
         home={<DocsHome missing={route.kind === 'missing'} />}
         brand={

@@ -1,0 +1,38 @@
+# Comandos de usuarios, grupos y tokens {#users-groups-and-tokens-commands}
+
+Para administradores.
+
+## Usuarios {#users}
+
+```bash
+cerebro user list
+cerebro user create <name> [--email EMAIL] [--access-level user|owner|admin] [--password]
+cerebro user set-password <name>
+```
+
+`--password` la pregunta; `--password-stdin` la lee de la entrada estándar. El nivel es `user` si no se indica.
+
+## Grupos {#groups}
+
+```bash
+cerebro group create <slug> [--name TEXT]
+cerebro group set-scopes <slug> --modules memory,docs,flows
+                         [--memory-contexts a,b] [--docs-categories c] [--flows-categories d]
+cerebro group add-member <slug> <user>
+```
+
+`set-scopes` reemplaza lo que tenía el grupo.
+
+## Tokens {#tokens}
+
+```bash
+cerebro token create <name> --scopes read,write --user <user>
+cerebro token create <name> --scopes read --access-level user --modules docs --docs-categories ops
+cerebro token revoke <name>
+```
+
+Un token pertenece a un `--user`, o es un token de servicio con `--access-level` y `--modules`. Se puede acotar con `--memory-contexts`, `--docs-categories` y `--flows-categories`. Los permisos son `read` y `write`. El secreto se imprime una sola vez.
+
+Para listar tokens o apagar uno por un tiempo, usa el [portal](/docs/web-portal/administration#tokens).
+
+Consulta [qué ve cada rol](/docs/concepts/roles).

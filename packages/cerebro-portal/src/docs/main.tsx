@@ -13,16 +13,21 @@ import 'tabdeck-ui/styles.css';
 import '../screens.css';
 import './docs.css';
 import '../lib/i18n';
-import { startPreferences } from '../lib/preferences';
+import { getLang, startPreferences } from '../lib/preferences';
+import { loadContent } from './content';
 import { DocsApp } from './DocsApp';
 
 startPreferences();
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    {/* Without transitions a navigation renders together with the shell state that caused it. */}
-    <BrowserRouter useTransitions={false}>
-      <DocsApp />
-    </BrowserRouter>
-  </StrictMode>,
-);
+const render = () =>
+  createRoot(document.getElementById('root')!).render(
+    <StrictMode>
+      {/* Without transitions a navigation renders together with the shell state that caused it. */}
+      <BrowserRouter useTransitions={false}>
+        <DocsApp />
+      </BrowserRouter>
+    </StrictMode>,
+  );
+
+// The pages of the reader's language first, so that nothing is drawn without its text.
+void loadContent(getLang()).then(render, render);

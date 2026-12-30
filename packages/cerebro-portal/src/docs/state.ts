@@ -44,12 +44,30 @@ export function parseState(raw: string | null): DocsState {
   return state;
 }
 
-/** Opens the tab of the page an address shows, if it is not open, and selects its section. */
-export function visit(state: DocsState, page: string | null): DocsState {
+/**
+ * What a history entry remembers about its tab after "previous" or "next": the page to take the place
+ * of, and the position to open at when there is none.
+ */
+export type TabHint = { swap?: string; at?: number };
+
+/**
+ * Opens the tab of the page an address shows, if it is not open, and selects its section. With a hint
+ * the new tab takes the place of another one, or goes back to where it was.
+ */
+export function visit(state: DocsState, page: string | null, hint?: TabHint | null): DocsState {
   const found = page ? pageById(page) : undefined;
   if (!found) return state;
-  return { ...state, tabs: state.tabs.includes(found.id) ? state.tabs : [...state.tabs, found.id], categoryId: found.section };
+  let { tabs } = state;
+  if (!tabs.includes(found.id)) {
+    const swap = hint?.swap ? tabs.indexOf(hint.swap) : -1;
+    const at = Number.isInteger(hint?.at) && hint!.at! >= 0 ? hint!.at! : tabs.length;
+    tabs = swap >= 0 ? tabs.map((tab, i) => (i === swap ? found.id : tab)) : [...tabs.slice(0, at), found.id, ...tabs.slice(at)];
+  }
+  return { ...state, tabs, categoryId: found.section };
 }
+
+/** Closes a page's tab. */
+export const closeTab = (state: DocsState, page: string): DocsState => ({ ...state, tabs: state.tabs.filter((tab) => tab !== page) });
 
 /** Each page is a panel with a single card holding it; this is that card's id. */
 export const cardId = (page: string) => `${page}#page`;
@@ -78,7 +96,7 @@ export function fromShellState(state: DocsState, next: ShellState): { state: Doc
   return {
     state: {
       tabs,
-      // Sections that list nothing (not written yet, or a link) are never selected.
+      // A section that lists nothing (a link) is never selected.
       categoryId: listed(next.categoryId) ?? state.categoryId,
       sidebarWidth: next.sidebarWidth,
       categoriesHeight: next.categoriesHeight,

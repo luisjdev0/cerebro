@@ -1,0 +1,27 @@
+# Flow commands
+
+`cerebro flow` manages definitions. Running a flow is done by an assistant through [MCP](/docs/agents/flow-tools#running-a-flow): the command line has no commands for runs.
+
+## Categories
+
+```bash
+cerebro flow category list
+cerebro flow category create <slug> <code> [--name TEXT] [--description TEXT]
+```
+
+## Flows
+
+```bash
+cerebro flow validate --yaml-file flow.yaml
+cerebro flow save <category> --yaml-file flow.yaml [--code CODE]
+cerebro flow list [--category SLUG] [--limit N] [--offset N]
+cerebro flow get <code>
+cerebro flow diagram <code> [--version N]
+cerebro flow update <code> --yaml-file flow.yaml
+cerebro flow delete <code> [--yes]
+cerebro flow stats
+```
+
+`diagram` prints Mermaid source. `update` saves a new version. `delete` removes the flow with its versions and runs.
+
+See the [YAML reference](/docs/concepts/yaml-reference).

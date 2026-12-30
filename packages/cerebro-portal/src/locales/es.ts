@@ -64,7 +64,7 @@ export const es = {
   site: {
     title: 'Documentación de cerebro',
     brand: 'Docs',
-    intro: 'Cómo funciona cerebro y cómo ponerlo en marcha. Las páginas están en inglés.',
+    intro: 'Cómo funciona cerebro y cómo ponerlo en marcha. Elige una página.',
     sections: 'Secciones',
     pages: 'Páginas',
     onThisPage: 'En esta página',
@@ -77,7 +77,7 @@ export const es = {
     pager: 'Página anterior y siguiente',
     missing: 'Esa página no existe. Estas son las que hay.',
     section: { 'getting-started': 'Empezar', concepts: 'Conceptos', 'web-portal': 'Portal web', agents: 'Agentes (MCP)', cli: 'CLI', api: 'API', server: 'Servidor' },
-    group: { memory: 'Memoria', documents: 'Documentos', flows: 'Flujos', access: 'Acceso' },
+    group: { memory: 'Memoria', documents: 'Documentos', flows: 'Flujos', access: 'Acceso', connecting: 'Conexión', tools: 'Herramientas', operate: 'Operación', internals: 'Por dentro' },
   },
   ui: {
     comingSoon: 'Próximamente',
