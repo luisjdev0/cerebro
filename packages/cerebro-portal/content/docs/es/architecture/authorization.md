@@ -64,6 +64,10 @@ El control de propiedad de un elemento se hace antes que el de contexto, así un
 
 ## Contenedores {#containers}
 
+**Listados.** A un `user` con cuenta de usuario solo se le informa de los contenedores que creó, en los que tiene contenido o que un grupo nombra (`listed_condition`, aplicada también a los candidatos del Context Engine). Escribir por slug exacto no se limita con esto.
+
+**Slugs reservados.** Un slug nombrado en el `module_scopes` de cualquier grupo solo puede dárselo un admin a un contenedor nuevo o renombrado (`require_unreserved`), y `POST /groups/{slug}/scopes` se niega a agregar un slug que no existe (`cerebro_auth.grants`).
+
 Los contextos y las categorías tienen `created_by_user_id`. Solo ese usuario o un admin pueden modificarlos o borrarlos (`Principal.may_modify`): compartir grupo como `owner` no basta. Uno sin creador es solo para admins. Agregar contenido a un contenedor no es modificarlo.
 
 ## Administración {#administration}

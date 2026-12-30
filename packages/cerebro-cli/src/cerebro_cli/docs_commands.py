@@ -157,9 +157,11 @@ def cmd_list(args: argparse.Namespace, *, client: DocsClient | None = None) -> N
     client = client or _client()
     try:
         if args.archived:
-            documents = client.list_archived_documents(category=args.category, limit=args.limit, offset=args.offset)
+            documents = client.list_archived_documents(
+                category=args.category, limit=args.limit, offset=args.offset, view="summary"
+            )
         else:
-            documents = client.list_documents(category=args.category, limit=args.limit, offset=args.offset)
+            documents = client.list_documents(category=args.category, limit=args.limit, offset=args.offset, view="summary")
     except CerebroConnectionError as exc:
         print(f"Could not connect to cerebro-docs: {exc}", file=sys.stderr)
         sys.exit(1)
@@ -172,7 +174,9 @@ def cmd_list(args: argparse.Namespace, *, client: DocsClient | None = None) -> N
 def cmd_search(args: argparse.Namespace, *, client: DocsClient | None = None) -> None:
     client = client or _client()
     try:
-        documents = client.list_documents(category=args.category, q=args.query, limit=args.limit, offset=args.offset)
+        documents = client.list_documents(
+            category=args.category, q=args.query, limit=args.limit, offset=args.offset, view="summary"
+        )
     except CerebroConnectionError as exc:
         print(f"Could not connect to cerebro-docs: {exc}", file=sys.stderr)
         sys.exit(1)
@@ -254,7 +258,12 @@ def cmd_unarchive(args: argparse.Namespace, *, client: DocsClient | None = None)
 def cmd_history(args: argparse.Namespace, *, client: DocsClient | None = None) -> None:
     client = client or _client()
     try:
-        versions = client.get_document_versions(args.document_id)
+        try:
+            versions = client.get_document_versions(args.document_id)
+        except CerebroAPIError as exc:
+            if exc.status_code != 413:  # too much content for one response: list sizes instead
+                raise
+            versions = client.get_document_versions(args.document_id, view="summary")
     except CerebroConnectionError as exc:
         print(f"Could not connect to cerebro-docs: {exc}", file=sys.stderr)
         sys.exit(1)
@@ -266,7 +275,10 @@ def cmd_history(args: argparse.Namespace, *, client: DocsClient | None = None) -
         print("(no previous versions)")
         return
     for v in versions:
-        preview = v["content"].splitlines()[0][:80] if v["content"].strip() else ""
+        if "content" not in v:
+            preview = f"({v['size_chars']} characters)"
+        else:
+            preview = v["content"].splitlines()[0][:80] if v["content"].strip() else ""
         print(f"v{v['version_number']} [{v['category']}] \"{v['title']}\"  {v['created_at']}  {preview}")
 
 

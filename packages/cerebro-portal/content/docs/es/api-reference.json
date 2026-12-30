@@ -215,7 +215,7 @@
       "MemoryCreate.type": "Tipo de memoria.",
       "MemoryCreate.title": "Título corto. Si falta, se toma del contenido.",
       "MemoryCreate.importance": "Peso de 0 a 1; 0.5 si falta.",
-      "MemoryCreate.source": "De dónde salió. Si falta, el agente que llama.",
+      "MemoryCreate.source": "De dónde salió, según el cliente. Se guarda en `client_source`: `source` siempre es quien llama.",
       "MemoryCreate.occurred_at": "Cuándo ocurrió el hecho.",
       "DisambiguationResolveIn.context": "Slug del contexto al que se refería la búsqueda.",
       "MemoryUpdate.content": "Contenido nuevo. Crea una versión nueva de la memoria.",
@@ -621,7 +621,9 @@
         "description": "Todas las versiones guardadas de la definición, de la más nueva a la más antigua.",
         "params": {
           "code": "Código del flujo, por ejemplo `OPS-1`.",
-          "authorization": "`Bearer <token>`: un token de API o de sesión."
+          "authorization": "`Bearer <token>`: un token de API o de sesión.",
+          "view": "`summary` devuelve tamaños en vez del YAML.",
+          "version": "Devolver solo este número de versión."
         }
       },
       "start_flow_flows__code__start_post": {
@@ -683,7 +685,7 @@
       "FlowValidateIn.yaml_content": "Definición del flujo en YAML. Hasta 256 KB, sin anclas ni alias.",
       "FlowCreate.category": "Slug de una categoría existente.",
       "FlowCreate.yaml_content": "Definición del flujo en YAML. Hasta 256 KB, sin anclas ni alias.",
-      "FlowCreate.code": "Código del flujo. Si falta, se asigna según la categoría.",
+      "FlowCreate.code": "`<código de la categoría>-<número>`, como `OPS-7`. Si falta, se asigna según la categoría.",
       "FlowUpdate.yaml_content": "Nueva definición en YAML, guardada como la siguiente versión. Hasta 256 KB, sin anclas ni alias.",
       "DecisionIn.decision": "Rama a seguir. Obligatorio en un paso de decisión.",
       "ReasonIn.reason": "Por qué se rechaza el punto de control.",

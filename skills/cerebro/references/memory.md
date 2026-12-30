@@ -10,7 +10,7 @@ reconstruct the full conversation.
 | Tool | Use it to |
 |---|---|
 | `memory_search` | Retrieve facts/decisions/events before answering. First call by default. |
-| `memory_contexts` | See the existing contexts and their descriptions. |
+| `memory_contexts` | See the existing contexts and their descriptions (a `user`-level account only sees those it has a part in; see `SKILL.md`). |
 | `memory_create_context` | Create a new context ONLY if no existing one fits. |
 | `memory_update_context` | Edit a context's name, kind or description (the slug never changes). Keep descriptions clear: the Context Engine uses them. Only the context's creator or an admin can; on that error, tell the user. |
 | `memory_delete_context` | Permanently delete a context (admin-only, irreversible). Without `force` it fails if the context still has memories; use `force=true` only if the user explicitly asked, after confirming how many memories it holds. |

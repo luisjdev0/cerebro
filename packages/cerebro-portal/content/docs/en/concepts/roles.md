@@ -33,6 +33,8 @@ Memories, documents and flows belong to whoever created them, and the table abov
 
 Contexts and categories are different: they are shared by everyone allowed to use them. Only the creator or an administrator can edit one.
 
+A person with the `user` level is only shown, in lists and as search candidates, the contexts and categories they created, hold content in, or that a group of theirs names one by one, hidden ones included. Using one by its exact slug works as for anyone else. A slug that a group names can only be given to a new or renamed context or category by an administrator, and a group can only be given names that exist.
+
 ## What only administrators do
 
 - Manage users, groups and tokens.

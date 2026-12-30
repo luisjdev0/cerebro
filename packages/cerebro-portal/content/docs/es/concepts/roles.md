@@ -33,6 +33,8 @@ Las memorias, los documentos y los flujos pertenecen a quien los creó, y a ello
 
 Los contextos y las categorías son distintos: los comparten todos los que tienen permiso para usarlos. Solo quien los creó o un administrador puede editarlos.
 
+A una persona de nivel `user` solo se le muestran, en las listas y como candidatos de búsqueda, los contextos y categorías que creó, en los que tiene contenido o que un grupo suyo nombra uno por uno, ocultos incluidos. Usar uno por su slug exacto funciona como para cualquiera. Un slug que un grupo nombra solo puede dárselo un administrador a un contexto o categoría nuevos o renombrados, y a un grupo solo se le pueden dar nombres que existan.
+
 ## Lo que solo hacen los administradores {#what-only-administrators-do}
 
 - Administrar usuarios, grupos y tokens.

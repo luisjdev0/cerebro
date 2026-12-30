@@ -368,7 +368,7 @@ often edited directly as files.
 | `cerebro flow category create <slug> <CODE> [--name] [--description]` | Creates a flow category; `CODE` is the short uppercase prefix used in flow ids (e.g. `INC` → `INC-1`, `INC-2`...). |
 | `cerebro flow category list` | Lists flow categories. |
 | `cerebro flow validate --yaml-file FILE` | Validates a flow YAML definition without saving it. |
-| `cerebro flow save <category> --yaml-file FILE [--code CODE]` | Saves a new flow definition. |
+| `cerebro flow save <category> --yaml-file FILE [--code CODE]` | Saves a new flow definition. A `CODE` you give must be `<category code>-<number>`; without it the next one is assigned. |
 | `cerebro flow get <code>` | Reads a flow's full YAML by its code. |
 | `cerebro flow diagram <code> [--version N]` | Prints the flow as a Mermaid flowchart (paste it into any Mermaid renderer; the portal draws it for you). |
 | `cerebro flow list [--category SLUG] [--limit N] [--offset N]` | Lists flow definitions. |

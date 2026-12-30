@@ -64,6 +64,10 @@ The ownership check of a single item runs before the context check, so a 403 nev
 
 ## Containers {#containers}
 
+**Listing.** A `user` with a user account is only told about the containers they created, hold content in, or that a group names (`listed_condition`, also applied to the candidates of the Context Engine). Writing by exact slug is not limited by this.
+
+**Reserved slugs.** A slug named in any group's `module_scopes` can only be given to a new or renamed container by an admin (`require_unreserved`), and `POST /groups/{slug}/scopes` refuses to add a slug that does not exist (`cerebro_auth.grants`).
+
 Contexts and categories have `created_by_user_id`. Only that user or an admin may modify or delete them (`Principal.may_modify`): being in the same group as an `owner` is not enough. One with no creator is admin only. Adding content to a container is not modifying it.
 
 ## Administration {#administration}

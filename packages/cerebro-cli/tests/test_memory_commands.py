@@ -92,11 +92,19 @@ class TestImportMarkdown:
         md.write_text("# T\n\nPrimera linea.\nSegunda linea de contenido real.\n", encoding="utf-8")
         client = MagicMock()
         client.list_contexts.return_value = []
+        client.search_memories.side_effect = CerebroAPIError(422, "unknown context 'no-existe'", response=MagicMock())
         args = argparse.Namespace(
             path=str(tmp_path), context="no-existe", dry_run=False, type_=None, create_context=False, context_description=None
         )
         with pytest.raises(SystemExit):
             memory_commands.cmd_import_markdown(args, client=client)
+
+    def test_a_context_left_out_of_the_list_is_still_imported_into(self):
+        client = MagicMock()
+        client.list_contexts.return_value = []  # someone else's: not listed, writable by slug
+        args = argparse.Namespace(context="shared-slug", create_context=False)
+        memory_commands._ensure_context(client, args)
+        client.create_context.assert_not_called()
 
 
 class TestUpdateAndContexts:

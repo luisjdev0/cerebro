@@ -129,6 +129,12 @@ there is no need to load them all at once:
   created when its groups name that category or context. Do not present them as
   the user's own; editing, deleting or running them answers that only the owner
   can, so report that instead of retrying.
+- A `user`-level account is only listed (`memory_contexts`, `docs_categories`,
+  `flow_categories`, search candidates) the contexts and categories it created,
+  holds content in or is granted by name. Another one can exist unlisted:
+  writing to it by its exact slug works, and creating it answers that it already
+  exists. A slug named in a group's access is reserved: only an admin can create
+  or rename to it, so report that error.
 - Always distinguish the three situations in your answer: (a) I found it in
   cerebro, (b) I queried and nothing is saved, (c) I could not query cerebro.
   Never present (b) or (c) as if it were knowledge.

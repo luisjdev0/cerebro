@@ -8,7 +8,7 @@ Un documento se direcciona por el slug de su categoría y el suyo. `slugify` (`s
 
 ## Edición por sección {#sections}
 
-Leer los encabezados toma un tiempo lineal en el tamaño del documento. Un documento admite hasta 1,000,000 de caracteres y un título hasta 500, al crear, reemplazar y editar por sección (el documento resultante); las lecturas no tienen límite.
+Leer los encabezados toma un tiempo lineal en el tamaño del documento. Un documento admite hasta 1,000,000 de caracteres y un título hasta 500, al crear, reemplazar y editar por sección (el documento resultante). Un documento guardado siempre se puede leer; un listado completo o un historial de versiones con más de un elemento se corta en 5,000,000 de caracteres de contenido (413: usa `view=summary`, un `limit` menor o `version`). Una búsqueda admite hasta 1000 caracteres y 50 palabras, y 10 segundos de tiempo de base de datos (503).
 
 `PATCH` cambia una sección sin enviar el documento completo. `apply_section_patch` (`sections.py`) lee los encabezados Markdown de nivel 1 a 6 e ignora el código cercado. Una sección llega hasta el siguiente encabezado del mismo nivel o superior.
 

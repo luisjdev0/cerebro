@@ -25,7 +25,7 @@ CLI (`cerebro user create --password`, `cerebro user set-password`).
 | `auth_create_user` | Create a new identity (person or service). It grants no access by itself — that requires adding it to a group. |
 | `auth_list_users` | See existing users and their `access_level`, before `auth_add_group_member` or `auth_create_token(user=...)`. |
 | `auth_create_group` | Create a new group — it is born without permissions, it is just a named bucket. |
-| `auth_set_group_scopes` | Define which modules/contexts a group can see. REPLACES the group's current scopes, it is not additive. |
+| `auth_set_group_scopes` | Define which modules/contexts a group can see. REPLACES the group's current scopes, it is not additive. Every context or category it newly names must already exist: create it first. |
 | `auth_add_group_member` | Add an existing user to a group, so they inherit its scopes. |
 | `auth_create_token` | Issue a real credential. See "Two independent axes" below — it is the most delicate of the eight tools. |
 | `auth_list_tokens` | Audit which tokens exist (metadata, never the secret value) before revoking something obsolete. |

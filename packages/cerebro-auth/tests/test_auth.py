@@ -430,3 +430,42 @@ class TestFailedBackup:
         self._pg_dump_as(monkeypatch, "echo '-- partial'; exit 1")
         with pytest.raises(Exception, match="backup failed"):
             client.post("/backup", headers=root_headers)
+
+
+class TestGroupGrants:
+    def test_a_group_cannot_be_granted_a_category_that_does_not_exist(self, client, root_headers):
+        _run_sql_statements(
+            "CREATE SCHEMA IF NOT EXISTS cerebro_docs",
+            "CREATE TABLE IF NOT EXISTS cerebro_docs.categories (slug TEXT)",
+            "INSERT INTO cerebro_docs.categories VALUES ('real-one')",
+        )
+        slug = _unique("grants")
+        client.post("/groups", json={"slug": slug, "name": "x"}, headers=root_headers)
+
+        def grant(*categories):
+            body = {"allowed_modules": ["docs"], "module_scopes": {"docs": {"categories": list(categories)}}}
+            return client.post(f"/groups/{slug}/scopes", json=body, headers=root_headers)
+
+        refused = grant("real-one", "not-yet")
+        assert refused.status_code == 422 and "docs:not-yet" in refused.json()["detail"]
+        assert grant("real-one").status_code == 200
+        # what the group already had is kept even after the category is gone
+        _run_sql_statements("DELETE FROM cerebro_docs.categories WHERE slug = 'real-one'")
+        assert grant("real-one").status_code == 200
+        _run_sql_statements("DROP SCHEMA cerebro_docs CASCADE")
+
+
+def _run_sql_statements(*statements: str) -> None:
+    import asyncio
+
+    import asyncpg
+
+    async def run() -> None:
+        conn = await asyncpg.connect(get_settings().database_url)
+        try:
+            for statement in statements:
+                await conn.execute(statement)
+        finally:
+            await conn.close()
+
+    asyncio.run(run())

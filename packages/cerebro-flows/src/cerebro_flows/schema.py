@@ -208,6 +208,8 @@ class FlowDefinitionSchema(StrictModel):
 # Limits on submitted YAML. They are not applied when a stored definition is read back.
 MAX_YAML_BYTES = 256 * 1024
 MAX_YAML_DEPTH = 64
+MAX_NAME_CHARS = 500
+MAX_DESCRIPTION_CHARS = 10_000
 
 
 def validate_submitted_flow_yaml(text: str) -> FlowDefinitionSchema:
@@ -231,7 +233,12 @@ def validate_submitted_flow_yaml(text: str) -> FlowDefinitionSchema:
                 depth -= 1
     except yaml.YAMLError as exc:
         raise InvalidFlowSchemaError(f"invalid YAML: {exc}") from exc
-    return validate_flow_yaml(text)
+    parsed = validate_flow_yaml(text)
+    # these two are copied out of the YAML and returned by every listing
+    for field, limit in (("name", MAX_NAME_CHARS), ("description", MAX_DESCRIPTION_CHARS)):
+        if len(getattr(parsed.metadata, field)) > limit:
+            raise InvalidFlowSchemaError(f"metadata.{field}: longer than the limit of {limit} characters")
+    return parsed
 
 
 def validate_flow_yaml(text: str) -> FlowDefinitionSchema:
