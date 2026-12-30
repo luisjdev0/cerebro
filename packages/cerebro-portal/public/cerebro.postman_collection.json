@@ -1,0 +1,3417 @@
+{
+  "info": {
+    "name": "cerebro",
+    "description": "Generated from the services' OpenAPI documents by scripts/generate_postman.py -- do not edit by hand.\n\n1. Set `baseUrl` (the gateway, default http://localhost:8080).\n2. Set `token` to an API token, or run Auth > Sign in with password to fetch a session token.\nEvery service lives under {{baseUrl}}/api/<service>.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "token",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Memory",
+      "description": "cerebro-memory (served at /api/memory)",
+      "item": [
+        {
+          "name": "activity",
+          "item": [
+            {
+              "name": "Get activity per day",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/memory/activity",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "memory",
+                    "activity"
+                  ],
+                  "query": [
+                    {
+                      "key": "days",
+                      "value": "365",
+                      "disabled": true,
+                      "description": "Size of the rolling window in days. Ignored when `year` is given."
+                    },
+                    {
+                      "key": "year",
+                      "value": "2000",
+                      "disabled": true,
+                      "description": "Calendar year (UTC) to report instead of the rolling window."
+                    }
+                  ]
+                },
+                "description": "Memories created and edited on each day with activity, and the years that have any."
+              }
+            }
+          ]
+        },
+        {
+          "name": "contexts",
+          "item": [
+            {
+              "name": "List contexts",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/memory/contexts",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "memory",
+                    "contexts"
+                  ]
+                },
+                "description": "Lists the contexts the token can see, oldest first."
+              }
+            },
+            {
+              "name": "Create a context",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/memory/contexts",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "memory",
+                    "contexts"
+                  ]
+                },
+                "description": "Creates a context, the project or area of life that memories are filed under. The slug must be unique.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"slug\": \"string\",\n  \"name\": \"string\",\n  \"kind\": \"string\",\n  \"description\": \"string\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Edit a context",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/memory/contexts/:slug",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "memory",
+                    "contexts",
+                    ":slug"
+                  ],
+                  "variable": [
+                    {
+                      "key": "slug",
+                      "value": "",
+                      "description": "path parameter"
+                    }
+                  ]
+                },
+                "description": "Changes the name, kind or description of a context. Only the user who created it, or an admin, can. The slug never changes.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"string\",\n  \"kind\": \"string\",\n  \"description\": \"string\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Delete a context",
+              "request": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "x-agent-name",
+                    "value": "string",
+                    "disabled": true
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/memory/contexts/:slug",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "memory",
+                    "contexts",
+                    ":slug"
+                  ],
+                  "variable": [
+                    {
+                      "key": "slug",
+                      "value": "",
+                      "description": "path parameter"
+                    }
+                  ],
+                  "query": [
+                    {
+                      "key": "force",
+                      "value": "false",
+                      "disabled": true,
+                      "description": "Also permanently delete every memory of the context."
+                    }
+                  ]
+                },
+                "description": "Permanently deletes a context. It fails with 409 while it still has memories, unless `force=true`, which deletes them too. Admins only."
+              }
+            }
+          ]
+        },
+        {
+          "name": "disambiguations",
+          "item": [
+            {
+              "name": "Export the disambiguation log",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/memory/disambiguations/export",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "memory",
+                    "disambiguations",
+                    "export"
+                  ],
+                  "query": [
+                    {
+                      "key": "resolved_only",
+                      "value": "false",
+                      "disabled": true,
+                      "description": "Only the ones already resolved."
+                    }
+                  ]
+                },
+                "description": "Returns every recorded search disambiguation. Needs the `admin` scope."
+              }
+            },
+            {
+              "name": "Resolve an ambiguous search",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "x-agent-name",
+                    "value": "string",
+                    "disabled": true
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/memory/disambiguations/:disambiguation_id/resolve",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "memory",
+                    "disambiguations",
+                    ":disambiguation_id",
+                    "resolve"
+                  ],
+                  "variable": [
+                    {
+                      "key": "disambiguation_id",
+                      "value": "",
+                      "description": "path parameter"
+                    }
+                  ]
+                },
+                "description": "Records which context an ambiguous search was about, so later searches choose better.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"context\": \"string\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "health",
+          "item": [
+            {
+              "name": "Check that the service is up",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/memory/health",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "memory",
+                    "health"
+                  ]
+                },
+                "description": "Answers `ok` when the service can reach its database. Needs no token."
+              }
+            }
+          ]
+        },
+        {
+          "name": "logs",
+          "item": [
+            {
+              "name": "List the audit log",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/memory/logs",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "memory",
+                    "logs"
+                  ],
+                  "query": [
+                    {
+                      "key": "limit",
+                      "value": "200",
+                      "disabled": true,
+                      "description": "Maximum number of items to return."
+                    },
+                    {
+                      "key": "before",
+                      "value": "1",
+                      "disabled": true,
+                      "description": "Cursor: pass the `next` value of the previous page to read older entries."
+                    },
+                    {
+                      "key": "agent",
+                      "value": "string",
+                      "disabled": true,
+                      "description": "Only entries of this agent."
+                    },
+                    {
+                      "key": "action",
+                      "value": "string",
+                      "disabled": true,
+                      "description": "Only this action, such as `search` or `remember`."
+                    }
+                  ]
+                },
+                "description": "Which agent did what, newest first. Includes search queries, so it is for admins only."
+              }
+            }
+          ]
+        },
+        {
+          "name": "memories",
+          "item": [
+            {
+              "name": "List memories",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/memory/memories",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "memory",
+                    "memories"
+                  ],
+                  "query": [
+                    {
+                      "key": "context",
+                      "value": "string",
+                      "disabled": true,
+                      "description": "Only this context (slug)."
+                    },
+                    {
+                      "key": "type",
+                      "value": "string",
+                      "disabled": true,
+                      "description": "Only this kind of memory."
+                    },
+                    {
+                      "key": "status",
+                      "value": "active",
+                      "disabled": true,
+                      "description": "Only memories in this state; `all` for every state."
+                    },
+                    {
+                      "key": "sort",
+                      "value": "created_at",
+                      "disabled": true,
+                      "description": "Field to sort by."
+                    },
+                    {
+                      "key": "order",
+                      "value": "desc",
+                      "disabled": true,
+                      "description": "Sort direction."
+                    },
+                    {
+                      "key": "limit",
+                      "value": "25",
+                      "disabled": true,
+                      "description": "Maximum number of items to return."
+                    },
+                    {
+                      "key": "offset",
+                      "value": "0",
+                      "disabled": true,
+                      "description": "Number of items to skip, for pagination."
+                    }
+                  ]
+                },
+                "description": "Paginated list of memories, newest first by default, with the total that matches the filters. It does not rank by meaning; use the search for that."
+              }
+            },
+            {
+              "name": "Create a memory",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "x-agent-name",
+                    "value": "string",
+                    "disabled": true
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/memory/memories",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "memory",
+                    "memories"
+                  ]
+                },
+                "description": "Saves a fact, event, procedure or decision in a context. Content that looks like a password or secret is rejected.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"content\": \"string\",\n  \"context\": \"string\",\n  \"type\": \"semantic\",\n  \"title\": \"string\",\n  \"importance\": 0.0,\n  \"source\": \"string\",\n  \"occurred_at\": \"2026-01-01T00:00:00Z\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Search memories",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "x-agent-name",
+                    "value": "string",
+                    "disabled": true
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/memory/memories/search?q=string",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "memory",
+                    "memories",
+                    "search"
+                  ],
+                  "query": [
+                    {
+                      "key": "q",
+                      "value": "string",
+                      "disabled": false,
+                      "description": "What to search for."
+                    },
+                    {
+                      "key": "context",
+                      "value": "string",
+                      "disabled": true,
+                      "description": "Search only this context (slug)."
+                    },
+                    {
+                      "key": "scope",
+                      "value": "auto",
+                      "disabled": true,
+                      "description": "`auto` picks the context, `all` searches every one, or a context slug."
+                    },
+                    {
+                      "key": "type",
+                      "value": "string",
+                      "disabled": true,
+                      "description": "Only this kind of memory."
+                    },
+                    {
+                      "key": "limit",
+                      "value": "5",
+                      "disabled": true,
+                      "description": "Maximum number of results."
+                    },
+                    {
+                      "key": "include_superseded",
+                      "value": "false",
+                      "disabled": true,
+                      "description": "Also return old versions that were replaced."
+                    },
+                    {
+                      "key": "expand",
+                      "value": "false",
+                      "disabled": true,
+                      "description": "Also return, in `related`, the memories linked to the top results."
+                    }
+                  ]
+                },
+                "description": "Searches by meaning and keywords. With `scope=auto` the context is chosen for you; if the query fits several, `results` is empty and `scope_decision` lists the candidates."
+              }
+            },
+            {
+              "name": "Get a memory",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/memory/memories/:memory_id",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "memory",
+                    "memories",
+                    ":memory_id"
+                  ],
+                  "variable": [
+                    {
+                      "key": "memory_id",
+                      "value": "",
+                      "description": "path parameter"
+                    }
+                  ]
+                },
+                "description": "Returns one memory by its id."
+              }
+            },
+            {
+              "name": "Update a memory",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "x-agent-name",
+                    "value": "string",
+                    "disabled": true
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/memory/memories/:memory_id",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "memory",
+                    "memories",
+                    ":memory_id"
+                  ],
+                  "variable": [
+                    {
+                      "key": "memory_id",
+                      "value": "",
+                      "description": "path parameter"
+                    }
+                  ]
+                },
+                "description": "Changes an active memory. New content creates a new version and marks the old one as superseded; other fields are edited in place.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"content\": \"string\",\n  \"title\": \"string\",\n  \"type\": \"semantic\",\n  \"importance\": 0.0,\n  \"confidence\": 0.0,\n  \"occurred_at\": \"2026-01-01T00:00:00Z\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Forget a memory",
+              "request": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "x-agent-name",
+                    "value": "string",
+                    "disabled": true
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/memory/memories/:memory_id",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "memory",
+                    "memories",
+                    ":memory_id"
+                  ],
+                  "variable": [
+                    {
+                      "key": "memory_id",
+                      "value": "",
+                      "description": "path parameter"
+                    }
+                  ],
+                  "query": [
+                    {
+                      "key": "hard",
+                      "value": "false",
+                      "disabled": true,
+                      "description": "Delete permanently instead of archiving."
+                    }
+                  ]
+                },
+                "description": "Archives the memory. With `hard=true` it is deleted permanently."
+              }
+            },
+            {
+              "name": "Link two memories",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "x-agent-name",
+                    "value": "string",
+                    "disabled": true
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/memory/memories/:memory_id/edges",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "memory",
+                    "memories",
+                    ":memory_id",
+                    "edges"
+                  ],
+                  "variable": [
+                    {
+                      "key": "memory_id",
+                      "value": "",
+                      "description": "path parameter"
+                    }
+                  ]
+                },
+                "description": "Creates a directed relation from this memory to another one.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"to_memory\": \"00000000-0000-0000-0000-000000000000\",\n  \"relation\": \"relates_to\",\n  \"note\": \"string\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Remove a link",
+              "request": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "x-agent-name",
+                    "value": "string",
+                    "disabled": true
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/memory/memories/:memory_id/edges/:edge_id",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "memory",
+                    "memories",
+                    ":memory_id",
+                    "edges",
+                    ":edge_id"
+                  ],
+                  "variable": [
+                    {
+                      "key": "memory_id",
+                      "value": "",
+                      "description": "path parameter"
+                    },
+                    {
+                      "key": "edge_id",
+                      "value": "",
+                      "description": "path parameter"
+                    }
+                  ]
+                },
+                "description": "Deletes a relation that touches this memory. The memories stay."
+              }
+            },
+            {
+              "name": "List related memories",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/memory/memories/:memory_id/related",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "memory",
+                    "memories",
+                    ":memory_id",
+                    "related"
+                  ],
+                  "variable": [
+                    {
+                      "key": "memory_id",
+                      "value": "",
+                      "description": "path parameter"
+                    }
+                  ],
+                  "query": [
+                    {
+                      "key": "relation",
+                      "value": "string",
+                      "disabled": true,
+                      "description": "Only this relation, including `supersedes`."
+                    }
+                  ]
+                },
+                "description": "Direct neighbors of a memory in both directions, plus the versions it replaced or was replaced by."
+              }
+            }
+          ]
+        },
+        {
+          "name": "size",
+          "item": [
+            {
+              "name": "Get stored size",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/memory/size",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "memory",
+                    "size"
+                  ],
+                  "query": [
+                    {
+                      "key": "context",
+                      "value": "string",
+                      "disabled": true,
+                      "description": "Only this context (slug)."
+                    }
+                  ]
+                },
+                "description": "Characters stored per context, largest first, and in total."
+              }
+            }
+          ]
+        },
+        {
+          "name": "stats",
+          "item": [
+            {
+              "name": "Get memory statistics",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/memory/stats",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "memory",
+                    "stats"
+                  ]
+                },
+                "description": "Counts of memories by context and state, of ambiguous searches, and the preferences learned from them."
+              }
+            }
+          ]
+        },
+        {
+          "name": "timeline",
+          "item": [
+            {
+              "name": "Get the timeline",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/memory/timeline",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "memory",
+                    "timeline"
+                  ],
+                  "query": [
+                    {
+                      "key": "context",
+                      "value": "string",
+                      "disabled": true,
+                      "description": "Only this context (slug)."
+                    },
+                    {
+                      "key": "from",
+                      "value": "2026-01-01T00:00:00Z",
+                      "disabled": true,
+                      "description": "Only from this date and time on."
+                    },
+                    {
+                      "key": "to",
+                      "value": "2026-01-01T00:00:00Z",
+                      "disabled": true,
+                      "description": "Only up to this date and time."
+                    },
+                    {
+                      "key": "limit",
+                      "value": "50",
+                      "disabled": true,
+                      "description": "Maximum number of items to return."
+                    }
+                  ]
+                },
+                "description": "Events and decisions ordered by when they happened, most recent first."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Documents",
+      "description": "cerebro-docs (served at /api/docs)",
+      "item": [
+        {
+          "name": "activity",
+          "item": [
+            {
+              "name": "Get activity per day",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/docs/activity",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "docs",
+                    "activity"
+                  ],
+                  "query": [
+                    {
+                      "key": "days",
+                      "value": "365",
+                      "disabled": true,
+                      "description": "Size of the rolling window in days. Ignored when `year` is given."
+                    },
+                    {
+                      "key": "year",
+                      "value": "2000",
+                      "disabled": true,
+                      "description": "Calendar year (UTC) to report instead of the rolling window."
+                    }
+                  ]
+                },
+                "description": "Documents created and edited on each day with activity, and the years that have any."
+              }
+            }
+          ]
+        },
+        {
+          "name": "categories",
+          "item": [
+            {
+              "name": "List categories",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/docs/categories",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "docs",
+                    "categories"
+                  ],
+                  "query": [
+                    {
+                      "key": "include_hidden",
+                      "value": "false",
+                      "disabled": true,
+                      "description": "Also list hidden categories."
+                    }
+                  ]
+                },
+                "description": "Lists the categories the token can see. Hidden ones are left out unless you ask for them."
+              }
+            },
+            {
+              "name": "Create a category",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/docs/categories",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "docs",
+                    "categories"
+                  ]
+                },
+                "description": "Creates a category to file documents under. The slug must be unique.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"slug\": \"string\",\n  \"name\": \"string\",\n  \"description\": \"string\",\n  \"hidden\": false,\n  \"locked\": false\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Edit a category",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/docs/categories/:slug",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "docs",
+                    "categories",
+                    ":slug"
+                  ],
+                  "variable": [
+                    {
+                      "key": "slug",
+                      "value": "",
+                      "description": "path parameter"
+                    }
+                  ]
+                },
+                "description": "Changes a category. If the slug changes, the old routes of its documents keep working. Only its creator or an admin can.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"slug\": \"string\",\n  \"name\": \"string\",\n  \"description\": \"string\",\n  \"hidden\": false\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Delete a category",
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/docs/categories/:slug",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "docs",
+                    "categories",
+                    ":slug"
+                  ],
+                  "variable": [
+                    {
+                      "key": "slug",
+                      "value": "",
+                      "description": "path parameter"
+                    }
+                  ],
+                  "query": [
+                    {
+                      "key": "force",
+                      "value": "false",
+                      "disabled": true,
+                      "description": "Also permanently delete its documents and their history."
+                    }
+                  ]
+                },
+                "description": "Permanently deletes a category. It fails with 409 while it has documents, unless `force=true`, which deletes them and their history. Admins only."
+              }
+            }
+          ]
+        },
+        {
+          "name": "documents",
+          "item": [
+            {
+              "name": "List or search documents",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/docs/documents",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "docs",
+                    "documents"
+                  ],
+                  "query": [
+                    {
+                      "key": "category",
+                      "value": "string",
+                      "disabled": true,
+                      "description": "Only this category (slug)."
+                    },
+                    {
+                      "key": "q",
+                      "value": "string",
+                      "disabled": true,
+                      "description": "Text to search for. Accepts quotes, `-word` and `or`."
+                    },
+                    {
+                      "key": "limit",
+                      "value": "20",
+                      "disabled": true,
+                      "description": "Maximum number of items to return."
+                    },
+                    {
+                      "key": "offset",
+                      "value": "0",
+                      "disabled": true,
+                      "description": "Number of items to skip, for pagination."
+                    },
+                    {
+                      "key": "view",
+                      "value": "full",
+                      "disabled": true,
+                      "description": "`summary` returns an excerpt and the size instead of the content."
+                    }
+                  ]
+                },
+                "description": "Active documents, most recently updated first, or by relevance when `q` is given."
+              }
+            },
+            {
+              "name": "Create a document",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "x-agent-name",
+                    "value": "string",
+                    "disabled": true
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/docs/documents",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "docs",
+                    "documents"
+                  ]
+                },
+                "description": "Saves a new Markdown document in an existing category. Fails with 409 if the slug is taken.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"title\": \"string\",\n  \"content\": \"string\",\n  \"category\": \"string\",\n  \"slug\": \"string\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "List archived documents",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/docs/documents/archived",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "docs",
+                    "documents",
+                    "archived"
+                  ],
+                  "query": [
+                    {
+                      "key": "category",
+                      "value": "string",
+                      "disabled": true,
+                      "description": "Only this category (slug)."
+                    },
+                    {
+                      "key": "limit",
+                      "value": "20",
+                      "disabled": true,
+                      "description": "Maximum number of items to return."
+                    },
+                    {
+                      "key": "offset",
+                      "value": "0",
+                      "disabled": true,
+                      "description": "Number of items to skip, for pagination."
+                    },
+                    {
+                      "key": "view",
+                      "value": "full",
+                      "disabled": true,
+                      "description": "`summary` returns an excerpt and the size instead of the content."
+                    }
+                  ]
+                },
+                "description": "Documents that were archived."
+              }
+            },
+            {
+              "name": "Browse documents",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/docs/documents/browse",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "docs",
+                    "documents",
+                    "browse"
+                  ],
+                  "query": [
+                    {
+                      "key": "category",
+                      "value": "string",
+                      "disabled": true,
+                      "description": "Only this category (slug)."
+                    },
+                    {
+                      "key": "q",
+                      "value": "string",
+                      "disabled": true,
+                      "description": "Text to search for, including partial words."
+                    },
+                    {
+                      "key": "status",
+                      "value": "active",
+                      "disabled": true,
+                      "description": "Active, archived or both."
+                    },
+                    {
+                      "key": "sort",
+                      "value": "updated_at",
+                      "disabled": true,
+                      "description": "Field to sort by."
+                    },
+                    {
+                      "key": "order",
+                      "value": "desc",
+                      "disabled": true,
+                      "description": "Sort direction."
+                    },
+                    {
+                      "key": "limit",
+                      "value": "25",
+                      "disabled": true,
+                      "description": "Maximum number of items to return."
+                    },
+                    {
+                      "key": "offset",
+                      "value": "0",
+                      "disabled": true,
+                      "description": "Number of items to skip, for pagination."
+                    }
+                  ]
+                },
+                "description": "Paginated and sortable list with a total, for tables. The search also matches parts of words."
+              }
+            },
+            {
+              "name": "Get a document",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/docs/documents/:category/:slug",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "docs",
+                    "documents",
+                    ":category",
+                    ":slug"
+                  ],
+                  "variable": [
+                    {
+                      "key": "category",
+                      "value": "",
+                      "description": "path parameter"
+                    },
+                    {
+                      "key": "slug",
+                      "value": "",
+                      "description": "path parameter"
+                    }
+                  ],
+                  "query": [
+                    {
+                      "key": "view",
+                      "value": "full",
+                      "disabled": true,
+                      "description": "`outline` returns the headings and their sizes instead of the content."
+                    },
+                    {
+                      "key": "section",
+                      "value": "string",
+                      "disabled": true,
+                      "description": "Return only the section under this heading. Cannot be combined with `view=outline`."
+                    }
+                  ]
+                },
+                "description": "Reads a document by category and slug, whole, as an outline or one section. An old route of a moved document still resolves and says so in `redirected_from`."
+              }
+            },
+            {
+              "name": "Replace a document",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/docs/documents/:document_id",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "docs",
+                    "documents",
+                    ":document_id"
+                  ],
+                  "variable": [
+                    {
+                      "key": "document_id",
+                      "value": "",
+                      "description": "path parameter"
+                    }
+                  ]
+                },
+                "description": "Replaces title, content and category, keeping the previous content as a version.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"title\": \"string\",\n  \"content\": \"string\",\n  \"category\": \"string\",\n  \"slug\": \"string\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Delete a document",
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/docs/documents/:document_id",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "docs",
+                    "documents",
+                    ":document_id"
+                  ],
+                  "variable": [
+                    {
+                      "key": "document_id",
+                      "value": "",
+                      "description": "path parameter"
+                    }
+                  ]
+                },
+                "description": "Permanently deletes a document and its version history."
+              }
+            },
+            {
+              "name": "Archive a document",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/docs/documents/:document_id/archive",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "docs",
+                    "documents",
+                    ":document_id",
+                    "archive"
+                  ],
+                  "variable": [
+                    {
+                      "key": "document_id",
+                      "value": "",
+                      "description": "path parameter"
+                    }
+                  ]
+                },
+                "description": "Takes the document out of listings and search. It can be brought back."
+              }
+            },
+            {
+              "name": "Edit one section",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/docs/documents/:document_id/section",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "docs",
+                    "documents",
+                    ":document_id",
+                    "section"
+                  ],
+                  "variable": [
+                    {
+                      "key": "document_id",
+                      "value": "",
+                      "description": "path parameter"
+                    }
+                  ]
+                },
+                "description": "Changes only the section under a heading, keeping the previous content as a version.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"heading\": \"string\",\n  \"operation\": \"replace\",\n  \"body\": \"\",\n  \"create_if_missing\": false,\n  \"new_heading_level\": 2\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Unarchive a document",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/docs/documents/:document_id/unarchive",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "docs",
+                    "documents",
+                    ":document_id",
+                    "unarchive"
+                  ],
+                  "variable": [
+                    {
+                      "key": "document_id",
+                      "value": "",
+                      "description": "path parameter"
+                    }
+                  ]
+                },
+                "description": "Brings an archived document back."
+              }
+            },
+            {
+              "name": "List the versions of a document",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/docs/documents/:document_id/versions",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "docs",
+                    "documents",
+                    ":document_id",
+                    "versions"
+                  ],
+                  "variable": [
+                    {
+                      "key": "document_id",
+                      "value": "",
+                      "description": "path parameter"
+                    }
+                  ],
+                  "query": [
+                    {
+                      "key": "view",
+                      "value": "full",
+                      "disabled": true,
+                      "description": "`summary` returns sizes instead of contents."
+                    },
+                    {
+                      "key": "version",
+                      "value": "1",
+                      "disabled": true,
+                      "description": "Return only this version number."
+                    }
+                  ]
+                },
+                "description": "Previous contents of a document, newest first. Versions cannot be restored through the API."
+              }
+            }
+          ]
+        },
+        {
+          "name": "health",
+          "item": [
+            {
+              "name": "Check that the service is up",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/docs/health",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "docs",
+                    "health"
+                  ]
+                },
+                "description": "Answers `ok` when the service can reach its database. Needs no token."
+              }
+            }
+          ]
+        },
+        {
+          "name": "size",
+          "item": [
+            {
+              "name": "Get stored size",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/docs/size",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "docs",
+                    "size"
+                  ],
+                  "query": [
+                    {
+                      "key": "category",
+                      "value": "string",
+                      "disabled": true,
+                      "description": "Only this category (slug)."
+                    },
+                    {
+                      "key": "top",
+                      "value": "10",
+                      "disabled": true,
+                      "description": "How many of the largest items to list."
+                    }
+                  ]
+                },
+                "description": "Characters stored per category, largest first, in total, and the largest documents."
+              }
+            }
+          ]
+        },
+        {
+          "name": "stats",
+          "item": [
+            {
+              "name": "Get document statistics",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/docs/stats",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "docs",
+                    "stats"
+                  ]
+                },
+                "description": "Counts of categories, documents and versions visible to the token."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Flows",
+      "description": "cerebro-flows (served at /api/flows)",
+      "item": [
+        {
+          "name": "activity",
+          "item": [
+            {
+              "name": "Get activity per day",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/flows/activity",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "flows",
+                    "activity"
+                  ],
+                  "query": [
+                    {
+                      "key": "days",
+                      "value": "365",
+                      "disabled": true,
+                      "description": "Size of the rolling window in days. Ignored when `year` is given."
+                    },
+                    {
+                      "key": "year",
+                      "value": "2000",
+                      "disabled": true,
+                      "description": "Calendar year (UTC) to report instead of the rolling window."
+                    }
+                  ]
+                },
+                "description": "Flows created and runs started on each day with activity, and the years that have any."
+              }
+            }
+          ]
+        },
+        {
+          "name": "categories",
+          "item": [
+            {
+              "name": "List categories",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/flows/categories",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "flows",
+                    "categories"
+                  ]
+                },
+                "description": "Lists the flow categories the token can see."
+              }
+            },
+            {
+              "name": "Create a category",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/flows/categories",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "flows",
+                    "categories"
+                  ]
+                },
+                "description": "Creates a category of flows. Its code is the prefix of the flow codes.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"slug\": \"string\",\n  \"code\": \"string\",\n  \"name\": \"string\",\n  \"description\": \"string\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Edit a category",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/flows/categories/:slug",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "flows",
+                    "categories",
+                    ":slug"
+                  ],
+                  "variable": [
+                    {
+                      "key": "slug",
+                      "value": "",
+                      "description": "path parameter"
+                    }
+                  ]
+                },
+                "description": "Changes the name or description. Only its creator or an admin can.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"string\",\n  \"description\": \"string\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Delete a category",
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/flows/categories/:slug",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "flows",
+                    "categories",
+                    ":slug"
+                  ],
+                  "variable": [
+                    {
+                      "key": "slug",
+                      "value": "",
+                      "description": "path parameter"
+                    }
+                  ],
+                  "query": [
+                    {
+                      "key": "force",
+                      "value": "false",
+                      "disabled": true,
+                      "description": "Also permanently delete its flows, versions and runs."
+                    }
+                  ]
+                },
+                "description": "Permanently deletes a category. It fails with 409 while it has flows, unless `force=true`, which deletes them with their versions and runs. Admins only."
+              }
+            }
+          ]
+        },
+        {
+          "name": "flows",
+          "item": [
+            {
+              "name": "List flows",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/flows/flows",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "flows",
+                    "flows"
+                  ],
+                  "query": [
+                    {
+                      "key": "category",
+                      "value": "string",
+                      "disabled": true,
+                      "description": "Only this category (slug)."
+                    },
+                    {
+                      "key": "limit",
+                      "value": "20",
+                      "disabled": true,
+                      "description": "Maximum number of items to return."
+                    },
+                    {
+                      "key": "offset",
+                      "value": "0",
+                      "disabled": true,
+                      "description": "Number of items to skip, for pagination."
+                    },
+                    {
+                      "key": "view",
+                      "value": "full",
+                      "disabled": true,
+                      "description": "`summary` returns the size instead of the YAML."
+                    }
+                  ]
+                },
+                "description": "Flows, most recently updated first."
+              }
+            },
+            {
+              "name": "Create a flow",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "x-agent-name",
+                    "value": "string",
+                    "disabled": true
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/flows/flows",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "flows",
+                    "flows"
+                  ]
+                },
+                "description": "Saves a new flow from its YAML. The code is assigned from the category unless you give one.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"category\": \"string\",\n  \"yaml_content\": \"string\",\n  \"code\": \"string\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Browse flows",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/flows/flows/browse",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "flows",
+                    "flows",
+                    "browse"
+                  ],
+                  "query": [
+                    {
+                      "key": "category",
+                      "value": "string",
+                      "disabled": true,
+                      "description": "Only this category (slug)."
+                    },
+                    {
+                      "key": "q",
+                      "value": "string",
+                      "disabled": true,
+                      "description": "Part of the name, code or description."
+                    },
+                    {
+                      "key": "sort",
+                      "value": "updated_at",
+                      "disabled": true,
+                      "description": "Field to sort by."
+                    },
+                    {
+                      "key": "order",
+                      "value": "desc",
+                      "disabled": true,
+                      "description": "Sort direction."
+                    },
+                    {
+                      "key": "limit",
+                      "value": "20",
+                      "disabled": true,
+                      "description": "Maximum number of items to return."
+                    },
+                    {
+                      "key": "offset",
+                      "value": "0",
+                      "disabled": true,
+                      "description": "Number of items to skip, for pagination."
+                    }
+                  ]
+                },
+                "description": "Paginated, sortable and searchable list with a total, for tables."
+              }
+            },
+            {
+              "name": "Validate a flow",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/flows/flows/validate",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "flows",
+                    "flows",
+                    "validate"
+                  ]
+                },
+                "description": "Checks a flow definition without saving it. Errors name the step and field at fault.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"yaml_content\": \"string\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Get a flow",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/flows/flows/:code",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "flows",
+                    "flows",
+                    ":code"
+                  ],
+                  "variable": [
+                    {
+                      "key": "code",
+                      "value": "",
+                      "description": "path parameter"
+                    }
+                  ]
+                },
+                "description": "Returns a flow with the YAML of its current version."
+              }
+            },
+            {
+              "name": "Update a flow",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/flows/flows/:code",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "flows",
+                    "flows",
+                    ":code"
+                  ],
+                  "variable": [
+                    {
+                      "key": "code",
+                      "value": "",
+                      "description": "path parameter"
+                    }
+                  ]
+                },
+                "description": "Saves new YAML as the next version. Runs already started keep their version.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"yaml_content\": \"string\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Delete a flow",
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/flows/flows/:code",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "flows",
+                    "flows",
+                    ":code"
+                  ],
+                  "variable": [
+                    {
+                      "key": "code",
+                      "value": "",
+                      "description": "path parameter"
+                    }
+                  ]
+                },
+                "description": "Permanently deletes a flow with its versions and runs."
+              }
+            },
+            {
+              "name": "Get the diagram of a flow",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/flows/flows/:code/diagram",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "flows",
+                    "flows",
+                    ":code",
+                    "diagram"
+                  ],
+                  "variable": [
+                    {
+                      "key": "code",
+                      "value": "",
+                      "description": "path parameter"
+                    }
+                  ],
+                  "query": [
+                    {
+                      "key": "format",
+                      "value": "mermaid",
+                      "disabled": true,
+                      "description": "Diagram format."
+                    },
+                    {
+                      "key": "version",
+                      "value": "1",
+                      "disabled": true,
+                      "description": "Version to draw; the current one by default."
+                    }
+                  ]
+                },
+                "description": "Mermaid flowchart of the whole definition."
+              }
+            },
+            {
+              "name": "List the references of a flow",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/flows/flows/:code/references",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "flows",
+                    "flows",
+                    ":code",
+                    "references"
+                  ],
+                  "variable": [
+                    {
+                      "key": "code",
+                      "value": "",
+                      "description": "path parameter"
+                    }
+                  ]
+                },
+                "description": "Documents that the current definition points at."
+              }
+            },
+            {
+              "name": "Start a run",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/flows/flows/:code/start",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "flows",
+                    "flows",
+                    ":code",
+                    "start"
+                  ],
+                  "variable": [
+                    {
+                      "key": "code",
+                      "value": "",
+                      "description": "path parameter"
+                    }
+                  ]
+                },
+                "description": "Starts a run of the current version and returns its first step."
+              }
+            },
+            {
+              "name": "List the versions of a flow",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/flows/flows/:code/versions",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "flows",
+                    "flows",
+                    ":code",
+                    "versions"
+                  ],
+                  "variable": [
+                    {
+                      "key": "code",
+                      "value": "",
+                      "description": "path parameter"
+                    }
+                  ]
+                },
+                "description": "Every saved version of the definition, newest first."
+              }
+            }
+          ]
+        },
+        {
+          "name": "health",
+          "item": [
+            {
+              "name": "Check that the service is up",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/flows/health",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "flows",
+                    "health"
+                  ]
+                },
+                "description": "Answers `ok` when the service can reach its database. Needs no token."
+              }
+            }
+          ]
+        },
+        {
+          "name": "logs",
+          "item": [
+            {
+              "name": "List run events",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/flows/logs",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "flows",
+                    "logs"
+                  ],
+                  "query": [
+                    {
+                      "key": "limit",
+                      "value": "200",
+                      "disabled": true,
+                      "description": "Maximum number of items to return."
+                    },
+                    {
+                      "key": "before",
+                      "value": "1",
+                      "disabled": true,
+                      "description": "Cursor: pass the `next` value of the previous page to read older entries."
+                    },
+                    {
+                      "key": "flow",
+                      "value": "string",
+                      "disabled": true,
+                      "description": "Only events of this flow (code)."
+                    },
+                    {
+                      "key": "event_type",
+                      "value": "string",
+                      "disabled": true,
+                      "description": "Only this kind of event."
+                    }
+                  ]
+                },
+                "description": "Every event of every run, newest first. Admins only."
+              }
+            }
+          ]
+        },
+        {
+          "name": "runs",
+          "item": [
+            {
+              "name": "List runs",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/flows/runs",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "flows",
+                    "runs"
+                  ],
+                  "query": [
+                    {
+                      "key": "status",
+                      "value": "all",
+                      "disabled": true,
+                      "description": "Only runs in this state."
+                    },
+                    {
+                      "key": "awaiting",
+                      "value": "false",
+                      "disabled": true,
+                      "description": "Only runs waiting for someone to approve a checkpoint."
+                    },
+                    {
+                      "key": "flow",
+                      "value": "string",
+                      "disabled": true,
+                      "description": "Only runs of this flow (code)."
+                    },
+                    {
+                      "key": "category",
+                      "value": "string",
+                      "disabled": true,
+                      "description": "Only this category (slug)."
+                    },
+                    {
+                      "key": "q",
+                      "value": "string",
+                      "disabled": true,
+                      "description": "Part of the flow code, flow name or run id."
+                    },
+                    {
+                      "key": "sort",
+                      "value": "started_at",
+                      "disabled": true,
+                      "description": "Field to sort by."
+                    },
+                    {
+                      "key": "order",
+                      "value": "desc",
+                      "disabled": true,
+                      "description": "Sort direction."
+                    },
+                    {
+                      "key": "limit",
+                      "value": "20",
+                      "disabled": true,
+                      "description": "Maximum number of items to return."
+                    },
+                    {
+                      "key": "offset",
+                      "value": "0",
+                      "disabled": true,
+                      "description": "Number of items to skip, for pagination."
+                    }
+                  ]
+                },
+                "description": "Runs of the flows the token can see, newest first by default."
+              }
+            },
+            {
+              "name": "Get the state of a run",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/flows/runs/:run_id",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "flows",
+                    "runs",
+                    ":run_id"
+                  ],
+                  "variable": [
+                    {
+                      "key": "run_id",
+                      "value": "",
+                      "description": "path parameter"
+                    }
+                  ]
+                },
+                "description": "Returns the status and current step of a run without advancing it."
+              }
+            },
+            {
+              "name": "Abort a run",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/flows/runs/:run_id/abort",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "flows",
+                    "runs",
+                    ":run_id",
+                    "abort"
+                  ],
+                  "variable": [
+                    {
+                      "key": "run_id",
+                      "value": "",
+                      "description": "path parameter"
+                    }
+                  ]
+                },
+                "description": "Ends a run in progress for good.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"reason\": \"string\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Approve a checkpoint",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/flows/runs/:run_id/approve-checkpoint",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "flows",
+                    "runs",
+                    ":run_id",
+                    "approve-checkpoint"
+                  ],
+                  "variable": [
+                    {
+                      "key": "run_id",
+                      "value": "",
+                      "description": "path parameter"
+                    }
+                  ]
+                },
+                "description": "Approves the checkpoint of the current step, so the run can advance."
+              }
+            },
+            {
+              "name": "List the events of a run",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/flows/runs/:run_id/events",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "flows",
+                    "runs",
+                    ":run_id",
+                    "events"
+                  ],
+                  "variable": [
+                    {
+                      "key": "run_id",
+                      "value": "",
+                      "description": "path parameter"
+                    }
+                  ]
+                },
+                "description": "The history of one run, oldest first."
+              }
+            },
+            {
+              "name": "Advance to the next step",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/flows/runs/:run_id/next",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "flows",
+                    "runs",
+                    ":run_id",
+                    "next"
+                  ],
+                  "variable": [
+                    {
+                      "key": "run_id",
+                      "value": "",
+                      "description": "path parameter"
+                    }
+                  ]
+                },
+                "description": "Moves the run forward. A decision step needs `decision`; a pending checkpoint must be approved or rejected first.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"decision\": \"string\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Reject a checkpoint",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/flows/runs/:run_id/reject-checkpoint",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "flows",
+                    "runs",
+                    ":run_id",
+                    "reject-checkpoint"
+                  ],
+                  "variable": [
+                    {
+                      "key": "run_id",
+                      "value": "",
+                      "description": "path parameter"
+                    }
+                  ]
+                },
+                "description": "Rejects the checkpoint and sends the run to the step set for rejections.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"reason\": \"string\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "size",
+          "item": [
+            {
+              "name": "Get stored size",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/flows/size",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "flows",
+                    "size"
+                  ],
+                  "query": [
+                    {
+                      "key": "category",
+                      "value": "string",
+                      "disabled": true,
+                      "description": "Only this category (slug)."
+                    },
+                    {
+                      "key": "top",
+                      "value": "10",
+                      "disabled": true,
+                      "description": "How many of the largest items to list."
+                    }
+                  ]
+                },
+                "description": "Characters of flow YAML per category, in total, and the largest flows."
+              }
+            }
+          ]
+        },
+        {
+          "name": "stats",
+          "item": [
+            {
+              "name": "Get flow statistics",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/flows/stats",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "flows",
+                    "stats"
+                  ]
+                },
+                "description": "Counts of categories, flows and runs visible to the token."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Auth",
+      "description": "cerebro-auth (served at /api/auth)",
+      "item": [
+        {
+          "name": "backup",
+          "item": [
+            {
+              "name": "Download a database backup",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/auth/backup",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "auth",
+                    "backup"
+                  ]
+                },
+                "description": "Streams a SQL dump of the whole database as a file download. Admins only."
+              }
+            }
+          ]
+        },
+        {
+          "name": "groups",
+          "item": [
+            {
+              "name": "List groups",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/auth/groups",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "auth",
+                    "groups"
+                  ]
+                },
+                "description": "Every group with its members and the access it grants. Admins only."
+              }
+            },
+            {
+              "name": "Create a group",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/auth/groups",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "auth",
+                    "groups"
+                  ]
+                },
+                "description": "Creates a group of users. Admins only.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"slug\": \"string\",\n  \"name\": \"string\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Rename a group",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/auth/groups/:slug",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "auth",
+                    "groups",
+                    ":slug"
+                  ],
+                  "variable": [
+                    {
+                      "key": "slug",
+                      "value": "",
+                      "description": "path parameter"
+                    }
+                  ]
+                },
+                "description": "Changes the name of a group. Admins only.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"string\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Delete a group",
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/auth/groups/:slug",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "auth",
+                    "groups",
+                    ":slug"
+                  ],
+                  "variable": [
+                    {
+                      "key": "slug",
+                      "value": "",
+                      "description": "path parameter"
+                    }
+                  ]
+                },
+                "description": "Deletes a group, its memberships and its access. The users stay. Admins only."
+              }
+            },
+            {
+              "name": "Add a member",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/auth/groups/:slug/members",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "auth",
+                    "groups",
+                    ":slug",
+                    "members"
+                  ],
+                  "variable": [
+                    {
+                      "key": "slug",
+                      "value": "",
+                      "description": "path parameter"
+                    }
+                  ]
+                },
+                "description": "Adds a user to a group. Admins only.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"user\": \"string\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Remove a member",
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/auth/groups/:slug/members/:user",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "auth",
+                    "groups",
+                    ":slug",
+                    "members",
+                    ":user"
+                  ],
+                  "variable": [
+                    {
+                      "key": "slug",
+                      "value": "",
+                      "description": "path parameter"
+                    },
+                    {
+                      "key": "user",
+                      "value": "",
+                      "description": "path parameter"
+                    }
+                  ]
+                },
+                "description": "Takes a user out of a group. Admins only."
+              }
+            },
+            {
+              "name": "Set the access of a group",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/auth/groups/:slug/scopes",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "auth",
+                    "groups",
+                    ":slug",
+                    "scopes"
+                  ],
+                  "variable": [
+                    {
+                      "key": "slug",
+                      "value": "",
+                      "description": "path parameter"
+                    }
+                  ]
+                },
+                "description": "Replaces the modules and scopes the group grants. Admins only.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"allowed_modules\": [\n    \"memory\"\n  ],\n  \"module_scopes\": {}\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "health",
+          "item": [
+            {
+              "name": "Check that the service is up",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/auth/health",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "auth",
+                    "health"
+                  ]
+                },
+                "description": "Answers `ok` when the service can reach its database. Needs no token."
+              }
+            }
+          ]
+        },
+        {
+          "name": "login",
+          "item": [
+            {
+              "name": "Check a token",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Says who a token belongs to and what it can access. Needs no `Authorization` header.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"token\": \"string\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Sign in with password",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/auth/login/password",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "auth",
+                    "login",
+                    "password"
+                  ]
+                },
+                "description": "Returns a session token. After too many failed attempts the account is locked for a while (429).",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"string\",\n  \"password\": \"string\",\n  \"remember\": false,\n  \"origin\": \"portal\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (pm.response.code === 200) {",
+                      "  pm.collectionVariables.set('token', pm.response.json().token);",
+                      "}"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "logout",
+          "item": [
+            {
+              "name": "Sign out",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/auth/logout",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "auth",
+                    "logout"
+                  ]
+                },
+                "description": "Revokes the session token used for this request. Other tokens are revoked by name."
+              }
+            }
+          ]
+        },
+        {
+          "name": "me",
+          "item": [
+            {
+              "name": "Get my profile",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/auth/me",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "auth",
+                    "me"
+                  ]
+                },
+                "description": "The profile of whoever owns the token."
+              }
+            },
+            {
+              "name": "Change my email",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/auth/me",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "auth",
+                    "me"
+                  ]
+                },
+                "description": "Changes your own email. It is contact data only. Needs a session token.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"string\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "List my sessions",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/auth/me/sessions",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "auth",
+                    "me",
+                    "sessions"
+                  ]
+                },
+                "description": "Your open sessions and connector connections."
+              }
+            },
+            {
+              "name": "Close all my other sessions",
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/auth/me/sessions",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "auth",
+                    "me",
+                    "sessions"
+                  ]
+                },
+                "description": "Closes every session and connection of yours except the one in use. Needs a session token."
+              }
+            },
+            {
+              "name": "Close one of my sessions",
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/auth/me/sessions/:session_id",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "auth",
+                    "me",
+                    "sessions",
+                    ":session_id"
+                  ],
+                  "variable": [
+                    {
+                      "key": "session_id",
+                      "value": "",
+                      "description": "path parameter"
+                    }
+                  ]
+                },
+                "description": "Closes another session or connection of yours. The current one is closed by signing out. Needs a session token."
+              }
+            }
+          ]
+        },
+        {
+          "name": "tokens",
+          "item": [
+            {
+              "name": "List tokens",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/auth/tokens",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "auth",
+                    "tokens"
+                  ]
+                },
+                "description": "Every token, without its secret. Admins only."
+              }
+            },
+            {
+              "name": "Create a token",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/auth/tokens",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "auth",
+                    "tokens"
+                  ]
+                },
+                "description": "Creates an API token, for a user or for a service. The secret is returned only once. Admins only.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"string\",\n  \"scopes\": [\n    \"read\"\n  ],\n  \"allowed_modules\": [\n    \"memory\"\n  ],\n  \"module_scopes\": {},\n  \"user\": \"string\",\n  \"access_level\": \"user\",\n  \"value\": \"string\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Revoke a token",
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/auth/tokens/:name",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "auth",
+                    "tokens",
+                    ":name"
+                  ],
+                  "variable": [
+                    {
+                      "key": "name",
+                      "value": "",
+                      "description": "path parameter"
+                    }
+                  ]
+                },
+                "description": "Revokes the active token with this name, for good. Admins only."
+              }
+            },
+            {
+              "name": "Turn a token on or off",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/auth/tokens/:token_id",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "auth",
+                    "tokens",
+                    ":token_id"
+                  ],
+                  "variable": [
+                    {
+                      "key": "token_id",
+                      "value": "",
+                      "description": "path parameter"
+                    }
+                  ]
+                },
+                "description": "Disables or enables a token without changing its secret. A revoked token cannot be turned on again. Admins only.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"active\": false\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "users",
+          "item": [
+            {
+              "name": "List users",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/auth/users",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "auth",
+                    "users"
+                  ]
+                },
+                "description": "Every user with their groups. Admins only."
+              }
+            },
+            {
+              "name": "Create a user",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/auth/users",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "auth",
+                    "users"
+                  ]
+                },
+                "description": "Creates a user. With a password, the user can sign in. Admins only.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"string\",\n  \"email\": \"string\",\n  \"access_level\": \"user\",\n  \"password\": \"string\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Edit a user",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/auth/users/:name",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "auth",
+                    "users",
+                    ":name"
+                  ],
+                  "variable": [
+                    {
+                      "key": "name",
+                      "value": "",
+                      "description": "path parameter"
+                    }
+                  ]
+                },
+                "description": "Changes email or access level, or deactivates the account. The last active admin cannot be removed. Admins only.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"string\",\n  \"access_level\": \"user\",\n  \"active\": false\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Set a password",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/auth/users/:name/password",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "auth",
+                    "users",
+                    ":name",
+                    "password"
+                  ],
+                  "variable": [
+                    {
+                      "key": "name",
+                      "value": "",
+                      "description": "path parameter"
+                    }
+                  ]
+                },
+                "description": "Sets the password of a user. You can change your own with the current one; only admins can change other people's.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"password\": \"string\",\n  \"current_password\": \"string\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

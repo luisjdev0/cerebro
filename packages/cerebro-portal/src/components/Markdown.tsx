@@ -2,20 +2,21 @@ import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { headingIds, type Heading } from '../lib/outline';
-import { CopyButton } from './MarkdownView';
+import { CodeBlock } from './CodeBlock';
 
 type Node = { type: string; value?: string; children?: Node[] };
 const textOf = (node: unknown): string => {
   const n = node as Node | undefined;
   return n?.type === 'text' ? (n.value ?? '') : (n?.children ?? []).map(textOf).join('');
 };
-
-/** The language a code block states, from the class of its `code` element. */
-const languageOf = (pre: unknown): string | undefined => {
-  const code = (pre as { children?: { properties?: { className?: string[] } }[] } | undefined)?.children?.[0];
-  return code?.properties?.className?.find((name) => name.startsWith('language-'))?.slice('language-'.length);
+// The language of a fenced block is a class on its `code`.
+const langOf = (node: unknown): string => {
+  const code = (node as { children?: { properties?: { className?: unknown } }[] } | undefined)?.children?.[0];
+  const names = code?.properties?.className;
+  return Array.isArray(names) ? String(names[0]).replace(/^language-/, '') : '';
 };
 
+/** The language a code block states, from the class of its `code` element. */
 /** Renders a document's markdown with the portal's own typography (see `.md` in index.css).
  *  Raw HTML in the source is not rendered (react-markdown escapes it). External links open in a
  *  new tab; `#anchor` links scroll to the heading inside this document instead of navigating. */
@@ -25,7 +26,7 @@ export function Markdown({ children, anchors, onHeadings, onSiteLink, copyCode, 
   anchors?: string[];
   /** Takes over the links that are paths of this site (`/docs/...`), instead of a new browser tab. */
   onSiteLink?: (href: string) => void;
-  /** Puts a copy button on every code block. */
+  /** Draws code blocks colored, with a copy button. */
   copyCode?: boolean;
   /** Draws the code blocks of these languages with a component, instead of showing their text. */
   blocks?: Record<string, (source: string) => ReactNode>;
@@ -63,15 +64,11 @@ export function Markdown({ children, anchors, onHeadings, onSiteLink, copyCode, 
           ...(copyCode || blocks
             ? {
                 pre: ({ node, ...props }) => {
-                  const draw = blocks?.[languageOf(node) ?? ''];
+                  const lang = langOf(node);
+                  const draw = blocks?.[lang];
                   if (draw) return draw(textOf(node));
                   if (!copyCode) return <pre {...props} />;
-                  return (
-                    <div className="md-code">
-                      <pre {...props} />
-                      <CopyButton text={textOf(node).replace(/\n$/, '')} />
-                    </div>
-                  );
+                  return <CodeBlock code={textOf(node).replace(/\n$/, '')} lang={lang} />;
                 },
               }
             : {}),
