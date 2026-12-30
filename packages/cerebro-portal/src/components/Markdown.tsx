@@ -2,12 +2,23 @@ import { useLayoutEffect, useRef } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { headingIds, type Heading } from '../lib/outline';
+import { CopyButton } from './MarkdownView';
+
+type Node = { type: string; value?: string; children?: Node[] };
+const textOf = (node: unknown): string => {
+  const n = node as Node | undefined;
+  return n?.type === 'text' ? (n.value ?? '') : (n?.children ?? []).map(textOf).join('');
+};
 
 /** Renders a document's markdown with the portal's own typography (see `.md` in index.css).
  *  Raw HTML in the source is not rendered (react-markdown escapes it). External links open in a
  *  new tab; `#anchor` links scroll to the heading inside this document instead of navigating. */
-export function Markdown({ children, onHeadings }: {
+export function Markdown({ children, onHeadings, onSiteLink, copyCode }: {
   children: string;
+  /** Takes over the links that are paths of this site (`/docs/...`), instead of a new browser tab. */
+  onSiteLink?: (href: string) => void;
+  /** Puts a copy button on every code block. */
+  copyCode?: boolean;
   /** The headings as drawn, with their anchors. Pass a stable function, such as a state setter. */
   onHeadings?: (headings: Heading[]) => void;
 }) {
@@ -38,8 +49,29 @@ export function Markdown({ children, onHeadings }: {
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
         components={{
+          ...(copyCode
+            ? {
+                pre: ({ node, ...props }) => (
+                  <div className="md-code">
+                    <pre {...props} />
+                    <CopyButton text={textOf(node).replace(/\n$/, '')} />
+                  </div>
+                ),
+              }
+            : {}),
           a: ({ node: _n, href, ...props }) =>
-            href?.startsWith('#') ? (
+            onSiteLink && href && /^\/docs(\/|#|$)/.test(href) ? (
+              // A real link, so it can still be opened in another browser tab.
+              <a
+                {...props}
+                href={href}
+                onClick={(e) => {
+                  if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+                  e.preventDefault();
+                  onSiteLink(href);
+                }}
+              />
+            ) : href?.startsWith('#') ? (
               <a
                 {...props}
                 href={href}

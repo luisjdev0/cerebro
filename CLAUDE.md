@@ -78,6 +78,9 @@ pytest
   `[Unreleased]` until then (a new version heading on `main` publishes a release).
 - **Every change updates the docs and `CHANGELOG.md`** (README, DEPLOY,
   `docs/technical-manual.md`, `docs/user-manual.md`, this file when conventions change).
+- **The documentation site must follow the behavior.** The public pages at `/docs`
+  (`packages/cerebro-portal/content/docs/`) are written by hand; update them in the same change
+  that alters what they describe. They are public: no real hostnames, addresses or personal data.
 - **The skill must follow the MCP tools.** `skills/cerebro/` (`SKILL.md` + `references/*.md`) is
   what teaches a model to use the MCP tools, and it is not generated. Whenever you add, remove,
   rename or change the behavior of a `memory_*`/`docs_*`/`flow_*`/`auth_*` tool, update the skill in the
@@ -114,7 +117,8 @@ pytest
 `/api/docs`, `/api/flows`, `/api/auth` by prefix (`handle_path`) to each API, serves the Swagger
 documentation at `/api/` (`gateway/apidocs`, vendored Swagger UI) and the MCP server at `/mcp`
 (`cerebro-mcp` container, token on every request), keeps the old unprefixed `/memory` etc. as
-aliases, and exposes a single port (`CEREBRO_GATEWAY_HOST_PORT`). Clients/CLI/portal use the
+aliases (under `/docs` only the docs API's own paths, listed in the `@docs_api` matcher: add new top-level
+`cerebro-docs` routes there; the rest of `/docs` is the portal's documentation site), and exposes a single port (`CEREBRO_GATEWAY_HOST_PORT`). Clients/CLI/portal use the
 `/api/<service>` form (`cerebro_clients.config`, the portal's `apiUrl`). Meant so an external Caddy (a VPS or anyone
 else's) only needs one `reverse_proxy` instead of one block per service. Any new
 module added to the ecosystem must add its own `handle_path` in

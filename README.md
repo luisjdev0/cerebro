@@ -36,6 +36,7 @@ Agent / person ──► gateway (Caddy, one port)
                      ├─ /api/memory  /api/docs  /api/flows  /api/auth   (FastAPI services)
                      ├─ /mcp         (MCP over HTTP, OAuth sign-in or token header)
                      ├─ /api/        (Swagger UI)
+                     ├─ /docs        (documentation, public)
                      └─ /            (web portal)
                    all services share one PostgreSQL (one schema each) and, for flows, Redis
 ```
@@ -66,6 +67,7 @@ Local development without Docker for the services is in
 
 | If you want to… | Read |
 |---|---|
+| Learn what cerebro is and how it works | `/docs` on your instance (sources in [`packages/cerebro-portal/content/docs`](packages/cerebro-portal/content/docs)) |
 | Use cerebro day to day (memory, docs, flows, CLI, portal) | [`docs/user-manual.md`](docs/user-manual.md) |
 | Deploy it on a server | [`DEPLOY.md`](DEPLOY.md) |
 | Understand the architecture, API and auth model, or contribute | [`docs/technical-manual.md`](docs/technical-manual.md) |
