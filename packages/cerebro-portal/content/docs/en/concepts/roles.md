@@ -6,7 +6,7 @@ Two questions are answered on every request: which parts you can open, and whose
 
 | Level | Modules, contexts and categories | Whose content |
 |---|---|---|
-| `user` | What the token itself states | Only their own |
+| `user` | What the token itself states; every module if it names none | Their own, plus reading what their groups name |
 | `owner` | What their groups grant, optionally narrowed by the token | Their own and that of everyone who shares a group with them |
 | `admin` | Everything, unless the token names only some modules | Everyone's |
 
@@ -14,7 +14,18 @@ A token can narrow what a user's groups grant, never widen it. An `owner` with n
 
 ## Passwords and the `user` level
 
-A password session does not name modules of its own. For people who sign in with a password, use the `owner` level and put them in a group, or `admin` for administrators.
+A password session does not name modules of its own. A person with the `user` level therefore opens memory, documents and flows, and works there with what they created. Someone with no group sees nothing of other people's.
+
+## What a group gives the `user` level
+
+When a group of theirs names categories (documents, flows) or contexts (memory) one by one, a `user` can also read everything inside them, whoever created it: open, list, search, versions, diagrams, runs and counts.
+
+- A group that gives a whole module without naming any opens nothing of other people's.
+- It is read only. Editing, deleting, archiving, running a flow and acting on a run still need the content to be theirs.
+- They can add content of their own to those categories and contexts.
+- For a document that someone else owns, only the versions saved in a named category are shown.
+- A token narrowed to some modules, contexts or categories gains nothing outside them.
+- Removing the user from the group takes the access away at once.
 
 ## Content and containers
 

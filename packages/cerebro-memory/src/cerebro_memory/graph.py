@@ -24,6 +24,8 @@ from uuid import UUID
 
 import asyncpg
 
+from cerebro_memory.retrieval import owned_memory_condition
+
 RELATION_VOCAB = ("relates_to", "caused_by", "part_of", "contradicts", "follows")
 
 # Name of the virtual relation derived from memories.superseded_by - it never appears
@@ -289,13 +291,9 @@ async def get_timeline(
         elif allowed_contexts is not None:
             params.append(list(allowed_contexts))
             filters.append(f"c.slug = ANY(${len(params)}::text[])")
-        if owner_filter is not None:
-            if "user_id" in owner_filter:
-                params.append(owner_filter["user_id"])
-                filters.append(f"m.owner_user_id = ${len(params)}")
-            elif "user_id_in" in owner_filter:
-                params.append(list(owner_filter["user_id_in"]))
-                filters.append(f"m.owner_user_id = ANY(${len(params)}::uuid[])")
+        owned = owned_memory_condition(owner_filter, params)
+        if owned:
+            filters.append(owned)
         if from_date is not None:
             params.append(from_date)
             filters.append(f"COALESCE(m.occurred_at, m.created_at) >= ${len(params)}")

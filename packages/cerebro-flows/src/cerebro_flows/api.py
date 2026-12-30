@@ -345,6 +345,40 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if not allowed:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=detail)
 
+    def read_condition(principal: Principal, params: list[Any]) -> str | None:
+        """The ownership gate for reading, on `flow_definitions f` joined to `flow_categories c`:
+        the owner filter, widened to the categories shared with a `user` by a group."""
+        owner_filter = principal.owner_filter
+        if owner_filter is None:
+            return None
+        if "user_id" in owner_filter:
+            params.append(owner_filter["user_id"])
+            own = f"f.owner_user_id = ${len(params)}"
+        else:
+            params.append(owner_filter["user_id_in"])
+            own = f"f.owner_user_id = ANY(${len(params)}::uuid[])"
+        if not principal.shared_categories:
+            return own
+        params.append(sorted(principal.shared_categories))
+        return f"({own} OR c.slug = ANY(${len(params)}::text[]))"
+
+    def require_readable(
+        principal: Principal, owner_user_id: UUID | None, slug: str, *, detail: str = "flow not found"
+    ) -> None:
+        if slug not in principal.shared_categories:
+            require_owner_allowed(principal, owner_user_id, detail=detail)
+
+    def require_writable(
+        principal: Principal, owner_user_id: UUID | None, slug: str, *, detail: str = "flow not found"
+    ) -> None:
+        """Changing or running a flow takes ownership: one the caller can only read is a 403."""
+        if slug in principal.shared_categories and owner_user_id != principal.user_id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="you can read this flow, but only its owner can change or run it",
+            )
+        require_owner_allowed(principal, owner_user_id, detail=detail)
+
     def row_to_flow_out(row: asyncpg.Record | dict[str, Any]) -> dict[str, Any]:
         data = dict(row)
         data.pop("category_id", None)
@@ -503,13 +537,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             if principal.allowed_categories is not None:
                 params.append(list(principal.allowed_categories))
                 filters.append(f"c.slug = ANY(${len(params)}::text[])")
-            if principal.owner_filter is not None:
-                if "user_id" in principal.owner_filter:
-                    params.append(principal.owner_filter["user_id"])
-                    filters.append(f"f.owner_user_id = ${len(params)}")
-                else:
-                    params.append(principal.owner_filter["user_id_in"])
-                    filters.append(f"f.owner_user_id = ANY(${len(params)}::uuid[])")
+            owned = read_condition(principal, params)
+            if owned:
+                filters.append(owned)
             return "".join(f" AND {f}" for f in filters)
 
         params: list[Any] = [start, end]
@@ -802,13 +832,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if principal.allowed_categories is not None:
             params.append(list(principal.allowed_categories))
             filters.append(f"c.slug = ANY(${len(params)}::text[])")
-        if principal.owner_filter is not None:
-            if "user_id" in principal.owner_filter:
-                params.append(principal.owner_filter["user_id"])
-                filters.append(f"f.owner_user_id = ${len(params)}")
-            else:
-                params.append(principal.owner_filter["user_id_in"])
-                filters.append(f"f.owner_user_id = ANY(${len(params)}::uuid[])")
+        owned = read_condition(principal, params)
+        if owned:
+            filters.append(owned)
         return filters
 
     @app.get(
@@ -1023,7 +1049,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         principal: Annotated[Principal, Depends(require_scope("read"))],
     ):
         """The run's audit trail, oldest first (`flow_run_events`)."""
-        await _require_run_access(pool, principal, run_id)
+        await _require_run_access(pool, principal, run_id, write=False)
         rows = await pool.fetch(
             "SELECT event_type, step_id, payload, created_at FROM flow_run_events WHERE run_id = $1 ORDER BY created_at, id",
             run_id,
@@ -1051,7 +1077,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         row = await _fetch_flow(pool, code)
         if row is None:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="flow not found")
-        require_owner_allowed(principal, row["owner_user_id"])
+        require_readable(principal, row["owner_user_id"], row["category"])
         require_category_allowed(principal, row["category"])
         return dict(row)
 
@@ -1062,7 +1088,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         row = await _flow_category_and_owner(pool, code)
         if row is None:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="flow not found")
-        require_owner_allowed(principal, row["owner_user_id"])
+        require_readable(principal, row["owner_user_id"], row["slug"])
         require_category_allowed(principal, row["slug"])
         found = await pool.fetchrow(
             """
@@ -1127,7 +1153,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         row = await _flow_category_and_owner(pool, code)
         if row is None:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="flow not found")
-        require_owner_allowed(principal, row["owner_user_id"])
+        require_readable(principal, row["owner_user_id"], row["slug"])
         require_category_allowed(principal, row["slug"])
         rows = await pool.fetch(
             """
@@ -1167,13 +1193,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             params.append(list(principal.allowed_categories))
             filters.append(f"c.slug = ANY(${len(params)}::text[])")
 
-        if principal.owner_filter is not None:
-            if "user_id" in principal.owner_filter:
-                params.append(principal.owner_filter["user_id"])
-                filters.append(f"f.owner_user_id = ${len(params)}")
-            else:
-                params.append(principal.owner_filter["user_id_in"])
-                filters.append(f"f.owner_user_id = ANY(${len(params)}::uuid[])")
+        owned = read_condition(principal, params)
+        if owned:
+            filters.append(owned)
 
         where_clause = (" WHERE " + " AND ".join(filters)) if filters else ""
 
@@ -1231,7 +1253,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 )
                 if old is None:
                     raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="flow not found")
-                require_owner_allowed(principal, old["owner_user_id"])
+                require_writable(principal, old["owner_user_id"], old["category"])
                 require_category_allowed(principal, old["category"])
 
                 next_version = old["current_version"] + 1
@@ -1280,7 +1302,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 )
                 if row is None:
                     raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="flow not found")
-                require_owner_allowed(principal, row["owner_user_id"])
+                require_writable(principal, row["owner_user_id"], row["category"])
                 require_category_allowed(principal, row["category"])
                 await conn.execute("DELETE FROM flow_definitions WHERE id = $1", row["id"])
         return {"code": code, "status": "deleted"}
@@ -1297,7 +1319,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             code,
         )
 
-    async def _require_run_access(pool: asyncpg.Pool, principal: Principal, run_id: UUID) -> None:
+    async def _require_run_access(
+        pool: asyncpg.Pool, principal: Principal, run_id: UUID, *, write: bool = True
+    ) -> None:
         """Category gate + ownership gate of the run's flow definition (same rules as
         the definition itself). A run outside the principal's ownership scope is
         reported as not found, so its existence is not leaked."""
@@ -1312,7 +1336,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         )
         if row is None:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"run_id '{run_id}' not found")
-        require_owner_allowed(principal, row["owner_user_id"], detail=f"run_id '{run_id}' not found")
+        gate = require_writable if write else require_readable
+        gate(principal, row["owner_user_id"], row["slug"], detail=f"run_id '{run_id}' not found")
         require_category_allowed(principal, row["slug"])
 
     @app.post(
@@ -1331,7 +1356,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         info = await _flow_category_and_owner(pool, code)
         if info is None:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"flow '{code}' not found")
-        require_owner_allowed(principal, info["owner_user_id"], detail=f"flow '{code}' not found")
+        require_writable(principal, info["owner_user_id"], info["slug"], detail=f"flow '{code}' not found")
         require_category_allowed(principal, info["slug"])
         try:
             return await engine.start_run(pool, redis_client, settings, code)
@@ -1449,7 +1474,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         redis_client: Annotated[Any, Depends(get_redis)],
         principal: Annotated[Principal, Depends(require_scope("read"))],
     ):
-        await _require_run_access(pool, principal, run_id)
+        await _require_run_access(pool, principal, run_id, write=False)
         try:
             return await engine.get_run_state(pool, redis_client, str(run_id))
         except engine.RunNotFoundError as exc:

@@ -35,7 +35,9 @@ this module only implements the READ path over the same tables):
    groups and no token-level narrowing -> empty effective access (a misconfiguration,
    not a permissive default).
 6. `access_level == "user"` (base case): effective `allowed_modules`/`module_scopes`
-   are the token's own values, as-is -- nothing to inherit at this level.
+   are the token's own values, as-is -- nothing to inherit at this level. NULL
+   `allowed_modules` means every module. The contexts that a group of theirs names one by
+   one are also readable (never writable), whoever created the memory.
 7. The memory-specific fine scope is
    `effective_module_scopes.get("memory", {}).get("contexts")` -- the direct
    replacement for the old `allowed_contexts` column (a list of context slugs, or
@@ -103,6 +105,16 @@ class Principal:
     user_id: uuid.UUID | None
     owner_filter: dict[str, Any] | None
     is_root: bool = False
+    # `user` level only: contexts a group names, readable whoever created the memory.
+    shared_contexts: frozenset[str] = frozenset()
+
+    @property
+    def read_filter(self) -> dict[str, Any] | None:
+        """`owner_filter` for reading memories: it adds `or_contexts`, the shared contexts.
+        Changing anything, and what the Context Engine learns, keep using `owner_filter`."""
+        if self.owner_filter is None or not self.shared_contexts:
+            return self.owner_filter
+        return {**self.owner_filter, "or_contexts": sorted(self.shared_contexts)}
 
     def has_scope(self, scope: str) -> bool:
         return scope in self.scopes
@@ -126,6 +138,33 @@ class Principal:
         if self.allowed_contexts is None:
             return slugs
         return [s for s in slugs if s in self.allowed_contexts]
+
+
+async def _resolve_shared_contexts(pool: asyncpg.Pool, user_id: uuid.UUID) -> frozenset[str]:
+    """The contexts of 'memory' that the groups of a `user`-level account name one by one: the
+    person may READ everything in them. A group that grants the whole module without naming
+    any adds nothing."""
+    rows = await pool.fetch(
+        """
+        SELECT gs.allowed_modules, gs.module_scopes
+        FROM cerebro_auth.user_groups ug
+        JOIN cerebro_auth.group_scopes gs ON gs.group_id = ug.group_id
+        WHERE ug.user_id = $1
+        """,
+        user_id,
+    )
+    shared: set[str] = set()
+    for row in rows:
+        if "memory" not in (row["allowed_modules"] or []):
+            continue
+        scopes = row["module_scopes"]
+        if isinstance(scopes, str):
+            scopes = json.loads(scopes)
+        scope = (scopes or {}).get("memory")
+        named = scope.get("contexts") if isinstance(scope, dict) else None
+        if isinstance(named, list):
+            shared.update(s for s in named if isinstance(s, str))
+    return frozenset(shared)
 
 
 # --------------------------------------------------------------------------- auth dependency
@@ -274,6 +313,7 @@ async def get_principal(
         FROM cerebro_auth.api_tokens t
         LEFT JOIN cerebro_auth.users u ON u.id = t.user_id
         WHERE t.token_hash = $1 AND t.revoked_at IS NULL AND t.disabled_at IS NULL
+          AND u.revoked_at IS NULL
           AND (t.expires_at IS NULL OR t.expires_at > now())
         """,
         hash_token(token),
@@ -302,11 +342,8 @@ async def get_principal(
             effective_modules = base_modules
         effective_module_scopes = _narrow_module_scopes(base_module_scopes, token_module_scopes)
     else:  # access_level == "user" (base case, step 6): the token's own values as-is.
-        # NOTE (ambiguity, see final report): the spec doesn't pin down what NULL
-        # `allowed_modules` means for a plain "user" token specifically (only "as-is,
-        # nothing to inherit"). We treat NULL here the same way None has always meant
-        # "unrestricted" elsewhere in this module (allowed_contexts=None, etc.) --
-        # this may need reconciling once cerebro-auth's own read path is final.
+        # NULL `allowed_modules` = every module; ownership still limits a person. (A token
+        # with no user always has modules: a database CHECK.)
         effective_modules = set(token_allowed_modules) if token_allowed_modules is not None else None
         effective_module_scopes = token_module_scopes or {}
 
@@ -335,6 +372,12 @@ async def get_principal(
     else:
         owner_filter = None
 
+    shared_contexts: frozenset[str] = frozenset()
+    if access_level == "user" and user_id is not None:
+        shared_contexts = await _resolve_shared_contexts(pool, user_id)
+        if allowed_contexts is not None:  # a narrowed token gains nothing outside its list
+            shared_contexts &= allowed_contexts
+
     # `api_tokens.scopes` only ever holds 'read'/'write' under the unified schema
     # ('admin' is now an access_level, not a scope) -- synthesize it back into the
     # service-scope set for admin-level principals so routes still gated by
@@ -351,6 +394,7 @@ async def get_principal(
         access_level=access_level,
         user_id=user_id,
         owner_filter=owner_filter,
+        shared_contexts=shared_contexts,
         is_root=False,
     )
 

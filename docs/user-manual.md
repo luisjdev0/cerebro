@@ -618,6 +618,14 @@ because it can't be retrieved again later, only revoked and recreated.
 Day-to-day, you'd use a `read,write` token for your assistant connection, and
 keep `admin`-scoped tokens (and the root token) for actual administration.
 
+### What can a person with the `user` level see?
+
+Signing in with a password, they use memory, documents and flows, and see what
+they created. If one of their groups names contexts or categories one by one,
+they can also read everything in those, whoever created it: they cannot edit,
+delete or archive it, or run someone else's flow. A group that gives a whole
+module without naming any shows them nothing of other people's.
+
 ### What can mine do?
 
 If you're not sure what a token you're using is scoped to, ask whoever set it

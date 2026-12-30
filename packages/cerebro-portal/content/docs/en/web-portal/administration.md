@@ -12,7 +12,7 @@ From a user's panel you can change the email, level and groups, set or reset the
 
 ## Groups
 
-**Administration › Groups** defines what members share: the modules, and optionally only some contexts or categories. You add and remove members in the same panel. Groups grant access to users of the `owner` level; see [roles](/docs/concepts/roles).
+**Administration › Groups** defines what members share: the modules, and optionally only some contexts or categories. You add and remove members in the same panel. Groups grant access to users of the `owner` level, and let users of the `user` level read the contexts and categories named one by one; see [roles](/docs/concepts/roles).
 
 ## Tokens
 

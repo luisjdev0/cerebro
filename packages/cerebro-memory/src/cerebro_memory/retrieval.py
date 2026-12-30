@@ -49,6 +49,21 @@ def _vector_literal(vec: list[float]) -> str:
     return "[" + ",".join(f"{v:.10f}" for v in vec) + "]"
 
 
+def owned_memory_condition(owner_filter: dict[str, Any] | None, params: list[Any]) -> str | None:
+    """SQL ownership gate on `memories m` joined to `contexts c` (appends its parameters to
+    `params`), or None when unrestricted. `or_contexts` (see `Principal.read_filter`) adds the
+    contexts shared with the caller."""
+    if owner_filter is None:
+        return None
+    ids = owner_filter["user_id_in"] if "user_id_in" in owner_filter else [owner_filter["user_id"]]
+    params.append(list(ids))
+    condition = f"m.owner_user_id = ANY(${len(params)}::uuid[])"
+    if owner_filter.get("or_contexts"):
+        params.append(list(owner_filter["or_contexts"]))
+        condition = f"({condition} OR c.slug = ANY(${len(params)}::text[]))"
+    return condition
+
+
 async def hybrid_search(
     pool: asyncpg.Pool,
     embedding_provider: EmbeddingProvider,
@@ -104,13 +119,9 @@ async def hybrid_search(
         if type_:
             params.append(type_)
             filters.append(f"m.type = ${len(params)}")
-        if owner_filter is not None:
-            if "user_id" in owner_filter:
-                params.append(owner_filter["user_id"])
-                filters.append(f"m.owner_user_id = ${len(params)}")
-            elif "user_id_in" in owner_filter:
-                params.append(list(owner_filter["user_id_in"]))
-                filters.append(f"m.owner_user_id = ANY(${len(params)}::uuid[])")
+        owned = owned_memory_condition(owner_filter, params)
+        if owned:
+            filters.append(owned)
         where_clause = " AND ".join(filters)
 
         query_vector = await embedding_provider.embed_query(query)

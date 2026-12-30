@@ -145,11 +145,15 @@ three content services. Two gates apply per request, independent of each other:
    else a fallback column on the token itself) controls how this resolves: `admin`
    ignores `module_scopes` entirely; `owner` inherits the union of their groups'
    `group_scopes`, narrowed (never widened) by anything the token adds on top;
-   `user` uses the token's own values as-is.
+   `user` uses the token's own values as-is, and NULL `allowed_modules` on a token with a
+   `user_id` means every module.
 2. **Who owns it** — `owner_user_id` on `memories`/`documents`/`flow_definitions`
    (who created it). `user` sees only their own; `owner` sees everyone who shares a
    group with them (via `user_groups`); `admin`/root sees everything. This is
-   separate from gate 1 and stacks on top of it. Memory's `disambiguation_log` and
+   separate from gate 1 and stacks on top of it. One exception widens **reads only** for
+   `user`: the categories/contexts a group of theirs names one by one (a whole-module grant
+   adds nothing); writing still needs ownership. Every new read endpoint must use the read
+   gate (`read_filter`, `apply_read_filter`, `read_condition`), every write one the owner gate. Memory's `disambiguation_log` and
    `context_preferences` follow it too (learning belongs to whoever triggered it).
 
 Contexts and document/flow categories have a `created_by_user_id`: only that user or an

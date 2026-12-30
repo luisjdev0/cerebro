@@ -12,7 +12,7 @@ Desde el panel de un usuario puedes cambiar el correo, el nivel y los grupos, as
 
 ## Grupos {#groups}
 
-**Administración › Grupos** define lo que comparten los miembros: los módulos y, opcionalmente, solo algunos contextos o categorías. En el mismo panel agregas y quitas miembros. Los grupos dan acceso a los usuarios de nivel `owner`; consulta los [roles](/docs/concepts/roles).
+**Administración › Grupos** define lo que comparten los miembros: los módulos y, opcionalmente, solo algunos contextos o categorías. En el mismo panel agregas y quitas miembros. Los grupos dan acceso a los usuarios de nivel `owner` y permiten a los de nivel `user` leer los contextos y categorías nombrados uno por uno; consulta los [roles](/docs/concepts/roles).
 
 ## Tokens {#tokens}
 

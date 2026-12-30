@@ -50,6 +50,19 @@ explicitly in that case, they can only **narrow** what is inherited, never
 widen it — the server rejects an attempt to widen instead of silently
 trimming it.
 
+For a token tied to a `user`-level account, omitting `allowed_modules` gives
+every module; the person works with what they created.
+
+## What a group gives a `user`-level member
+
+When a group's `module_scopes` names contexts (memory) or categories
+(documents, flows), its `user`-level members can also **read** everything in
+them, whoever created it. A module granted whole, without naming any, shows
+them nothing of other people's. They cannot edit, delete or archive that
+content, nor start or act on someone else's flow (the API answers that only the
+owner can). Before `auth_add_group_member` or `auth_set_group_scopes`, say what
+this will let those members read.
+
 ## The token value is shown only ONCE
 
 `auth_create_token` returns the plain-text secret only in that response.
