@@ -146,16 +146,21 @@ class CategoryDeleteOut(BaseModel):
     documents_deleted: int
 
 
+# Limits on what can be written; stored documents are returned whatever their size.
+MAX_CONTENT_CHARS = 1_000_000
+MAX_TITLE_CHARS = 500
+
+
 class DocumentCreate(StrictIn):
-    title: str = Field(min_length=1)
-    content: str = Field(min_length=1)
+    title: str = Field(min_length=1, max_length=MAX_TITLE_CHARS)
+    content: str = Field(min_length=1, max_length=MAX_CONTENT_CHARS)
     category: str = Field(min_length=1)
     slug: str | None = None
 
 
 class DocumentReplace(StrictIn):
-    title: str = Field(min_length=1)
-    content: str = Field(min_length=1)
+    title: str = Field(min_length=1, max_length=MAX_TITLE_CHARS)
+    content: str = Field(min_length=1, max_length=MAX_CONTENT_CHARS)
     category: str = Field(min_length=1)
     slug: str | None = None  # None keeps the document's current slug
 
@@ -1263,6 +1268,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                         status_code=status.HTTP_404_NOT_FOUND,
                         detail=f"heading '{exc}' not found - pass create_if_missing=true to create it",
                     ) from exc
+
+                if len(new_content) > MAX_CONTENT_CHARS:
+                    raise HTTPException(
+                        status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                        detail=f"the resulting document would have {len(new_content)} characters; "
+                        f"the limit is {MAX_CONTENT_CHARS}",
+                    )
 
                 next_version = await conn.fetchval(
                     "SELECT COALESCE(MAX(version_number), 0) + 1 FROM document_versions WHERE document_id = $1",

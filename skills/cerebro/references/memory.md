@@ -73,6 +73,8 @@ Writing rules:
   contexts exist to ISOLATE information that must not be mixed (the user's
   personal finances are not a client's finance project), not to collect
   redundant folders.
+- Limits: `content` up to 20,000 characters and `title` up to 500; longer
+  material belongs in a document.
 - Write `content` in 1–3 self-contained sentences: someone without this
   conversation must be able to understand them. Convert relative dates
   ("yesterday", "last week") into absolute ones.

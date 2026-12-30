@@ -185,7 +185,12 @@ async def authenticate_password(
 
 
 async def mint_session(
-    pool: asyncpg.Pool, settings: Settings, row: Any, master: bool, remember: bool = False
+    pool: asyncpg.Pool,
+    settings: Settings,
+    row: Any,
+    master: bool,
+    remember: bool = False,
+    origin: str | None = None,
 ) -> dict[str, Any]:
     """Mint a session token for an already authenticated user (see `authenticate_password`)."""
     # Opportunistic housekeeping: drop sessions that expired more than a week ago. A session an
@@ -211,6 +216,7 @@ async def mint_session(
         allowed_modules=["memory", "docs", "flows"] if master else None,
         module_scopes=None,
         expires_at=expires_at,
+        origin=origin,
     )
     resolved = await resolve_effective_scope(pool, hash_token(created["token"]))
     return {
@@ -225,11 +231,17 @@ async def mint_session(
 
 
 async def password_login(
-    pool: asyncpg.Pool, settings: Settings, name: str, password: str, remember: bool = False
+    pool: asyncpg.Pool,
+    settings: Settings,
+    name: str,
+    password: str,
+    remember: bool = False,
+    origin: str | None = None,
 ) -> dict[str, Any]:
-    """Authenticate with username + password and mint a session token."""
+    """Authenticate with username + password and mint a session token. A missing
+    `origin` is recognised by asking for a session without expiry, which only the CLI does."""
     row, master = await authenticate_password(pool, settings, name, password)
-    return await mint_session(pool, settings, row, master, remember)
+    return await mint_session(pool, settings, row, master, remember, origin or ("cli" if remember else None))
 
 
 async def set_user_password(pool: asyncpg.Pool, name: str, new_password: str) -> None:

@@ -97,6 +97,11 @@ sends -- it ends up as `memory.source`/`documents.created_by` and as `audit_log.
 client itself claims to be. The root token has no fixed identity of its own, so it
 still uses `X-Agent-Name` (default `"unknown"`), in both APIs.
 
+### Size limits
+
+Writes are bounded: memory content 20,000 characters, document content 1,000,000, titles 500,
+flow YAML 256 KB without anchors or aliases.
+
 ### Secrets
 
 `POST /memories` and `PATCH /memories/{id}` (**cerebro-memory only**) reject (422)

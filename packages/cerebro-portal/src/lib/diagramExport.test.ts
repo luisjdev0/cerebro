@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mermaidBlob, plainSource, svgSize, withPixelSize } from './diagramExport';
+import { decodeLabelEntities, mermaidBlob, plainSource, svgSize, withPixelSize } from './diagramExport';
 
 const MERMAID_SVG = '<svg id="x" width="100%" xmlns="http://www.w3.org/2000/svg" style="max-width: 1104.5px;" viewBox="0 0 1104.54 8812.125" role="graphics-document"><g/></svg>';
 
@@ -34,5 +34,13 @@ describe('mermaidBlob', () => {
     expect(blob.type).toBe('text/plain;charset=utf-8');
     expect(await new Response(blob).text()).toBe(`${src}\n`);
     expect(await new Response(mermaidBlob(`${src}\n`)).text()).toBe(`${src}\n`);
+  });
+});
+
+describe('decodeLabelEntities', () => {
+  it('turns the escapes of flow text back into characters in plain SVG labels', () => {
+    expect(decodeLabelEntities('<text>&amp;#35;1 &amp;quot;x&amp;quot; &amp;#60;b&amp;#62; a &amp;amp; b</text>')).toBe(
+      '<text>&#35;1 &quot;x&quot; &#60;b&#62; a &amp;amp; b</text>',
+    );
   });
 });

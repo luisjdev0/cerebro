@@ -74,6 +74,8 @@ or a section.
 - `docs_save` stores the document **whole**, as is — do not summarize or trim
   it. `category` is required and must exist: check with `docs_categories()`
   and create a new one with `docs_create_category` only if none fits.
+- Limits: `content` up to 1,000,000 characters and `title` up to 500, also for
+  the document that results from `docs_patch_section`.
 - If the `slug` already exists in that category, `docs_save` fails instead of
   overwriting. To edit an existing document use `docs_update` (full
   replacement, with an automatic snapshot of the previous content) or
