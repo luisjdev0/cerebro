@@ -136,8 +136,8 @@ export const en = {
       truncated: 'Only the beginning is shown.',
       save: 'Save {{name}}',
     },
-    section: { 'getting-started': 'Getting started', concepts: 'Concepts', 'web-portal': 'Web portal', agents: 'Agents (MCP)', cli: 'CLI', api: 'API', server: 'Server' },
-    group: { memory: 'Memory', documents: 'Documents', flows: 'Flows', access: 'Access', connecting: 'Connecting', tools: 'Tools', operate: 'Operating', internals: 'Internals' },
+    section: { 'getting-started': 'Getting started', concepts: 'Concepts', 'web-portal': 'Web portal', agents: 'Agents (MCP)', cli: 'CLI', api: 'API', architecture: 'Architecture', server: 'Server' },
+    group: { memory: 'Memory', documents: 'Documents', flows: 'Flows', access: 'Access', connecting: 'Connecting', tools: 'Tools', system: 'The system', modules: 'Modules', project: 'Project' },
   },
   ui: {
     comingSoon: 'Coming soon',

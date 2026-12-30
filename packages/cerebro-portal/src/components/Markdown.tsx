@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from 'react';
+import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { headingIds, type Heading } from '../lib/outline';
@@ -10,10 +10,16 @@ const textOf = (node: unknown): string => {
   return n?.type === 'text' ? (n.value ?? '') : (n?.children ?? []).map(textOf).join('');
 };
 
+/** The language a code block states, from the class of its `code` element. */
+const languageOf = (pre: unknown): string | undefined => {
+  const code = (pre as { children?: { properties?: { className?: string[] } }[] } | undefined)?.children?.[0];
+  return code?.properties?.className?.find((name) => name.startsWith('language-'))?.slice('language-'.length);
+};
+
 /** Renders a document's markdown with the portal's own typography (see `.md` in index.css).
  *  Raw HTML in the source is not rendered (react-markdown escapes it). External links open in a
  *  new tab; `#anchor` links scroll to the heading inside this document instead of navigating. */
-export function Markdown({ children, anchors, onHeadings, onSiteLink, copyCode }: {
+export function Markdown({ children, anchors, onHeadings, onSiteLink, copyCode, blocks }: {
   children: string;
   /** The anchor of each heading, in order, instead of one made from its words. Pass a stable array. */
   anchors?: string[];
@@ -21,6 +27,8 @@ export function Markdown({ children, anchors, onHeadings, onSiteLink, copyCode }
   onSiteLink?: (href: string) => void;
   /** Puts a copy button on every code block. */
   copyCode?: boolean;
+  /** Draws the code blocks of these languages with a component, instead of showing their text. */
+  blocks?: Record<string, (source: string) => ReactNode>;
   /** The headings as drawn, with their anchors. Pass a stable function, such as a state setter. */
   onHeadings?: (headings: Heading[]) => void;
 }) {
@@ -52,14 +60,19 @@ export function Markdown({ children, anchors, onHeadings, onSiteLink, copyCode }
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
         components={{
-          ...(copyCode
+          ...(copyCode || blocks
             ? {
-                pre: ({ node, ...props }) => (
-                  <div className="md-code">
-                    <pre {...props} />
-                    <CopyButton text={textOf(node).replace(/\n$/, '')} />
-                  </div>
-                ),
+                pre: ({ node, ...props }) => {
+                  const draw = blocks?.[languageOf(node) ?? ''];
+                  if (draw) return draw(textOf(node));
+                  if (!copyCode) return <pre {...props} />;
+                  return (
+                    <div className="md-code">
+                      <pre {...props} />
+                      <CopyButton text={textOf(node).replace(/\n$/, '')} />
+                    </div>
+                  );
+                },
               }
             : {}),
           a: ({ node: _n, href, ...props }) =>

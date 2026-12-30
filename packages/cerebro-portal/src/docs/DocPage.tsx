@@ -9,7 +9,10 @@ import { Credits } from '../components/Credits';
 import { Markdown } from '../components/Markdown';
 import { activeHeading, tocEntries, type Heading } from '../lib/outline';
 import { useContent } from './content';
+import { Diagram } from './Diagram';
 import { PAGES, pageUrl } from './manifest';
+
+const BLOCKS = { diagram: (source: string) => <Diagram source={source} /> };
 
 const smooth = (): ScrollBehavior => (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth');
 
@@ -133,7 +136,7 @@ export function DocPage({ id, active, side, onStep }: { id: string; active: bool
       onKeyDown={release}
     >
       <article className="cb-docpage__column">
-        <Markdown anchors={content.anchors[id]} onHeadings={setHeadings} onSiteLink={navigate} copyCode>
+        <Markdown anchors={content.anchors[id]} onHeadings={setHeadings} onSiteLink={navigate} copyCode blocks={BLOCKS}>
           {markdown}
         </Markdown>
         <nav className="cb-pager-links" aria-label={t('site.pager')}>
