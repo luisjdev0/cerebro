@@ -13,8 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   new one of Tabdeck UI. A bottom bar with Home, Menu and Content (and Try it / On this page in the documentation);
   a menu one level at a time with a search over screens and actions; tabs in a swipeable strip with "Close all"; lists
   as cards with their filters in a sheet; details in a sheet that can fill the screen or be swiped away; forms full
-  screen with their buttons at the bottom; the phone's Back button closing panels without losing drafts; pinned and
-  most used screens on Home; and field tables of the API reference as blocks. Touch targets are at least 44px on the
+  screen with their buttons at the bottom; the phone's Back button closing panels without losing drafts; the same
+  overview on Home; one row of icon buttons over a document or a flow; and field tables of the API reference as blocks. Touch targets are at least 44px on the
   main controls. Wider screens are unchanged.
 
 ### Fixed (from writing the Architecture documentation)
