@@ -2,7 +2,7 @@
 
 A short, self-contained statement worth keeping: a fact, a preference, a decision or an event.
 
-A memory is one to three sentences that make sense on their own. It is not a transcript and not a document. The assistant writes it from what you said, turning relative dates such as "yesterday" into real ones.
+A memory is one to three sentences that make sense on their own. It is not a transcript and not a document. The assistant writes it from what you said, turning relative dates such as "yesterday" into real ones. It takes up to 20,000 characters, and its title up to 500.
 
 ## What it carries
 

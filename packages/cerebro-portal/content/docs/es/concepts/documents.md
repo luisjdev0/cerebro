@@ -1,6 +1,6 @@
 # Documentos y versiones {#documents-and-versions}
 
-Un documento es Markdown completo, que se guarda tal como se escribió y nunca se resume.
+Un documento es Markdown completo, que se guarda tal como se escribió y nunca se resume. Admite hasta 1,000,000 de caracteres, y su título hasta 500.
 
 ## Dirección {#address}
 

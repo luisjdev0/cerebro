@@ -48,7 +48,8 @@ omitted entirely to fully inherit what their groups already grant — this is
 the common "this token simply IS that user" case. If they are passed
 explicitly in that case, they can only **narrow** what is inherited, never
 widen it — the server rejects an attempt to widen instead of silently
-trimming it.
+trimming it. A restriction on the token applies even when the group grants the
+whole module.
 
 For a token tied to a `user`-level account, omitting `allowed_modules` gives
 every module; the person works with what they created.

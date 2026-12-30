@@ -2,7 +2,7 @@
 
 Una afirmación corta y completa por sí sola que vale la pena conservar: un hecho, una preferencia, una decisión o un evento.
 
-Una memoria tiene de una a tres frases que se entienden solas. No es una transcripción ni un documento. El asistente la escribe a partir de lo que dijiste, y convierte fechas relativas como "ayer" en fechas reales.
+Una memoria tiene de una a tres frases que se entienden solas. No es una transcripción ni un documento. El asistente la escribe a partir de lo que dijiste, y convierte fechas relativas como "ayer" en fechas reales. Admite hasta 20,000 caracteres, y su título hasta 500.
 
 ## Qué contiene {#what-it-carries}
 

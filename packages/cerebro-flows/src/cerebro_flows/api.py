@@ -30,7 +30,7 @@ from cerebro_flows.auth import (
 )
 from cerebro_flows.config import Settings, get_settings
 from cerebro_flows.db import apply_migrations, check_health, create_pool, create_redis
-from cerebro_flows.schema import InvalidFlowSchemaError, validate_flow_yaml
+from cerebro_flows.schema import InvalidFlowSchemaError, validate_flow_yaml, validate_submitted_flow_yaml
 
 logger = logging.getLogger("cerebro_flows.api")
 
@@ -102,17 +102,17 @@ class CategoryDeleteOut(BaseModel):
 
 
 class FlowValidateIn(StrictIn):
-    yaml_content: str = Field(min_length=1, description="Flow definition in YAML.")
+    yaml_content: str = Field(min_length=1, description="Flow definition in YAML. Up to 256 KB, without anchors or aliases.")
 
 
 class FlowCreate(StrictIn):
     category: str = Field(min_length=1, description="Slug of an existing category.")
-    yaml_content: str = Field(min_length=1, description="Flow definition in YAML.")
+    yaml_content: str = Field(min_length=1, description="Flow definition in YAML. Up to 256 KB, without anchors or aliases.")
     code: str | None = Field(default=None, description="Code of the flow. Assigned from the category when missing.")
 
 
 class FlowUpdate(StrictIn):
-    yaml_content: str = Field(min_length=1, description="New definition in YAML, saved as the next version.")
+    yaml_content: str = Field(min_length=1, description="New definition in YAML, saved as the next version. Up to 256 KB, without anchors or aliases.")
 
 
 class FlowOut(BaseModel):
@@ -735,7 +735,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     async def validate_flow(body: FlowValidateIn, principal: Annotated[Principal, Depends(require_scope("write"))]):
         try:
-            validate_flow_yaml(body.yaml_content)
+            validate_submitted_flow_yaml(body.yaml_content)
         except InvalidFlowSchemaError as exc:
             raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)) from exc
         return {"valid": True}
@@ -756,7 +756,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     ):
         require_category_allowed(principal, body.category)
         try:
-            parsed = validate_flow_yaml(body.yaml_content)
+            parsed = validate_submitted_flow_yaml(body.yaml_content)
         except InvalidFlowSchemaError as exc:
             raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)) from exc
 
@@ -1241,7 +1241,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         principal: Annotated[Principal, Depends(require_scope("write"))],
     ):
         try:
-            parsed = validate_flow_yaml(body.yaml_content)
+            parsed = validate_submitted_flow_yaml(body.yaml_content)
         except InvalidFlowSchemaError as exc:
             raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)) from exc
 

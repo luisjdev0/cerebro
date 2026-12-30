@@ -72,7 +72,7 @@ sequenceDiagram
 ```
 
 - **Registration** is open, so redirect addresses are restricted: `https`, loopback `http`, application schemes and `OAUTH_REDIRECT_ALLOWLIST`. Clients older than a day that never got a refresh token are purged, and there is a limit of 1000.
-- **Authorize** never redirects to an address it has not validated. PKCE with `S256` is mandatory. If the browser already has a portal session it offers to confirm with it.
+- **Authorize** never redirects to an address it has not validated. PKCE with `S256` is mandatory. If the browser already has a portal session it offers to confirm with it. Only a live session whose `origin` is `portal` confirms: command line, connector and service tokens are refused.
 - **Codes** are stored hashed and consumed with `DELETE ... RETURNING`, under the lock of the account.
 - **Refresh** rotates the token and keeps a `connection_id` that identifies the connection across renewals. It is refused if the linked session was revoked or switched off. Reuse of an old refresh token is rejected but does not revoke the connection, and there is no OAuth revocation endpoint: a connection is closed from the portal.
 

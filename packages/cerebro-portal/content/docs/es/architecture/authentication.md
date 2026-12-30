@@ -72,7 +72,7 @@ sequenceDiagram
 ```
 
 - El **registro** es abierto, por eso se restringen las direcciones de redirección: `https`, `http` en loopback, esquemas de aplicación y `OAUTH_REDIRECT_ALLOWLIST`. Los clientes con más de un día que nunca obtuvieron un refresh token se purgan, y hay un límite de 1000.
-- **Authorize** nunca redirige a una dirección que no haya validado. PKCE con `S256` es obligatorio. Si el navegador ya tiene una sesión del portal, ofrece confirmar con ella.
+- **Authorize** nunca redirige a una dirección que no haya validado. PKCE con `S256` es obligatorio. Si el navegador ya tiene una sesión del portal, ofrece confirmar con ella. Solo confirma una sesión viva cuyo `origin` sea `portal`: se rechazan los tokens de la línea de comandos, de conectores y de servicio.
 - Los **códigos** se guardan como hash y se consumen con `DELETE ... RETURNING`, con el bloqueo de la cuenta.
 - **Refresh** rota el token y conserva un `connection_id` que identifica la conexión entre renovaciones. Se rechaza si la sesión asociada fue revocada o apagada. Reusar un refresh token viejo se rechaza pero no revoca la conexión, y no hay un endpoint de revocación de OAuth: una conexión se cierra desde el portal.
 

@@ -21,9 +21,11 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from itertools import accumulate
 from typing import Literal
 
-HEADING_RE = re.compile(r"^(#{1,6})\s+(.*?)\s*$")
+# The title is stripped by the caller: a lazy group before trailing `\s*$` backtracks quadratically.
+HEADING_RE = re.compile(r"^(#{1,6})\s+(.*)$")
 
 # Defensive normalization (luisjdev-pendientes/ecosistema-cerebro, "docs_patch_section
 # reports update failures"): if the caller passes the heading WITH the markdown
@@ -92,15 +94,17 @@ def find_headings(content: str) -> list[HeadingMatch]:
         if m:
             raw.append((i, len(m.group(1)), m.group(2).strip()))
 
-    matches: list[HeadingMatch] = []
-    for idx, (line_index, level, title) in enumerate(raw):
-        end = len(lines)
-        for later_index, later_level, _later_title in raw[idx + 1 :]:
-            if later_level <= level:
-                end = later_index
-                break
-        matches.append(HeadingMatch(level=level, title=title, start_line=line_index, end_line=end))
-    return matches
+    # One pass: a heading closes every still open section of its level or deeper.
+    ends = [len(lines)] * len(raw)
+    open_sections: list[int] = []  # indexes into `raw`, levels strictly increasing
+    for idx, (line_index, level, _title) in enumerate(raw):
+        while open_sections and raw[open_sections[-1]][1] >= level:
+            ends[open_sections.pop()] = line_index
+        open_sections.append(idx)
+    return [
+        HeadingMatch(level=level, title=title, start_line=line_index, end_line=end)
+        for (line_index, level, title), end in zip(raw, ends)
+    ]
 
 
 def find_section(content: str, heading: str) -> HeadingMatch:
@@ -119,9 +123,10 @@ def outline(content: str) -> tuple[int, list[dict[str, str | int]]]:
     heading with the size of its section, subsections included. Sizes are in characters."""
     lines = content.splitlines(keepends=True)
     headings = find_headings(content)
+    offsets = [0, *accumulate(len(line) for line in lines)]  # characters before each line
     preamble_end = headings[0].start_line if headings else len(lines)
-    return len("".join(lines[:preamble_end])), [
-        {"heading": h.title, "level": h.level, "size_chars": len("".join(lines[h.start_line : h.end_line]))}
+    return offsets[preamble_end], [
+        {"heading": h.title, "level": h.level, "size_chars": offsets[h.end_line] - offsets[h.start_line]}
         for h in headings
     ]
 

@@ -89,8 +89,8 @@ The current state of a Markdown document, stored whole.
 | `id` | `uuid` | no | `gen_random_uuid()` | Primary key; edits use it, so it survives moves. |
 | `category_id` | `uuid` | no | none | Category. |
 | `slug` | `text` | no | none | Second segment of the address, unique in its category; `slugify(title)` by default. |
-| `title` | `text` | no | none | Title. |
-| `content` | `text` | no | none | The Markdown. Credentials are not filtered here, on purpose. |
+| `title` | `text` | no | none | Title. Writes take up to 500 characters. |
+| `content` | `text` | no | none | The Markdown. Credentials are not filtered here, on purpose. Writes take up to 1,000,000 characters (checked by the API). |
 | `created_by` | `text` | yes | none | Name recorded as author (the user's name, or the token's). |
 | `created_at` | `timestamptz` | no | `now()` | Creation time. |
 | `updated_at` | `timestamptz` | no | `now()` | Last change of content or status; default order of listings. |

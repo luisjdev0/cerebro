@@ -8,7 +8,7 @@ How `cerebro-memory` stores and finds memories. Code: `api.py`, `retrieval.py`, 
 
 ## Writing {#writing}
 
-`POST /memories` checks the context permission, rejects text that looks like a credential with 422 (`find_credential_leak` in `security.py`: AWS keys, GitHub, `sk-` and Slack tokens, `password=`-style assignments, connection strings with a password), defaults the title to the first 80 characters and the importance to 0.5, computes the embedding and inserts.
+`POST /memories` checks the context permission, rejects text that looks like a credential with 422 (`find_credential_leak` in `security.py`: AWS keys, GitHub, `sk-` and Slack tokens, `password=`-style assignments, connection strings with a password), defaults the title to the first 80 characters and the importance to 0.5, computes the embedding and inserts. The content takes up to 20,000 characters and the title up to 500 (also on update); stored rows are returned whatever their size.
 
 A change of metadata is made in place. A change of **content** inserts a new row and marks the old one `superseded`, keeping the history. Only `active` memories can be changed (409). Deleting archives by default; a hard delete fails with 409 if other rows reference it.
 

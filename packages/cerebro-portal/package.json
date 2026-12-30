@@ -1,6 +1,6 @@
 {
   "name": "cerebro-portal",
-  "version": "3.1.0",
+  "version": "3.1.1",
   "private": true,
   "type": "module",
   "description": "Web portal for the cerebro ecosystem (React + Vite + Ixchel)",

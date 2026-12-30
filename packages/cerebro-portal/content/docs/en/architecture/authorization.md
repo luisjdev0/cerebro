@@ -30,7 +30,7 @@ flowchart TD
 ```
 
 - Combining groups, an unrestricted grant wins over a list: access only grows with groups.
-- A token can only narrow what its user has, never widen it.
+- A token can only narrow what its user has, never widen it. Its list applies on top of the group union, also when a group grants the whole module, and a `null` list in a token never widens it.
 - For a `user` with a user account, `allowed_modules` empty (null) means every module. A service token needs an explicit list.
 - `read` and `write` come from the token's `scopes`. For an `admin` level, memory and docs add the `admin` scope; flows checks the level itself. A destructive admin action also needs `write`, so a read-only token of an admin reads and changes nothing.
 

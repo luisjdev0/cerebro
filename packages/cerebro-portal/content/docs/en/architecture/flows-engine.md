@@ -16,6 +16,8 @@ How `cerebro-flows` validates a flow and walks it one step at a time. Code: `sch
 
 A step has `id`, `type` (`task`, `decision` or `delegate`), `description`, and either `next`, `branches` or `terminal`, plus optional `checkpoint` (`required`, `prompt`, `on_reject`), `tools_allowed` and `delegate` (`agent_type`, `prompt_ref`, `parallel_group`). Validation checks the shape of each type, unique ids, that `entry` and every target exist, that steps of a parallel group share `next`, that rules apply to existing steps and that at least one step is terminal. It does not check reachability or cycles. `POST /flows/validate` returns the errors without saving.
 
+YAML sent by a caller (validate, create, update) goes through `validate_submitted_flow_yaml` first: at most 256 KB and 64 levels of nesting, and no anchors or aliases (422). Stored definitions are read without these limits. In the diagram, flow text is escaped as Mermaid entities, so it is shown literally, and the portal allows only text formatting in diagram labels (`lib/mermaidConfig.ts`).
+
 ## Where the state is {#state}
 
 | Store | Holds |

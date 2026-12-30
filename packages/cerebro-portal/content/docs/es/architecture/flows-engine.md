@@ -16,6 +16,8 @@ Cómo `cerebro-flows` valida un flujo y lo recorre un paso a la vez. Código: `s
 
 Un paso tiene `id`, `type` (`task`, `decision` o `delegate`), `description`, y `next`, `branches` o `terminal`, además de `checkpoint` (`required`, `prompt`, `on_reject`), `tools_allowed` y `delegate` (`agent_type`, `prompt_ref`, `parallel_group`) opcionales. La validación revisa la forma de cada tipo, ids únicos, que `entry` y cada destino existan, que los pasos de un grupo paralelo compartan `next`, que las reglas apunten a pasos existentes y que haya al menos un paso terminal. No revisa alcanzabilidad ni ciclos. `POST /flows/validate` devuelve los errores sin guardar.
 
+El YAML que envía quien llama (validar, crear, actualizar) pasa antes por `validate_submitted_flow_yaml`: como máximo 256 KB y 64 niveles de anidamiento, y sin anclas ni alias (422). Las definiciones guardadas se leen sin estos límites. En el diagrama, el texto del flujo se escapa como entidades de Mermaid, así que se muestra literal, y el portal solo admite formato de texto en las etiquetas (`lib/mermaidConfig.ts`).
+
 ## Dónde está el estado {#state}
 
 | Almacén | Guarda |

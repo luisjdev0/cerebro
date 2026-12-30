@@ -1,6 +1,6 @@
 # Documents and versions
 
-A document is complete Markdown, stored as written and never summarized.
+A document is complete Markdown, stored as written and never summarized. It takes up to 1,000,000 characters, and its title up to 500.
 
 ## Address
 
