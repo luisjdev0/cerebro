@@ -28,7 +28,7 @@ from cerebro_flows.auth import (
     require_admin,
     require_scope,
 )
-from cerebro_flows.config import Settings, get_settings
+from cerebro_flows.config import Settings, get_settings, require_api_token
 from cerebro_flows.db import apply_migrations, check_health, create_pool, create_redis
 from cerebro_flows.schema import InvalidFlowSchemaError, validate_flow_yaml, validate_submitted_flow_yaml
 
@@ -297,6 +297,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
+        require_api_token(settings.api_token)
         pool = await create_pool(settings)
         redis_client = create_redis(settings)
         applied = await apply_migrations(pool, settings)
@@ -312,7 +313,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             await redis_client.aclose()
             await pool.close()
 
-    app = FastAPI(title="cerebro-flows", version="0.1.0", lifespan=lifespan)
+    # No Swagger or ReDoc pages: they load scripts from a CDN on the portal's origin. The API reference
+    # is /docs/api of the documentation site; /openapi.json stays.
+    app = FastAPI(title="cerebro-flows", version="0.1.0", lifespan=lifespan, docs_url=None, redoc_url=None)
 
     @app.exception_handler(engine.RunBusyError)
     async def run_busy(request: Request, exc: engine.RunBusyError) -> JSONResponse:

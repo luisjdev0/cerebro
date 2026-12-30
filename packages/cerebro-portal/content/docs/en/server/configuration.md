@@ -6,7 +6,7 @@ Everything is set with environment variables in `.env`, next to `compose.yaml`. 
 
 | Variable | Meaning | Default |
 |---|---|---|
-| `API_TOKEN` | Root token: full access | a development value; change it |
+| `API_TOKEN` | Root token: full access. Required, at least 16 characters | none: the services do not start without it |
 | `POSTGRES_PASSWORD` | Password of the database | required |
 | `ADMIN_USER`, `ADMIN_PASSWORD` | Master user, password of 10 characters or more | empty, disabled |
 | `CEREBRO_PUBLIC_URL` | Public address, without a final slash | taken from the request |

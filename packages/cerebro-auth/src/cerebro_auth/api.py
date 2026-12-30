@@ -14,10 +14,12 @@ routes.
 import asyncio
 import json
 import logging
+import os
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from typing import Annotated, Any, Literal
+from urllib.parse import parse_qsl, quote, unquote, urlencode, urlsplit, urlunsplit
 from uuid import UUID
 
 import asyncpg
@@ -42,7 +44,7 @@ from cerebro_auth.auth import (
     resolve_login,
     revoke_api_token,
 )
-from cerebro_auth.config import Settings, get_settings
+from cerebro_auth.config import Settings, get_settings, require_api_token
 from cerebro_auth.db import apply_migrations, check_health, create_pool
 from cerebro_auth.grants import unknown_new_grants
 from cerebro_auth.oauth import build_router as build_oauth_router
@@ -259,6 +261,28 @@ class PasswordSetIn(StrictIn):
     )
 
 
+# --------------------------------------------------------------------------- backup
+
+
+def pg_dump_target(dsn: str) -> tuple[str, dict[str, str]]:
+    """The connection string and environment for `pg_dump`: the password travels in `PGPASSWORD`,
+    never on the command line, which every process of the host can read."""
+    parts = urlsplit(dsn)
+    userinfo, at, hosts = parts.netloc.rpartition("@")
+    user, colon, secret = userinfo.partition(":")
+    password = unquote(secret) if colon else None
+    query = parse_qsl(parts.query, keep_blank_values=True)
+    for key, value in query:
+        if key == "password":
+            password = value
+    query = [(key, value) for key, value in query if key != "password"]
+    clean = parts._replace(netloc=f"{user}{at}{hosts}", query=urlencode(query, quote_via=quote))
+    env = dict(os.environ)
+    if password is not None:
+        env["PGPASSWORD"] = password
+    return urlunsplit(clean), env
+
+
 # --------------------------------------------------------------------------- app wiring
 
 
@@ -267,6 +291,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
+        require_api_token(settings.api_token)
         pool = await create_pool(settings)
         applied = await apply_migrations(pool, settings)
         if applied:
@@ -282,7 +307,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         finally:
             await pool.close()
 
-    app = FastAPI(title="cerebro-auth", version="0.1.0", lifespan=lifespan)
+    # No Swagger or ReDoc pages: they load scripts from a CDN on the portal's origin. The API reference
+    # is /docs/api of the documentation site; /openapi.json stays.
+    app = FastAPI(title="cerebro-auth", version="0.1.0", lifespan=lifespan, docs_url=None, redoc_url=None)
 
     @app.exception_handler(RequestValidationError)
     async def _validation_error(_request: Request, exc: RequestValidationError) -> JSONResponse:
@@ -906,10 +933,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         description="Streams a SQL dump of the whole database as a file download. Admins only.",
     )
     async def backup(request: Request) -> StreamingResponse:
+        dsn, env = pg_dump_target(request.app.state.settings.database_url)
         try:
             proc = await asyncio.create_subprocess_exec(
                 "pg_dump",
-                request.app.state.settings.database_url,
+                dsn,
+                env=env,
                 stdout=asyncio.subprocess.PIPE,
                 stderr=asyncio.subprocess.PIPE,
             )

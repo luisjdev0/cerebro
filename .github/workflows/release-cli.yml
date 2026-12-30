@@ -25,6 +25,10 @@ on:
       - "v*"
   workflow_dispatch:
 
+# Actions are pinned to a commit (a tag can be moved), and only the job that publishes may write.
+permissions:
+  contents: read
+
 jobs:
   version:
     runs-on: ubuntu-latest
@@ -34,7 +38,9 @@ jobs:
       tag: ${{ steps.v.outputs.tag }}
       publish: ${{ steps.v.outputs.publish }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
       - id: v
         env:
           GH_TOKEN: ${{ github.token }}
@@ -44,6 +50,10 @@ jobs:
           else
             ver=$(grep -m1 -oE '^## \[[0-9]+\.[0-9]+\.[0-9]+\]' CHANGELOG.md | grep -oE '[0-9]+\.[0-9]+\.[0-9]+')
             tag="v${ver}"
+          fi
+          if [[ ! "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.]+)?$ ]]; then
+            echo "Not a version tag: $tag" >&2
+            exit 1
           fi
           if [[ "$GITHUB_REF" != refs/tags/v* ]] && gh release view "$tag" >/dev/null 2>&1; then
             echo "Release $tag already exists: nothing to publish."
@@ -67,18 +77,23 @@ jobs:
             build_name: cerebro.exe
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: "3.13"
 
-      # Install order matters: cerebro-cli depends on cerebro-clients and
-      # cerebro-memory (both local packages, not on PyPI) -- same order as
-      # README.md's dev setup instructions.
+      # Everything the binary bundles is pinned by hash (scripts/lock_python.py), PyInstaller
+      # included. The cerebro-* packages come from this checkout, never from PyPI (--no-deps).
       - name: Install cerebro-cli and its local dependencies
+        shell: bash
         run: |
-          pip install ./packages/cerebro-clients ./packages/cerebro-memory ./packages/cerebro-cli pyinstaller
+          pip install --require-hashes -r packages/cerebro-cli/requirements.lock
+          pip install --no-deps --no-build-isolation \
+            ./packages/cerebro-clients ./packages/cerebro-memory ./packages/cerebro-cli
+          pip check
 
       - name: Build binary with PyInstaller
         working-directory: packages/cerebro-cli
@@ -90,7 +105,7 @@ jobs:
         run: |
           mv "packages/cerebro-cli/dist/${{ matrix.build_name }}" "${{ matrix.asset_name }}"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: ${{ matrix.asset_name }}
           path: ${{ matrix.asset_name }}
@@ -101,16 +116,23 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           path: dist
           merge-multiple: true
 
+      # The install scripts check the binary they download against this file.
+      - name: Write the checksums
+        working-directory: dist
+        run: sha256sum cerebro-linux-amd64 cerebro-windows-amd64.exe > SHA256SUMS
+
       - name: Publish GitHub Release with both binaries
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
         with:
           tag_name: ${{ needs.version.outputs.tag }}
           target_commitish: ${{ github.sha }}
+          fail_on_unmatched_files: true
           files: |
+            dist/SHA256SUMS
             dist/cerebro-linux-amd64
             dist/cerebro-windows-amd64.exe

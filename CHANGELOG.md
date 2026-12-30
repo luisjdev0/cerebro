@@ -49,6 +49,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - **Version history of a document follows the category restriction of the token.**
 - **Renaming a category no longer takes over redirects that lead to someone else's document.**
 - The skill changed (`SKILL.md`, `references/`).
+- **Breaking: there is no default root token.** A service does not start when `API_TOKEN` is empty, shorter than 16
+  characters or a `change-me...` placeholder. Set your own, also for local development
+  (`openssl rand -hex 32`). A deployment with a long token of its own needs nothing.
+- **The portal and the documentation site send a `Content-Security-Policy`** and other security headers, and load
+  nothing from other origins: a remote image in a document is now shown as a link. The theme script moved to
+  `theme.js`.
+- **The APIs no longer serve Swagger or ReDoc** (`/docs` and `/redoc` of each service), which loaded scripts from a
+  CDN. `openapi.json` and the API reference at `/docs/api` stay.
+- **Behind your own reverse proxy OAuth discovery announces `https`** even without `CEREBRO_PUBLIC_URL`: the gateway
+  passes the forwarded scheme on. Client addresses are only taken from `CEREBRO_TRUSTED_PROXIES`.
+- **Downloads and releases are checked.** Releases publish `SHA256SUMS`, and `install.sh` and `install.ps1` install
+  only a binary that matches it (releases before 4.0 have none: `CEREBRO_SKIP_CHECKSUM=1`). GitHub Actions are
+  pinned to commits with read-only permissions, except the job that publishes.
+- **Python dependencies are pinned with hashes** (`requirements.lock` per image and for the binary,
+  `requirements-dev.lock` for CI; `python scripts/lock_python.py`).
+- **Install commands in the documentation could fetch unrelated `cerebro-*` packages from PyPI.** They now take
+  every local package together (`pip install -r requirements-dev.txt` for development).
+- A backup downloaded by the CLI is readable by its owner only from the start, and `cerebro-auth` no longer passes
+  the database password to `pg_dump` on the command line.
+- Updated dependencies with advisories (DOMPurify, KaTeX, i18next, Vite, Vitest and transitive ones).
 
 **Fixed**
 

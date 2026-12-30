@@ -16,6 +16,16 @@ const langOf = (node: unknown): string => {
   return Array.isArray(names) ? String(names[0]).replace(/^language-/, '') : '';
 };
 
+/** True for an address on another origin, however it is written (`https:`, `//host`, `\\\\host`). */
+export function isRemote(src: string, origin: string = window.location.origin): boolean {
+  if (/^(data|blob):/i.test(src)) return false;
+  try {
+    return new URL(src, origin).origin !== origin;
+  } catch {
+    return true;
+  }
+}
+
 /** Renders a document's markdown with the portal's own typography (see `.md` in index.css).
  *  Raw HTML in the source is not rendered (react-markdown escapes it). External links open in a
  *  new tab; `#anchor` links scroll to the heading inside this document instead of navigating. */
@@ -71,6 +81,13 @@ export function Markdown({ children, anchors, onHeadings, onSiteLink, copyCode, 
             },
           }
         : {}),
+      // The portal asks no other site for anything (see nginx.conf): a remote image is a link to it.
+      img: ({ node: _n, src, alt, ...props }) =>
+        typeof src === 'string' && isRemote(src) ? (
+          <a href={src} target="_blank" rel="noreferrer noopener">{alt || src}</a>
+        ) : (
+          <img {...props} src={src} alt={alt} />
+        ),
       a: ({ node: _n, href, ...props }) =>
         siteLink.current && href && /^\/docs(\/|#|$)/.test(href) ? (
           // A real link, so it can still be opened in another browser tab.

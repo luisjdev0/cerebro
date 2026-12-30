@@ -1181,6 +1181,19 @@ field or tag lacks either language. **Try it** sits in the shell's side panel: i
 requests with a token the reader types, which is kept in memory only (never stored), asks before
 deleting or cutting something off, and offers "Copy as cURL" with `$CEREBRO_TOKEN` in place of the token.
 
+**Forwarded headers.** The gateway keeps an incoming `X-Forwarded-For` only from `CEREBRO_TRUSTED_PROXIES`
+(none by default). The scheme is handled apart: a `map` passes `X-Forwarded-Proto: https` on to
+`cerebro-auth` and `cerebro-mcp` whoever sends it, so discovery announces `https` behind a TLS proxy. Keep
+the `Host` header in the outer proxy. **Portal headers.** `packages/cerebro-portal/nginx.conf` sends the
+`Content-Security-Policy` (same origin only, no inline script: the theme is `public/theme.js`),
+`nosniff`, `X-Frame-Options` and `Referrer-Policy` at server level. The APIs serve `openapi.json` but no
+Swagger or ReDoc page.
+
+**Pinned dependencies.** `scripts/lock_python.py` (needs `uv`) writes `requirements-dev.lock` (CI) and a
+`requirements.lock` with hashes per image and for the CLI binary; rerun it after changing a
+`pyproject.toml`. `tests/test_supply_chain.py` of `cerebro-cli` checks locks, pinned actions, install
+scripts and documented install commands.
+
 **`/mcp`** is the `cerebro-mcp` container (`python -m cerebro_mcp.http`, image built from the repo
 root because it needs `cerebro-clients`): the same tools as the stdio server, over streamable HTTP,
 **stateless**. Every request must carry `Authorization: Bearer <token>`; the server answers 401
@@ -1270,8 +1283,8 @@ Postgres/Redis, the integration suites skip cleanly rather than failing.
 logical database (`/15`).
 
 ```bash
+pip install -r requirements-dev.txt   # once, from the root: never one package alone
 cd packages/<package>
-pip install -e ".[dev]"
 pytest
 ```
 

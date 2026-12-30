@@ -23,7 +23,7 @@ from cerebro_memory.auth import (
     require_admin,
     require_scope,
 )
-from cerebro_memory.config import Settings, get_settings
+from cerebro_memory.config import Settings, get_settings, require_api_token
 from cerebro_memory.context_engine import (
     DisambiguationAlreadyResolvedError,
     DisambiguationNotFoundError,
@@ -327,6 +327,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
+        require_api_token(settings.api_token)
         pool = await create_pool(settings)
         applied = await apply_migrations(pool, settings)
         if applied:
@@ -341,7 +342,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         finally:
             await pool.close()
 
-    app = FastAPI(title="cerebro-memory", version="1.0.0", lifespan=lifespan)
+    # No Swagger or ReDoc pages: they load scripts from a CDN on the portal's origin. The API reference
+    # is /docs/api of the documentation site; /openapi.json stays.
+    app = FastAPI(title="cerebro-memory", version="1.0.0", lifespan=lifespan, docs_url=None, redoc_url=None)
 
     @app.exception_handler(asyncio.TimeoutError)
     async def too_slow(request: Request, exc: asyncio.TimeoutError) -> JSONResponse:

@@ -27,6 +27,8 @@ You can also drop files, `.md` or `.txt`, of up to 2 MB each:
 
 A document tab shows the text as a **Preview** or as **Markdown**, with buttons to copy or download it. At the side are its table of contents, its details and its versions; selecting an old version shows it.
 
+The portal loads nothing from other sites: an image with a remote address is shown as a link to it.
+
 **Edit** changes the title, category and content, and saves a new version. Changing the category [moves the document](/docs/concepts/moved-documents).
 
 **Archive** takes it out of lists and searches, and **Restore** brings it back. **Delete** removes it with its whole history and cannot be undone.

@@ -1,0 +1,11 @@
+# Every package of the repository, editable and with its test extras, for local development:
+#   pip install -r requirements-dev.txt        (run from the repository root)
+# Install them like this, together: they depend on each other by name and are NOT published on PyPI,
+# so installing one alone makes pip fetch whatever is published there under that name.
+-e ./packages/cerebro-auth[dev]
+-e ./packages/cerebro-clients[dev]
+-e ./packages/cerebro-memory[dev]
+-e ./packages/cerebro-docs[dev]
+-e ./packages/cerebro-flows[dev]
+-e ./packages/cerebro-cli[dev]
+-e ./packages/cerebro-mcp[dev]

@@ -36,4 +36,8 @@ flowchart TD
 - `/docs` es a la vez el sitio de documentación y el alias antiguo de la API de documentos. Una ruta nueva de primer nivel en `cerebro-docs` debe agregarse a `@docs_api` para alcanzarse sin `/api`, y ninguna sección del sitio puede usar uno de esos nombres.
 - Un módulo nuevo necesita su propio `handle_path /api/<module>/*`, para que quien despliega no tenga que cambiar su proxy.
 
+## Detrás de tu propio proxy {#forwarded}
+
+El gateway reenvía `X-Forwarded-Proto: https`, así el descubrimiento OAuth anuncia `https` detrás de un proxy TLS que conserve la cabecera `Host`. La dirección del cliente es distinta: solo se conserva si viene de [`CEREBRO_TRUSTED_PROXIES`](/docs/server/https#client-addresses).
+
 Las rutas del portal no deben empezar con un prefijo que el gateway envíe a una API.

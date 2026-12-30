@@ -37,6 +37,10 @@
 # everybody; set CEREBRO_TRUSTED_PROXIES (for example "private_ranges") to keep the address the
 # proxy forwarded, so that sign-in limits apply per client. Only do so when nothing but your proxy
 # can reach the gateway from those addresses, and the proxy sets the header itself.
+#
+# The scheme is separate: `X-Forwarded-Proto: https` is always passed on to cerebro-auth and
+# cerebro-mcp, so that OAuth discovery announces https behind a TLS proxy without any setting.
+# It only shapes the URLs in the answer to whoever sent it.
 {
 	servers {
 		trusted_proxies static {$CEREBRO_TRUSTED_PROXIES:192.0.2.1/32}
@@ -55,7 +59,16 @@
 	}
 }
 
+(keep_scheme) {
+	header_up X-Forwarded-Proto {forwarded_scheme}
+}
+
 :80 {
+	map {header.X-Forwarded-Proto} {forwarded_scheme} {
+		https https
+		default {scheme}
+	}
+
 	handle /health {
 		respond "cerebro gateway: ok" 200
 	}
@@ -78,7 +91,9 @@
 
 	handle_path /api/auth/* {
 		import auth_body
-		reverse_proxy cerebro-auth-api:8000
+		reverse_proxy cerebro-auth-api:8000 {
+			import keep_scheme
+		}
 	}
 
 	# The API reference is part of the documentation site. Relative, so it holds on any host and
@@ -93,7 +108,9 @@
 	# /api/auth/oauth/*).
 	handle /.well-known/oauth-* {
 		import auth_body
-		reverse_proxy cerebro-auth-api:8000
+		reverse_proxy cerebro-auth-api:8000 {
+			import keep_scheme
+		}
 	}
 
 	# MCP over streamable HTTP (cerebro-mcp container). Not stripped: the server itself
@@ -102,6 +119,7 @@
 		import content_body
 		reverse_proxy cerebro-mcp:8000 {
 			flush_interval -1
+			import keep_scheme
 		}
 	}
 
@@ -128,7 +146,9 @@
 
 	handle_path /auth/* {
 		import auth_body
-		reverse_proxy cerebro-auth-api:8000
+		reverse_proxy cerebro-auth-api:8000 {
+			import keep_scheme
+		}
 	}
 
 	# Serves the CLI installer scripts (gateway/install/*, mounted read-only into

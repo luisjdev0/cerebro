@@ -45,7 +45,10 @@ Agent / person ──► gateway (Caddy, one port)
 You need Docker. This brings up the whole stack behind a single port:
 
 ```bash
-cp .env.example .env          # change API_TOKEN and POSTGRES_PASSWORD at least
+cp .env.example .env
+# API_TOKEN is empty on purpose: the services do not start without your own
+sed -i "s/^API_TOKEN=.*/API_TOKEN=$(openssl rand -hex 32)/" .env
+sed -i "s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=$(openssl rand -hex 32)/" .env
 docker compose --profile full up -d --build
 curl http://localhost:8080/health
 ```

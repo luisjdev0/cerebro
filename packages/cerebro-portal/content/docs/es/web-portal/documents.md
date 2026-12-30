@@ -27,6 +27,8 @@ También puedes arrastrar archivos `.md` o `.txt`, de hasta 2 MB cada uno:
 
 La pestaña de un documento muestra el texto como **Vista previa** o como **Markdown**, con botones para copiarlo o descargarlo. A un lado están su índice, sus detalles y sus versiones; al seleccionar una versión antigua se muestra.
 
+El portal no carga nada de otros sitios: una imagen con una dirección remota se muestra como un enlace a ella.
+
 **Editar** cambia el título, la categoría y el contenido, y guarda una versión nueva. Cambiar la categoría [mueve el documento](/docs/concepts/moved-documents).
 
 **Archivar** lo saca de las listas y las búsquedas, y **Restaurar** lo devuelve. **Eliminar** lo borra con todo su historial y no se puede deshacer.

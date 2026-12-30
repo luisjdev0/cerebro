@@ -9,6 +9,8 @@ What protects an instance and what you have to take care of.
 - [Levels, groups and scopes](/docs/concepts/roles) limit what each token can see.
 - Memory rejects content that looks like a secret. Documents and flows are not filtered.
 - Changing a password closes the sessions of that user; changing `ADMIN_PASSWORD` closes those of the master user.
+- No service starts when the root token is missing, short or a placeholder.
+- The portal and this site load nothing from other origins (`Content-Security-Policy`).
 
 This documentation at `/docs`, its API reference included, and the OpenAPI document of each service are public. The data behind them is not.
 

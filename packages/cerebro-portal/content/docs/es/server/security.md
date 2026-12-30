@@ -9,6 +9,8 @@ Qué protege una instancia y de qué tienes que ocuparte.
 - Los [niveles, grupos y alcances](/docs/concepts/roles) limitan lo que ve cada token.
 - La memoria rechaza contenido que parezca un secreto. Los documentos y los flujos no se filtran.
 - Cambiar una contraseña cierra las sesiones de ese usuario; cambiar `ADMIN_PASSWORD` cierra las del usuario maestro.
+- Ningún servicio arranca si falta el token raíz, es corto o es un valor de ejemplo.
+- El portal y este sitio no cargan nada de otros orígenes (`Content-Security-Policy`).
 
 Esta documentación en `/docs`, incluida su referencia de la API, y el documento OpenAPI de cada servicio son públicos. Los datos que hay detrás no.
 

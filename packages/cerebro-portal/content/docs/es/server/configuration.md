@@ -6,7 +6,7 @@ Todo se define con variables de entorno en `.env`, junto a `compose.yaml`. `.env
 
 | Variable | Significado | Valor por defecto |
 |---|---|---|
-| `API_TOKEN` | Token raíz: acceso total | un valor de desarrollo; cámbialo |
+| `API_TOKEN` | Token raíz: acceso total. Obligatorio, mínimo 16 caracteres | ninguno: los servicios no arrancan sin él |
 | `POSTGRES_PASSWORD` | Contraseña de la base de datos | obligatoria |
 | `ADMIN_USER`, `ADMIN_PASSWORD` | Usuario maestro, con contraseña de 10 caracteres o más | vacías, desactivado |
 | `CEREBRO_PUBLIC_URL` | Dirección pública, sin barra final | se toma de la petición |

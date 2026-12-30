@@ -42,6 +42,8 @@ CEREBRO_TRUSTED_PROXIES=private_ranges
 
 The proxy must set the header itself. Caddy does; with nginx add `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`. Do not set it if others can reach the gateway from a private network, since they could claim any address.
 
+If your proxy reaches the gateway from a public address (another server, a CDN), list its addresses there: otherwise the per-address limit of 30 failed sign-ins covers all your users at once.
+
 The gateway also limits request bodies to 16 MB (64 KB for `/api/auth`); give your proxy at least as much (nginx: `client_max_body_size 16m;`).
 
 ## The public address
@@ -55,6 +57,8 @@ CEREBRO_PUBLIC_URL=https://cerebro.example.com
 ```bash
 docker compose --profile full up -d cerebro-auth-api cerebro-mcp
 ```
+
+Without it the address is taken from the request: the `Host` your proxy keeps and the scheme it forwards. Set it anyway: it does not depend on headers.
 
 Assistants that [sign in from the client](/docs/agents/connect#sign-in-from-the-client) need a certificate they trust and must be able to reach `/mcp`, `/.well-known/` and `/api/auth/oauth/`.
 
