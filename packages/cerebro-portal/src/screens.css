@@ -316,3 +316,20 @@ textarea.cb-input { line-height: 1.55; resize: vertical; }
 .cb-page:has(> .cb-console) > .cb-credits { margin-top: 0; padding-top: 0; }
 .cb-backup { display: flex; flex-direction: column; gap: 14px; max-width: 620px; line-height: 1.55; }
 .cb-backup p { margin: 0; }
+
+/* My account: the title of each section on the left, no inner cards. */
+.cb-account { display: flex; flex-direction: column; gap: 20px; container-type: inline-size; }
+.cb-account__section { display: grid; grid-template-columns: 240px minmax(0, 640px); gap: 32px; padding-top: 20px; border-top: 1px solid var(--td-line); }
+.cb-account__section h2 { margin: 0; font-size: 14px; font-weight: 600; }
+.cb-account__section > div > p { margin: 4px 0 0; color: var(--td-muted-text); font-size: 12px; }
+.cb-account__body { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.cb-account__body .cb-input { min-height: 36px; }
+.cb-account__choice { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; font-weight: 500; }
+.cb-account .cb-sessions { --td-table-edge: 8px; --td-table-flex-min-width: 110px; flex: none; max-width: 100%; overflow-x: auto; }
+@container (max-width: 700px) {
+  .cb-account__section { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+}
+
+/* The account tab has no entry in the sidebar, but the shell needs it to belong to some
+   panel: that one must not look selected. */
+.cb-on-account .td-sidebar__area--panels .td-item[aria-current] { background: transparent; color: inherit; font-weight: inherit; }

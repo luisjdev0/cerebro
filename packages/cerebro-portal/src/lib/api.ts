@@ -87,7 +87,7 @@ export async function api<T>(path: string, init: RequestInit & { json?: unknown;
 }
 
 export async function loginWithPassword(name: string, password: string): Promise<Session> {
-  return api<Session>('/auth/login/password', { method: 'POST', json: { name, password }, auth: false });
+  return api<Session>('/auth/login/password', { method: 'POST', json: { name, password, origin: 'portal' }, auth: false });
 }
 
 export async function logout(): Promise<void> {

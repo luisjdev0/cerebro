@@ -44,19 +44,26 @@ class TestPasswordLogin:
             "name": "ana", "access_level": "user", "allowed_modules": ["docs"], "token": "cbra_x", "expires_at": None,
         }
         auth_commands.cmd_login(_login_args(user="ana", password="s3cret-pass-1", url="http://gw"), client=client)
-        client.login_password.assert_called_once_with("ana", "s3cret-pass-1", remember=True)
+        client.login_password.assert_called_once_with("ana", "s3cret-pass-1", remember=True, origin="cli")
         saved = json.loads((isolated / "config.json").read_text())
         # A session with no expiry: nothing about time is written to disk.
         assert saved == {"token": "cbra_x", "kind": "session", "url": "http://gw", "user": "ana"}
         out = capsys.readouterr().out
         assert "ana" in out and "until you log out" in out
 
+    def test_older_server_that_rejects_origin_still_logs_in(self, isolated):
+        client = MagicMock()
+        client.login_password.side_effect = [_api_error(422), {"name": "ana", "token": "t", "expires_at": None}]
+        auth_commands.cmd_login(_login_args(user="ana", password="s3cret-pass-1", url="http://gw"), client=client)
+        assert client.login_password.call_args.kwargs == {"remember": True}
+        assert json.loads((isolated / "config.json").read_text())["token"] == "t"
+
     def test_password_from_environment(self, monkeypatch):
         monkeypatch.setenv("CEREBRO_PASSWORD", "from-the-env-123")
         client = MagicMock()
         client.login_password.return_value = {"name": "ana", "token": "t", "expires_at": None}
         auth_commands.cmd_login(_login_args(user="ana"), client=client)
-        client.login_password.assert_called_once_with("ana", "from-the-env-123", remember=True)
+        client.login_password.assert_called_once_with("ana", "from-the-env-123", remember=True, origin="cli")
 
     def test_password_from_stdin(self, monkeypatch):
         import io
@@ -65,7 +72,7 @@ class TestPasswordLogin:
         client = MagicMock()
         client.login_password.return_value = {"name": "ana", "token": "t", "expires_at": None}
         auth_commands.cmd_login(_login_args(user="ana", password_stdin=True), client=client)
-        client.login_password.assert_called_once_with("ana", "piped-password-1", remember=True)
+        client.login_password.assert_called_once_with("ana", "piped-password-1", remember=True, origin="cli")
 
     def test_no_terminal_and_no_password_fails_without_prompting(self, monkeypatch):
         monkeypatch.setattr("sys.stdin", MagicMock(isatty=lambda: False))

@@ -900,7 +900,9 @@ are built on these and on the existing `/users`, `/groups`, `/tokens` endpoints.
   `failed_attempts`/`locked_until` live on `users` (migration `002`).
 - **`POST /users/{name}/password`**: admin sets anyone's; any other user may only
   change their own and must send `current_password` (verified with the same
-  lockout). A change clears the lockout and revokes all the user's sessions.
+  lockout). A change clears the lockout and revokes all the user's sessions, and deletes their OAuth refresh tokens
+  and pending authorization codes. An admin changing their own password may omit `current_password`, but one that
+  is sent is verified.
 - **Sessions without expiry.** `POST /login/password` accepts `remember: true` (the CLI sends it; the portal does
   not). The session is minted with `expires_at = NULL`. Logout, a password change, revoking or disabling the token
   and disabling the user end it at once. OAuth refresh tokens have no expiry either (migration
@@ -913,12 +915,40 @@ are built on these and on the existing `/users`, `/groups`, `/tokens` endpoints.
   the root token and ordinary named tokens cannot be logged out.
 - **Bootstrap**: existing users have no password; an admin (or the root token)
   runs `cerebro user set-password NAME`.
+- **Session origin** (migration `007_session_origin.sql`): `api_tokens.origin` is `portal`, `cli`, `mcp` or NULL
+  (unknown: sessions from before the migration, or a client that does not say). `POST /login/password` takes
+  `origin` (`portal`|`cli`); `remember: true` without it counts as `cli` (older CLIs). OAuth sessions are `mcp`.
 - **No MCP tool** exposes passwords, on purpose.
 - Known limits (see the audit report): the lockout is per account, so someone can
   lock a known username out (availability trade-off); there is no per-IP rate
   limit — put one in the reverse proxy if the gateway is exposed.
 
 ---
+
+### 4.3.1 Self-service account (`account.py`)
+
+The portal's "My account" screen (`/account`, reached from the account menu; the gateway serves it as part of the
+portal). The identity is always the one of the calling token; no route takes a user name. The root token and
+service tokens have no account (`403`).
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/me` | `{name, email, access_level, groups, created_at, is_master}` |
+| PATCH | `/me` | `{email}`; empty or `null` clears it. Format checked, unique ignoring case (`409`). Master: `403` |
+| GET | `/me/sessions` | live sessions and OAuth connections: `{id, origin, created_at, expires_at, current}` |
+| DELETE | `/me/sessions/{id}` | `204`; `404` for an unknown id or someone else's, `409` for the current one |
+| DELETE | `/me/sessions` | closes everything but the caller's own session or connection; `{closed}` |
+
+- A user's API tokens may read `/me` and `/me/sessions`; the three writes need a **session token**.
+- An OAuth **connection** is its refresh token: `oauth_refresh_tokens.connection_id` (migration `007`) is kept
+  across rotations and is the id listed, so a connector whose access token expired is still shown (with no expiry)
+  and can be closed. Closing it revokes the access session and deletes the refresh token. A refresh revokes
+  nothing else but expires the previous access session. Password changes, closes and OAuth token grants of one
+  account are serialized with an advisory lock (`lock_account`), so a refresh in flight cannot outlive a close.
+- The email is only stored and shown (and searched by admins); it is not used to sign in, by password or OAuth.
+  It is **not verified**, uniqueness is enforced by `PATCH /me` only (no database constraint, and the admin
+  `POST /users` and `PATCH /users/{name}` do not check it), and the `409` tells a signed-in user that an address
+  is in use.
 
 ### 4.4 Master user (environment)
 

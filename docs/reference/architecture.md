@@ -58,6 +58,7 @@ with the rest: open `http://localhost:8080/`.
 - **Sign-in**: username + password (`POST /auth/login/password`), which mints a session token
   (12 h for the portal; the CLI asks for a session with no expiry, see the user manual). The deployment's **master user** is defined in `.env` (`ADMIN_USER`/`ADMIN_PASSWORD`),
   checked on every login like the root token and never stored; it creates everyone else.
+- **My account** (`/account`): email, password and the user's own sessions and connectors (`/auth/me*`).
 - Portal-only endpoints (`GET /logs` in memory and flows, flow categories and runs listing,
   user/group/token management) deliberately have no client/MCP/CLI mirror.
 

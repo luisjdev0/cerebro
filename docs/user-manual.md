@@ -484,6 +484,20 @@ kept). **Home** is always the first tab. Each screen keeps its own address,
 so links, the browser's back and forward buttons and reloading work as usual. Open tabs and the
 sidebar sizes are remembered per user in that browser.
 
+### My account
+
+Open the menu with your name (top right) and choose your profile (**Profile**). Everyone has this page:
+
+- **Profile**: your username, level, groups and the date you were added. You can change your **email** and save it.
+- **Password**: enter the current one and the new one (at least 10 characters) twice. Changing it closes all your
+  sessions, on every device and connector, and you sign in again.
+- **Sessions and access**: where you are signed in (Portal, CLI or MCP connector; a dash means it is not known),
+  since when and until when. **Close** ends one of them; a closed connector has to be connected again. The session
+  you are using is marked and is ended by signing out. **Close the other sessions** ends all the rest.
+- **Preferences**: theme and language, the same choices as the buttons at the top right.
+
+The master user has no profile to edit: its password is changed in the server's `.env`.
+
 ### What's in it
 
 - **Home (Overview)** — a figure per module that links to it; the activity calendar, filtered by

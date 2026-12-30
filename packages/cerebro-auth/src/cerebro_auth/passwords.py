@@ -184,8 +184,22 @@ async def authenticate_password(
     return await check_user_password(pool, settings, name, password), False
 
 
+async def lock_account(conn: asyncpg.Connection, name: str, master: bool) -> None:
+    """Serialise, until the transaction ends, what opens and what closes the sessions of one
+    account: without it a refresh in flight could outlive the close that should have ended it."""
+    await conn.execute(
+        "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))",
+        f"cerebro-auth:account:{'master' if master else 'user'}:{name}",
+    )
+
+
 async def mint_session(
-    pool: asyncpg.Pool, settings: Settings, row: Any, master: bool, remember: bool = False
+    pool: asyncpg.Pool,
+    settings: Settings,
+    row: Any,
+    master: bool,
+    remember: bool = False,
+    origin: str | None = None,
 ) -> dict[str, Any]:
     """Mint a session token for an already authenticated user (see `authenticate_password`)."""
     # Opportunistic housekeeping: drop sessions that expired more than a week ago. A session an
@@ -211,6 +225,7 @@ async def mint_session(
         allowed_modules=["memory", "docs", "flows"] if master else None,
         module_scopes=None,
         expires_at=expires_at,
+        origin=origin,
     )
     resolved = await resolve_effective_scope(pool, hash_token(created["token"]))
     return {
@@ -225,19 +240,26 @@ async def mint_session(
 
 
 async def password_login(
-    pool: asyncpg.Pool, settings: Settings, name: str, password: str, remember: bool = False
+    pool: asyncpg.Pool,
+    settings: Settings,
+    name: str,
+    password: str,
+    remember: bool = False,
+    origin: str | None = None,
 ) -> dict[str, Any]:
-    """Authenticate with username + password and mint a session token."""
+    """Authenticate with username + password and mint a session token. A CLI that predates
+    `origin` is recognised by asking for a session without expiry, which only the CLI does."""
     row, master = await authenticate_password(pool, settings, name, password)
-    return await mint_session(pool, settings, row, master, remember)
+    return await mint_session(pool, settings, row, master, remember, origin or ("cli" if remember else None))
 
 
 async def set_user_password(pool: asyncpg.Pool, name: str, new_password: str) -> None:
     """Set (or replace) a user's password, clear any lockout and close every
-    session of that user. Authorisation is the caller's job."""
+    session of that user, OAuth connections included. Authorisation is the caller's job."""
     new_hash = hash_password(new_password)
     async with pool.acquire() as conn:
         async with conn.transaction():
+            await lock_account(conn, name, False)
             row = await conn.fetchrow(
                 """
                 UPDATE users SET password_hash = $2, failed_attempts = 0, locked_until = NULL
@@ -256,6 +278,9 @@ async def set_user_password(pool: asyncpg.Pool, name: str, new_password: str) ->
                 row["id"],
                 f"{SESSION_PREFIX}%",
             )
+            # Refresh tokens and unused authorization codes would open new sessions.
+            await conn.execute("DELETE FROM oauth_refresh_tokens WHERE user_name = $1 AND NOT is_master", name)
+            await conn.execute("DELETE FROM oauth_codes WHERE user_name = $1 AND NOT is_master", name)
 
 
 async def revoke_session(pool: asyncpg.Pool, token: str) -> bool:

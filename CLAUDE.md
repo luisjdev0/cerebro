@@ -162,6 +162,11 @@ decision: they end only when revoked. Per-user lockout (5 failures → 15 min,
 `429`), generic `401` for every bad-credential case, no MCP tool handles
 passwords (a secret must not pass through a model).
 
+**Sessions** carry `api_tokens.origin` (`portal`/`cli`/`mcp`, migration `007`; NULL = unknown): a new way of
+minting a session must set it. An OAuth connection is identified by `oauth_refresh_tokens.connection_id`, and
+anything that ends sessions must delete the refresh tokens too. `/me*` (`account.py`) acts only on the caller's
+own identity, writes need a session token, and closes and OAuth grants take `lock_account`.
+
 **Master user**: `ADMIN_USER`/`ADMIN_PASSWORD` in `.env` define a user that lives only in the
 environment (checked on every password login like the root token, never stored; `passwords.py`).
 It gets an `admin` session token with no user row. The root token is not a login, so this is how

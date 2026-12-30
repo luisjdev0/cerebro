@@ -68,6 +68,26 @@ class AuthClient(BaseClient):
     def list_users(self) -> list[dict[str, Any]]:
         return self._request("GET", "/users").json()
 
+    # --------------------------------------------------------------------- my account
+    # The caller's own profile and sessions. Writes need a session token, not an API token.
+    # No MCP counterpart: closing a person's sessions is theirs to do.
+
+    def me(self) -> dict[str, Any]:
+        return self._request("GET", "/me").json()
+
+    def update_me(self, email: str | None) -> dict[str, Any]:
+        """`None` or an empty string clears the email."""
+        return self._request("PATCH", "/me", json={"email": email}).json()
+
+    def my_sessions(self) -> list[dict[str, Any]]:
+        return self._request("GET", "/me/sessions").json()
+
+    def close_session(self, session_id: str) -> None:
+        self._request("DELETE", f"/me/sessions/{session_id}")
+
+    def close_other_sessions(self) -> dict[str, Any]:
+        return self._request("DELETE", "/me/sessions").json()
+
     # --------------------------------------------------------------------- groups
 
     def create_group(self, slug: str, name: str) -> dict[str, Any]:
@@ -135,14 +155,19 @@ class AuthClient(BaseClient):
         # checks the *given* token, not the caller's.
         return self._request("POST", "/login", json={"token": token}, authenticated=False).json()
 
-    def login_password(self, name: str, password: str, *, remember: bool = False) -> dict[str, Any]:
+    def login_password(
+        self, name: str, password: str, *, remember: bool = False, origin: str | None = None
+    ) -> dict[str, Any]:
         """Username + password login (`POST /login/password`). Returns the session
         `token` and its `expires_at`. Like `login()`, sends no Authorization header.
         `remember=True` asks for a session that does not expire (`expires_at` is null) instead
-        of the short fixed one: what the CLI wants."""
+        of the short fixed one: what the CLI wants. `origin` (`portal` or `cli`) is what the person
+        sees in their list of sessions."""
         body: dict[str, Any] = {"name": name, "password": password}
         if remember:
             body["remember"] = True
+        if origin is not None:
+            body["origin"] = origin
         return self._request("POST", "/login/password", json=body, authenticated=False).json()
 
     def logout(self) -> dict[str, Any]:

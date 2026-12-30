@@ -323,6 +323,7 @@ async def create_api_token(
     module_scopes: dict[str, Any] | None,
     value: str | None = None,
     expires_at: Any | None = None,
+    origin: str | None = None,
 ) -> dict[str, Any]:
     invalid = sorted(set(scopes) - set(VALID_SCOPES))
     if invalid or not scopes:
@@ -338,8 +339,8 @@ async def create_api_token(
     try:
         row = await pool.fetchrow(
             """
-            INSERT INTO api_tokens (token_hash, name, user_id, scopes, access_level, allowed_modules, module_scopes, expires_at)
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+            INSERT INTO api_tokens (token_hash, name, user_id, scopes, access_level, allowed_modules, module_scopes, expires_at, origin)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
             RETURNING id, name, user_id, scopes, access_level, allowed_modules, module_scopes, created_at, revoked_at, expires_at
             """,
             token_hash,
@@ -350,6 +351,7 @@ async def create_api_token(
             allowed_modules,
             module_scopes_json,
             expires_at,
+            origin,
         )
     except asyncpg.UniqueViolationError as exc:
         if value is not None:

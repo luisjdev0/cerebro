@@ -27,6 +27,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field, SecretStr
 
+from cerebro_auth.account import build_router as build_account_router
 from cerebro_auth.auth import (
     DuplicateTokenNameError,
     InvalidScopesError,
@@ -183,6 +184,8 @@ class PasswordLoginIn(StrictIn):
     password: SecretStr = Field(min_length=1, max_length=MAX_PASSWORD_LENGTH)
     # True for the CLI: a session with no expiry, ended only by revoking it.
     remember: bool = False
+    # Where the session is opened from, shown in the person's list of sessions.
+    origin: Literal["portal", "cli"] | None = None
 
 
 class PasswordLoginOut(LoginOut):
@@ -192,7 +195,8 @@ class PasswordLoginOut(LoginOut):
 
 class PasswordSetIn(StrictIn):
     password: SecretStr = Field(min_length=MIN_PASSWORD_LENGTH, max_length=MAX_PASSWORD_LENGTH)
-    # Required when a non-admin user changes their own password.
+    # Required when a non-admin user changes their own password; checked whenever it is
+    # given for the caller's own.
     current_password: SecretStr | None = Field(default=None, max_length=MAX_PASSWORD_LENGTH)
 
 
@@ -265,7 +269,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         answers 429 with `Retry-After`."""
         try:
             result = await password_login(
-                pool, settings, body.name, body.password.get_secret_value(), body.remember
+                pool, settings, body.name, body.password.get_secret_value(), body.remember, body.origin
             )
         except AccountLockedError as exc:
             raise HTTPException(
@@ -295,6 +299,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 detail="this token is not a session token; revoke it by name with DELETE /tokens/{name}",
             )
         return {"status": "logged_out"}
+
+    # ---------------------------------------------------------------- my account
+
+    app.include_router(build_account_router(get_pool, settings))
 
     # ---------------------------------------------------------------- users
 
@@ -404,9 +412,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     ):
         """Set a user's password. An admin may set anyone's. A non-admin may only
         change their own, and must prove the current one (which counts toward the
-        same lockout as a login). Every session of the user is closed."""
+        same lockout as a login); an admin changing their own has it checked too when
+        they send it. Every session of the user is closed, OAuth connections included."""
+        own = not principal.is_root and principal.name == name
         if not principal.is_admin:
-            if principal.name != name:
+            if not own:
                 raise HTTPException(
                     status_code=status.HTTP_403_FORBIDDEN, detail="only an admin can set another user's password"
                 )
@@ -415,6 +425,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
                     detail="current_password is required to change your own password",
                 )
+        if own and body.current_password is not None:
             try:
                 await check_user_password(pool, settings, name, body.current_password.get_secret_value())
             except AccountLockedError as exc:

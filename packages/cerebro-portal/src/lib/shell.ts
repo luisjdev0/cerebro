@@ -7,7 +7,7 @@ import { flowUrl } from './flows';
 
 // `memory` is the Records panel: the id predates Contexts and is what browsers have stored.
 // `workflows` is the Flows list: the id predates the three flows panels and is what browsers have stored.
-export const PANELS = ['contexts', 'memory', 'categories', 'documents', 'flowCategories', 'workflows', 'runs', 'users', 'groups', 'tokens', 'logs', 'backup'] as const;
+export const PANELS = ['contexts', 'memory', 'categories', 'documents', 'flowCategories', 'workflows', 'runs', 'users', 'groups', 'tokens', 'logs', 'backup', 'account'] as const;
 export type PanelId = (typeof PANELS)[number];
 export const CATEGORIES = ['memory', 'documents', 'flows', 'admin'] as const;
 export type CategoryId = (typeof CATEGORIES)[number];
@@ -27,21 +27,25 @@ export const PANEL_PATHS: Record<PanelId, string> = {
   tokens: '/admin/tokens',
   logs: '/admin/logs',
   backup: '/admin/backup',
+  account: '/account',
 };
 
 const MODULE_OF: Partial<Record<PanelId, Module>> = { contexts: 'memory', memory: 'memory', categories: 'docs', documents: 'docs', flowCategories: 'flows', workflows: 'flows', runs: 'flows' };
 const CATEGORY_OF_MODULE: Record<Module, CategoryId> = { memory: 'memory', docs: 'documents', flows: 'flows' };
 
-export const categoryOf = (panel: PanelId): CategoryId => {
+/** `null` for the account page, which is in no category: the avatar menu leads there. */
+export const categoryOf = (panel: PanelId): CategoryId | null => {
+  if (panel === 'account') return null;
   const module = MODULE_OF[panel];
   return module ? CATEGORY_OF_MODULE[module] : 'admin';
 };
 
 const asCategory = (value: unknown): CategoryId | null => CATEGORIES.find((category) => category === value) ?? null;
 
-/** What a session may open: its modules, and the administration screens for admins only. */
+/** What a session may open: its account, its modules, and the administration screens for admins only. */
 export const allowedPanels = (canSee: (module: Module) => boolean, isAdmin: boolean): PanelId[] =>
   PANELS.filter((panel) => {
+    if (panel === 'account') return true;
     const module = MODULE_OF[panel];
     return module ? canSee(module) : isAdmin;
   });
@@ -201,7 +205,7 @@ export function activeTab(shell: PortalShell, panel: PanelId | null, search: str
  */
 export function visit(shell: PortalShell, panel: PanelId | null, search: string, follow: boolean, title?: string): PortalShell {
   if (!panel) return shell;
-  const categoryId = follow ? categoryOf(panel) : shell.categoryId;
+  const categoryId = (follow ? categoryOf(panel) : null) ?? shell.categoryId;
   const item = itemFromUrl(panel, search);
   if (item) {
     const { kind, ref } = item;
@@ -233,9 +237,16 @@ export function urlFor(shell: PortalShell, tab: TabId | null): string {
   return ref ? docUrl(ref.category, ref.slug) : PANEL_PATHS.documents;
 }
 
-export function toShellState(shell: PortalShell, active: TabId | null): Partial<ShellState> {
+/**
+ * The account tab is drawn by the shell as an item, so that it has no sidebar entry nor search
+ * result. An item still needs a panel of the navigation (`host`) to be shown.
+ */
+export type AccountTab = { host: string; title: string };
+
+export function toShellState(shell: PortalShell, active: TabId | null, account: AccountTab = { host: 'contexts', title: '' }): Partial<ShellState> {
   return {
     tabs: shell.tabs.map((tab): ShellTab => {
+      if (tab === 'account') return { id: tab, view: { type: 'item', id: tab, panel: account.host, title: account.title } };
       const key = docKeyOf(tab);
       return key === null
         ? { id: tab, view: { type: 'card', id: cardId(tab as PanelId) } }
@@ -252,13 +263,15 @@ export function toShellState(shell: PortalShell, active: TabId | null): Partial<
  * Takes a change made by the shell. Picking a panel in the sidebar or the search opens a panel view
  * (a list of cards): it becomes the panel's page right away, in the tab that already has it if any.
  */
-export function fromShellState(shell: PortalShell, next: ShellState): { shell: PortalShell; active: TabId | null } {
+export function fromShellState(shell: PortalShell, next: ShellState, wasActive: TabId | null = null): { shell: PortalShell; active: TabId | null } {
   const tabs: TabId[] = [];
   const docs: PortalShell['docs'] = {};
   let active: TabId | null = null;
   for (const tab of next.tabs) {
     let id: TabId;
-    if (tab.view.type === 'item') {
+    if (tab.view.type === 'item' && tab.view.id === 'account') {
+      id = 'account';
+    } else if (tab.view.type === 'item') {
       const doc = shell.docs[tab.view.id];
       if (!doc) continue;
       docs[tab.view.id] = doc;
@@ -279,7 +292,8 @@ export function fromShellState(shell: PortalShell, next: ShellState): { shell: P
       tabs,
       docs,
       queries,
-      categoryId: asCategory(next.categoryId),
+      // Showing the account must not move the sidebar to the category of its host panel.
+      categoryId: active === 'account' && wasActive !== 'account' ? shell.categoryId : asCategory(next.categoryId),
       sidebarWidth: next.sidebarWidth,
       categoriesHeight: next.categoriesHeight,
     },

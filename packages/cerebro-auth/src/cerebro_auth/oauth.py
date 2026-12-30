@@ -43,6 +43,7 @@ from cerebro_auth.passwords import (
     InvalidCredentialsError,
     authenticate_password,
     is_master_name,
+    lock_account,
     mint_session,
 )
 
@@ -441,30 +442,42 @@ def build_router(get_pool: Any, settings: Settings) -> APIRouter:
 
     # ------------------------------------------------------------ token
 
-    async def _issue(pool: asyncpg.Pool, client_id: str, user_name: str, master: bool) -> JSONResponse | None:
+    async def _issue(
+        conn: asyncpg.Connection, client_id: str, user_name: str, master: bool, previous: asyncpg.Record | None = None
+    ) -> JSONResponse | None:
+        """New access session + refresh token; `previous` is the refresh token being rotated."""
         if master:
             if not is_master_name(settings, user_name):
                 return None
             row = {"id": None, "name": user_name, "access_level": "admin"}
         else:
-            row = await pool.fetchrow(
+            row = await conn.fetchrow(
                 "SELECT id, name, access_level FROM users WHERE name = $1 AND revoked_at IS NULL", user_name
             )
             if row is None:
                 return None
-        session = await mint_session(pool, settings, row, master)
+        session = await mint_session(conn, settings, row, master, origin="mcp")
         refresh = secrets.token_urlsafe(48)
-        await pool.execute(
+        await conn.execute(
             """
-            INSERT INTO oauth_refresh_tokens (token_hash, client_id, user_name, is_master, expires_at, session_token_hash)
-            VALUES ($1, $2, $3, $4, NULL, $5)
+            INSERT INTO oauth_refresh_tokens
+                (token_hash, client_id, user_name, is_master, expires_at, session_token_hash, connection_id, created_at)
+            VALUES ($1, $2, $3, $4, NULL, $5, COALESCE($6, gen_random_uuid()), COALESCE($7, now()))
             """,
             hash_token(refresh),
             client_id,
             user_name,
             master,
             hash_token(session["token"]),
+            previous["connection_id"] if previous else None,
+            previous["created_at"] if previous else None,
         )
+        if previous and previous["session_token_hash"]:
+            # One live access session per connection: closing it must leave nothing behind.
+            await conn.execute(
+                "UPDATE api_tokens SET expires_at = now() WHERE token_hash = $1 AND expires_at > now()",
+                previous["session_token_hash"],
+            )
         expires_in = max(1, int((session["expires_at"] - datetime.now(timezone.utc)).total_seconds()))
         return _json(
             {
@@ -482,44 +495,56 @@ def build_router(get_pool: Any, settings: Settings) -> APIRouter:
         grant = f.get("grant_type")
 
         if grant == "authorization_code":
-            # Single use: the delete is what consumes the code.
-            row = await pool.fetchrow(
-                """
-                DELETE FROM oauth_codes WHERE code_hash = $1 AND expires_at > now()
-                RETURNING client_id, redirect_uri, code_challenge, user_name, is_master
-                """,
-                hash_token(f.get("code", "")),
-            )
-            if row is None:
-                return _oauth_error("invalid_grant", "code is invalid, expired or already used")
-            if row["client_id"] != f.get("client_id") or row["redirect_uri"] != f.get("redirect_uri"):
-                return _oauth_error("invalid_grant", "client_id or redirect_uri does not match the authorization request")
-            if not _verify_pkce(f.get("code_verifier", ""), row["code_challenge"]):
-                return _oauth_error("invalid_grant", "code_verifier does not match the code_challenge")
-            issued = await _issue(pool, row["client_id"], row["user_name"], row["is_master"])
-            return issued or _oauth_error("invalid_grant", "the account is no longer valid")
+            code_hash = hash_token(f.get("code", ""))
+            async with pool.acquire() as conn, conn.transaction():
+                owner = await conn.fetchrow("SELECT user_name, is_master FROM oauth_codes WHERE code_hash = $1", code_hash)
+                if owner is not None:
+                    await lock_account(conn, owner["user_name"], owner["is_master"])
+                # Single use: the delete is what consumes the code.
+                row = await conn.fetchrow(
+                    """
+                    DELETE FROM oauth_codes WHERE code_hash = $1 AND expires_at > now()
+                    RETURNING client_id, redirect_uri, code_challenge, user_name, is_master
+                    """,
+                    code_hash,
+                )
+                if row is None:
+                    return _oauth_error("invalid_grant", "code is invalid, expired or already used")
+                if row["client_id"] != f.get("client_id") or row["redirect_uri"] != f.get("redirect_uri"):
+                    return _oauth_error("invalid_grant", "client_id or redirect_uri does not match the authorization request")
+                if not _verify_pkce(f.get("code_verifier", ""), row["code_challenge"]):
+                    return _oauth_error("invalid_grant", "code_verifier does not match the code_challenge")
+                issued = await _issue(conn, row["client_id"], row["user_name"], row["is_master"])
+                return issued or _oauth_error("invalid_grant", "the account is no longer valid")
 
         if grant == "refresh_token":
-            # Rotation: the old refresh token dies with the exchange.
-            row = await pool.fetchrow(
-                """
-                DELETE FROM oauth_refresh_tokens WHERE token_hash = $1 AND (expires_at IS NULL OR expires_at > now())
-                RETURNING client_id, user_name, is_master, session_token_hash
-                """,
-                hash_token(f.get("refresh_token", "")),
-            )
-            if row is None:
-                return _oauth_error("invalid_grant", "refresh token is invalid or already used")
-            if row["session_token_hash"] and await pool.fetchval(
-                "SELECT 1 FROM api_tokens WHERE token_hash = $1 AND (revoked_at IS NOT NULL OR disabled_at IS NOT NULL)",
-                row["session_token_hash"],
-            ):
-                # The connection was ended on purpose (token revoked or switched off, password changed).
-                return _oauth_error("invalid_grant", "the connection was revoked")
-            if f.get("client_id") and f["client_id"] != row["client_id"]:
-                return _oauth_error("invalid_grant", "refresh token was issued to another client")
-            issued = await _issue(pool, row["client_id"], row["user_name"], row["is_master"])
-            return issued or _oauth_error("invalid_grant", "the account is no longer valid")
+            refresh_hash = hash_token(f.get("refresh_token", ""))
+            async with pool.acquire() as conn, conn.transaction():
+                owner = await conn.fetchrow(
+                    "SELECT user_name, is_master FROM oauth_refresh_tokens WHERE token_hash = $1", refresh_hash
+                )
+                if owner is not None:
+                    await lock_account(conn, owner["user_name"], owner["is_master"])
+                # Rotation: the old refresh token dies with the exchange.
+                row = await conn.fetchrow(
+                    """
+                    DELETE FROM oauth_refresh_tokens WHERE token_hash = $1 AND (expires_at IS NULL OR expires_at > now())
+                    RETURNING client_id, user_name, is_master, session_token_hash, connection_id, created_at
+                    """,
+                    refresh_hash,
+                )
+                if row is None:
+                    return _oauth_error("invalid_grant", "refresh token is invalid or already used")
+                if row["session_token_hash"] and await conn.fetchval(
+                    "SELECT 1 FROM api_tokens WHERE token_hash = $1 AND (revoked_at IS NOT NULL OR disabled_at IS NOT NULL)",
+                    row["session_token_hash"],
+                ):
+                    # The connection was ended on purpose (token revoked or switched off, password changed).
+                    return _oauth_error("invalid_grant", "the connection was revoked")
+                if f.get("client_id") and f["client_id"] != row["client_id"]:
+                    return _oauth_error("invalid_grant", "refresh token was issued to another client")
+                issued = await _issue(conn, row["client_id"], row["user_name"], row["is_master"], row)
+                return issued or _oauth_error("invalid_grant", "the account is no longer valid")
 
         return _oauth_error("unsupported_grant_type")
 

@@ -100,7 +100,7 @@ const SHORT = { form: 'short:py-6', hero: 'short:py-6', card: 'short:p-5', icon:
 
 export function Login() {
   const { t } = useTranslation();
-  const { session, login, sessionEnded } = useAuth();
+  const { session, login, sessionEnded, passwordChanged } = useAuth();
   const location = useLocation();
   const from = (location.state as { from?: unknown } | null)?.from;
   // Only an in-app path: anything else (or a login loop) falls back to the home page.
@@ -167,9 +167,9 @@ export function Login() {
               <>
                 <h1 className="font-[inherit] text-[26px] font-bold tracking-[-0.6px] lg:text-[32px]">{t('login.title')}</h1>
                 <p className={`mt-2 mb-[22px] text-sm lg:mb-8 ${MUTED}`}>{t('login.lead')}</p>
-                {sessionEnded && (
+                {(sessionEnded || passwordChanged) && (
                   <p role="status" className="mb-[18px] rounded-xl border border-[#f59e0b66] bg-[#f59e0b1a] px-3.5 py-2.5 text-sm">
-                    {t('login.sessionEnded')}
+                    {t(passwordChanged ? 'login.passwordChanged' : 'login.sessionEnded')}
                   </p>
                 )}
                 <form onSubmit={(e) => void submit(e)} noValidate>

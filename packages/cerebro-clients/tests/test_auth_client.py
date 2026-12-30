@@ -242,3 +242,35 @@ class TestPasswordLogin:
         assert transport.last["method"] == "POST"
         assert transport.last["path"] == "/logout"
         assert transport.last["headers"]["authorization"] == "Bearer tok-abc"
+
+
+class TestMyAccount:
+    def test_me_and_sessions(self):
+        transport = RecordingTransport()
+        client = make_client(transport)
+        for call, method, path in (
+            (client.me, "GET", "/me"),
+            (client.my_sessions, "GET", "/me/sessions"),
+            (client.close_other_sessions, "DELETE", "/me/sessions"),
+        ):
+            call()
+            assert (transport.last["method"], transport.last["path"]) == (method, path)
+
+    def test_update_me(self):
+        transport = RecordingTransport()
+        make_client(transport).update_me("jose@example.com")
+        assert (transport.last["method"], transport.last["path"]) == ("PATCH", "/me")
+        assert transport.last["json"] == {"email": "jose@example.com"}
+
+    def test_close_session(self):
+        transport = RecordingTransport()
+        make_client(transport).close_session("abc")
+        assert (transport.last["method"], transport.last["path"]) == ("DELETE", "/me/sessions/abc")
+
+    def test_login_password_sends_the_origin_only_when_given(self):
+        transport = RecordingTransport()
+        client = make_client(transport)
+        client.login_password("jose", "a-long-password")
+        assert "origin" not in transport.last["json"]
+        client.login_password("jose", "a-long-password", remember=True, origin="cli")
+        assert transport.last["json"]["origin"] == "cli"
