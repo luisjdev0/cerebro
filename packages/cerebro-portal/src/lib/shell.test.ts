@@ -157,3 +157,10 @@ describe('document tabs', () => {
     expect(merged).toMatchObject({ duplicate: 'doc:d2', shell: { tabs: ['doc:d2'] } });
   });
 });
+
+describe('saved sidebar heights', () => {
+  it('drops the old fixed default, so the categories fit', () => {
+    expect(parseShell(JSON.stringify({ categoriesHeight: 180 })).categoriesHeight).toBeUndefined();
+    expect(parseShell(JSON.stringify({ categoriesHeight: 181 })).categoriesHeight).toBe(181);
+  });
+});

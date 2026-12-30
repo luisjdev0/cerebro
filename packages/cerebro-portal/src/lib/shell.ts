@@ -131,7 +131,8 @@ export function parseShell(raw: string | null): PortalShell {
     queries,
     categoryId: asCategory(saved.categoryId),
     sidebarWidth: size(saved.sidebarWidth),
-    categoriesHeight: size(saved.categoriesHeight),
+    // 180 was the fixed default of earlier versions, saved as if it had been chosen: fit instead.
+    categoriesHeight: saved.categoriesHeight === 180 ? undefined : size(saved.categoriesHeight),
   };
 }
 
