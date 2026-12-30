@@ -104,6 +104,8 @@ class Principal:
     allowed_categories: frozenset[str] | None
     owner_filter: dict[str, Any] | None
     is_root: bool = False
+    # `user` level only: categories a group names, readable whoever created the content.
+    shared_categories: frozenset[str] = frozenset()
 
     def has_scope(self, scope: str) -> bool:
         return scope in self.scopes
@@ -191,6 +193,33 @@ def _narrow_allowed_modules(base: set[str], narrow: list[str] | None) -> set[str
     return base & set(narrow)
 
 
+async def _resolve_shared_categories(pool: asyncpg.Pool, user_id: uuid.UUID) -> frozenset[str]:
+    """The categories of 'docs' that the groups of a `user`-level account name one by one: the
+    person may READ everything in them. A group that grants the whole module without naming
+    any adds nothing."""
+    rows = await pool.fetch(
+        """
+        SELECT gs.allowed_modules, gs.module_scopes
+        FROM cerebro_auth.user_groups ug
+        JOIN cerebro_auth.group_scopes gs ON gs.group_id = ug.group_id
+        WHERE ug.user_id = $1
+        """,
+        user_id,
+    )
+    shared: set[str] = set()
+    for row in rows:
+        if "docs" not in (row["allowed_modules"] or []):
+            continue
+        scopes = row["module_scopes"]
+        if isinstance(scopes, str):
+            scopes = json.loads(scopes)
+        scope = (scopes or {}).get("docs")
+        named = scope.get("categories") if isinstance(scope, dict) else None
+        if isinstance(named, list):
+            shared.update(s for s in named if isinstance(s, str))
+    return frozenset(shared)
+
+
 # --------------------------------------------------------------------------- auth dependency
 
 
@@ -237,6 +266,7 @@ async def get_principal(
         FROM cerebro_auth.api_tokens t
         LEFT JOIN cerebro_auth.users u ON u.id = t.user_id
         WHERE t.token_hash = $1 AND t.revoked_at IS NULL AND t.disabled_at IS NULL
+          AND u.revoked_at IS NULL
           AND (t.expires_at IS NULL OR t.expires_at > now())
         """,
         hash_token(token),
@@ -288,7 +318,13 @@ async def get_principal(
         allowed_modules = _narrow_allowed_modules(base_modules, token_allowed_modules)
         module_scopes = _narrow_module_scopes(base_scopes, token_module_scopes)
     else:  # access_level == "user" -- base case, nothing to inherit
-        allowed_modules = set(token_allowed_modules) if token_allowed_modules is not None else set()
+        if token_allowed_modules is not None:
+            allowed_modules = set(token_allowed_modules)
+        else:
+            # A person's token that names no modules (a password session) reaches every module;
+            # ownership still limits it. Without a user there is no such limit, so NULL grants
+            # nothing.
+            allowed_modules = set(ALL_MODULES) if user_id is not None else set()
         module_scopes = token_module_scopes or {}
 
     if THIS_MODULE not in allowed_modules:
@@ -322,6 +358,12 @@ async def get_principal(
     else:  # admin, or any token with no user_id at all (root-adjacent/service)
         owner_filter = None
 
+    shared_categories: frozenset[str] = frozenset()
+    if access_level == "user" and user_id is not None:
+        shared_categories = await _resolve_shared_categories(pool, user_id)
+        if allowed_categories is not None:  # a narrowed token gains nothing outside its list
+            shared_categories &= allowed_categories
+
     return Principal(
         name=name,
         scopes=frozenset(scopes),
@@ -329,6 +371,7 @@ async def get_principal(
         user_id=user_id,
         allowed_categories=allowed_categories,
         owner_filter=owner_filter,
+        shared_categories=shared_categories,
         is_root=False,
     )
 

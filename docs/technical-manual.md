@@ -849,7 +849,25 @@ works against every service without any of them knowing about the others (see
 directly** (same Postgres, no network hop); they never write to it. Two
 independent gates apply: what is visible (`allowed_modules` + `module_scopes`,
 shaped by `access_level` `user`/`owner`/`admin`) and who owns it
-(`owner_user_id`). See `CLAUDE.md` for the details.
+(`owner_user_id`). See `CLAUDE.md` for the details. A token of a deactivated user
+(`users.revoked_at`) is refused by every service.
+
+**The `user` level.** NULL `allowed_modules` on a token with a `user_id` (what a password
+session has) means every module; `owner_filter` limits the person to what they created. A
+service token (no `user_id`) always carries its modules (database `CHECK`), and memory is
+the only service that would read NULL as "every module" without one.
+
+**Read grants for `user`.** For each group of the person whose `group_scopes` allow the
+module *and* name categories (`module_scopes.<docs|flows>.categories`) or contexts
+(`module_scopes.memory.contexts`), those slugs are readable whoever created the content
+(`Principal.shared_categories` / `shared_contexts`, resolved per request, intersected with
+the token's own list). A whole-module grant adds nothing. It widens reads only: get, list,
+search, browse, versions (of someone else's document, only those saved in a shared
+category), diagrams, references, redirects, runs and their events, timeline, related,
+stats, size and activity. Changing, deleting, archiving, linking memories, starting a flow
+and acting on a run still require ownership: `403` when the caller can read the thing,
+`404` when not. Disambiguations and learned preferences stay personal. The grant is by
+slug, so renaming a category takes it away until the group is updated.
 
 **Editing a context or category** (`Principal.may_modify`): `contexts`,
 `categories` and `flow_categories` record `created_by_user_id`. Their `PATCH`

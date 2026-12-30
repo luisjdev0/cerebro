@@ -426,7 +426,7 @@ export const es = {
     modules: { memory: 'Memoria', docs: 'Documentos', flows: 'Flujos' },
     level: { user: 'Usuario', owner: 'Propietario', admin: 'Admin' },
     levelHint: {
-      user: 'Solo ve lo que creó, dentro de los módulos y alcances de su token.',
+      user: 'Ve y modifica lo que creó, y lee los contextos y categorías que nombren sus grupos.',
       owner: 'Ve además lo que crearon los miembros de sus grupos; los módulos vienen de sus grupos.',
       admin: 'Ve todo y administra usuarios, grupos y tokens.',
     },
@@ -464,7 +464,7 @@ export const es = {
       empty: 'Aún no hay grupos.', noMatch: 'Ningún grupo coincide.',
       noScopesShort: 'Sin alcance aún', legend: '* limitado a algunos contextos o categorías.',
       noMembers: 'Aún no tiene miembros.', addMember: 'Añadir un miembro', removeMember: 'Quitar a {{user}}',
-      scopes: 'Alcance', scopesHint: 'Lo que pueden alcanzar los miembros con nivel Propietario.',
+      scopes: 'Alcance', scopesHint: 'Los miembros con nivel Propietario alcanzan todo esto. Los miembros con nivel Usuario pueden además leer, sin modificar, lo que hay en los contextos y categorías que elijas uno por uno.',
       noScopesYet: 'Este grupo aún no tiene alcance, así que sus miembros no alcanzan nada a través de él.',
       scopeInvalid: 'Activa al menos un módulo y elige algo en cada lista que restrinjas.',
       delete: 'Eliminar grupo', deleteTitle: '¿Eliminar el grupo «{{name}}»?',

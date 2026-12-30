@@ -1537,9 +1537,12 @@ def auth_set_group_scopes(
     allowed_modules: list[str],
     module_scopes: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Defines what the group's owner-level members can access by default. REPLACES the current
-    scopes (not additive) and applies to those members immediately; an existing token keeps what
-    it was created with, unless it fully inherits (see auth_create_token).
+    """Defines what the group's owner-level members can access by default. It also lets
+    user-level members READ (never change), whoever created it, what is in the contexts or
+    categories named in `module_scopes`; a module granted whole shows them nothing of others.
+    REPLACES the current scopes (not additive) and applies to those members immediately; an
+    existing owner token keeps what it was created with, unless it fully inherits (see
+    auth_create_token).
 
     Args:
         group_slug: existing group.
@@ -1567,8 +1570,9 @@ def auth_set_group_scopes(
 @_tool
 def auth_add_group_member(group_slug: str, user: str) -> dict[str, Any]:
     """Adds an existing user to a group, granting them its default scopes (inherited by owner-level
-    users and their tokens, see auth_create_token). Requires an admin token; if rejected for
-    that, don't retry with other arguments.
+    users and their tokens, see auth_create_token). A user-level member gains read access to
+    everything in the contexts or categories the group names, so check what it names first.
+    Requires an admin token; if rejected for that, don't retry with other arguments.
 
     Args:
         group_slug: existing group.
@@ -1607,7 +1611,8 @@ def auth_create_token(
     - `user`: token for an existing user, with the tier of that user. For an "owner" user, omit
       `allowed_modules`/`module_scopes` to fully inherit what their groups currently grant (the
       common case for a token that just "is" that user). If given, they may only NARROW what the
-      groups allow; the API rejects any widening.
+      groups allow; the API rejects any widening. For a "user" user, omitting `allowed_modules`
+      gives every module: their own content, plus reading what their groups name.
 
     `allowed_modules` is the coarse gate ("memory", "docs", "flows"): a module left out is fully
     inaccessible whatever `module_scopes` says. `module_scopes` is the fine gate within allowed

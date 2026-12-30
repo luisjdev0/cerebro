@@ -8,7 +8,7 @@ Un usuario tiene un nombre, un nivel (`user`, `owner` o `admin`) y, opcionalment
 
 ## Grupos {#groups}
 
-Un grupo reúne usuarios e indica qué pueden alcanzar: qué módulos (memoria, documentos, flujos) y, si se quiere, solo algunos contextos o categorías. Los grupos dan acceso a los usuarios de nivel `owner`.
+Un grupo reúne usuarios e indica qué pueden alcanzar: qué módulos (memoria, documentos, flujos) y, si se quiere, solo algunos contextos o categorías. Los grupos dan acceso a los usuarios de nivel `owner`. Para los usuarios de nivel `user`, los contextos y categorías que un grupo nombra uno por uno pasan a ser legibles; consulta los [roles](/docs/concepts/roles#what-a-group-gives-the-user-level).
 
 ## Tokens {#tokens}
 

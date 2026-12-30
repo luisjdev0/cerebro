@@ -6,7 +6,7 @@ En cada petición se responden dos preguntas: qué partes puedes abrir y de qui�
 
 | Nivel | Módulos, contextos y categorías | Contenido de quién |
 |---|---|---|
-| `user` | Lo que indica el propio token | Solo el suyo |
+| `user` | Lo que indica el propio token; todos los módulos si no nombra ninguno | El suyo, más la lectura de lo que nombren sus grupos |
 | `owner` | Lo que conceden sus grupos, con la posibilidad de que el token lo acote | El suyo y el de todos los que comparten un grupo con él |
 | `admin` | Todo, salvo que el token nombre solo algunos módulos | El de todos |
 
@@ -14,7 +14,18 @@ Un token puede acotar lo que conceden los grupos de un usuario, nunca ampliarlo.
 
 ## Contraseñas y el nivel `user` {#passwords-and-the-user-level}
 
-Una sesión con contraseña no nombra módulos propios. Para las personas que entran con contraseña, usa el nivel `owner` y ponlas en un grupo, o `admin` para los administradores.
+Una sesión con contraseña no nombra módulos propios. Por eso una persona con nivel `user` abre memoria, documentos y flujos, y trabaja en ellos con lo que ha creado. Sin ningún grupo no ve nada de los demás.
+
+## Qué da un grupo al nivel `user` {#what-a-group-gives-the-user-level}
+
+Cuando uno de sus grupos nombra una por una categorías (documentos, flujos) o contextos (memoria), un `user` puede además leer todo lo que hay en ellos, lo haya creado quien sea: abrir, listar, buscar, versiones, diagramas, ejecuciones y conteos.
+
+- Un grupo que concede un módulo entero sin nombrar ninguno no abre nada de los demás.
+- Es solo lectura. Para editar, eliminar, archivar, ejecutar un flujo y actuar sobre una ejecución, el contenido tiene que ser suyo.
+- Puede añadir contenido propio a esas categorías y contextos.
+- En un documento de otra persona solo se muestran las versiones guardadas en una categoría nombrada.
+- Un token acotado a ciertos módulos, contextos o categorías no gana nada fuera de ellos.
+- Al sacar al usuario del grupo pierde el acceso de inmediato.
 
 ## Contenido y contenedores {#content-and-containers}
 

@@ -125,6 +125,10 @@ there is no need to load them all at once:
   moved), treat it as an actionable instruction, not a footnote: stop using
   the old path from then on and fix it in any memory or document where you had
   it saved.
+- A `user`-level account can read documents, flows and memories that others
+  created when its groups name that category or context. Do not present them as
+  the user's own; editing, deleting or running them answers that only the owner
+  can, so report that instead of retrying.
 - Always distinguish the three situations in your answer: (a) I found it in
   cerebro, (b) I queried and nothing is saved, (c) I could not query cerebro.
   Never present (b) or (c) as if it were knowledge.

@@ -426,7 +426,7 @@ export const en = {
     modules: { memory: 'Memory', docs: 'Documents', flows: 'Flows' },
     level: { user: 'User', owner: 'Owner', admin: 'Admin' },
     levelHint: {
-      user: 'Sees only what they created, within the modules and scopes of their token.',
+      user: 'Sees and changes what they created, and reads the contexts and categories their groups name.',
       owner: 'Also sees what the members of their groups created; modules come from their groups.',
       admin: 'Sees everything and manages users, groups and tokens.',
     },
@@ -464,7 +464,7 @@ export const en = {
       empty: 'No groups yet.', noMatch: 'No groups match.',
       noScopesShort: 'No scopes yet', legend: '* limited to some contexts or categories.',
       noMembers: 'No members yet.', addMember: 'Add a member', removeMember: 'Remove {{user}}',
-      scopes: 'Scope', scopesHint: 'What members with the Owner level can reach.',
+      scopes: 'Scope', scopesHint: 'Members with the Owner level reach all of it. Members with the User level can also read, not change, what is in the contexts and categories you pick one by one.',
       noScopesYet: 'This group has no scopes yet, so its members reach nothing through it.',
       scopeInvalid: 'Enable at least one module, and pick something in every list you restrict.',
       delete: 'Delete group', deleteTitle: 'Delete group “{{name}}”?',

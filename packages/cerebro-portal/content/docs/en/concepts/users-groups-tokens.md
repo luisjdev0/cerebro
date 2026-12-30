@@ -8,7 +8,7 @@ A user has a name, a level (`user`, `owner` or `admin`) and optionally a passwor
 
 ## Groups
 
-A group collects users and states what they can reach: which modules (memory, documents, flows) and, if wanted, only some contexts or categories. Groups give access to users of the `owner` level.
+A group collects users and states what they can reach: which modules (memory, documents, flows) and, if wanted, only some contexts or categories. Groups give access to users of the `owner` level. For users of the `user` level, the contexts and categories a group names one by one become readable; see [roles](/docs/concepts/roles#what-a-group-gives-the-user-level).
 
 ## Tokens
 

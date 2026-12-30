@@ -425,19 +425,45 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             params.append(owner_filter["user_id_in"])
             filters.append(f"d.owner_user_id = ANY(${len(params)}::uuid[])")
 
+    def apply_read_filter(filters: list[str], params: list[Any], principal: Principal) -> None:
+        """The ownership gate for reading: `apply_owner_filter`, widened to the categories
+        shared with a `user` by a group. Needs `documents d` joined to `categories c`."""
+        if not principal.shared_categories:
+            apply_owner_filter(filters, params, principal.owner_filter)
+            return
+        own: list[str] = []
+        apply_owner_filter(own, params, principal.owner_filter)
+        params.append(sorted(principal.shared_categories))
+        filters.append(f"({own[0]} OR c.slug = ANY(${len(params)}::text[]))")
+
+    def version_condition(principal: Principal, params: list[Any]) -> str | None:
+        """For someone else's document shared through its category, only the versions that
+        were saved in a shared category: moving it there does not publish its past."""
+        if not principal.shared_categories:
+            return None
+        params.append(principal.user_id)
+        owner = len(params)
+        params.append(sorted(principal.shared_categories))
+        return (
+            f"(d.owner_user_id = ${owner} OR dv.category_id IN "
+            f"(SELECT id FROM categories WHERE slug = ANY(${len(params)}::text[])))"
+        )
+
     async def require_document(
         db: asyncpg.Pool | asyncpg.Connection,
         principal: Principal,
         document_id: UUID,
         *,
         for_update: bool = False,
+        write: bool = True,
     ) -> asyncpg.Record:
         """The document (with its `category` slug) if the caller may act on it. Ownership is
         part of the lookup, so someone else's document is the same 404 as a missing one, and
-        it is checked before the category gate, whose 403 would reveal that it exists."""
+        it is checked before the category gate, whose 403 would reveal that it exists.
+        `write` requires ownership: a document the caller can only read is a 403."""
         filters = ["d.id = $1"]
         params: list[Any] = [document_id]
-        apply_owner_filter(filters, params, principal.owner_filter)
+        apply_read_filter(filters, params, principal)
         row = await db.fetchrow(
             f"""
             SELECT d.*, c.slug AS category
@@ -450,6 +476,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if row is None:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="document not found")
         require_category_allowed(principal, row["category"])
+        if write and principal.shared_categories and row["owner_user_id"] != principal.user_id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="you can read this document, but only its owner can change it",
+            )
         return row
 
     # ---------------------------------------------------------------- health
@@ -493,12 +524,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             params.append(list(principal.allowed_categories))
             filters.append(f"c.slug = ANY(${len(params)}::text[])")
             categories = await pool.fetchval("SELECT count(*) FROM categories c WHERE " + filters[0], *params)
-        apply_owner_filter(filters, params, principal.owner_filter)
+        apply_read_filter(filters, params, principal)
         where = f"WHERE {' AND '.join(filters)}" if filters else ""
         visible = "FROM documents d JOIN categories c ON c.id = d.category_id"
         documents = await pool.fetchval(f"SELECT count(*) {visible} {where}", *params)
+        version_params = list(params)
+        saved = version_condition(principal, version_params)
+        version_where = f"WHERE {' AND '.join([*filters, saved])}" if saved else where
         versions = await pool.fetchval(
-            f"SELECT count(*) {visible} JOIN document_versions dv ON dv.document_id = d.id {where}", *params
+            f"SELECT count(*) {visible} JOIN document_versions dv ON dv.document_id = d.id {version_where}",
+            *version_params,
         )
         # Per-category breakdown (portal pie chart).
         rows = await pool.fetch(
@@ -547,8 +582,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             if principal.allowed_categories is not None:
                 params.append(list(principal.allowed_categories))
                 filters.append(f"c.slug = ANY(${len(params)}::text[])")
-        apply_owner_filter(filters, params, principal.owner_filter)
+        apply_read_filter(filters, params, principal)
         where = f"WHERE {' AND '.join(filters)}"
+
+        history_params = list(params)
+        saved = version_condition(principal, history_params)
+        history_filter = f"AND {saved.replace('dv.', 'v.')}" if saved else ""
 
         rows = await pool.fetch(
             f"""
@@ -561,13 +600,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             FROM documents d
             JOIN categories c ON c.id = d.category_id
             LEFT JOIN LATERAL (
-                SELECT sum(char_length(v.content)) AS chars FROM document_versions v WHERE v.document_id = d.id
+                SELECT sum(char_length(v.content)) AS chars FROM document_versions v
+                WHERE v.document_id = d.id {history_filter}
             ) h ON true
             {where}
             GROUP BY c.slug
             ORDER BY chars DESC, c.slug
             """,
-            *params,
+            *history_params,
         )
         largest = await pool.fetch(
             f"""
@@ -619,7 +659,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             if principal.allowed_categories is not None:
                 params.append(list(principal.allowed_categories))
                 filters.append(f"c.slug = ANY(${len(params)}::text[])")
-            apply_owner_filter(filters, params, principal.owner_filter)
+            apply_read_filter(filters, params, principal)
             return "".join(f" AND {f}" for f in filters)
 
         params: list[Any] = [start, end]
@@ -940,7 +980,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         category='<uuid>', slug='versions'. Read-only -- no restore endpoint,
         see luisjdev-pendientes/ecosistema-cerebro, "document_versions with no
         way to read it"."""
-        await require_document(pool, principal, document_id)
+        await require_document(pool, principal, document_id, write=False)
 
         body_column = "char_length(dv.content) AS size_chars" if view == "summary" else "dv.content"
         params: list[Any] = [document_id]
@@ -948,10 +988,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if version is not None:
             params.append(version)
             version_filter = "AND dv.version_number = $2"
+        saved = version_condition(principal, params)
+        if saved:
+            version_filter += f" AND {saved}"
         rows = await pool.fetch(
             f"""
             SELECT dv.version_number, c.slug AS category, dv.title, {body_column}, dv.created_at
-            FROM document_versions dv JOIN categories c ON c.id = dv.category_id
+            FROM document_versions dv
+            JOIN categories c ON c.id = dv.category_id
+            JOIN documents d ON d.id = dv.document_id
             WHERE dv.document_id = $1 {version_filter}
             ORDER BY dv.version_number DESC
             """,
@@ -1028,7 +1073,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
         direct_filters = ["c.slug = $1", "d.slug = $2"]
         direct_params: list[Any] = [category, slug]
-        apply_owner_filter(direct_filters, direct_params, principal.owner_filter)
+        apply_read_filter(direct_filters, direct_params, principal)
         row = await pool.fetchrow(
             f"""
             SELECT d.id, d.slug, d.title, d.content, d.status, d.created_by, d.owner_user_id,
@@ -1043,7 +1088,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
         redirect_filters = ["r.old_category = $1", "r.old_slug = $2"]
         redirect_params: list[Any] = [category, slug]
-        apply_owner_filter(redirect_filters, redirect_params, principal.owner_filter)
+        apply_read_filter(redirect_filters, redirect_params, principal)
         redirected = await pool.fetchrow(
             f"""
             SELECT d.id, d.slug, d.title, d.content, d.status, d.created_by, d.owner_user_id,
@@ -1102,7 +1147,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 params.append(list(principal.allowed_categories))
                 filters.append(f"c.slug = ANY(${len(params)}::text[])")
 
-        apply_owner_filter(filters, params, principal.owner_filter)
+        apply_read_filter(filters, params, principal)
 
         if q:
             tsquery = await add_search_filter(pool, filters, params, q)
@@ -1211,7 +1256,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             if principal.allowed_categories is not None:
                 params.append(list(principal.allowed_categories))
                 filters.append(f"c.slug = ANY(${len(params)}::text[])")
-        apply_owner_filter(filters, params, principal.owner_filter)
+        apply_read_filter(filters, params, principal)
 
         select_score = "NULL::real AS score"
         # Column names come from the Literal above, never from the request text.
@@ -1349,16 +1394,19 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 # coordinate -> this document_id, so GET /documents/{cat}/{slug} with the
                 # old route keeps resolving (with a warning) instead of silently 404ing.
                 if new_slug != old["slug"] or body.category != old["category"]:
+                    redirect_params: list[Any] = [old["category"], old["slug"], document_id]
+                    # A redirect that leads to someone else's document stays theirs.
+                    target = ["d.id = slug_redirects.document_id"]
+                    apply_owner_filter(target, redirect_params, principal.owner_filter)
                     await conn.execute(
-                        """
+                        f"""
                         INSERT INTO slug_redirects (old_category, old_slug, document_id)
                         VALUES ($1, $2, $3)
                         ON CONFLICT (old_category, old_slug)
                         DO UPDATE SET document_id = EXCLUDED.document_id, created_at = now()
+                        WHERE EXISTS (SELECT 1 FROM documents d WHERE {' AND '.join(target)})
                         """,
-                        old["category"],
-                        old["slug"],
-                        document_id,
+                        *redirect_params,
                     )
 
         return row_to_document_out({**dict(new_row), "category": new_category["slug"]})

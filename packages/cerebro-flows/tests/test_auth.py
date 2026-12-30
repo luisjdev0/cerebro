@@ -204,9 +204,8 @@ class TestSharedSchemaResolution:
         resp = client.get("/categories", headers=_bearer(token))
         assert resp.status_code == 200, resp.text
 
-    def test_user_access_level_with_no_allowed_modules_is_blocked(self, client):
-        """access_level == 'user': nothing to inherit -- a NULL allowed_modules on
-        the token means zero effective modules, not a permissive default."""
+    def test_user_access_level_with_no_allowed_modules_reaches_every_module(self, client):
+        """A password session: NULL allowed_modules on a person's token (ownership still applies)."""
         dsn = get_settings().database_url
 
         async def setup():
@@ -215,7 +214,7 @@ class TestSharedSchemaResolution:
 
         token = asyncio.run(setup())
         resp = client.get("/categories", headers=_bearer(token))
-        assert resp.status_code == 403
+        assert resp.status_code == 200, resp.text
 
     def test_owner_with_no_groups_and_no_token_scope_is_blocked(self, client):
         dsn = get_settings().database_url

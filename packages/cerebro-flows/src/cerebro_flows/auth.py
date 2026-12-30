@@ -21,7 +21,10 @@ Resolution algorithm (see `get_principal`):
     5. `owner` -> union of `allowed_modules`/`module_scopes` across every group the
        user belongs to (via `cerebro_auth.group_scopes`/`user_groups`), narrowed
        (never widened) by the token's own `allowed_modules`/`module_scopes` if set.
-    6. `user` (base case) -> the token's own `allowed_modules`/`module_scopes`, as-is.
+    6. `user` (base case) -> the token's own `allowed_modules`/`module_scopes`, as-is,
+       except that NULL `allowed_modules` on a token with a `user_id` means every module;
+       without a `user_id` it grants nothing. Ownership limits the person to their own
+       content, plus read access to the categories a group of theirs names one by one.
     7. The flows-specific fine scope is `effective_module_scopes['flows']['categories']`
        - the direct replacement for the old `allowed_categories` DB column.
 
@@ -69,6 +72,8 @@ class Principal:
     allowed_categories: frozenset[str] | None
     owner_filter: dict[str, Any] | None
     is_root: bool = False
+    # `user` level only: categories a group names, readable whoever created the content.
+    shared_categories: frozenset[str] = frozenset()
 
     def has_scope(self, scope: str) -> bool:
         return scope in self.scopes
@@ -170,6 +175,33 @@ async def _resolve_group_mates(pool: asyncpg.Pool, user_id: uuid.UUID) -> list[u
     return [r["user_id"] for r in rows]
 
 
+async def _resolve_shared_categories(pool: asyncpg.Pool, user_id: uuid.UUID) -> frozenset[str]:
+    """The categories of 'flows' that the groups of a `user`-level account name one by one: the
+    person may READ everything in them. A group that grants the whole module without naming
+    any adds nothing."""
+    rows = await pool.fetch(
+        """
+        SELECT gs.allowed_modules, gs.module_scopes
+        FROM cerebro_auth.user_groups ug
+        JOIN cerebro_auth.group_scopes gs ON gs.group_id = ug.group_id
+        WHERE ug.user_id = $1
+        """,
+        user_id,
+    )
+    shared: set[str] = set()
+    for row in rows:
+        if "flows" not in (row["allowed_modules"] or []):
+            continue
+        scopes = row["module_scopes"]
+        if isinstance(scopes, str):
+            scopes = json.loads(scopes)
+        scope = (scopes or {}).get("flows")
+        named = scope.get("categories") if isinstance(scope, dict) else None
+        if isinstance(named, list):
+            shared.update(s for s in named if isinstance(s, str))
+    return frozenset(shared)
+
+
 # --------------------------------------------------------------------------- auth dependency
 
 
@@ -262,7 +294,15 @@ async def get_principal(
                 effective_categories = base_categories
 
     else:  # 'user' base case (and any unrecognized value, defensively treated the same)
-        effective_allowed_modules = frozenset(token_allowed_modules) if token_allowed_modules is not None else frozenset()
+        if token_allowed_modules is not None:
+            effective_allowed_modules = frozenset(token_allowed_modules)
+        elif access_level == "user" and user_id is not None:
+            # A person's token that names no modules (a password session) reaches every module;
+            # ownership still limits it. Without a user there is no such limit, so NULL grants
+            # nothing.
+            effective_allowed_modules = frozenset(ALL_MODULES)
+        else:
+            effective_allowed_modules = frozenset()
         effective_categories = _module_categories(token_module_scopes)
 
     # Step 2: module gate, enforced before consulting the fine (categories) scope.
@@ -283,6 +323,12 @@ async def get_principal(
     else:
         owner_filter = None
 
+    shared_categories: frozenset[str] = frozenset()
+    if access_level == "user" and user_id is not None:
+        shared_categories = await _resolve_shared_categories(pool, user_id)
+        if effective_categories is not None:  # a narrowed token gains nothing outside its list
+            shared_categories &= effective_categories
+
     return Principal(
         name=row["name"],
         scopes=frozenset(row["scopes"]),
@@ -290,6 +336,7 @@ async def get_principal(
         user_id=user_id,
         allowed_categories=effective_categories,
         owner_filter=owner_filter,
+        shared_categories=shared_categories,
         is_root=False,
     )
 
