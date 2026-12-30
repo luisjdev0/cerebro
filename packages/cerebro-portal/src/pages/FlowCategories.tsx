@@ -15,6 +15,7 @@ import { filterCategories, nextCategorySort, sortCategories, type CategorySort, 
 import { dropDraft, getDraft, getOpen, saveDraft, setOpen } from '../lib/drafts';
 import { browseFlows, listFlowCategories, type FlowCategory } from '../lib/flows';
 import { useLocale } from '../lib/i18n';
+import { useIntent } from '../lib/intents';
 
 /** What the side panel shows. `fromFlows`: opened from the new-flow form, to go back to it. */
 export type FlowCategoriesOpen = { slug: string | null; fromFlows?: boolean };
@@ -66,6 +67,7 @@ export function FlowCategories() {
     if (open && open.slug === slug) return;
     guard(draftKey, () => show({ slug }));
   };
+  useIntent('flowCategories', () => edit(null));
   // In the list, a second click on what is open closes its panel.
   const toggle = (slug: string) => (open?.slug === slug ? close() : edit(slug));
   const viewFlows = (slug: string) => {

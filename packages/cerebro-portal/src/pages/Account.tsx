@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type FormEvent, type ReactNode, useRef } from 'react';
 import { LogOut } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Button } from 'tabdeck-ui';
@@ -14,6 +14,7 @@ import { ApiError } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { LANGS, useLocale } from '../lib/i18n';
 import { setLangPreference, setThemePreference, useLangPreference, useThemePreference, type LangPreference, type ThemePreference } from '../lib/preferences';
+import { useIntent } from '../lib/intents';
 
 function Section({ title, hint, children }: { title: string; hint: string; children: ReactNode }) {
   return (
@@ -98,6 +99,9 @@ function ProfileSection({ profile }: { profile: Profile }) {
 function PasswordSection({ profile }: { profile: Profile }) {
   const { t } = useTranslation();
   const { endAfterPasswordChange } = useAuth();
+  const currentInput = useRef<HTMLInputElement>(null);
+  // After the search has given the focus back.
+  useIntent('account', () => setTimeout(() => currentInput.current?.focus()));
   const [form, setForm] = useState({ current: '', next: '', again: '' });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<'wrongPassword' | 'tooMany' | 'failed'>();
@@ -135,6 +139,7 @@ function PasswordSection({ profile }: { profile: Profile }) {
       <span>{label}</span>
       <input
         type="password"
+        ref={key === 'current' ? currentInput : undefined}
         autoComplete={key === 'current' ? 'current-password' : 'new-password'}
         maxLength={256}
         className="cb-input"

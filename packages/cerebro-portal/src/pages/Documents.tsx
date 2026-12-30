@@ -14,6 +14,7 @@ import { useTableAnchor } from '../components/useTableAnchor';
 import { bodyExcerpt, browseDocuments, docUrl, listCategories, type Category, type DocSortKey, type DocumentSummary } from '../lib/documents';
 import { dropDraft, getOpen, setOpen } from '../lib/drafts';
 import type { CategoriesOpen } from './Categories';
+import { useIntent } from '../lib/intents';
 
 type Status = 'active' | 'archived' | 'all';
 /** What the list was showing, to come back to it from a document's tab. */
@@ -137,6 +138,7 @@ export function Documents() {
     setOpen('documents.new', value || null);
     setCreatingState(value);
   };
+  useIntent('documents', () => setCreating(true));
   const closePanel = () => {
     clearImport();
     setCreating(false);

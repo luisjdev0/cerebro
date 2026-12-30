@@ -14,6 +14,7 @@ import { useListPanel } from '../components/useListPanel';
 import { listTokens, listUsers, revokeToken, setTokenActive, type AdminUser, type ApiToken } from '../lib/admin';
 import { filterTokens, restrictedModules, sortRows, tokenState, type Sort, type TokenState } from '../lib/adminForms';
 import { useLocale } from '../lib/i18n';
+import { useIntent } from '../lib/intents';
 
 const STATES: TokenState[] = ['on', 'off', 'revoked'];
 const STATE_LABEL: Record<TokenState, string> = { on: 'admin.tokens.statusOnPlural', off: 'admin.tokens.statusOffPlural', revoked: 'admin.tokens.statusRevokedPlural' };
@@ -40,6 +41,7 @@ export function ApiTokens() {
     { create: NEW_TOKEN, edit: () => null },
     secretShown ? { title: t('admin.tokens.leaveTitle'), description: t('admin.tokens.leaveDesc') } : undefined,
   );
+  useIntent('tokens', side.startCreating);
   const layout = useColumnLayout('cerebro.admin.tokensColumns');
   if (secretShown && !side.creating) setSecretShown(false);
 

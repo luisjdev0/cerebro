@@ -16,6 +16,7 @@ import { useTableAnchor } from '../components/useTableAnchor';
 import { dropDraft, getOpen, setOpen } from '../lib/drafts';
 import { listContexts, listMemories, MEMORY_STATUSES, MEMORY_TYPES, searchMemories, type Context, type Memory, type SortKey } from '../lib/memories';
 import type { ContextsOpen } from './Contexts';
+import { useIntent } from '../lib/intents';
 
 export function Records() {
   const { t } = useTranslation();
@@ -166,6 +167,7 @@ export function Records() {
       setCreating(true);
     });
   };
+  useIntent('memory', startCreating);
   const newContext = () => {
     setOpen('contexts', { slug: null, fromRecords: true } satisfies ContextsOpen);
     navigate('/contexts');

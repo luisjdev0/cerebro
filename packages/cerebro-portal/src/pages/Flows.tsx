@@ -15,6 +15,7 @@ import { useTableAnchor } from '../components/useTableAnchor';
 import { dropDraft, getOpen, setOpen } from '../lib/drafts';
 import { browseFlows, flowUrl, listFlowCategories, type FlowCategory, type FlowSortKey, type FlowSummary } from '../lib/flows';
 import type { FlowCategoriesOpen } from './FlowCategories';
+import { useIntent } from '../lib/intents';
 
 type ListState = { q: string; sort: FlowSortKey; order: 'asc' | 'desc'; page: number; category: string };
 
@@ -122,6 +123,7 @@ export function Flows() {
     setOpen('flows.new', value || null);
     setCreatingState(value);
   };
+  useIntent('workflows', () => setCreating(true));
   const openFlow = (f: { code: string; name: string }) => navigate(flowUrl(f.code), { state: { docTitle: f.name } });
 
   const panel: Panel | null = creating

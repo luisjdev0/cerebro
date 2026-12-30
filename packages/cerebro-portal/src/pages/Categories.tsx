@@ -15,6 +15,7 @@ import { filterCategories, nextCategorySort, sortCategories, type CategoryRow, t
 import { browseDocuments, listCategories } from '../lib/documents';
 import { dropDraft, getDraft, getOpen, saveDraft, setOpen } from '../lib/drafts';
 import { useLocale } from '../lib/i18n';
+import { useIntent } from '../lib/intents';
 
 /** What the side panel shows. `fromDocuments`: opened from the new-document form, to go back to it. */
 export type CategoriesOpen = { slug: string | null; fromDocuments?: boolean };
@@ -67,6 +68,7 @@ export function Categories() {
     if (open && open.slug === slug) return;
     guard(draftKey, () => show({ slug }));
   };
+  useIntent('categories', () => edit(null));
   // In the list, a second click on what is open closes its panel.
   const toggle = (slug: string) => (open?.slug === slug ? close() : edit(slug));
   const viewDocuments = (slug: string) => {

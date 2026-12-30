@@ -13,6 +13,7 @@ import { useListPanel } from '../components/useListPanel';
 import { listGroups, listUsers, type AdminUser, type Group } from '../lib/admin';
 import { filterGroups, restrictedModules, sortRows, type Sort } from '../lib/adminForms';
 import { useLocale } from '../lib/i18n';
+import { useIntent } from '../lib/intents';
 
 export function Groups() {
   const { t } = useTranslation();
@@ -25,6 +26,7 @@ export function Groups() {
   const [view, setView] = useDataView('cerebro.admin.groupsView');
   const [sort, setSort] = useState<Sort>({ key: 'name', direction: 'ascending' });
   const side = useListPanel('group', 'groups.new', { create: groupDraftKey(null), edit: groupDraftKey });
+  useIntent('groups', side.startCreating);
   const layout = useColumnLayout('cerebro.admin.groupsColumns');
 
   const reload = useCallback(() => {

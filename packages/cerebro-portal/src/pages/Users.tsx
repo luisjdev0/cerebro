@@ -14,6 +14,7 @@ import { listGroups, listUsers, type AccessLevel, type AdminUser, type Group } f
 import { filterUsers, LEVELS, sortRows, type Sort, type UserStatus } from '../lib/adminForms';
 import { useAuth } from '../lib/auth';
 import { useLocale } from '../lib/i18n';
+import { useIntent } from '../lib/intents';
 
 const STATUSES: UserStatus[] = ['active', 'inactive', 'all'];
 
@@ -30,6 +31,7 @@ export function Users() {
   const [status, setStatus] = useState<UserStatus>('active');
   const [sort, setSort] = useState<Sort>({ key: 'created', direction: 'ascending' });
   const side = useListPanel('user', 'users.new', { create: userDraftKey(null), edit: userDraftKey });
+  useIntent('users', side.startCreating);
   const layout = useColumnLayout('cerebro.admin.usersColumns');
 
   const reload = useCallback(() => {
