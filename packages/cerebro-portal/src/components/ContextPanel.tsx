@@ -89,7 +89,7 @@ export function ContextPanel({ context, onClose, onCancel, onSaved, onDeleted }:
         <label className="cb-field">
           <span>{t('memory.form.name')}</span>
           <input
-            data-autofocus
+            data-autofocus={context ? undefined : true}
             required
             className="cb-input"
             value={form.name}
@@ -119,7 +119,7 @@ export function ContextPanel({ context, onClose, onCancel, onSaved, onDeleted }:
         </label>
         <label className="cb-field">
           <span>{t('memory.form.description')}</span>
-          <textarea rows={3} className="cb-input" value={form.description} onChange={(e) => update({ description: e.target.value })} />
+          <textarea rows={7} className="cb-input" value={form.description} onChange={(e) => update({ description: e.target.value })} />
         </label>
       </form>
       {error && <p role="alert" className="cb-error">{error}</p>}

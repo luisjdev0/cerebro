@@ -126,7 +126,7 @@ function EditForm({ formId, draftKey, flow, error, onSubmit, onState }: {
       <YamlFileDrop onText={(yaml) => update({ yaml })} />
       <label className="cb-field">
         <span>{t('flows.form.yaml')}</span>
-        <textarea autoFocus rows={28} spellCheck={false} className="cb-input cb-yamlbox" value={form.yaml} onChange={(e) => update({ yaml: e.target.value })} />
+        <textarea rows={28} spellCheck={false} className="cb-input cb-yamlbox" value={form.yaml} onChange={(e) => update({ yaml: e.target.value })} />
         <small>{t('flows.form.editNote')}</small>
       </label>
       <ValidateRow yaml={form.yaml} />

@@ -99,7 +99,7 @@ export function GroupPanel({ group, users, onClose, onCancel, onSaved, onChanged
         <label className="cb-field">
           <span>{t('admin.groups.name')}</span>
           <input
-            data-autofocus
+            data-autofocus={group ? undefined : true}
             required
             className="cb-input"
             value={form.name}

@@ -91,7 +91,7 @@ export function CategoryPanel({ category, onClose, onCancel, onSaved, onDeleted 
         <label className="cb-field">
           <span>{t('docs.cat.name')}</span>
           <input
-            data-autofocus
+            data-autofocus={category ? undefined : true}
             required
             className="cb-input"
             value={form.name}
@@ -113,7 +113,7 @@ export function CategoryPanel({ category, onClose, onCancel, onSaved, onDeleted 
         </label>
         <label className="cb-field">
           <span>{t('docs.cat.description')}</span>
-          <textarea rows={3} className="cb-input" value={form.description} onChange={(e) => update({ description: e.target.value })} />
+          <textarea rows={7} className="cb-input" value={form.description} onChange={(e) => update({ description: e.target.value })} />
         </label>
         <div className="cb-field">
           <label className="cb-check">

@@ -4,11 +4,14 @@ import { useTranslation } from 'react-i18next';
 import { Button } from 'tabdeck-ui';
 import { addGroupMember, createUser, MIN_PASSWORD_LENGTH, removeGroupMember, setUserPassword, updateUser, type AccessLevel, type AdminUser, type Group } from '../lib/admin';
 import { LEVELS, listChanges, packList, unpackList } from '../lib/adminForms';
-import { dropDraft } from '../lib/drafts';
+import { dropDraft, saveDraft } from '../lib/drafts';
 import { Picker, useAdminError } from './adminUi';
 import { useDateTime } from './dates';
 import { Badge, Confirm, Facts, useDraft, useUnsaved } from './parts';
 import { PanelFrame } from './SplitView';
+import { requestIntent } from '../lib/intents';
+import { PANEL_PATHS } from '../lib/shell';
+import { useNavigate } from 'react-router-dom';
 
 export const userDraftKey = (name: string | null) => (name === null ? 'user-new' : `user-edit:${name}`);
 
@@ -27,11 +30,46 @@ function LevelField({ value, onChange }: { value: AccessLevel; onChange: (level:
   );
 }
 
-export function NewUserPanel({ onClose, onCancel, onCreated }: { onClose: () => void; onCancel: () => void; onCreated: (u: AdminUser) => void }) {
+/** The groups of one user, chosen from those that exist; with none, the way to create the first. */
+function GroupsField({ groups, chosen, disabled, onChange }: { groups: Group[]; chosen: string[]; disabled: boolean; onChange: (next: string[]) => void }) {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  return (
+    <>
+      <h3>{t('admin.users.groups')}</h3>
+      {groups.length === 0 ? (
+        <p className="cb-muted">
+          {t('admin.groups.empty')}{' '}
+          <button
+            type="button"
+            className="cb-link"
+            onClick={() => {
+              requestIntent('groups');
+              navigate(PANEL_PATHS.groups);
+            }}
+          >
+            {t('commands.newGroup')}
+          </button>
+        </p>
+      ) : (
+        <Picker
+          chosen={chosen}
+          options={groups.map((g) => ({ value: g.slug, label: g.name }))}
+          add={t('admin.users.addToGroup')}
+          removeLabel={(group) => t('admin.users.removeFrom', { group })}
+          disabled={disabled}
+          onChange={onChange}
+        />
+      )}
+    </>
+  );
+}
+
+export function NewUserPanel({ groups, onClose, onCancel, onCreated }: { groups: Group[]; onClose: () => void; onCancel: () => void; onCreated: (u: AdminUser) => void }) {
   const { t } = useTranslation();
   const errMsg = useAdminError();
   const draftKey = userDraftKey(null);
-  const [form, update] = useDraft(draftKey, { name: '', email: '', level: 'user' as AccessLevel });
+  const [form, update] = useDraft(draftKey, { name: '', email: '', level: 'user' as AccessLevel, groups: packList([]) });
   // Never in the draft: a password is not kept anywhere once the panel is gone.
   const [password, setPassword] = useState('');
   useUnsaved(draftKey, password !== '');
@@ -46,6 +84,12 @@ export function NewUserPanel({ onClose, onCancel, onCreated }: { onClose: () => 
     try {
       const created = await createUser({ name: form.name.trim(), email: form.email.trim() || undefined, access_level: form.level, password: password || undefined });
       dropDraft(draftKey);
+      try {
+        for (const slug of unpackList(form.groups)) await addGroupMember(slug, created.name);
+      } catch {
+        // The user exists: its panel opens with the groups still to be saved.
+        saveDraft(userDraftKey(created.name), { email: created.email ?? '', level: created.access_level, groups: form.groups }, { email: created.email ?? '', level: created.access_level, groups: packList([]) });
+      }
       onCreated(created);
     } catch (err) {
       setError(errMsg(err));
@@ -85,6 +129,7 @@ export function NewUserPanel({ onClose, onCancel, onCreated }: { onClose: () => 
           <small>{t('admin.users.passwordHint', { min: MIN_PASSWORD_LENGTH })}</small>
         </label>
       </form>
+      <GroupsField groups={groups} chosen={unpackList(form.groups)} disabled={busy} onChange={(next) => update({ groups: packList(next) })} />
       {!passwordOk && <p className="cb-error">{t('admin.users.passwordShort', { min: MIN_PASSWORD_LENGTH })}</p>}
       {error && <p role="alert" className="cb-error">{error}</p>}
     </PanelFrame>
@@ -196,16 +241,7 @@ export function UserPanel({ user, groups, me, onClose, onCancel, onSaved, onChan
         <LevelField value={form.level} onChange={(level) => update({ level })} />
       </form>
 
-      <h3>{t('admin.users.groups')}</h3>
-      {groups.length === 0 && <p className="cb-muted">{t('admin.groups.empty')}</p>}
-      <Picker
-        chosen={chosen}
-        options={groups.map((g) => ({ value: g.slug, label: g.name }))}
-        add={t('admin.users.addToGroup')}
-        removeLabel={(group) => t('admin.users.removeFrom', { group })}
-        disabled={busy}
-        onChange={(next) => update({ groups: packList(next) })}
-      />
+      <GroupsField groups={groups} chosen={chosen} disabled={busy} onChange={(next) => update({ groups: packList(next) })} />
 
       <h3>{t('admin.users.password')}</h3>
       <Facts rows={[[t('admin.status'), user.has_password ? t('admin.users.passwordDefined') : t('admin.users.passwordMissing')]]} />

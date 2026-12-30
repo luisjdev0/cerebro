@@ -67,7 +67,7 @@ function EditForm({ memory, onCancel, onSaved, onBusy }: {
     <form className="cb-form" onSubmit={(e) => void save(e)}>
       <label className="cb-field">
         <span>{t('memory.detail.content')}</span>
-        <textarea data-autofocus autoFocus rows={8} className="cb-input" value={form.content} onChange={(e) => update({ content: e.target.value })} />
+        <textarea rows={8} className="cb-input" value={form.content} onChange={(e) => update({ content: e.target.value })} />
         <small>{t('memory.editNote')}</small>
       </label>
       <label className="cb-field">

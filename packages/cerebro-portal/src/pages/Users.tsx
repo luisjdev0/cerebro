@@ -63,6 +63,7 @@ export function Users() {
         label: t('admin.users.newTitle'),
         content: (
           <NewUserPanel
+            groups={groups}
             onClose={side.close}
             onCancel={side.cancel}
             onCreated={(u) => {
