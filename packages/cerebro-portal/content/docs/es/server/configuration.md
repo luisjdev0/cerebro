@@ -40,9 +40,9 @@ Desde fuera solo se debe llegar al gateway.
 | `LOCKOUT_MINUTES` | Cuánto dura el rechazo | 15 |
 | `FLOW_RUN_TTL_HOURS` | Tiempo sin actividad antes de que expire una ejecución | 72 |
 
-## Hooks {#hooks}
+## Programaciones {#hooks}
 
-Los [hooks](/docs/concepts/hooks) no necesitan nada para llamar webhooks. Las cabeceras secretas y los comandos necesitan cada uno su secreto.
+Las [programaciones](/docs/concepts/hooks) no necesitan nada para llamar webhooks. Las cabeceras secretas y los comandos necesitan cada uno su secreto.
 
 | Variable | Significado | Valor por defecto |
 |---|---|---|
@@ -51,7 +51,7 @@ Los [hooks](/docs/concepts/hooks) no necesitan nada para llamar webhooks. Las ca
 | `HOOKS_RUNNER_MEMORY`, `HOOKS_RUNNER_CPUS` | Límites del ejecutor | `512m` y 1 |
 | `HOOKS_RUNNER_NO_NEW_PRIVILEGES` | Ponla en `false` solo si el ejecutor no arranca con "operation not permitted", como pasa con Docker instalado como snap | `true` |
 | `HOOKS_MAX_CONCURRENT` | Ejecuciones simultáneas, por proceso de la API | 10 |
-| `HOOKS_KEEP_RUNS` | Ejecuciones que se guardan de cada hook | 50 |
+| `HOOKS_KEEP_RUNS` | Ejecuciones que se guardan de cada programación | 50 |
 
 Genera cada secreto con `openssl rand -hex 32`. Guarda `HOOKS_SECRET_KEY` en un lugar seguro: un respaldo de la base de datos no la incluye, y sin ella no se pueden leer los secretos guardados.
 

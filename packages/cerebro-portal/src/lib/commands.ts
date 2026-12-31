@@ -11,6 +11,7 @@ export const ACTIONS = [
   { id: 'newFlowCategory', panel: 'flowCategories', words: 'create' },
   { id: 'newProject', panel: 'projects', words: 'create' },
   { id: 'newTask', panel: 'myTasks', words: 'create' },
+  { id: 'newSchedule', panel: 'schedules', words: 'create' },
   { id: 'newUser', panel: 'users', words: 'create' },
   { id: 'newGroup', panel: 'groups', words: 'create' },
   { id: 'newToken', panel: 'tokens', words: 'create' },

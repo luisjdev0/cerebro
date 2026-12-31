@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added (schedules in the portal)
+
+- **Portal.** Hooks have screens, for administrators only, under **Schedules** ("Programaciones" in Spanish): a list
+  with the active switch and the run history at the side, a tab to create and edit (webhook or command, when it runs,
+  time limit, retries, test before saving) and a **Scripts** screen to upload, replace and delete `.sh` files.
+- **Portal.** Editing a group keeps modules it does not offer, such as `hooks`, instead of dropping them on save.
+- **Docs.** The Spanish pages use the portal's word for a hook instead of the English one.
+
 ### Changed (portal names)
 
 - **Portal.** The Planner section is "Planificador" in Spanish and has its own icon (a schedule chart).
@@ -17,7 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   cron expression in an IANA time zone, calls a webhook (with secret headers stored encrypted, timeout and retries) or
   runs a command or an uploaded `.sh` script, and keeps the history of its last runs. It can be previewed, tested
   before saving and run by hand. API under `/api/hooks`, `cerebro hooks ...`, and the MCP tools `hooks_list`,
-  `hooks_save`, `hooks_run`, `hooks_delete` and `hooks_script`. No portal screens yet.
+  `hooks_save`, `hooks_run`, `hooks_delete` and `hooks_script`.
 - **Command runner**, a separate container with no credentials, on its own network, off by default: compose profile
   `hooks-runner` and `HOOKS_RUNNER_SECRET`.
 - **New settings** `HOOKS_SECRET_KEY`, `HOOKS_RUNNER_SECRET`, `HOOKS_RUNNER_MEMORY`, `HOOKS_RUNNER_CPUS`,

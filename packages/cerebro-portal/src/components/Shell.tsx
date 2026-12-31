@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentType } from 'react';
-import { Brain, MonitorSmartphone, DatabaseBackup, FileText, Folder, FolderOpen, History, KeyRound, List, ScrollText, ShieldCheck, ChartGantt, ListTodo, User, Users as UsersIcon, Workflow, type LucideIcon } from 'lucide-react';
+import { AlarmClock, Brain, FileTerminal, MonitorSmartphone, DatabaseBackup, FileText, Folder, FolderOpen, History, KeyRound, List, ScrollText, ShieldCheck, ChartGantt, ListTodo, User, Users as UsersIcon, Workflow, type LucideIcon } from 'lucide-react';
 import { LogOut, Undo2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
@@ -27,6 +27,8 @@ import { MyTasks } from '../pages/MyTasks';
 import { Projects } from '../pages/Projects';
 import { Records } from '../pages/Records';
 import { Runs } from '../pages/Runs';
+import { Schedules } from '../pages/Schedules';
+import { Scripts } from '../pages/Scripts';
 import { Users } from '../pages/Users';
 import { Credits } from './Credits';
 import { DocumentTab } from './DocumentTab';
@@ -34,6 +36,7 @@ import { NewDocumentTab } from './NewDocumentTab';
 import { docUrl } from '../lib/documents';
 import { FlowTab } from './FlowTab';
 import { ProjectTab } from './ProjectTab';
+import { ScheduleTab } from './ScheduleTab';
 import { Confirm } from './parts';
 import { TopBarControls } from './TopBarControls';
 import { allowedActions } from '../lib/commands';
@@ -52,6 +55,8 @@ const PANEL_UI: Record<Exclude<PanelId, UnlistedPanel>, { label: string; icon: L
   runs: { label: 'nav.runs', icon: History, page: Runs, flush: true },
   projects: { label: 'nav.projects', icon: Folder, page: Projects, flush: true },
   myTasks: { label: 'nav.myTasks', icon: ListTodo, page: MyTasks, flush: true },
+  schedules: { label: 'nav.schedules', icon: AlarmClock, page: Schedules, flush: true },
+  scripts: { label: 'nav.scripts', icon: FileTerminal, page: Scripts, flush: true },
   users: { label: 'nav.users', icon: User, page: Users, flush: true },
   groups: { label: 'nav.groups', icon: UsersIcon, page: Groups, flush: true },
   tokens: { label: 'nav.tokens', icon: KeyRound, page: ApiTokens, flush: true },
@@ -63,6 +68,7 @@ const CATEGORY_UI: Record<CategoryId, { label: string; icon: LucideIcon }> = {
   documents: { label: 'nav.documents', icon: FileText },
   flows: { label: 'nav.flows', icon: Workflow },
   planner: { label: 'nav.planner', icon: ChartGantt },
+  schedules: { label: 'nav.schedules', icon: AlarmClock },
   admin: { label: 'nav.administration', icon: ShieldCheck },
 };
 
@@ -340,6 +346,15 @@ export function Shell() {
             return (
               <div className="cb-flush">
                 <ProjectTab docKey={id} />
+              </div>
+            );
+          }
+          if (kind === 'schedule') {
+            // Stays mounted out of sight: what is being written is only here.
+            if (!isAdmin) return null;
+            return (
+              <div className="cb-flush">
+                <ScheduleTab docKey={id} />
               </div>
             );
           }

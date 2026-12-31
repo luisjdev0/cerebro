@@ -1,4 +1,4 @@
-# Esquema de hooks {#data-hooks}
+# Esquema de programaciones {#data-hooks}
 
 Propiedad de `cerebro-hooks`. Migraciones: `packages/cerebro-hooks/db/migrations/` (`001`), aplicadas por `cerebro_hooks.db.apply_migrations`.
 
@@ -74,8 +74,8 @@ Un webhook o comando programado.
 | `description` | `text` | sí | ninguno | Para qué es. |
 | `kind` | `text` | no | ninguno | `webhook` o `command`. |
 | `enabled` | `boolean` | no | `true` | La programación está activa. |
-| `run_at` | `timestamptz` | sí | ninguno | Fecha de un hook de una sola vez. |
-| `cron` | `text` | sí | ninguno | Expresión de un hook repetido. |
+| `run_at` | `timestamptz` | sí | ninguno | Fecha de una programación de una sola vez. |
+| `cron` | `text` | sí | ninguno | Expresión de una programación repetida. |
 | `timezone` | `text` | no | `'UTC'` | Zona horaria IANA de la programación. |
 | `next_run_at` | `timestamptz` | sí | ninguno | Cuándo toca; NULL si está deshabilitado o terminado. |
 | `timeout_seconds` | `integer` | no | ninguno | Tiempo límite de una ejecución. |
@@ -98,18 +98,18 @@ Un webhook o comando programado.
 - Exactamente uno de `run_at` y `cron`. Un webhook tiene `method` y `url`; un comando tiene exactamente uno de `command` y `script_id`.
 - `script_id` referencia `scripts`, así que no se puede eliminar un script en uso. `hooks_due_idx`, sobre `next_run_at` de los habilitados.
 
-**Ciclo de vida.** El planificador reclama un hook que toca con `FOR UPDATE SKIP LOCKED` y mueve `next_run_at` en la misma transacción; un hook de una sola vez se deshabilita entonces.
+**Ciclo de vida.** El planificador reclama una programación que toca con `FOR UPDATE SKIP LOCKED` y mueve `next_run_at` en la misma transacción; una programación de una sola vez se deshabilita entonces.
 
 **Código.** `api.py` (`create_app`, `definition`), `scheduler.py`, `cron.py`, `secretbox.py`.
 
 ### `cerebro_hooks.runs` {#runs}
 
-El historial de cada hook.
+El historial de cada programación.
 
 | Columna | Tipo | Nulo | Valor por defecto | Significado |
 |---|---|---|---|---|
 | `id` | `uuid` | no | `gen_random_uuid()` | Clave primaria. |
-| `hook_id` | `uuid` | no | ninguno | El hook. |
+| `hook_id` | `uuid` | no | ninguno | La programación. |
 | `trigger` | `text` | no | ninguno | `schedule` o `manual`. |
 | `scheduled_for` | `timestamptz` | sí | ninguno | Hora a la que tocaba; NULL en una ejecución manual. |
 | `status` | `text` | no | `'running'` | `running`, `success` o `failed`. |
@@ -125,15 +125,15 @@ El historial de cada hook.
 **Restricciones e índices.**
 
 - `CHECK` sobre `trigger` y `status`; `ON DELETE CASCADE` desde `hooks`.
-- `runs_one_running_idx`, único por `hook_id` entre las que están en curso: un hook nunca se ejecuta dos veces a la vez. `runs_hook_started_idx` para el historial.
+- `runs_one_running_idx`, único por `hook_id` entre las que están en curso: una programación nunca se ejecuta dos veces a la vez. `runs_hook_started_idx` para el historial.
 
-**Ciclo de vida.** Se crea como `running`; una ejecución cuya señal de vida se detiene queda `failed`. De cada hook solo se guardan las últimas `HOOKS_KEEP_RUNS`.
+**Ciclo de vida.** Se crea como `running`; una ejecución cuya señal de vida se detiene queda `failed`. De cada programación solo se guardan las últimas `HOOKS_KEEP_RUNS`.
 
 **Código.** `scheduler.py`, `execute.py`.
 
 ### `cerebro_hooks.scripts` {#scripts}
 
-Los scripts de shell subidos para los hooks de comando.
+Los scripts de shell subidos para las programaciones de comando.
 
 | Columna | Tipo | Nulo | Valor por defecto | Significado |
 |---|---|---|---|---|

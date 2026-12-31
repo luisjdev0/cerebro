@@ -76,3 +76,11 @@ describe('planner scopes', () => {
     expect(restrictedModules({ planner: { projects: ['web'] } }).planner).toBe(true);
   });
 });
+
+describe('a module the editor does not offer', () => {
+  it('is kept when a group is saved', () => {
+    const scope = unpackScope(packScope(scopeFrom(['memory', 'hooks' as never], {})));
+    expect(scope.modules).toEqual(['memory', 'hooks']);
+    expect(unpackScope(packScope({ ...scope, modules: ['hooks' as never, 'docs'] })).modules).toEqual(['docs', 'hooks']);
+  });
+});

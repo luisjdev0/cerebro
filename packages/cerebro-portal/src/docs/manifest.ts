@@ -27,7 +27,7 @@ export const SECTIONS: Section[] = [
       { id: 'access', slugs: ['users-groups-tokens', 'roles'] },
     ],
   },
-  { id: 'web-portal', groups: [{ slugs: ['sign-in', 'workspace', 'memory', 'documents', 'flows', 'planner', 'administration', 'account'] }] },
+  { id: 'web-portal', groups: [{ slugs: ['sign-in', 'workspace', 'memory', 'documents', 'flows', 'planner', 'schedules', 'administration', 'account'] }] },
   {
     id: 'agents',
     groups: [

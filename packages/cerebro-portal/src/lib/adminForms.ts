@@ -53,7 +53,9 @@ export function packScope(v: ScopeValue): string {
     const list = v.restrictions[m];
     if (list) restrictions[m] = [...list].sort();
   }
-  return JSON.stringify({ modules: MODULES.filter((m) => v.modules.includes(m)), restrictions });
+  // A module this editor does not offer (`hooks`, which grants nothing below admin) stays as it was.
+  const others = v.modules.filter((m) => !MODULES.includes(m)).sort();
+  return JSON.stringify({ modules: [...MODULES.filter((m) => v.modules.includes(m)), ...others], restrictions });
 }
 export const unpackScope = (packed: string) => JSON.parse(packed) as ScopeValue;
 
