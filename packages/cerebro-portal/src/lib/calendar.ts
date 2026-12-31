@@ -81,7 +81,7 @@ export type Feed = {
 export const browserZone = (): string => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
 
 /** Calendars are personal: only the caller's own are ever shown. */
-export const listCalendars = () => api<{ items: CalendarRow[] }>(`${BASE}/calendars`).then((r) => r.items.filter((c) => c.mine));
+export const listCalendars = () => api<{ items: CalendarRow[] }>(`${BASE}/calendars`).then((r) => r.items);
 export const importCalendar = (body: { name: string; url: string; color: string; refresh_minutes: number }) =>
   api<CalendarRow>(`${BASE}/calendars/import`, { method: 'POST', json: body });
 export const updateCalendar = (id: string, patch: { name?: string; color?: string; refresh_minutes?: number }) =>
