@@ -304,6 +304,26 @@ textarea.cb-input { line-height: 1.55; resize: vertical; }
 .cb-fieldset legend { margin-bottom: 6px; padding: 0; font-weight: 500; }
 .cb-fieldset small, .cb-check small { display: block; color: var(--td-muted-text); font-size: 11px; font-weight: 400; }
 .cb-check--top { align-items: flex-start; }
+.cb-choice { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border: 1px solid var(--td-line); border-radius: var(--td-radius); cursor: pointer; }
+.cb-choice:has(input:checked) { border-color: var(--td-accent); }
+.cb-choice input { margin-top: 3px; accent-color: var(--td-accent); }
+.cb-choice small { display: block; color: var(--td-muted-text); font-size: 12px; font-weight: 400; overflow-wrap: anywhere; }
+
+.cb-modal-overlay { position: fixed; inset: 0; z-index: 60; background: rgb(15 23 42 / 0.45); }
+.cb-modal { position: fixed; top: 50%; left: 50%; z-index: 61; transform: translate(-50%, -50%); display: flex; flex-direction: column; gap: 14px; width: min(440px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: auto; padding: 22px; border-radius: 14px; background: var(--td-background); color: var(--td-text); box-shadow: 0 20px 50px rgb(0 0 0 / 0.3); }
+.cb-modal h2 { margin: 0; font-size: 17px; font-weight: 600; overflow-wrap: anywhere; }
+.cb-modal p { margin: 0; color: var(--td-muted-text); font-size: 13px; }
+.cb-modal p.cb-error { color: var(--td-error); }
+.cb-modal form { display: flex; flex-direction: column; gap: 14px; }
+.cb-modal .cb-field > span { overflow-wrap: anywhere; }
+.cb-counts { margin: 0; font-size: 13px; }
+.cb-counts div { display: flex; justify-content: space-between; gap: 16px; padding: 8px 0; border-top: 1px solid var(--td-line); }
+.cb-counts dd { margin: 0; text-align: end; }
+.cb-counts dd span { color: var(--td-error); }
+.cb-modal-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.cb-modal-actions > :first-child:nth-last-child(3) { margin-inline-end: auto; }
+.cb-destroy { min-height: 36px; padding: 6px 14px; border: 0; border-radius: var(--td-radius); background: #dc2626; color: #fff; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.cb-destroy:disabled { opacity: 0.5; cursor: default; }
 .cb-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
 .cb-secret { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--td-line); border-radius: var(--td-radius); background: var(--td-surface); }
 .cb-split .cb-secret code { flex: 1; min-width: 0; color: var(--td-text); font-size: 12px; overflow-wrap: anywhere; user-select: all; }

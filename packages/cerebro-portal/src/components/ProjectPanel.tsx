@@ -7,11 +7,12 @@ import { useAuth } from '../lib/auth';
 import { listCategories } from '../lib/documents';
 import { dropDraft } from '../lib/drafts';
 import { listContexts, slugify } from '../lib/memories';
-import { archiveProject, createProject, deleteProject, getProject, updateProject, type Project } from '../lib/planner';
+import { archiveProject, createProject, getProject, updateProject, type Project } from '../lib/planner';
 import { ArchiveButton } from './archive';
 import { DateField } from './DateField';
+import { DeleteProjectDialog } from './DeleteProjectDialog';
 import { Skeleton } from './listParts';
-import { Confirm, useDraft } from './parts';
+import { useDraft } from './parts';
 import { usePlannerError } from './plannerUi';
 import { PanelFrame } from './SplitView';
 
@@ -84,6 +85,7 @@ function ProjectForm({ project, onClose, onCancel, onSaved, onArchived, onDelete
     context: project?.memory_context ?? '',
     category: project?.docs_category ?? '',
     stages: '',
+    link: false,
   };
   const [form, update] = useDraft(draftKey, initial);
   const [contexts, setContexts] = useState<Option[]>([]);
@@ -114,8 +116,9 @@ function ProjectForm({ project, onClose, onCancel, onSaved, onArchived, onDelete
       name: form.name.trim(),
       description: form.description.trim() || null,
       target_date: form.target || null,
-      memory_context: form.context || null,
-      docs_category: form.category || null,
+      // A new project only links what is chosen under "link existing"; the planner creates the rest.
+      memory_context: (project || form.link ? form.context : '') || null,
+      docs_category: (project || form.link ? form.category : '') || null,
     };
     void run(async () => {
       const stages = [...new Set(form.stages.split('\n').map((s) => s.trim()).filter(Boolean))];
@@ -126,6 +129,13 @@ function ProjectForm({ project, onClose, onCancel, onSaved, onArchived, onDelete
       onSaved(saved);
     });
   };
+
+  const references = (
+    <>
+      <Reference label={t('planner.project.context')} value={form.context} options={contexts} empty={t(project ? 'planner.project.none' : 'planner.project.ownSpace')} owned={project?.owns_memory_context} onChange={(context) => update({ context })} />
+      <Reference label={t('planner.project.category')} value={form.category} options={categories} empty={t(project ? 'planner.project.none' : 'planner.project.ownSpace')} owned={project?.owns_docs_category} onChange={(category) => update({ category })} />
+    </>
+  );
 
   return (
     <PanelFrame
@@ -170,8 +180,23 @@ function ProjectForm({ project, onClose, onCancel, onSaved, onArchived, onDelete
           <textarea rows={8} maxLength={4000} className="cb-input" value={form.description} onChange={(e) => update({ description: e.target.value })} />
         </label>
         <DateField label={t('planner.project.target')} value={form.target} onChange={(target) => update({ target })} />
-        <Reference label={t('planner.project.context')} value={form.context} options={contexts} empty={t(project ? 'planner.project.none' : 'planner.project.ownSpace')} owned={project?.owns_memory_context} onChange={(context) => update({ context })} />
-        <Reference label={t('planner.project.category')} value={form.category} options={categories} empty={t(project ? 'planner.project.none' : 'planner.project.ownSpace')} owned={project?.owns_docs_category} onChange={(category) => update({ category })} />
+        {project ? (
+          references
+        ) : (
+          <fieldset className="cb-fieldset">
+            <legend>{t('planner.project.space')}</legend>
+            {([false, true] as const).map((link) => (
+              <label key={String(link)} className="cb-choice">
+                <input type="radio" name="project-space" checked={form.link === link} onChange={() => update({ link })} />
+                <span>
+                  <b>{t(link ? 'planner.project.spaceLink' : 'planner.project.spaceOwn')}</b>
+                  <small>{link ? t('planner.project.spaceLinkHint') : t('planner.project.spaceOwnHint', { slug: form.slug || '…' })}</small>
+                </span>
+              </label>
+            ))}
+            {form.link && references}
+          </fieldset>
+        )}
         {!project && (
           <label className="cb-field">
             <span>{t('planner.project.stages')}</span>
@@ -202,27 +227,20 @@ function ProjectForm({ project, onClose, onCancel, onSaved, onArchived, onDelete
           </button>
         </div>
       )}
-      <Confirm
-        open={deleting}
-        onOpenChange={setDeleting}
-        title={t('planner.project.deleteTitle', { name: project?.name })}
-        description={[
-          t('planner.project.deleteDesc', { count: project?.progress.total ?? 0 }),
-          project?.owns_memory_context && t('planner.project.deleteMemories', { slug: project.memory_context }),
-          project?.owns_docs_category && t('planner.project.deleteDocuments', { slug: project.docs_category }),
-        ].filter(Boolean).join(' ')}
-        confirmLabel={t('planner.project.delete')}
-        cancelLabel={t('memory.actions.cancel')}
-        isPending={busy}
-        onConfirm={() => {
-          setDeleting(false);
-          void run(async () => {
-            await deleteProject(project!.slug);
+      {project && deleting && (
+        <DeleteProjectDialog
+          project={project}
+          onClose={() => setDeleting(false)}
+          onArchived={() => {
+            dropDraft(draftKey);
+            onArchived();
+          }}
+          onDeleted={() => {
             dropDraft(draftKey);
             onDeleted();
-          });
-        }}
-      />
+          }}
+        />
+      )}
     </PanelFrame>
   );
 }
