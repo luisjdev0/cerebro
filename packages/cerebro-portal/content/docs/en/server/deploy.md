@@ -4,7 +4,7 @@ Install cerebro on a server with Docker Compose. For a quick trial on your own m
 
 ## Requirements
 
-- A Linux server with Docker and the Compose plugin, and Git.
+- A Linux server with Docker Engine 25 or later and the Compose plugin, and Git.
 - Memory for PostgreSQL, Redis and the services; the memory service loads an embeddings model.
 - A domain name, if assistants or people will reach it over the internet.
 

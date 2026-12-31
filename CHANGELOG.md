@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed (lighter deployment)
+
+- The memory image no longer stores the embeddings model twice (about 250 MB less).
+- The Python services are checked every 30 s instead of 10 s (every 2 s while starting), which removes most of
+  the CPU used at rest. A service that stops answering is still marked unhealthy after about 90 s.
+- **Requires Docker Engine 25 or later** (`start_interval` in `compose.yaml`).
+
 ### Changed (schedules screens)
 
 - **Portal.** A schedule can be deleted from its history panel, after a confirmation; the list column is "When".

@@ -4,7 +4,7 @@ The whole stack runs with Docker Compose behind a single port.
 
 ## Requirements
 
-- Docker with the Compose plugin.
+- Docker Engine 25 or later, with the Compose plugin.
 - Git, to clone the repository.
 
 ## Start it
