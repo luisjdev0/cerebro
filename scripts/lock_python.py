@@ -25,7 +25,7 @@ PYTHON = "3.13"  # the version of the images, CI and the release
 
 # lock file -> (packages installed with it, their extras, further requirements)
 BUILD = ["setuptools>=68"]  # build backend, so that installing from the repository fetches nothing
-SERVICES = ("auth", "docs", "flows", "memory")
+SERVICES = ("auth", "docs", "flows", "memory", "planner")
 DEV_LOCK = "requirements-dev.lock"
 LOCKS: dict[str, tuple[list[str], list[str], list[str]]] = {
     DEV_LOCK: ([f"cerebro-{p}" for p in (*SERVICES, "clients", "cli", "mcp")], ["dev"], BUILD),
