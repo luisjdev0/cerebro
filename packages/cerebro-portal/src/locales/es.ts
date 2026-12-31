@@ -703,6 +703,7 @@ export const es = {
       progress_one: '{{done}} de {{count}} tarea · {{percent}} %', progress_other: '{{done}} de {{count}} tareas · {{percent}} %',
       archiveTitle: '¿Archivar «{{name}}»?', archiveDesc: 'El proyecto y sus tareas salen de las listas y no se pueden editar. No se borra nada: puedes restaurarlo.',
       archivedNote: 'Proyecto archivado: solo lectura.',
+      ownSpace: 'Se crea con el proyecto', deleteMemories: 'También se borran el contexto «{{slug}}» y todas sus memorias, incluidas las de otras personas.', deleteDocuments: 'También se borran la categoría «{{slug}}» y todos sus documentos, incluidos los de otras personas.',
       currentStage: 'Etapa actual', progressColumn: 'Avance', goalColumn: 'Meta',
       delete: 'Eliminar proyecto', deleteTitle: '¿Eliminar «{{name}}»?',
       deleteDesc_one: 'Se eliminan el proyecto, sus etapas y sus tareas (al menos {{count}}). No se puede deshacer.',

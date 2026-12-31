@@ -33,6 +33,9 @@ export type Project = ProjectSummary & {
   description: string | null;
   memory_context: string | null;
   docs_category: string | null;
+  /** Its own context and category: created, archived and deleted with it. */
+  owns_memory_context: boolean;
+  owns_docs_category: boolean;
   stages: Stage[];
 };
 export type TaskSummary = {

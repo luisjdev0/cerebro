@@ -26,8 +26,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - New migrations: memory `013`, docs `007`, planner `004`. Upgrade all three services together; the planner
   now starts after memory and docs are healthy (`compose.yaml`). The MCP tool descriptions and the skill
   changed: upload the skill again.
-- **Known gap:** the portal's delete confirmation still mentions only stages and tasks, although deleting a
-  project now also deletes its own memories and documents. Its screens are a later change.
+- Portal: the delete confirmation says that the project's own context and category go with it, the new
+  project form says they are created with it, and an owned one cannot be replaced there.
 
 ### Added (planner)
 

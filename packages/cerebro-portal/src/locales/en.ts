@@ -703,6 +703,7 @@ export const en = {
       progress_one: '{{done}} of {{count}} task · {{percent}}%', progress_other: '{{done}} of {{count}} tasks · {{percent}}%',
       archiveTitle: 'Archive “{{name}}”?', archiveDesc: 'The project and its tasks leave the lists and cannot be edited. Nothing is deleted: you can restore it.',
       archivedNote: 'Archived project: read only.',
+      ownSpace: 'Created with the project', deleteMemories: 'The context “{{slug}}” and all its memories are deleted too, including other people’s.', deleteDocuments: 'The category “{{slug}}” and all its documents are deleted too, including other people’s.',
       currentStage: 'Current stage', progressColumn: 'Progress', goalColumn: 'Target',
       delete: 'Delete project', deleteTitle: 'Delete “{{name}}”?',
       deleteDesc_one: 'The project, its stages and its tasks (at least {{count}}) are deleted. This cannot be undone.',
