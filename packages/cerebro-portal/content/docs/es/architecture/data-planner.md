@@ -1,6 +1,6 @@
 # Esquema del planner {#data-planner}
 
-Pertenece a `cerebro-planner`. Migraciones: `packages/cerebro-planner/db/migrations/` (`001`), aplicadas por `cerebro_planner.db.apply_migrations`.
+Pertenece a `cerebro-planner`. Migraciones: `packages/cerebro-planner/db/migrations/` (`001`, `002`), aplicadas por `cerebro_planner.db.apply_migrations`.
 
 ## Diagrama {#diagram}
 
@@ -9,6 +9,7 @@ erDiagram
   projects ||--o{ stages : "tiene"
   projects ||--o{ tasks : "tiene"
   stages ||--o{ tasks : "agrupa"
+  tasks ||--o{ task_ranks : "personal order"
   tasks ||--o{ task_status_history : "cambios de estado"
   projects {
     uuid id PK
@@ -50,6 +51,12 @@ erDiagram
     timestamptz updated_at
     timestamptz started_at
     timestamptz completed_at
+  }
+  task_ranks {
+    uuid user_id PK
+    uuid task_id PK
+    text status
+    integer position
   }
   task_status_history {
     bigint id PK
@@ -166,6 +173,25 @@ Cada estado que ha tenido una tarea, para poder calcular indicadores en el tiemp
 **Ciclo de vida.** Solo se agregan filas.
 
 **Código.** La escribe `record_status`.
+
+### `cerebro_planner.task_ranks` {#task_ranks}
+
+El orden que cada persona da a sus columnas de «Mis tareas». No modifica ninguna tarea.
+
+| Columna | Tipo | Nulo | Por defecto | Significado |
+|---|---|---|---|---|
+| `user_id` | `uuid` | no | ninguno | De quién es el orden. Los tokens sin usuario comparten el UUID nulo. |
+| `task_id` | `uuid` | no | ninguno | La tarea. |
+| `status` | `text` | no | ninguno | La columna en la que se ordenó; se ignora cuando la tarea sale de ella. |
+| `position` | `integer` | no | ninguno | Lugar entre las tareas de esa persona en ese estado. |
+
+**Restricciones e índices.**
+
+- Clave primaria `(user_id, task_id)`; `ON DELETE CASCADE` desde `tasks`; un índice por tarea.
+
+**Ciclo de vida.** Una columna se renumera cada vez que se coloca una tarea en ella.
+
+**Código.** `api.py` (`rank_task`, `list_tasks`).
 
 ### `cerebro_planner.schema_migrations` {#schema_migrations}
 

@@ -12,7 +12,7 @@ import { TaskBoard } from '../components/TaskBoard';
 import { TaskPanel, taskDraftKey } from '../components/TaskPanel';
 import { dropDraft, getOpen, setOpen } from '../lib/drafts';
 import { useIntent } from '../lib/intents';
-import { applyMove, getPlannerStats, getTaskColumns, listProjects, moveTask, type Column, type DueFilter, type PlannerStats, type ProjectSummary, type Status } from '../lib/planner';
+import { applyMove, getPlannerStats, getTaskColumns, listProjects, moveTask, rankTask, type Column, type DueFilter, type PlannerStats, type ProjectSummary, type Status } from '../lib/planner';
 
 type Open = { id: string | null; status?: Status };
 type State = { project: string; due: DueFilter; open: Open | null };
@@ -63,11 +63,14 @@ export function MyTasks() {
     void reload();
   };
 
-  const move = async (id: string, status: Status) => {
+  const move = async (id: string, status: Status, before: string | null) => {
+    const from = columns?.find((c) => c.tasks.some((t) => t.id === id))?.status;
     setError(undefined);
-    setColumns((current) => current && applyMove(current, id, status, null));
+    setColumns((current) => current && applyMove(current, id, status, before));
     try {
-      await moveTask(id, { status });
+      // A new column is a change of the task; its place among mine is only mine.
+      if (from !== status) await moveTask(id, { status });
+      await rankTask(id, before);
     } catch (e) {
       setError(errMsg(e));
     }
@@ -147,11 +150,10 @@ export function MyTasks() {
       {columns ? (
         <TaskBoard
           columns={columns}
-          ordered={false}
           tag={(task) => task.project.name}
           selected={open?.id ?? null}
           onSelect={(task) => toggle(task.id)}
-          onMove={(task, status) => void move(task.id, status)}
+          onMove={(task, status, before) => void move(task.id, status, before)}
           onAdd={(status) => add(status)}
         />
       ) : (

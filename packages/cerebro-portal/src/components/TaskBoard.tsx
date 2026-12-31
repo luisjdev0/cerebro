@@ -6,13 +6,11 @@ import { useLocale } from '../lib/i18n';
 import { isOverdue, shortDay, STATUSES, today, type Column, type Status, type TaskSummary } from '../lib/planner';
 import { STATUS_COLOR } from './plannerUi';
 
-export function TaskBoard({ columns, tag, selected, ordered, onSelect, onMove, onAdd }: {
+export function TaskBoard({ columns, tag, selected, onSelect, onMove, onAdd }: {
   columns: Column[];
   /** What the card's tag says: its stage on a project's board, its project across them. */
   tag: (task: TaskSummary) => string;
   selected: string | null;
-  /** The order inside a column is the user's only on a project's board. */
-  ordered: boolean;
   onSelect: (task: TaskSummary) => void;
   /** Left out when nothing can be moved (an archived project). */
   onMove?: (task: TaskSummary, status: Status, beforeId: string | null) => void;
@@ -25,7 +23,6 @@ export function TaskBoard({ columns, tag, selected, ordered, onSelect, onMove, o
     <Board<TaskSummary>
       label={t('planner.board')}
       className="cb-board"
-      ordered={ordered}
       columns={STATUSES.map((status) => {
         const column = columns.find((c) => c.status === status);
         return { id: status, title: t(`planner.status.${status}`), color: STATUS_COLOR[status], items: column?.tasks ?? [], count: column?.total ?? 0 };

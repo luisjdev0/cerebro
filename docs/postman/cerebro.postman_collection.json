@@ -3855,6 +3855,12 @@
                       "description": "Tasks to skip."
                     },
                     {
+                      "key": "order",
+                      "value": "due",
+                      "disabled": true,
+                      "description": "`due`: soonest due date first. `manual`: the caller's own order (`/tasks/{task_id}/rank`), the rest after it by due date."
+                    },
+                    {
                       "key": "today",
                       "value": "2026-01-01",
                       "disabled": true,
@@ -4004,6 +4010,48 @@
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"status\": \"pending\",\n  \"before_id\": \"00000000-0000-0000-0000-000000000000\",\n  \"blocked_reason\": \"string\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Order a task among your own",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/planner/tasks/:task_id/rank",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "planner",
+                    "tasks",
+                    ":task_id",
+                    "rank"
+                  ],
+                  "variable": [
+                    {
+                      "key": "task_id",
+                      "value": "",
+                      "description": "path parameter"
+                    }
+                  ]
+                },
+                "description": "Places a task above another of the same status, or at the end, in the caller's own order (`GET /tasks?order=manual`). A personal view: the task and its project's board do not change.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"before_id\": \"00000000-0000-0000-0000-000000000000\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"

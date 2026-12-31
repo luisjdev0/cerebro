@@ -248,7 +248,6 @@ function ProjectView({ slug, onTitle, onGone }: { slug: string; onTitle: (title:
           )}
           <TaskBoard
             columns={board.columns}
-            ordered
             tag={(task) => {
               const found = project.stages.find((s) => s.id === task.stage.id);
               return found ? t('planner.stage.tag', { position: found.position + 1 }) : task.stage.name;
