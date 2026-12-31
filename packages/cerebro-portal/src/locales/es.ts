@@ -85,7 +85,7 @@ export const es = {
     api: {
       collection: 'Descargar la colección de Postman (JSON)',
       endpoints: 'Endpoints',
-      service: { memory: 'Memoria', docs: 'Documentos', flows: 'Flujos', planner: 'Planificador', hooks: 'Programaciones', auth: 'Acceso' },
+      service: { memory: 'Memoria', docs: 'Documentos', flows: 'Flujos', planner: 'Planificador', hooks: 'Programaciones', calendar: 'Calendario', auth: 'Acceso' },
       loading: 'Leyendo la API…',
       down: 'El servicio {{service}} no respondió, así que no se puede mostrar su referencia.',
       retry: 'Reintentar',
@@ -144,7 +144,7 @@ export const es = {
       save: 'Guardar {{name}}',
     },
     section: { 'getting-started': 'Empezar', concepts: 'Conceptos', 'web-portal': 'Portal web', agents: 'Agentes (MCP)', cli: 'CLI', api: 'API', architecture: 'Arquitectura', server: 'Servidor' },
-    group: { memory: 'Memoria', documents: 'Documentos', flows: 'Flujos', planner: 'Planificador', hooks: 'Programaciones', access: 'Acceso', connecting: 'Conexión', tools: 'Herramientas', system: 'El sistema', data: 'Modelo de datos', modules: 'Módulos', project: 'Proyecto' },
+    group: { memory: 'Memoria', documents: 'Documentos', flows: 'Flujos', planner: 'Planificador', hooks: 'Programaciones', calendar: 'Calendario', access: 'Acceso', connecting: 'Conexión', tools: 'Herramientas', system: 'El sistema', data: 'Modelo de datos', modules: 'Módulos', project: 'Proyecto' },
   },
   ui: {
     resetColumns: 'Restablecer columnas',

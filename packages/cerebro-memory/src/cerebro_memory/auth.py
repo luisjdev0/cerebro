@@ -76,7 +76,7 @@ MODULE = "memory"
 
 # Every module known to the ecosystem -- what an admin-level token inherits when its
 # own `allowed_modules` is NULL (step 4 above).
-ALL_MODULES = ("memory", "docs", "flows", "planner", "hooks")
+ALL_MODULES = ("memory", "docs", "flows", "planner", "hooks", "calendar")
 
 
 def hash_token(token: str) -> str:

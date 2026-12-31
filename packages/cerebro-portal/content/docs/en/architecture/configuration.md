@@ -8,7 +8,7 @@ Settings come from the environment, usually a `.env` next to `compose.yaml` (sta
 |---|---|---|
 | `DATABASE_URL` | A local PostgreSQL | The APIs |
 | `API_TOKEN` | None: required, at least 16 characters | The APIs, as the root token |
-| `APP_HOST`, `APP_PORT` | `0.0.0.0` and 8000 (docs 8010, flows 8020, planner 8040, hooks 8050 outside Docker) | The APIs |
+| `APP_HOST`, `APP_PORT` | `0.0.0.0` and 8000 (docs 8010, flows 8020, planner 8040, hooks 8050, calendar 8070 outside Docker) | The APIs |
 
 ## Per service {#per-service}
 
@@ -21,6 +21,8 @@ Settings come from the environment, usually a `.env` next to `compose.yaml` (sta
 | `FLOW_RUN_TTL_HOURS` | 72 | flows |
 | `HOOKS_SECRET_KEY`, `HOOKS_RUNNER_SECRET` | Empty: no secret headers, no commands | hooks (the runner gets only the second) |
 | `HOOKS_RUNNER_URL`, `HOOKS_MAX_CONCURRENT`, `HOOKS_KEEP_RUNS`, `HOOKS_SCHEDULER` | Set by compose, 10, 50, `true` | hooks |
+| `CALENDAR_SECRET_KEY`, `CALENDAR_ALLOW_PRIVATE_URLS`, `CALENDAR_MAX_BYTES`, `CALENDAR_MAX_EVENTS` | Empty, `false`, 5000000, 5000 | calendar |
+| `CALENDAR_SCHEDULER`, `CALENDAR_TICK_SECONDS`, `CALENDAR_FETCH_TIMEOUT`, `CALENDAR_MANUAL_SYNC_SECONDS` | `true`, 30, 30, 30 | calendar |
 | `ADMIN_USER`, `ADMIN_PASSWORD` | Empty: no master user | auth |
 | `SESSION_TTL_HOURS` | 12 | auth |
 | `MAX_FAILED_ATTEMPTS`, `LOCKOUT_MINUTES` | 5 and 15 | auth |

@@ -1,6 +1,6 @@
 # Hooks schema {#data-hooks}
 
-Owned by `cerebro-hooks`. Migrations: `packages/cerebro-hooks/db/migrations/` (`001`), applied by `cerebro_hooks.db.apply_migrations`.
+Owned by `cerebro-hooks`. Migrations: `packages/cerebro-hooks/db/migrations/` (`001` and `002`), applied by `cerebro_hooks.db.apply_migrations`.
 
 ## Diagram {#diagram}
 

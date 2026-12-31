@@ -8,12 +8,14 @@ from typing import Any
 
 import asyncpg
 
-# module -> (key in module_scopes, table of the module that owns those slugs)
+# module -> (key in module_scopes, table of the module that owns those slugs, column that names one)
 _SLUG_TABLES = {
-    "memory": ("contexts", "cerebro_memory.contexts"),
-    "docs": ("categories", "cerebro_docs.categories"),
-    "flows": ("categories", "cerebro_flows.flow_categories"),
-    "planner": ("projects", "cerebro_planner.projects"),
+    "memory": ("contexts", "cerebro_memory.contexts", "slug"),
+    "docs": ("categories", "cerebro_docs.categories", "slug"),
+    "flows": ("categories", "cerebro_flows.flow_categories", "slug"),
+    "planner": ("projects", "cerebro_planner.projects", "slug"),
+    # calendars have no slug: a group names them by id
+    "calendar": ("calendars", "cerebro_calendar.calendars", "id::text"),
 }
 
 
@@ -31,10 +33,10 @@ async def unknown_new_grants(pool: asyncpg.Pool, group_id: Any, module_scopes: d
     if isinstance(current, str):
         current = json.loads(current)
     unknown: list[str] = []
-    for module, (key, table) in _SLUG_TABLES.items():
+    for module, (key, table, column) in _SLUG_TABLES.items():
         added = _named(module_scopes, module, key) - _named(current, module, key)
         if not added or await pool.fetchval("SELECT to_regclass($1)", table) is None:
             continue
-        found = await pool.fetch(f"SELECT slug FROM {table} WHERE slug = ANY($1::text[])", sorted(added))
+        found = await pool.fetch(f"SELECT {column} AS slug FROM {table} WHERE {column} = ANY($1::text[])", sorted(added))
         unknown += [f"{module}:{slug}" for slug in sorted(added - {r["slug"] for r in found})]
     return unknown

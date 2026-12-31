@@ -11,6 +11,7 @@ Six services behind one address. The sidebar lists every endpoint, and **Try it*
 | Flows | `/api/flows` | Step by step processes |
 | Planner | `/api/planner` | Projects, stages and tasks |
 | Hooks | `/api/hooks` | Scheduled webhooks and commands (administrators) |
+| Calendar | `/api/calendar` | Calendars, events, imports and feed links |
 | Access | `/api/auth` | Users, groups and tokens |
 
 Each service publishes its own OpenAPI document at `/api/<service>/openapi.json`, which is where these pages come from.

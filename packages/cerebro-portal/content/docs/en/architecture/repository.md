@@ -28,6 +28,7 @@ flowchart LR
     clients --> flows["cerebro-flows"]
     clients --> planner["cerebro-planner"]
     clients --> hooks["cerebro-hooks"]
+    clients --> calendar["cerebro-calendar"]
     clients --> auth["cerebro-auth"]
     portal["cerebro-portal: TypeScript"] --> memory & docs & flows & planner & auth
 ```
@@ -54,6 +55,7 @@ Module logic lives beside them:
 | `cerebro-flows` | `engine.py`, `schema.py` (YAML model), `diagram.py` |
 | `cerebro-planner` | Its rules are all in `api.py` |
 | `cerebro-hooks` | `scheduler.py`, `cron.py`, `execute.py`, `secretbox.py`; the runner is `runner/runner.py` |
+| `cerebro-calendar` | `items.py`, `recurrence.py`, `fetcher.py`, `ics.py`, `sync.py` |
 | `cerebro-auth` | `passwords.py`, `oauth.py`, `account.py` |
 
 ## What each package may do {#boundaries}
@@ -65,6 +67,7 @@ Module logic lives beside them:
 | `cerebro-flows` | Validates and runs flows. Owns `cerebro_flows` and the run pointers | Run the tools a step mentions: the caller does that |
 | `cerebro-planner` | Projects, stages and tasks. Owns `cerebro_planner` | Read other modules: it keeps their slugs as text |
 | `cerebro-hooks` | Scheduled webhooks and commands. Owns `cerebro_hooks` | Run a command itself: the runner does |
+| `cerebro-calendar` | Calendars, events, imports and `.ics` links. Owns `cerebro_calendar` | Read other modules' tables: it calls the functions they publish |
 | `cerebro-auth` | Users, groups, tokens, sign-in, OAuth, backup. Owns `cerebro_auth` | Sit in the path of other requests |
 | `cerebro-clients` | One method per endpoint and error reporting | Validate or decide anything |
 | `cerebro-mcp` | Maps tool calls to client calls and trims the answers for a model | Hold business logic or handle passwords |

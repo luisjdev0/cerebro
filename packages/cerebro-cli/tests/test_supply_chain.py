@@ -34,7 +34,7 @@ def _declared(package: str, extras: tuple[str, ...] = ()) -> list[str]:
 
 LOCKS = {
     "requirements-dev.lock": (tuple(PACKAGES), ("dev",)),
-    **{f"packages/cerebro-{s}/requirements.lock": ((f"cerebro-{s}",), ()) for s in ("auth", "docs", "flows", "hooks", "memory", "planner")},
+    **{f"packages/cerebro-{s}/requirements.lock": ((f"cerebro-{s}",), ()) for s in ("auth", "calendar", "docs", "flows", "hooks", "memory", "planner")},
     "packages/cerebro-mcp/requirements.lock": (("cerebro-mcp", "cerebro-clients"), ()),
     "packages/cerebro-cli/requirements.lock": (("cerebro-cli", "cerebro-clients", "cerebro-memory"), ()),
 }
@@ -69,7 +69,7 @@ def test_what_ships_is_what_ci_tests(lock):
     assert not {n: v for n, v in _pins(lock).items() if n in tested and not v <= tested[n]}
 
 
-@pytest.mark.parametrize("package", ["cerebro-auth", "cerebro-docs", "cerebro-flows", "cerebro-hooks", "cerebro-memory", "cerebro-mcp", "cerebro-planner"])
+@pytest.mark.parametrize("package", ["cerebro-auth", "cerebro-calendar", "cerebro-docs", "cerebro-flows", "cerebro-hooks", "cerebro-memory", "cerebro-mcp", "cerebro-planner"])
 def test_images_install_only_locked_dependencies(package):
     text = (ROOT / "packages" / package / "Dockerfile").read_text(encoding="utf-8").replace("\\\n", " ")
     installs = re.findall(r"pip install [^&\n]+", text)

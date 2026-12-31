@@ -65,6 +65,10 @@ Adding content by exact slug is not limited (see [Containers](#containers)), so 
 
 `cerebro-hooks` is for administrators only, reads included (`cerebro_hooks.auth.get_principal`): the root token, or a principal of level `admin`. Nothing is filtered by owner, and groups grant nothing in it. A token whose own module list leaves out `hooks` is refused, because a token narrows. Every change, test and run also needs `write` (`require_write`).
 
+## Calendar {#calendar}
+
+A calendar belongs to whoever created it, and its events follow it. Reading: the owner gate on the calendar (`cerebro_calendar.items.visible_condition`), widened for `user` to the calendars a group of theirs names. Writing events: the same without that widening. Changing or deleting the calendar: its creator or an `admin`. Dates of other modules are asked of the functions they publish, under their own rules. The subscription link takes no token: the secret in its path is the credential and shows what its owner may read at that moment; it stops working when the account is deactivated. A limited token can neither read nor change it.
+
 ## Answers to what is forbidden {#responses}
 
 | Case | Answer |

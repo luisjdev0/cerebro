@@ -7,7 +7,7 @@ El servicio `gateway` es un Caddy (`gateway/Caddyfile`) y el único puerto pensa
 | Ruta | Va a | Nota |
 |---|---|---|
 | `/health` | El propio gateway | Texto plano |
-| `/api/memory/*`, `/api/docs/*`, `/api/flows/*`, `/api/planner/*`, `/api/hooks/*`, `/api/auth/*` | Las seis API en el puerto 8000 | Se quita el prefijo |
+| `/api/memory/*`, `/api/docs/*`, `/api/flows/*`, `/api/planner/*`, `/api/hooks/*`, `/api/calendar/*`, `/api/auth/*` | Las siete API en el puerto 8000 | Se quita el prefijo |
 | `/api`, `/api/` | Redirige a `/docs/api` | Temporal, 302 |
 | `/.well-known/oauth-*` | `cerebro-auth` | Descubrimiento OAuth |
 | `/mcp*` | `cerebro-mcp` | No se quita el prefijo, envío inmediato |

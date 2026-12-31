@@ -6,7 +6,7 @@
 // A section id is a path segment under /docs, where the gateway also has the legacy alias of the docs
 // API: none may be one of that API's top-level routes (health, stats, documents…).
 export type SectionId = 'getting-started' | 'concepts' | 'web-portal' | 'agents' | 'cli' | 'api' | 'architecture' | 'server';
-export type GroupId = 'memory' | 'documents' | 'flows' | 'planner' | 'hooks' | 'access' | 'connecting' | 'tools' | 'system' | 'data' | 'modules' | 'project';
+export type GroupId = 'memory' | 'documents' | 'flows' | 'planner' | 'hooks' | 'calendar' | 'access' | 'connecting' | 'tools' | 'system' | 'data' | 'modules' | 'project';
 
 export type Section = {
   id: SectionId;
@@ -24,6 +24,7 @@ export const SECTIONS: Section[] = [
       { id: 'flows', slugs: ['how-a-flow-runs', 'checkpoints', 'yaml-reference'] },
       { id: 'planner', slugs: ['planner'] },
       { id: 'hooks', slugs: ['hooks'] },
+      { id: 'calendar', slugs: ['calendar'] },
       { id: 'access', slugs: ['users-groups-tokens', 'roles'] },
     ],
   },
@@ -41,7 +42,7 @@ export const SECTIONS: Section[] = [
     id: 'architecture',
     groups: [
       { id: 'system', slugs: ['overview', 'repository', 'four-layers', 'request-path', 'authentication', 'authorization'] },
-      { id: 'data', slugs: ['data-model', 'data-memory', 'data-documents', 'data-flows', 'data-planner', 'data-hooks', 'data-access'] },
+      { id: 'data', slugs: ['data-model', 'data-memory', 'data-documents', 'data-flows', 'data-planner', 'data-hooks', 'data-calendar', 'data-access'] },
       { id: 'modules', slugs: ['memory-retrieval', 'documents', 'flows-engine', 'mcp-server', 'clients', 'portal'] },
       { id: 'project', slugs: ['gateway', 'configuration', 'testing', 'releases', 'extending'] },
     ],
@@ -56,7 +57,7 @@ export const PAGES: Page[] = SECTIONS.flatMap((section) =>
   section.groups.flatMap((group) => group.slugs.map((slug) => ({ id: `${section.id}/${slug}`, section: section.id, group: group.id }))),
 );
 
-const ENDPOINT = /^api\/(memory|docs|flows|planner|hooks|auth)\/[A-Za-z0-9_]+$/;
+const ENDPOINT = /^api\/(memory|docs|flows|planner|hooks|calendar|auth)\/[A-Za-z0-9_]+$/;
 
 /** Whether an id is an endpoint's page. Whether that endpoint exists, only its service knows. */
 export const isEndpoint = (id: string): boolean => ENDPOINT.test(id);

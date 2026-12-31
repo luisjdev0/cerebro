@@ -4741,6 +4741,582 @@
       ]
     },
     {
+      "name": "Calendar",
+      "description": "cerebro-calendar (served at /api/calendar)",
+      "item": [
+        {
+          "name": "calendars",
+          "item": [
+            {
+              "name": "List calendars",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/calendar/calendars",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "calendar",
+                    "calendars"
+                  ],
+                  "query": [
+                    {
+                      "key": "mine",
+                      "value": "false",
+                      "disabled": true,
+                      "description": "Only the caller's own."
+                    }
+                  ]
+                },
+                "description": "The calendars the caller can read: local ones and imported ones. Creates the caller's \"My events\" the first time."
+              }
+            },
+            {
+              "name": "Create a calendar",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/calendar/calendars",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "calendar",
+                    "calendars"
+                  ]
+                },
+                "description": "A local calendar of the caller's own.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"string\",\n  \"color\": \"string\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Import a calendar by address",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/calendar/calendars/import",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "calendar",
+                    "calendars",
+                    "import"
+                  ]
+                },
+                "description": "Subscribes to an external .ics calendar, read-only, and reads it once before answering; `sync_error` says why when that fails. Only public addresses unless the operator allows private ones.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"string\",\n  \"url\": \"string\",\n  \"color\": \"string\",\n  \"refresh_minutes\": 60\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Read a calendar",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/calendar/calendars/:calendar_id",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "calendar",
+                    "calendars",
+                    ":calendar_id"
+                  ],
+                  "variable": [
+                    {
+                      "key": "calendar_id",
+                      "value": "",
+                      "description": "path parameter"
+                    }
+                  ]
+                },
+                "description": "One calendar, with the state of its last refresh when it is imported."
+              }
+            },
+            {
+              "name": "Change a calendar",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/calendar/calendars/:calendar_id",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "calendar",
+                    "calendars",
+                    ":calendar_id"
+                  ],
+                  "variable": [
+                    {
+                      "key": "calendar_id",
+                      "value": "",
+                      "description": "path parameter"
+                    }
+                  ]
+                },
+                "description": "Name and colour; for an imported one also its address and refresh interval. Its creator or an administrator.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"string\",\n  \"color\": \"string\",\n  \"url\": \"string\",\n  \"refresh_minutes\": 15.0\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Delete a calendar",
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/calendar/calendars/:calendar_id",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "calendar",
+                    "calendars",
+                    ":calendar_id"
+                  ],
+                  "variable": [
+                    {
+                      "key": "calendar_id",
+                      "value": "",
+                      "description": "path parameter"
+                    }
+                  ]
+                },
+                "description": "Deletes it with all its events. \"My events\" cannot be deleted. Its creator or an administrator."
+              }
+            },
+            {
+              "name": "Refresh an imported calendar now",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/calendar/calendars/:calendar_id/sync",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "calendar",
+                    "calendars",
+                    ":calendar_id",
+                    "sync"
+                  ],
+                  "variable": [
+                    {
+                      "key": "calendar_id",
+                      "value": "",
+                      "description": "path parameter"
+                    }
+                  ]
+                },
+                "description": "Reads the source again and answers with the outcome. Its creator or an administrator."
+              }
+            }
+          ]
+        },
+        {
+          "name": "events",
+          "item": [
+            {
+              "name": "Create an event",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/calendar/events",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "calendar",
+                    "events"
+                  ]
+                },
+                "description": "In a local calendar the caller may write in.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"calendar_id\": \"00000000-0000-0000-0000-000000000000\",\n  \"title\": \"string\",\n  \"start\": \"string\",\n  \"end\": \"string\",\n  \"all_day\": false,\n  \"timezone\": \"UTC\",\n  \"rrule\": \"string\",\n  \"description\": \"string\",\n  \"location\": \"string\",\n  \"reminder_minutes\": [\n    0.0\n  ],\n  \"color\": \"string\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Read an event",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/calendar/events/:event_id",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "calendar",
+                    "events",
+                    ":event_id"
+                  ],
+                  "variable": [
+                    {
+                      "key": "event_id",
+                      "value": "",
+                      "description": "path parameter"
+                    }
+                  ]
+                },
+                "description": "One event or series, local or imported."
+              }
+            },
+            {
+              "name": "Change an event",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/calendar/events/:event_id",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "calendar",
+                    "events",
+                    ":event_id"
+                  ],
+                  "variable": [
+                    {
+                      "key": "event_id",
+                      "value": "",
+                      "description": "path parameter"
+                    }
+                  ]
+                },
+                "description": "A series changes as a whole. Events of imported calendars are read-only.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"calendar_id\": \"00000000-0000-0000-0000-000000000000\",\n  \"title\": \"string\",\n  \"start\": \"string\",\n  \"end\": \"string\",\n  \"all_day\": false,\n  \"timezone\": \"string\",\n  \"rrule\": \"string\",\n  \"description\": \"string\",\n  \"location\": \"string\",\n  \"reminder_minutes\": [\n    0.0\n  ],\n  \"color\": \"string\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Delete an event",
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/calendar/events/:event_id",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "calendar",
+                    "events",
+                    ":event_id"
+                  ],
+                  "variable": [
+                    {
+                      "key": "event_id",
+                      "value": "",
+                      "description": "path parameter"
+                    }
+                  ]
+                },
+                "description": "A series is deleted as a whole. Events of imported calendars are read-only."
+              }
+            }
+          ]
+        },
+        {
+          "name": "feed",
+          "item": [
+            {
+              "name": "Read your feed link",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/calendar/feed",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "calendar",
+                    "feed"
+                  ]
+                },
+                "description": "The subscription link of the caller and what it includes. Needs the `write` scope and a token that is not limited: the link is a credential."
+              }
+            },
+            {
+              "name": "Turn your feed on or change what it includes",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/calendar/feed",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "calendar",
+                    "feed"
+                  ]
+                },
+                "description": "Creates the link the first time; afterwards the link stays and only the choices change.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"sources\": [\n    \"event\"\n  ],\n  \"include_others\": false\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Turn your feed off",
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/calendar/feed",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "calendar",
+                    "feed"
+                  ]
+                },
+                "description": "The link stops working."
+              }
+            },
+            {
+              "name": "Replace your feed link",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/calendar/feed/rotate",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "calendar",
+                    "feed",
+                    "rotate"
+                  ]
+                },
+                "description": "A new link; the old one stops working at once."
+              }
+            },
+            {
+              "name": "Download a feed",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/calendar/feed/:token}.ic",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "calendar",
+                    "feed",
+                    ":token}.ic"
+                  ],
+                  "variable": [
+                    {
+                      "key": "token}.ic",
+                      "value": "",
+                      "description": "path parameter"
+                    }
+                  ]
+                },
+                "description": "The .ics a calendar app subscribes to. The secret in the address is the only credential: no token. Answers 404 once the link is replaced or turned off, or its owner is revoked."
+              }
+            }
+          ]
+        },
+        {
+          "name": "health",
+          "item": [
+            {
+              "name": "Check that the service is up",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/calendar/health",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "calendar",
+                    "health"
+                  ]
+                },
+                "description": "Answers `ok` when the service can reach its database. Needs no token."
+              }
+            }
+          ]
+        },
+        {
+          "name": "items",
+          "item": [
+            {
+              "name": "List what falls in a range",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/calendar/items",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "calendar",
+                    "items"
+                  ],
+                  "query": [
+                    {
+                      "key": "start",
+                      "value": "string",
+                      "disabled": true,
+                      "description": "First day or instant. Today when missing."
+                    },
+                    {
+                      "key": "end",
+                      "value": "string",
+                      "disabled": true,
+                      "description": "Last day (included) or instant. 30 days after `start` when missing."
+                    },
+                    {
+                      "key": "timezone",
+                      "value": "UTC",
+                      "disabled": true,
+                      "description": "IANA time zone of the days and of the times answered."
+                    },
+                    {
+                      "key": "sources",
+                      "value": "['event']",
+                      "disabled": true,
+                      "description": "Only these sources; repeat the parameter."
+                    },
+                    {
+                      "key": "calendar_id",
+                      "value": "00000000-0000-0000-0000-000000000000",
+                      "disabled": true,
+                      "description": "Only the events of this calendar."
+                    },
+                    {
+                      "key": "q",
+                      "value": "string",
+                      "disabled": true,
+                      "description": "Only items containing this text."
+                    },
+                    {
+                      "key": "mine",
+                      "value": "false",
+                      "disabled": true,
+                      "description": "Only what is the caller's own."
+                    }
+                  ]
+                },
+                "description": "Events of own and imported calendars (series expanded), planner task due dates, project and stage target dates and, for administrators, scheduled hook runs; each item says its `source`. `unavailable` names sources whose module is not deployed."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "Auth",
       "description": "cerebro-auth (served at /api/auth)",
       "item": [

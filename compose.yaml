@@ -263,6 +263,38 @@ services:
       start_period: 60s
       start_interval: 2s
 
+  # cerebro-calendar API: calendars, events, .ics feeds and imported calendars. Same shared Postgres
+  # (cerebro_calendar schema). It reads the dates of planner and hooks through SQL functions they
+  # publish, and starts without them. The refresh of imported calendars runs inside it.
+  cerebro-calendar-api:
+    build:
+      context: ./packages/cerebro-calendar
+    image: cerebro-calendar-api
+    container_name: cerebro-calendar-api
+    restart: unless-stopped
+    profiles: ["full"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      cerebro-auth-api:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql://knowledgeos:${POSTGRES_PASSWORD}@postgres:5432/knowledgeos
+      APP_PORT: 8000
+    ports:
+      # Host-side port made configurable via CEREBRO_CALENDAR_HOST_PORT (default 8012) - same reason
+      # as POSTGRES_HOST_PORT above.
+      - "127.0.0.1:${CEREBRO_CALENDAR_HOST_PORT:-8012}:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:8000/health', timeout=3).status==200 else 1)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+      start_interval: 2s
+
   # Where command hooks run. OFF by default: it has its own profile and is started with
   # `docker compose --profile full --profile hooks-runner up -d`. It runs whatever an administrator
   # schedules, so it gets nothing of the deployment: no env_file (only the secret it shares with
@@ -356,6 +388,8 @@ services:
         condition: service_healthy
       cerebro-hooks-api:
         condition: service_healthy
+      cerebro-calendar-api:
+        condition: service_healthy
       cerebro-auth-api:
         condition: service_healthy
     environment:
@@ -364,6 +398,7 @@ services:
       CEREBRO_FLOWS_URL: http://cerebro-flows-api:8000
       CEREBRO_PLANNER_URL: http://cerebro-planner-api:8000
       CEREBRO_HOOKS_URL: http://cerebro-hooks-api:8000
+      CEREBRO_CALENDAR_URL: http://cerebro-calendar-api:8000
       CEREBRO_AUTH_URL: http://cerebro-auth-api:8000
       CEREBRO_PUBLIC_URL: ${CEREBRO_PUBLIC_URL:-}
       CEREBRO_AGENT_NAME: cerebro-mcp-http
@@ -415,6 +450,8 @@ services:
       cerebro-planner-api:
         condition: service_healthy
       cerebro-hooks-api:
+        condition: service_healthy
+      cerebro-calendar-api:
         condition: service_healthy
       cerebro-auth-api:
         condition: service_healthy

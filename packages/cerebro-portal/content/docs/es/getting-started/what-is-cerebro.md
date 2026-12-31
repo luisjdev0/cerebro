@@ -21,6 +21,7 @@ Se mantienen separados a propósito, para que cada uno haga bien su trabajo.
 - Una respuesta a incidentes o una lista de incorporación, con un orden de pasos, es un [flujo](/docs/concepts/how-a-flow-runs).
 - Un trabajo que se sigue durante semanas, con sus etapas y lo que falta, es un [proyecto del planner](/docs/concepts/planner).
 - Algo que el servidor debe hacer a una hora fija, como llamar a un webhook o ejecutar un script, es una [programación](/docs/concepts/hooks), que gestionan los administradores.
+- Una cita, o ver juntas las fechas de tu trabajo y tus otros calendarios, es cosa del [calendario](/docs/concepts/calendar).
 
 Una memoria puede apuntar a un documento en lugar de copiarlo, con una dirección como `cerebro-docs://category/slug`.
 
@@ -37,7 +38,7 @@ Una memoria puede apuntar a un documento en lugar de copiarlo, con una direcció
 asistente / CLI / navegador
           |
        gateway            un solo puerto
-          |-- /api/memory  /api/docs  /api/flows  /api/planner  /api/hooks  /api/auth
+          |-- /api/memory  /api/docs  /api/flows  /api/planner  /api/hooks  /api/calendar  /api/auth
           |-- /mcp         herramientas para asistentes
           |-- /docs/api    referencia interactiva de la API
           |-- /docs        esta documentación

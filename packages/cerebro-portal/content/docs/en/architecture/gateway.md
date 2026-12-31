@@ -7,7 +7,7 @@ The `gateway` service is a Caddy (`gateway/Caddyfile`) and the only port meant t
 | Path | Goes to | Note |
 |---|---|---|
 | `/health` | The gateway itself | Plain text |
-| `/api/memory/*`, `/api/docs/*`, `/api/flows/*`, `/api/planner/*`, `/api/hooks/*`, `/api/auth/*` | The six APIs on port 8000 | The prefix is removed |
+| `/api/memory/*`, `/api/docs/*`, `/api/flows/*`, `/api/planner/*`, `/api/hooks/*`, `/api/calendar/*`, `/api/auth/*` | The seven APIs on port 8000 | The prefix is removed |
 | `/api`, `/api/` | Redirect to `/docs/api` | Temporary, 302 |
 | `/.well-known/oauth-*` | `cerebro-auth` | OAuth discovery |
 | `/mcp*` | `cerebro-mcp` | Not stripped, flushed immediately |

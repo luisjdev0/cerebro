@@ -94,7 +94,7 @@ def cmd_backup(args: argparse.Namespace, *, client: AuthClient | None = None) ->
         pass
 
     size = out_file.stat().st_size
-    print(f"Backup saved to {out_file} ({size} bytes) - covers memory, docs, flows, planner, hooks and auth (a single shared Postgres).")
+    print(f"Backup saved to {out_file} ({size} bytes) - covers memory, docs, flows, planner, hooks, calendar and auth (a single shared Postgres).")
 
 
 def cmd_restore(args: argparse.Namespace) -> None:
@@ -189,14 +189,14 @@ def cmd_token_create(args: argparse.Namespace, *, client: AuthClient | None = No
         sys.exit(1)
 
     modules = _split_csv(args.modules)
-    narrowed = (modules is not None and set(modules) != {"memory", "docs", "flows", "planner", "hooks"}) or any(
-        v is not None for v in (args.memory_contexts, args.docs_categories, args.flows_categories, args.planner_projects)
+    narrowed = (modules is not None and set(modules) != {"memory", "docs", "flows", "planner", "hooks", "calendar"}) or any(
+        v is not None for v in (args.memory_contexts, args.docs_categories, args.flows_categories, args.planner_projects, getattr(args, "calendars", None))
     )
     if args.access_level == "admin" and narrowed:
         print(
             "Error: administrators are never limited by module, context or category. Leave out "
-            "--modules (or name all of them), --memory-contexts, --docs-categories, --flows-categories "
-            "and --planner-projects.",
+            "--modules (or name all of them), --memory-contexts, --docs-categories, --flows-categories, "
+            "--planner-projects and --calendars.",
             file=sys.stderr,
         )
         sys.exit(1)
@@ -219,6 +219,8 @@ def cmd_token_create(args: argparse.Namespace, *, client: AuthClient | None = No
         module_scopes["flows"] = {"categories": _split_csv(args.flows_categories) or []}
     if args.planner_projects is not None:
         module_scopes["planner"] = {"projects": _split_csv(args.planner_projects) or []}
+    if getattr(args, "calendars", None) is not None:
+        module_scopes["calendar"] = {"calendars": _split_csv(args.calendars) or []}
 
     client = client or _auth_client()
     try:
