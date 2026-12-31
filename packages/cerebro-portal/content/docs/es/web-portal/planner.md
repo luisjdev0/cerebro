@@ -10,6 +10,8 @@ Sigue [proyectos, etapas y tareas](/docs/concepts/planner) en un tablero. La sec
 
 El lápiz junto al nombre del proyecto abre un panel lateral para editar esos campos, **Archivarlo** o eliminarlo. Solo pueden quien lo creó o un administrador. Eliminar un proyecto borra también su contexto y categoría propios con todo su contenido: la confirmación muestra cuántas tareas, memorias y documentos son, y cuántos son de otras personas, pide escribir el nombre del proyecto y ofrece **Mejor archivar**. **Archivados**, arriba de la lista, muestra los proyectos archivados con **Restaurar**; sus tableros son de solo lectura.
 
+Cada proyecto muestra su **estado** (Activo, En pausa, Terminado o Cancelado) en la tarjeta y en la tabla. En la tabla se cambia en la misma fila, y las filas se arrastran para ordenarlas a tu gusto; ese orden es solo tuyo y lo siguen las tarjetas. **Estado**, arriba, filtra la lista, y **Vigentes** / **Archivados** separa los archivados.
+
 ## Un proyecto {#a-project}
 
 La pestaña de un proyecto tiene su avance y enlaces a su contexto de memoria y a su categoría de documentos. El lápiz abre el panel de edición. **Tablero** y **Etapas** cambian la vista.

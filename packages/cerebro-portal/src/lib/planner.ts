@@ -16,9 +16,12 @@ export type Stage = StageRef & {
   state: StageState;
   progress: Progress;
 };
+export const PROJECT_STATUSES = ['active', 'paused', 'done', 'cancelled'] as const;
+export type ProjectStatus = (typeof PROJECT_STATUSES)[number];
 export type ProjectSummary = {
   slug: string;
   name: string;
+  status: ProjectStatus;
   excerpt: string | null;
   target_date: string | null;
   progress: Progress;
@@ -92,7 +95,11 @@ export type ProjectInput = {
 };
 export const createProject = (body: ProjectInput & { slug: string; stages: { name: string }[] }) =>
   api<Project>('/planner/projects', { method: 'POST', json: body });
-export const updateProject = (slug: string, body: Partial<ProjectInput>) => api<Project>(projectPath(slug), { method: 'PATCH', json: body });
+export const updateProject = (slug: string, body: Partial<ProjectInput & { status: ProjectStatus }>) =>
+  api<Project>(projectPath(slug), { method: 'PATCH', json: body });
+/** The place of a project in the caller's own list. */
+export const rankProject = (slug: string, beforeSlug: string | null) =>
+  api<unknown>(`${projectPath(slug)}/rank`, { method: 'POST', json: { before_slug: beforeSlug } });
 export const archiveProject = (slug: string) => api<Project>(`${projectPath(slug)}/archive`, { method: 'POST' });
 export const unarchiveProject = (slug: string) => api<Project>(`${projectPath(slug)}/unarchive`, { method: 'POST' });
 export type DeletionPreview = {

@@ -10,6 +10,8 @@ Follow [projects, stages and tasks](/docs/concepts/planner) on a board. The **Pl
 
 The pencil next to the name of a project opens a panel at the side, to edit those fields, **Archive** it or delete it. Only its creator or an administrator can. Deleting a project also deletes its own context and category with everything in them: the confirmation shows how many tasks, memories and documents that is, and how many are other people’s, asks you to type the project’s name and offers **Archive instead**. **Archived**, above the list, shows the archived projects with **Restore**; their boards are read only.
 
+Each project shows its **status** (Active, Paused, Done or Cancelled) on its card and in the table. In the table it is changed in the row, and rows are dragged to order them; that order is yours alone and the cards follow it. **Status**, above, filters the list, and **Current** / **Archived** separates the archived ones.
+
 ## A project
 
 The tab of a project has its progress and links to its memory context and document category. The pencil opens the edit panel. **Board** and **Stages** change the view.

@@ -7,7 +7,7 @@ import { useAuth } from '../lib/auth';
 import { listCategories } from '../lib/documents';
 import { dropDraft } from '../lib/drafts';
 import { listContexts, slugify } from '../lib/memories';
-import { archiveProject, createProject, getProject, updateProject, type Project } from '../lib/planner';
+import { archiveProject, createProject, getProject, updateProject, PROJECT_STATUSES, type Project, type ProjectStatus } from '../lib/planner';
 import { ArchiveButton } from './archive';
 import { DateField } from './DateField';
 import { DeleteProjectDialog } from './DeleteProjectDialog';
@@ -86,6 +86,7 @@ function ProjectForm({ project, onClose, onCancel, onSaved, onArchived, onDelete
     category: project?.docs_category ?? '',
     stages: '',
     link: false,
+    status: project?.status ?? ('active' as ProjectStatus),
   };
   const [form, update] = useDraft(draftKey, initial);
   const [contexts, setContexts] = useState<Option[]>([]);
@@ -97,7 +98,7 @@ function ProjectForm({ project, onClose, onCancel, onSaved, onArchived, onDelete
     if (canSee('memory')) listContexts().then(setContexts, () => undefined);
     if (canSee('docs')) listCategories().then(setCategories, () => undefined);
   }, []);
-  const changed = (['name', 'description', 'target', 'context', 'category'] as const).some((k) => form[k] !== initial[k]);
+  const changed = (['name', 'description', 'target', 'context', 'category', 'status'] as const).some((k) => form[k] !== initial[k]);
 
   const run = async (fn: () => Promise<void>) => {
     setBusy(true);
@@ -123,7 +124,7 @@ function ProjectForm({ project, onClose, onCancel, onSaved, onArchived, onDelete
     void run(async () => {
       const stages = [...new Set(form.stages.split('\n').map((s) => s.trim()).filter(Boolean))];
       const saved = project
-        ? await updateProject(project.slug, body)
+        ? await updateProject(project.slug, { ...body, status: form.status })
         : await createProject({ ...body, slug: form.slug, stages: stages.map((name) => ({ name })) });
       dropDraft(draftKey);
       onSaved(saved);
@@ -175,6 +176,16 @@ function ProjectForm({ project, onClose, onCancel, onSaved, onArchived, onDelete
           />
           <small>{project ? t('planner.project.slugFixed') : t('memory.form.slugHint')}</small>
         </label>
+        {project && (
+          <label className="cb-field">
+            <span>{t('planner.project.status')}</span>
+            <select className="cb-input" value={form.status} onChange={(e) => update({ status: e.target.value as ProjectStatus })}>
+              {PROJECT_STATUSES.map((value) => (
+                <option key={value} value={value}>{t(`planner.project.statuses.${value}`)}</option>
+              ))}
+            </select>
+          </label>
+        )}
         <label className="cb-field">
           <span>{t('planner.project.description')}</span>
           <textarea rows={8} maxLength={4000} className="cb-input" value={form.description} onChange={(e) => update({ description: e.target.value })} />

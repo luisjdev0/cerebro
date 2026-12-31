@@ -12,6 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - **A project has a status** (`active` by default, `paused`, `done`, `cancelled`): `PATCH /projects/{slug}`,
   `GET /projects?status=`, `planner_update_project`, CLI `planner project update --status`. It hides and locks nothing.
 - **Each person orders their own list of projects** with `POST /projects/{slug}/rank`.
+- **Portal.** The projects table changes the status in the row, moves rows to order the list and filters by
+  status; cards show the status. The switch "Active / Archived" is now "Current / Archived".
 
 ### Added (project spaces)
 

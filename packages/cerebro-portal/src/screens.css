@@ -76,6 +76,9 @@
 /* Context and category cards */
 .cb-card { min-height: 176px; }
 .cb-card h2 { margin: 0; font-size: 14px; font-weight: 600; }
+.cb-card__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.cb-card__head h2 { min-width: 0; overflow-wrap: anywhere; }
+.cb-card__head .cb-pill { flex: none; font-weight: 600; }
 .cb-card__desc { display: -webkit-box; margin: 0; min-height: 36px; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; color: var(--td-muted-text); font-size: 12px; line-height: 1.5; }
 .cb-figures strong { margin-inline-end: 8px; font-size: 26px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .cb-figures span { color: var(--td-muted-text); font-size: 11px; }
@@ -235,6 +238,10 @@ textarea.cb-input { line-height: 1.55; resize: vertical; }
 .cb-pill[data-status='in_progress'] { --cb-c: #2563eb; }
 .cb-pill[data-status='awaiting'] { --cb-c: #d97706; }
 .cb-pill[data-status='aborted'] { --cb-c: #dc2626; }
+.cb-pill[data-status='active'] { --cb-c: #2563eb; }
+.cb-pill[data-status='paused'] { --cb-c: #d97706; }
+.cb-pill[data-status='done'] { --cb-c: #16a34a; }
+.cb-pill[data-status='cancelled'] { --cb-c: #64748b; }
 .cb-start { align-self: flex-start; }
 .cb-yamlbox { font-family: var(--td-font-mono); font-size: 12px; line-height: 1.55; white-space: pre; }
 .cb-validate { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
@@ -557,6 +564,10 @@ select[data-status='pending'], select[data-status] option[value='pending'] { --c
 select[data-status='in_progress'], select[data-status] option[value='in_progress'] { --cb-status: #2563eb; }
 select[data-status='blocked'], select[data-status] option[value='blocked'] { --cb-status: #d97706; }
 select[data-status='done'], select[data-status] option[value='done'] { --cb-status: #16a34a; }
+/* A project's own statuses (it shares `done` with tasks). */
+select[data-status='active'], select[data-status] option[value='active'] { --cb-status: #2563eb; }
+select[data-status='paused'], select[data-status] option[value='paused'] { --cb-status: #d97706; }
+select[data-status='cancelled'], select[data-status] option[value='cancelled'] { --cb-status: #64748b; }
 .td-shell select[data-status] {
   border: 1px solid color-mix(in srgb, var(--cb-status) 45%, transparent);
   border-radius: 99px;
