@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowRight, Plus } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Button } from 'tabdeck-ui';
 import { Card, CardGrid, Table, ViewSwitch, type TableColumn, type TableSort } from 'tabdeck-ui/data';
@@ -205,17 +205,11 @@ export function Projects() {
               <Bar value={share(p.progress)} />
             </>
           );
-          const link = (
-            <button type="button" className="cb-link" aria-label={t('planner.project.viewBoardOf', { name: p.name })} onClick={() => board(p)}>
-              {t('planner.project.viewBoard')} <ArrowRight size={14} aria-hidden />
-            </button>
-          );
           return archived ? (
             <Card key={p.slug} className="cb-card" label={t('planner.project.viewBoardOf', { name: p.name })} onSelect={() => board(p)}>
               {body}
               <div className="cb-card__foot">
                 <RestoreButton name={p.name} busy={archiving.busy} onClick={() => archiving.restore(() => unarchiveProject(p.slug))} />
-                {link}
               </div>
             </Card>
           ) : (
@@ -223,7 +217,6 @@ export function Projects() {
               {body}
               <div className="cb-card__foot">
                 <Badge>{stage(p)}</Badge>
-                {link}
               </div>
             </Card>
           );
