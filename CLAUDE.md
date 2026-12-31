@@ -169,6 +169,12 @@ Contexts, document/flow categories and planner projects have a `created_by_user_
 `admin`/root may modify them (`Principal.may_modify`; group `owner` access does not count).
 Adding content to them is not modifying them, and a row with no creator is admin-only.
 
+**Project spaces** are a deliberate exception to gate 2: a planner project owns a memory context and a
+document category, and whoever can use the project has full read and write inside them, including other
+people's memories and documents. Token scopes still narrow it, and a context or category that is only linked
+keeps the usual rules. The planner manages a project's space only through the SQL functions memory and docs
+publish for it (`project_space_*`), the one exception to modules never reaching into each other's data.
+
 The root token (`.env`'s `API_TOKEN`) still bypasses both gates with no DB row, same
 as before unification. Token/user/group management (`cerebro token create`,
 `cerebro user create`, `cerebro group ...`, MCP `auth_*` tools) lives exclusively in

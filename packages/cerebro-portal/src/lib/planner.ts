@@ -95,6 +95,17 @@ export const createProject = (body: ProjectInput & { slug: string; stages: { nam
 export const updateProject = (slug: string, body: Partial<ProjectInput>) => api<Project>(projectPath(slug), { method: 'PATCH', json: body });
 export const archiveProject = (slug: string) => api<Project>(`${projectPath(slug)}/archive`, { method: 'POST' });
 export const unarchiveProject = (slug: string) => api<Project>(`${projectPath(slug)}/unarchive`, { method: 'POST' });
+export type DeletionPreview = {
+  memory_context: string | null;
+  docs_category: string | null;
+  tasks: number;
+  tasks_by_others: number;
+  memories: number;
+  memories_by_others: number;
+  documents: number;
+  documents_by_others: number;
+};
+export const previewProjectDeletion = (slug: string) => api<DeletionPreview>(`${projectPath(slug)}/deletion-preview`);
 export const deleteProject = (slug: string) => api<unknown>(`${projectPath(slug)}?force=true`, { method: 'DELETE' });
 
 export type StageInput = { name: string; start_date: string | null; target_date: string | null; position?: number };

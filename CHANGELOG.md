@@ -16,6 +16,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   is not an admin. `GET /projects/{slug}/deletion-preview` tells beforehand how much, and how much of it other
   people created; without `force` the deletion is refused with those counts. CLI:
   `planner project delete-preview`.
+- **Portal.** A new project chooses between its own space and linking existing ones. Deleting one shows how many
+  tasks, memories and documents go with it (and how many are other people's), asks for the project's name and
+  offers archiving instead.
 - **Full access inside a project's space (change in behavior).** Whoever can use the project (its creator,
   members of a group that names it, `owner` members of the creator's groups, admins) reads, adds, edits,
   archives and deletes inside its context and category, including what others wrote. Narrowed and read-only

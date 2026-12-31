@@ -6,9 +6,9 @@ Sigue [proyectos, etapas y tareas](/docs/concepts/planner) en un tablero. La sec
 
 **Planner › Proyectos** muestra cada proyecto como una tarjeta: las tareas hechas sobre el total, la fecha meta y la etapa actual. Al hacer clic en una tarjeta, el proyecto se abre en su propia pestaña.
 
-**Nuevo proyecto** pide un nombre, un identificador que después no se puede cambiar y, opcionalmente, una descripción, una fecha meta, un contexto de memoria, una categoría de documentos y las primeras etapas, una por línea. Un contexto o categoría que se deje vacío [se crea para el proyecto](/docs/concepts/planner); elegir uno solo lo enlaza.
+**Nuevo proyecto** pide un nombre, un identificador que después no se puede cambiar y, opcionalmente, una descripción, una fecha meta y las primeras etapas, una por línea. En **Memorias y documentos**, **Espacio propio del proyecto** [crea un contexto y una categoría para él](/docs/concepts/planner); **Enlazar unos que ya existen** permite elegirlos, lo que solo los enlaza, y lo que dejes vacío se crea para el proyecto.
 
-El lápiz junto al nombre del proyecto abre un panel lateral para editar esos campos, **Archivarlo** o eliminarlo. Solo pueden quien lo creó o un administrador. Eliminar un proyecto borra también su contexto y categoría propios con todo su contenido. **Archivados**, arriba de la lista, muestra los proyectos archivados con **Restaurar**; sus tableros son de solo lectura.
+El lápiz junto al nombre del proyecto abre un panel lateral para editar esos campos, **Archivarlo** o eliminarlo. Solo pueden quien lo creó o un administrador. Eliminar un proyecto borra también su contexto y categoría propios con todo su contenido: la confirmación muestra cuántas tareas, memorias y documentos son, y cuántos son de otras personas, pide escribir el nombre del proyecto y ofrece **Mejor archivar**. **Archivados**, arriba de la lista, muestra los proyectos archivados con **Restaurar**; sus tableros son de solo lectura.
 
 ## Un proyecto {#a-project}
 
