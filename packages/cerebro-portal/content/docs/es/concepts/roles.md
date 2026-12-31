@@ -14,7 +14,7 @@ Un token puede acotar lo que conceden los grupos de un usuario, nunca ampliarlo.
 
 ## Contraseñas y el nivel `user` {#passwords-and-the-user-level}
 
-Una sesión con contraseña no nombra módulos propios. Por eso una persona con nivel `user` abre memoria, documentos, flujos y planner, y trabaja en ellos con lo que ha creado. Los [hooks](/docs/concepts/hooks) quedan aparte: solo los tienen los administradores. Sin ningún grupo no ve nada de los demás.
+Una sesión con contraseña no nombra módulos propios. Por eso una persona con nivel `user` abre memoria, documentos, flujos y planner, y trabaja en ellos con lo que ha creado. Las [programaciones](/docs/concepts/hooks) quedan aparte: solo las tienen los administradores. Sin ningún grupo no ve nada de los demás.
 
 ## Qué da un grupo al nivel `user` {#what-a-group-gives-the-user-level}
 

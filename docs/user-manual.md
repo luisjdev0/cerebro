@@ -381,8 +381,10 @@ cerebro hooks script upload cleanup.sh
 
 Headers marked secret are stored encrypted and never shown again. Commands run in a separate container that
 whoever hosts the server has to turn on (`cerebro hooks status` says whether it is available). You can also ask
-your assistant ("call that address every morning at 7"); it should confirm with you first. The web portal has no
-screens for hooks yet.
+your assistant ("call that address every morning at 7"); it should confirm with you first.
+
+In the web portal they are under **Schedules**: the list with its run history, a tab to create or edit one and test
+it before saving, and **Scripts** to upload `.sh` files. Only administrators see the section.
 
 ---
 

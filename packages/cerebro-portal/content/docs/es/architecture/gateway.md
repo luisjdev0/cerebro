@@ -11,7 +11,7 @@ El servicio `gateway` es un Caddy (`gateway/Caddyfile`) y el único puerto pensa
 | `/api`, `/api/` | Redirige a `/docs/api` | Temporal, 302 |
 | `/.well-known/oauth-*` | `cerebro-auth` | Descubrimiento OAuth |
 | `/mcp*` | `cerebro-mcp` | No se quita el prefijo, envío inmediato |
-| `/memory/*`, `/flows/*`, `/auth/*` | Las mismas API | Alias antiguos. El planner y hooks no tienen |
+| `/memory/*`, `/flows/*`, `/auth/*` | Las mismas API | Alias antiguos. El planner y las programaciones no tienen |
 | Una lista de rutas bajo `/docs` | `cerebro-docs` | Alias antiguo, `@docs_api` |
 | `/install/*` | Archivos de `gateway/install` | Instaladores de la línea de comandos |
 | Todo lo demás | `cerebro-portal` | Portal y documentación |

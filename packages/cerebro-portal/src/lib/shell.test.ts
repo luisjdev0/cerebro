@@ -27,7 +27,7 @@ describe('routes', () => {
 
 describe('categories', () => {
   it('groups panels by module, with administration apart', () => {
-    expect(PANELS.map(categoryOf)).toEqual(['memory', 'memory', 'documents', 'documents', 'flows', 'flows', 'flows', 'planner', 'planner', 'admin', 'admin', 'admin', 'admin', 'admin', null, 'documents']);
+    expect(PANELS.map(categoryOf)).toEqual(['memory', 'memory', 'documents', 'documents', 'flows', 'flows', 'flows', 'planner', 'planner', 'schedules', 'schedules', 'admin', 'admin', 'admin', 'admin', 'admin', null, 'documents']);
   });
   it('accepts what earlier versions stored: the Knowledge category, which is gone', () => {
     const old = parseShell(JSON.stringify({ tabs: ['memory'], queries: { memory: '?id=1' }, categoryId: 'knowledge' }));
@@ -241,5 +241,23 @@ describe('project tabs', () => {
     expect(s.tabs).toEqual(['doc:p1']);
     expect(activeTab(s, 'projects', '?project=web')).toBe('doc:p1');
     expect(parseShell(JSON.stringify(s))).toMatchObject({ tabs: ['doc:p1'], docs: { p1: { ref: 'web', kind: 'project' } } });
+  });
+});
+
+describe('schedules', () => {
+  it('are for administrators only, in a category of their own', () => {
+    expect(allowedPanels(() => true, false)).not.toContain('schedules');
+    expect(allowedPanels(() => true, false)).not.toContain('scripts');
+    expect(allowedPanels(() => false, true)).toEqual(expect.arrayContaining(['schedules', 'scripts']));
+    expect(categoryOf('schedules')).toBe('schedules');
+    expect(categoryOf('scripts')).toBe('schedules');
+  });
+  it('are written in tabs of their own', () => {
+    const shell = visit(EMPTY_SHELL, 'schedules', '?edit=new', true);
+    expect(shell.tabs).toEqual(['doc:s1']);
+    expect(shell.docs.s1).toEqual({ ref: 'new', kind: 'schedule' });
+    expect(urlFor(shell, 'doc:s1')).toBe('/schedules?edit=new');
+    expect(activeTab(shell, 'schedules', '?edit=new')).toBe('doc:s1');
+    expect(parseShell(JSON.stringify(shell)).tabs).toEqual(['doc:s1']);
   });
 });

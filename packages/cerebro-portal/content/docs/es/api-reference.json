@@ -1104,7 +1104,7 @@
     "tags": {
       "Service": "Servicio",
       "Insights": "Métricas",
-      "Hooks": "Hooks",
+      "Hooks": "Programaciones",
       "Runs": "Ejecuciones",
       "Scripts": "Scripts"
     },
@@ -1114,15 +1114,15 @@
         "description": "Responde `ok` cuando el servicio puede llegar a su base de datos. No necesita token."
       },
       "get_stats_stats_get": {
-        "summary": "Ver las cifras de los hooks",
-        "description": "Cuántos hooks hay, cuántos están activos (habilitados y con próxima ejecución), cuántas ejecuciones siguen en curso y cuántas fallidas terminaron en las últimas 24 horas (entre las que aún se conservan).",
+        "summary": "Ver las cifras de las programaciones",
+        "description": "Cuántas programaciones hay, cuántas están activas (habilitadas y con próxima ejecución), cuántas ejecuciones siguen en curso y cuántas fallidas terminaron en las últimas 24 horas (entre las que aún se conservan).",
         "params": {
           "authorization": "`Bearer <token>`: un token de API o de sesión."
         }
       },
       "get_runner_runner_get": {
         "summary": "Comprobar el ejecutor de comandos",
-        "description": "Si los hooks de comando pueden ejecutarse ahora y, si no, por qué. El ejecutor es un contenedor aparte, apagado por defecto.",
+        "description": "Si las programaciones de comando pueden ejecutarse ahora y, si no, por qué. El ejecutor es un contenedor aparte, apagado por defecto.",
         "params": {
           "authorization": "`Bearer <token>`: un token de API o de sesión."
         }
@@ -1135,8 +1135,8 @@
         }
       },
       "list_hooks_hooks_get": {
-        "summary": "Listar hooks",
-        "description": "Todos los hooks por nombre, con su programación, la próxima ejecución y el resultado de la última.",
+        "summary": "Listar programaciones",
+        "description": "Todas las programaciones por nombre, con su horario, la próxima ejecución y el resultado de la última.",
         "params": {
           "kind": "Solo de este tipo.",
           "enabled": "Solo los habilitados, o solo los deshabilitados.",
@@ -1144,8 +1144,8 @@
         }
       },
       "create_hook_hooks_post": {
-        "summary": "Crear un hook",
-        "description": "Guarda un hook de webhook o de comando con su programación. Un hook de comando puede guardarse con el ejecutor apagado; sus ejecuciones fallan hasta que esté encendido.",
+        "summary": "Crear una programación",
+        "description": "Guarda una programación de webhook o de comando con su horario. Una programación de comando puede guardarse con el ejecutor apagado; sus ejecuciones fallan hasta que esté encendido.",
         "params": {
           "authorization": "`Bearer <token>`: un token de API o de sesión.",
           "x-agent-name": "Nombre del agente que llama, guardado como autor. Solo se usa con el token raíz; cualquier otro token queda registrado con su propio nombre."
@@ -1159,42 +1159,42 @@
         }
       },
       "get_hook_hooks__hook__get": {
-        "summary": "Ver un hook",
-        "description": "Un hook con su definición. Los valores de las cabeceras secretas nunca se devuelven.",
+        "summary": "Ver una programación",
+        "description": "Una programación con su definición. Los valores de las cabeceras secretas nunca se devuelven.",
         "params": {
-          "hook": "Nombre o id del hook.",
+          "hook": "Nombre o id de la programación.",
           "authorization": "`Bearer <token>`: un token de API o de sesión."
         }
       },
       "update_hook_hooks__hook__patch": {
-        "summary": "Editar un hook",
-        "description": "Cambia los campos indicados, también para habilitarlo o deshabilitarlo. `headers` es la lista completa; una cabecera secreta enviada sin valor conserva el guardado. La próxima ejecución se vuelve a calcular cuando cambia la programación o se habilita el hook.",
+        "summary": "Editar una programación",
+        "description": "Cambia los campos indicados, también para habilitarla o deshabilitarla. `headers` es la lista completa; una cabecera secreta enviada sin valor conserva el guardado. La próxima ejecución se vuelve a calcular cuando cambia el horario o se habilita la programación.",
         "params": {
-          "hook": "Nombre o id del hook.",
+          "hook": "Nombre o id de la programación.",
           "authorization": "`Bearer <token>`: un token de API o de sesión."
         }
       },
       "delete_hook_hooks__hook__delete": {
-        "summary": "Eliminar un hook",
-        "description": "Elimina el hook y su historial. Una ejecución en curso se abandona.",
+        "summary": "Eliminar una programación",
+        "description": "Elimina la programación y su historial. Una ejecución en curso se abandona.",
         "params": {
-          "hook": "Nombre o id del hook.",
+          "hook": "Nombre o id de la programación.",
           "authorization": "`Bearer <token>`: un token de API o de sesión."
         }
       },
       "run_hook_hooks__hook__run_post": {
-        "summary": "Ejecutar un hook ahora",
-        "description": "Inicia una ejecución en segundo plano sin cambiar la programación; también con el hook deshabilitado. Consulta la ejecución para saber cómo termina. Responde 409 mientras el hook se está ejecutando.",
+        "summary": "Ejecutar una programación ahora",
+        "description": "Inicia una ejecución en segundo plano sin cambiar el horario; también con la programación deshabilitada. Consulta la ejecución para saber cómo termina. Responde 409 mientras la programación se está ejecutando.",
         "params": {
-          "hook": "Nombre o id del hook.",
+          "hook": "Nombre o id de la programación.",
           "authorization": "`Bearer <token>`: un token de API o de sesión."
         }
       },
       "list_runs_hooks__hook__runs_get": {
-        "summary": "Listar las ejecuciones de un hook",
-        "description": "Las ejecuciones que se conservan, de la más reciente a la más antigua, sin su salida. De cada hook solo se guardan las últimas.",
+        "summary": "Listar las ejecuciones de una programación",
+        "description": "Las ejecuciones que se conservan, de la más reciente a la más antigua, sin su salida. De cada programación solo se guardan las últimas.",
         "params": {
-          "hook": "Nombre o id del hook.",
+          "hook": "Nombre o id de la programación.",
           "limit": "Máximo de ejecuciones a devolver.",
           "authorization": "`Bearer <token>`: un token de API o de sesión."
         }
@@ -1203,14 +1203,14 @@
         "summary": "Ver una ejecución",
         "description": "Una ejecución con el cuerpo de la respuesta o la salida del comando, recortados.",
         "params": {
-          "hook": "Nombre o id del hook.",
+          "hook": "Nombre o id de la programación.",
           "run_id": "Id de la ejecución.",
           "authorization": "`Bearer <token>`: un token de API o de sesión."
         }
       },
       "list_scripts_scripts_get": {
         "summary": "Listar scripts",
-        "description": "Los scripts subidos, sin su contenido, con los hooks que usan cada uno.",
+        "description": "Los scripts subidos, sin su contenido, con las programaciones que usan cada uno.",
         "params": {
           "authorization": "`Bearer <token>`: un token de API o de sesión."
         }
@@ -1233,7 +1233,7 @@
       },
       "replace_script_scripts__script__put": {
         "summary": "Reemplazar un script",
-        "description": "Reemplaza el contenido; los hooks que lo usan ejecutan el nuevo desde su siguiente ejecución.",
+        "description": "Reemplaza el contenido; las programaciones que lo usan ejecutan el nuevo desde su siguiente ejecución.",
         "params": {
           "script": "Nombre o id del script.",
           "authorization": "`Bearer <token>`: un token de API o de sesión."
@@ -1241,7 +1241,7 @@
       },
       "delete_script_scripts__script__delete": {
         "summary": "Eliminar un script",
-        "description": "Responde 409 mientras un hook lo usa.",
+        "description": "Responde 409 mientras una programación lo usa.",
         "params": {
           "script": "Nombre o id del script.",
           "authorization": "`Bearer <token>`: un token de API o de sesión."
@@ -1277,7 +1277,7 @@
       "HookUpdate.script": "Comando: nombre o id de un script subido. Indica este o `command`.",
       "HookUpdate.args": "Comando: argumentos del script.",
       "HookCreate.name": "Nombre único.",
-      "HookCreate.description": "Para qué es el hook.",
+      "HookCreate.description": "Para qué es la programación.",
       "HookCreate.kind": "`webhook` llama a una URL; `command` se ejecuta en el ejecutor. No se puede cambiar.",
       "HookCreate.enabled": "Si la programación está activa.",
       "HookCreate.cron": "Repetido: expresión cron de 5 campos. Indica esta o `run_at`.",
@@ -1290,7 +1290,7 @@
       "HookUpdate.run_at": "Fecha y hora nuevas de una única ejecución, en el futuro.",
       "HookUpdate.timezone": "Zona horaria IANA nueva.",
       "HookTest.kind": "`webhook` o `command`.",
-      "HookTest.secrets_from": "Nombre o id de un hook guardado cuyos secretos completan las cabeceras secretas enviadas sin valor. Solo si `url` tiene el mismo esquema, host y puerto que la guardada.",
+      "HookTest.secrets_from": "Nombre o id de una programación guardada cuyos secretos completan las cabeceras secretas enviadas sin valor. Solo si `url` tiene el mismo esquema, host y puerto que la guardada.",
       "ScheduleIn.cron": "Expresión cron de 5 campos. Indica esta o `run_at`.",
       "ScheduleIn.run_at": "Una única fecha y hora. Sin desfase horario se interpreta en `timezone`.",
       "ScheduleIn.timezone": "Zona horaria IANA.",

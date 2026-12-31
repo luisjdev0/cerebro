@@ -51,4 +51,4 @@ Every run records when it started and ended, whether it succeeded, the HTTP stat
 
 A saved hook can be run at any moment without changing its schedule, and a definition can be tried once before saving it.
 
-The same operations are in the API, on the command line (`cerebro hooks`) and as tools for an [assistant](/docs/agents/connect). The web portal has no screens for hooks yet.
+The same operations are in the API, on the command line (`cerebro hooks`) and as tools for an [assistant](/docs/agents/connect). In the web portal they are the [Schedules screens](/docs/web-portal/schedules).
