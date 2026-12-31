@@ -121,7 +121,7 @@ export async function getTaskColumns(filters: { project?: string; due?: DueFilte
 
 /** The place of a task among the caller's own, in "My tasks". */
 export const rankTask = (id: string, beforeId: string | null) =>
-  api<void>(`/planner/tasks/${enc(id)}/rank`, { method: 'POST', body: JSON.stringify(beforeId ? { before_id: beforeId } : {}) });
+  api<void>(`/planner/tasks/${enc(id)}/rank`, { method: 'POST', json: beforeId ? { before_id: beforeId } : {} });
 
 export type TaskInput = {
   title: string;
