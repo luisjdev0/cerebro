@@ -72,6 +72,9 @@ Reason = Annotated[
 Reference = Annotated[Annotated[str, StringConstraints(max_length=100)] | None, BeforeValidator(_empty_is_null)]
 
 
+ProjectStatus = Literal["active", "paused", "done", "cancelled"]
+
+
 class StrictIn(BaseModel):
     """Base for INPUT models: an unknown field is a 422, never silently ignored."""
 
@@ -136,6 +139,7 @@ class ProjectCreate(StrictIn):
 
 
 class ProjectUpdate(StrictIn):
+    status: ProjectStatus | None = Field(default=None, description="Where it stands. It hides and locks nothing: archiving does that.")
     name: Name | None = Field(default=None, description="New display name.")
     description: ProjectDescription = Field(default=None, description="New description; null or an empty string clears it.")
     target_date: OptionalDate = Field(default=None, description="New target date; null or an empty string clears it.")
@@ -167,6 +171,10 @@ class TaskMove(StrictIn):
     status: TaskStatus | None = Field(default=None, description="Column to drop it in: `before_id` must be in it. The current status when missing, and then `before_id` may have any.")
     before_id: UUID | None = Field(default=None, description="Place it above this task. At the end when missing.")
     blocked_reason: Reason = Field(default=None, description="Why it is blocked. Only when the column is blocked.")
+
+
+class ProjectRank(StrictIn):
+    before_slug: str | None = Field(default=None, description="The project to place it above; null or missing puts it at the end.")
 
 
 class TaskRank(StrictIn):
@@ -208,6 +216,7 @@ class ProjectSummary(BaseModel):
 
     slug: str
     name: str
+    status: ProjectStatus
     excerpt: str | None
     target_date: date | None
     progress: Progress
@@ -490,6 +499,7 @@ def project_summary(project: asyncpg.Record, stages: list[asyncpg.Record]) -> di
     return {
         "slug": project["slug"],
         "name": project["name"],
+        "status": project["status"],
         "excerpt": (project["description"] or "")[:EXCERPT_CHARS] or None,
         "target_date": project["target_date"],
         "progress": {"done": sum(s["done"] for s in stages), "total": sum(s["total"] for s in stages)},
@@ -898,12 +908,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         response_model=ProjectList,
         tags=["Projects"],
         summary="List projects and where each stands",
-        description="The projects the token can see, oldest first, each with its progress, current stage and blocked and overdue tasks.",
+        description="The projects the token can see, in the caller's own order (`/projects/{slug}/rank`) and then oldest first, each with its progress, current stage and blocked and overdue tasks.",
     )
     async def list_projects(
         pool: Pool,
         principal: Reader,
         include_archived: Annotated[bool, Query(description="Also list archived projects.")] = False,
+        status_: Annotated[ProjectStatus | None, Query(alias="status", description="Only projects with this status.")] = None,
         limit: Annotated[int, Query(ge=1, le=100, description="Page size.")] = 50,
         offset: Annotated[int, Query(ge=0, description="Projects to skip.")] = 0,
         today: Today = None,
@@ -913,12 +924,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         listed = listed_condition(principal, params)
         if listed:
             filters.append(listed)
+        if status_ is not None:
+            params.append(status_)
+            filters.append(f"p.status = ${len(params)}")
         where = " AND ".join(filters)
         total = await pool.fetchval(f"SELECT count(*) FROM projects p WHERE {where}", *params)
         rows = await pool.fetch(
-            f"SELECT p.* FROM projects p WHERE {where} ORDER BY p.created_at, p.slug "
-            f"LIMIT ${len(params) + 1} OFFSET ${len(params) + 2}",
+            f"SELECT p.* FROM projects p LEFT JOIN project_ranks r ON r.project_id = p.id AND r.user_id = ${len(params) + 1} "
+            f"WHERE {where} ORDER BY r.position NULLS LAST, p.created_at, p.slug "
+            f"LIMIT ${len(params) + 2} OFFSET ${len(params) + 3}",
             *params,
+            ranker(principal),
             limit,
             offset,
         )
@@ -936,6 +952,52 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         project = await get_project_row(pool, principal, slug)
         return await project_out(pool, principal, project, today_or_utc(today))
 
+    @app.post(
+        "/projects/{slug}/rank",
+        status_code=status.HTTP_204_NO_CONTENT,
+        tags=["Projects"],
+        summary="Order a project among your own",
+        description=(
+            "Places a project above another, or at the end, in the caller's own order of `GET /projects`. A "
+            "personal view: the project and what other people see do not change."
+        ),
+    )
+    async def rank_project(slug: Slug, body: ProjectRank, pool: Pool, principal: Writer):
+        if body.before_slug == slug:
+            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="a project cannot go above itself")
+        user = ranker(principal)
+        async with pool.acquire() as conn:
+            async with conn.transaction():
+                await conn.execute("SELECT pg_advisory_xact_lock(hashtext($1))", f"project_ranks:{user}")
+                await get_project_row(conn, principal, slug)
+                params: list[Any] = []
+                filters = scoped_projects(principal, params, True)
+                listed = listed_condition(principal, params)
+                if listed:
+                    filters.append(listed)
+                params.append(user)
+                rows = await conn.fetch(
+                    f"SELECT p.id, p.slug FROM projects p "
+                    f"LEFT JOIN project_ranks r ON r.project_id = p.id AND r.user_id = ${len(params)} "
+                    f"WHERE {' AND '.join(filters)} ORDER BY r.position NULLS LAST, p.created_at, p.slug",
+                    *params,
+                )
+                ids = {r["slug"]: r["id"] for r in rows}
+                order = [s for s in ids if s != slug]
+                if slug not in ids or (body.before_slug is not None and body.before_slug not in ids):
+                    raise HTTPException(
+                        status_code=status.HTTP_409_CONFLICT,
+                        detail="that project is not in your list - read your projects again",
+                    )
+                order.insert(len(order) if body.before_slug is None else order.index(body.before_slug), slug)
+                await conn.execute(
+                    "INSERT INTO project_ranks (user_id, project_id, position) "
+                    "SELECT $1, n.id, n.ordinality - 1 FROM unnest($2::uuid[]) WITH ORDINALITY AS n(id, ordinality) "
+                    "ON CONFLICT (user_id, project_id) DO UPDATE SET position = excluded.position",
+                    user,
+                    [ids[s] for s in order],
+                )
+
     @app.patch(
         "/projects/{slug}",
         response_model=ProjectOut,
@@ -945,7 +1007,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     async def update_project(slug: Slug, body: ProjectUpdate, pool: Pool, principal: Writer):
         fields = body.model_dump(exclude_unset=True)
-        refuse_null(fields, "name")
+        refuse_null(fields, "name", "status")
         async with pool.acquire() as conn:
             async with conn.transaction():
                 project = await get_project_row(conn, principal, slug, lock="FOR UPDATE")

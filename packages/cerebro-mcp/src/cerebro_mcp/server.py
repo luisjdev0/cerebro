@@ -33,7 +33,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from inspect import cleandoc
-from typing import Any
+from typing import Any, Literal
 
 from cerebro_clients import (
     AuthClient,
@@ -480,6 +480,7 @@ def planner_update_project(
     memory_context: str | None = None,
     docs_category: str | None = None,
     archived: bool | None = None,
+    status: Literal["active", "paused", "done", "cancelled"] | None = None,
 ) -> dict[str, Any]:
     """Edits, archives or restores a project (creator or admin). Archived: left out of lists and
     read-only, with its own context and category; nothing is deleted.
@@ -492,8 +493,10 @@ def planner_update_project(
         memory_context: another context's slug, "" unlinks; the project's own can't be replaced.
         docs_category: same, for the category.
         archived: true to archive, false to restore.
+        status: informative.
     """
     fields = _set_fields(
+        status=status,
         name=name,
         description=description,
         target_date=target_date,

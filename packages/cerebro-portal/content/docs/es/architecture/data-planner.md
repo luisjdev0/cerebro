@@ -1,6 +1,6 @@
 # Esquema del planner {#data-planner}
 
-Pertenece a `cerebro-planner`. Migraciones: `packages/cerebro-planner/db/migrations/` (`001` a `004`), aplicadas por `cerebro_planner.db.apply_migrations`.
+Pertenece a `cerebro-planner`. Migraciones: `packages/cerebro-planner/db/migrations/` (`001` a `005`), aplicadas por `cerebro_planner.db.apply_migrations`.
 
 ## Diagrama {#diagram}
 
@@ -10,12 +10,14 @@ erDiagram
   projects ||--o{ tasks : "tiene"
   stages ||--o{ tasks : "agrupa"
   tasks ||--o{ task_ranks : "personal order"
+  projects ||--o{ project_ranks : "orden personal"
   tasks ||--o{ task_status_history : "cambios de estado"
   projects {
     uuid id PK
     text slug UK
     text name
     text description
+    text status
     date target_date
     text memory_context
     text docs_category
@@ -59,6 +61,11 @@ erDiagram
     uuid task_id PK
     integer position
   }
+  project_ranks {
+    uuid user_id PK
+    uuid project_id PK
+    integer position
+  }
   task_status_history {
     bigint id PK
     uuid task_id FK
@@ -72,6 +79,24 @@ erDiagram
 Cada esquema tiene además `schema_migrations` (abajo). El diagrama la omite.
 
 ## Tablas {#tables}
+
+### `cerebro_planner.project_ranks` {#project_ranks}
+
+El orden que cada persona da a su lista de proyectos. No modifica ningún proyecto.
+
+| Columna | Tipo | Nulo | Por defecto | Significado |
+|---|---|---|---|---|
+| `user_id` | `uuid` | no | ninguno | De quién es el orden. Los tokens sin usuario comparten el UUID nulo. |
+| `project_id` | `uuid` | no | ninguno | El proyecto. |
+| `position` | `integer` | no | ninguno | Lugar en la lista de esa persona. |
+
+**Restricciones e índices.**
+
+- Clave primaria `(user_id, project_id)`; `ON DELETE CASCADE` desde `projects`; un índice por proyecto.
+
+**Ciclo de vida.** Se renumera cada vez que se coloca un proyecto.
+
+**Código.** `api.py` (`rank_project`, `list_projects`).
 
 ### `cerebro_planner.projects` {#projects}
 
@@ -92,6 +117,7 @@ Un proyecto: el contenedor de etapas y tareas.
 | `created_at` | `timestamptz` | no | `now()` | Momento de creación. |
 | `updated_at` | `timestamptz` | no | `now()` | Último cambio de sus propios campos. |
 | `archived_at` | `timestamptz` | sí | ninguno | Se fija al archivar el proyecto; NULL = no. |
+| `status` | `text` | no | `'active'` | `active`, `paused`, `done` o `cancelled`; informativo. |
 
 **Restricciones e índices.**
 

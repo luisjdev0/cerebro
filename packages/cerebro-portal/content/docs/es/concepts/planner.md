@@ -8,6 +8,8 @@ Un proyecto tiene un slug que nunca cambia, un nombre, una descripción y, opcio
 
 Solo su creador o un administrador pueden editar, archivar o eliminar un proyecto y cambiar sus etapas. Archivarlo lo oculta junto con sus tareas de los listados y los deja en solo lectura, sin eliminar nada; se puede restaurar.
 
+Un proyecto tiene además un **estado**: activo (por defecto), en pausa, terminado o cancelado. Dice en qué va el proyecto y no oculta ni bloquea nada. Solo lo cambia quien puede editar el proyecto. Cada persona puede también ordenar su propia lista de proyectos, sin cambiar lo que ven los demás.
+
 ## Su contexto de memoria y su categoría de documentos {#its-memory-context-and-document-category}
 
 Un proyecto se crea con su propio [contexto de memoria](/docs/concepts/contexts) y su propia [categoría de documentos](/docs/concepts/categories), con su nombre, para que sus decisiones y documentos vivan con él. Su slug es el del proyecto, con `-2`, `-3` y así sucesivamente si ya está ocupado: nunca se adopta uno existente.

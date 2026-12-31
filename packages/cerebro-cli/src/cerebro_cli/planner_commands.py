@@ -39,12 +39,17 @@ def _progress(progress: dict[str, int]) -> str:
     return f"{progress['done']}/{progress['total']}"
 
 
+PROJECT_STATUSES = ("active", "paused", "done", "cancelled")
+
+
 def _print_summary(project: dict[str, Any]) -> None:
     current = project["current_stage"]
     extra = [f"stage: {current['name']}" if current else "no open stage"]
     extra += [f"{project[key]} {key}" for key in ("blocked", "overdue") if project[key]]
     if project["target_date"]:
         extra.append(f"target {project['target_date']}")
+    if project.get("status", "active") != "active":
+        extra.insert(0, project["status"])
     if project["archived_at"]:
         extra.append("archived")
     print(f"[{project['slug']}] {project['name']}  {_progress(project['progress'])} done, {', '.join(extra)}")
@@ -84,7 +89,7 @@ def _print_task(task: dict[str, Any]) -> None:
 def cmd_project_list(args: argparse.Namespace, *, client: PlannerClient | None = None) -> None:
     client = client or _client()
     with _errors():
-        page = client.list_projects(include_archived=args.include_archived, limit=args.limit, offset=args.offset)
+        page = client.list_projects(include_archived=args.include_archived, limit=args.limit, offset=args.offset, status=args.status)
     for project in page["items"]:
         _print_summary(project)
     print(f"({len(page['items'])} of {page['total']} projects)")
@@ -108,7 +113,7 @@ def cmd_project_create(args: argparse.Namespace, *, client: PlannerClient | None
 def cmd_project_update(args: argparse.Namespace, *, client: PlannerClient | None = None) -> None:
     client = client or _client()
     with _errors():
-        fields = _given(args, "name", "description", "target_date", "memory_context", "docs_category")
+        fields = _given(args, "name", "description", "target_date", "memory_context", "docs_category", "status")
         _print_project(client.update_project(args.slug, **fields))
 
 
@@ -259,6 +264,7 @@ def add_subparser(sub: argparse._SubParsersAction) -> None:
     )
     p = command(projects, "list", cmd_project_list, "List projects and where each stands")
     p.add_argument("--include-archived", action="store_true", help="also list archived projects")
+    p.add_argument("--status", choices=PROJECT_STATUSES, default=None, help="only projects with this status")
     p.add_argument("--limit", type=int, default=50)
     p.add_argument("--offset", type=int, default=0)
     command(projects, "show", cmd_project_show, "Show a project and its stages").add_argument("slug")
@@ -270,6 +276,7 @@ def add_subparser(sub: argparse._SubParsersAction) -> None:
     p = command(projects, "update", cmd_project_update, "Edit a project (the slug is fixed)")
     p.add_argument("slug")
     p.add_argument("--name", default=None)
+    p.add_argument("--status", choices=PROJECT_STATUSES, default=None, help="where it stands; it hides and locks nothing")
     project_fields(p, clear=True)
     command(projects, "archive", cmd_project_archive, "Archive a project and its own context and category (nothing is deleted)").add_argument("slug")
     command(projects, "unarchive", cmd_project_unarchive, "Restore an archived project").add_argument("slug")

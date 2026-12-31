@@ -46,8 +46,10 @@ class PlannerClient(BaseClient):
         """`fields`: description, target_date, memory_context, docs_category, stages."""
         return self._request("POST", "/projects", json={"slug": slug, "name": name, **fields}).json()
 
-    def list_projects(self, *, include_archived: bool = False, limit: int = 50, offset: int = 0) -> dict[str, Any]:
-        params = {"limit": limit, "offset": offset, **_given(include_archived=include_archived)}
+    def list_projects(
+        self, *, include_archived: bool = False, limit: int = 50, offset: int = 0, status: str | None = None
+    ) -> dict[str, Any]:
+        params = {"limit": limit, "offset": offset, **_given(include_archived=include_archived, status=status)}
         return self._request("GET", "/projects", params=params).json()
 
     def get_project(self, slug: str) -> dict[str, Any]:
