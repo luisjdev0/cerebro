@@ -67,7 +67,7 @@ from cerebro_auth.passwords import (
 
 logger = logging.getLogger("cerebro_auth.api")
 
-Module = Literal["memory", "docs", "flows", "planner"]
+Module = Literal["memory", "docs", "flows", "planner", "hooks"]
 
 
 # --------------------------------------------------------------------------- models

@@ -50,7 +50,7 @@ VALID_SCOPES = ("read", "write", "admin")
 ROOT_TOKEN_NAME = "root"
 
 # All modules an admin with no explicit `allowed_modules` inherits (step 4).
-ALL_MODULES = ("memory", "docs", "flows", "planner")
+ALL_MODULES = ("memory", "docs", "flows", "planner", "hooks")
 
 THIS_MODULE = "flows"
 

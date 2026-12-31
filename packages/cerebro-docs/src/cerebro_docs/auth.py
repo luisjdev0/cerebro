@@ -71,7 +71,7 @@ from fastapi import Depends, Header, HTTPException, Request, status
 
 TOKEN_PREFIX = "cbrd_"
 VALID_SCOPES = ("read", "write", "admin")
-ALL_MODULES = ("memory", "docs", "flows", "planner")
+ALL_MODULES = ("memory", "docs", "flows", "planner", "hooks")
 THIS_MODULE = "docs"
 VALID_ACCESS_LEVELS = ("user", "owner", "admin")
 
