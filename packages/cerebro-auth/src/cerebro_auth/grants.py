@@ -13,6 +13,7 @@ _SLUG_TABLES = {
     "memory": ("contexts", "cerebro_memory.contexts"),
     "docs": ("categories", "cerebro_docs.categories"),
     "flows": ("categories", "cerebro_flows.flow_categories"),
+    "planner": ("projects", "cerebro_planner.projects"),
 }
 
 

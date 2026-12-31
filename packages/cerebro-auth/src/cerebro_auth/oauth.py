@@ -287,7 +287,7 @@ def _login_page(
 <style nonce="{nonce}">{_STYLE}</style></head>
 <body><main class="card" id="c" data-ignore="{1 if ignore_session else 0}">
 <div class="brand">{_LOGO}<h1>Connect to cerebro</h1>
-<p><b>{escape(client_name)}</b> (returns to <b>{escape(redirect_host)}</b>) wants to use your memory, documents and flows.</p></div>
+<p><b>{escape(client_name)}</b> (returns to <b>{escape(redirect_host)}</b>) wants to use your memory, documents, flows and projects.</p></div>
 {err}
 <form method="post" id="confirm" hidden>{hidden}
 <input type="hidden" name="session_token" value="">
