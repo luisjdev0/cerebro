@@ -68,6 +68,10 @@ export function Schedules() {
             onClose={() => setOpenId(null)}
             onEdit={() => navigate(scheduleUrl(selected.id), { state: { docTitle: selected.name } })}
             onRan={() => void reload()}
+            onDeleted={() => {
+              setOpenId(null);
+              void reload();
+            }}
           />
         ),
       }

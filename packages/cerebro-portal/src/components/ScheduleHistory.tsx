@@ -1,22 +1,24 @@
 // The side panel of a schedule: what it ran, with "Run now" and "Edit".
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Pencil, Play } from 'lucide-react';
+import { Pencil, Play, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Button } from 'tabdeck-ui';
 import { useLocale } from '../lib/i18n';
-import { describeSchedule, formatMoment, getRun, listRuns, runSchedule, seconds, type Run, type RunDetail, type ScheduleSummary } from '../lib/schedules';
+import { deleteSchedule, describeSchedule, formatMoment, getRun, listRuns, runSchedule, seconds, type Run, type RunDetail, type ScheduleSummary } from '../lib/schedules';
 import { Skeleton } from './listParts';
+import { Confirm } from './parts';
 import { useScheduleError } from './scheduleParts';
 import { PanelFrame } from './SplitView';
 
 const POLL_MS = 2000;
 
-export function ScheduleHistory({ schedule, onClose, onEdit, onRan }: {
+export function ScheduleHistory({ schedule, onClose, onEdit, onRan, onDeleted }: {
   schedule: ScheduleSummary;
   onClose: () => void;
   onEdit: () => void;
   /** A run started or ended: the list says something else now. */
   onRan: () => void;
+  onDeleted: () => void;
 }) {
   const { t } = useTranslation();
   const { lang } = useLocale();
@@ -28,6 +30,8 @@ export function ScheduleHistory({ schedule, onClose, onEdit, onRan }: {
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState<string>();
   const running = useRef(false);
+  const [asking, setAsking] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   const load = useCallback(
     () =>
@@ -78,6 +82,20 @@ export function ScheduleHistory({ schedule, onClose, onEdit, onRan }: {
     }
   };
 
+  const remove = async () => {
+    setDeleting(true);
+    setError(undefined);
+    try {
+      await deleteSchedule(schedule.id);
+      setAsking(false);
+      onDeleted();
+    } catch (e) {
+      setAsking(false);
+      setError(errMsg(e));
+      setDeleting(false);
+    }
+  };
+
   const result = (run: Run) => {
     const took = seconds(run);
     return [
@@ -109,6 +127,9 @@ export function ScheduleHistory({ schedule, onClose, onEdit, onRan }: {
         <Button onClick={onEdit}>
           <Pencil size={15} aria-hidden /> {t('schedules.history.edit')}
         </Button>
+        <button type="button" className="cb-outline cb-outline--danger" onClick={() => setAsking(true)}>
+          <Trash2 size={15} aria-hidden /> {t('schedules.history.delete')}
+        </button>
       </div>
       {error && <p role="alert" className="cb-error">{error}</p>}
       <h3>{t('schedules.history.title')}</h3>
@@ -133,6 +154,16 @@ export function ScheduleHistory({ schedule, onClose, onEdit, onRan }: {
           })}
         </ul>
       )}
+      <Confirm
+        open={asking}
+        onOpenChange={setAsking}
+        title={t('schedules.history.deleteTitle', { name: schedule.name })}
+        description={t('schedules.history.deleteDesc')}
+        confirmLabel={t('schedules.history.delete')}
+        cancelLabel={t('schedules.cancel')}
+        isPending={deleting}
+        onConfirm={() => void remove()}
+      />
     </PanelFrame>
   );
 }

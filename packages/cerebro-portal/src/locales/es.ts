@@ -750,7 +750,7 @@ export const es = {
     noFailures: 'sin fallos en las últimas 24 horas',
     loadError: 'No se pudieron cargar las programaciones.', empty: 'Aún no hay programaciones.', activeOf: 'Activa: {{name}}',
     runnerOff: 'El ejecutor de comandos no está disponible: los comandos fallarán hasta que lo esté.',
-    columns: { name: 'Nombre', kind: 'Tipo', schedule: 'Programación', next: 'Próxima', last: 'Última', active: 'Activo' },
+    columns: { name: 'Nombre', kind: 'Tipo', schedule: 'Cuándo', next: 'Próxima', last: 'Última', active: 'Activo' },
     kind: { webhook: 'Webhook', command: 'Comando' },
     run: { running: 'En curso', success: 'Correcta', failed: 'Falló' },
     describe: {
@@ -760,7 +760,7 @@ export const es = {
       daily: 'Todos los días {{time}}', weekly: '{{day}} {{time}}', monthly: 'Día {{day}} de cada mes {{time}}',
     },
     history: {
-      title: 'Historial', runNow: 'Ejecutar ahora', edit: 'Editar', none: 'Aún no se ha ejecutado.', next: 'próxima {{when}}',
+      title: 'Historial', runNow: 'Ejecutar ahora', edit: 'Editar', delete: 'Eliminar', deleteTitle: '¿Eliminar {{name}}?', deleteDesc: 'Se borra la programación junto con su historial. No se puede deshacer.', none: 'Aún no se ha ejecutado.', next: 'próxima {{when}}',
       exitCode: 'Código de salida {{code}}', seconds: '{{value}} s', manual: 'a mano',
       attempts_one: '{{count}} intento', attempts_other: '{{count}} intentos',
     },

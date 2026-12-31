@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed (schedules screens)
+
+- **Portal.** A schedule can be deleted from its history panel, after a confirmation; the list column is "When".
+
 ### Added (schedules in the portal)
 
 - **Portal.** Hooks have screens, for administrators only, under **Schedules** ("Programaciones" in Spanish): a list

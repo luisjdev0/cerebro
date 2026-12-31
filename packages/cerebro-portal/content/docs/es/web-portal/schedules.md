@@ -4,9 +4,9 @@ Ejecuta [webhooks y comandos](/docs/concepts/hooks) a una hora fija. La sección
 
 ## Programaciones {#schedules}
 
-**Programaciones › Programaciones** es una tabla con el nombre, el tipo, la programación, la próxima ejecución, el último resultado y un interruptor **Activo**. Arriba: cuántas están activas y cuántas ejecuciones fallaron en las últimas 24 horas. Las horas se muestran en la zona horaria del navegador.
+**Programaciones › Programaciones** es una tabla con el nombre, el tipo, cuándo se ejecuta, la próxima ejecución, el último resultado y un interruptor **Activo**. Arriba: cuántas están activas y cuántas ejecuciones fallaron en las últimas 24 horas. Las horas se muestran en la zona horaria del navegador.
 
-Al seleccionar una fila se abre su **Historial** en un panel al costado: cuándo fue cada ejecución, cómo terminó y qué devolvió. **Ejecutar ahora** inicia una ejecución sin cambiar la programación, y **Editar** la abre. Al seleccionar la misma fila otra vez, el panel se cierra.
+Al seleccionar una fila se abre su **Historial** en un panel al costado: cuándo fue cada ejecución, cómo terminó y qué devolvió. **Ejecutar ahora** inicia una ejecución sin cambiar la programación, **Editar** la abre y **Eliminar** la borra junto con su historial, tras confirmarlo. Al seleccionar la misma fila otra vez, el panel se cierra.
 
 ## Crear y editar {#creating-and-editing}
 
