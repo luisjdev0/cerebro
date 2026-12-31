@@ -50,7 +50,8 @@ export function DeleteProjectDialog({ project, onClose, onArchived, onDeleted }:
 
   return (
     <Dialog.Root open onOpenChange={(open) => !open && !busy && onClose()}>
-      <Dialog.Portal>
+      {/* Inside the shell, where the theme's colors and type are defined. */}
+      <Dialog.Portal container={document.querySelector<HTMLElement>('.td-shell') ?? undefined}>
         <Dialog.Overlay className="cb-modal-overlay" />
         <Dialog.Content className="cb-modal">
           <Dialog.Title>{t('planner.project.deleteTitle', { name: project.name })}</Dialog.Title>
