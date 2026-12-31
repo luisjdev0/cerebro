@@ -14,7 +14,7 @@ A token can narrow what a user's groups grant, never widen it. An `owner` with n
 
 ## Passwords and the `user` level
 
-A password session does not name modules of its own. A person with the `user` level therefore opens memory, documents, flows and the planner, and works there with what they created. Someone with no group sees nothing of other people's.
+A password session does not name modules of its own. A person with the `user` level therefore opens memory, documents, flows and the planner, and works there with what they created. [Hooks](/docs/concepts/hooks) are apart: only administrators have them. Someone with no group sees nothing of other people's.
 
 ## What a group gives the `user` level
 

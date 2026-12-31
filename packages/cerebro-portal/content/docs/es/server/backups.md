@@ -1,6 +1,8 @@
 # Respaldos y restauración {#backups-and-restore}
 
-Una sola base de datos PostgreSQL guarda todo el contenido, así que un volcado cubre memoria, documentos, flujos, el planner y los accesos. Redis solo guarda la posición actual de las ejecuciones en curso.
+Una sola base de datos PostgreSQL guarda todo el contenido, así que un volcado cubre memoria, documentos, flujos, el planner, los hooks con sus scripts y los accesos. Redis solo guarda la posición actual de las ejecuciones en curso.
+
+> Las cabeceras secretas de los hooks se guardan cifradas con `HOOKS_SECRET_KEY`, que está en `.env` y no en el volcado. Guarda también una copia.
 
 > Un volcado contiene todo, incluidos los hashes de contraseñas y tokens. Guárdalo cifrado o en un lugar privado, y conserva una copia fuera del servidor.
 

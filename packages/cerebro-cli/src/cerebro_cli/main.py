@@ -23,6 +23,7 @@ from cerebro_cli import (
     auth_commands,
     docs_commands,
     flow_commands,
+    hooks_commands,
     interactive,
     memory_commands,
     planner_commands,
@@ -335,7 +336,7 @@ def _add_shared_subparsers(sub: argparse._SubParsersAction) -> None:
     p_token_create.add_argument("name", help="token identity, e.g. 'claude-desktop' (unique among active tokens)")
     p_token_create.add_argument("--scopes", required=True, help="comma-separated list: read,write")
     p_token_create.add_argument(
-        "--modules", default=None, help="comma-separated list: memory,docs,flows,planner (not for administrators)"
+        "--modules", default=None, help="comma-separated list: memory,docs,flows,planner,hooks (not for administrators)"
     )
     p_token_create.add_argument(
         "--user", default=None, help="user that owns the token (do not combine with --access-level)"
@@ -441,7 +442,7 @@ def _add_auth_subparsers(sub: argparse._SubParsersAction) -> None:
 
     p_group_scopes = group_sub.add_parser("set-scopes", help="Set the modules/scopes allowed for a group")
     p_group_scopes.add_argument("slug")
-    p_group_scopes.add_argument("--modules", required=True, help="comma-separated list: memory,docs,flows,planner")
+    p_group_scopes.add_argument("--modules", required=True, help="comma-separated list: memory,docs,flows,planner,hooks")
     p_group_scopes.add_argument("--memory-contexts", default=None, help="comma-separated list of slugs (optional)")
     p_group_scopes.add_argument("--docs-categories", default=None, help="comma-separated list of slugs (optional)")
     p_group_scopes.add_argument("--flows-categories", default=None, help="comma-separated list of slugs (optional)")
@@ -467,6 +468,7 @@ def build_parser() -> argparse.ArgumentParser:
     _add_docs_subparser(sub)
     _add_flows_subparser(sub)
     planner_commands.add_subparser(sub)
+    hooks_commands.add_subparser(sub)
     _add_size_subparser(sub)
     _add_shared_subparsers(sub)
     _add_auth_subparsers(sub)

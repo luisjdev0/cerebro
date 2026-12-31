@@ -1265,3 +1265,65 @@ class TestPlanner:
         assert server.planner_projects("x") == {"error": "project 'x' not found"}
         server._planner.get_task.side_effect = _conn_error()
         assert "cerebro-planner" in server.planner_tasks(task_id="t")["error"]
+
+
+# =============================================================================== hooks_*
+
+
+@pytest.fixture()
+def hooks(monkeypatch):
+    fake = MagicMock()
+    monkeypatch.setattr(server, "_hooks", fake)
+    return fake
+
+
+def test_hooks_list_and_detail(hooks):
+    hooks.list_hooks.return_value = {"items": [{"name": "a", "enabled": False, "cron": None}], "total": 1}
+    assert server.hooks_list() == {"hooks": [{"name": "a", "enabled": False}]}
+    hooks.get_hook.return_value = {"name": "a"}
+    hooks.list_runs.return_value = {"items": [{"id": "r", "exit_code": 0, "error": None}], "total": 1}
+    assert server.hooks_list("a") == {"hook": {"name": "a"}, "runs": [{"id": "r", "exit_code": 0}]}
+    server.hooks_list("a", run_id="r")
+    hooks.get_run.assert_called_once_with("a", "r")
+
+
+def test_hooks_save_creates_with_the_kind_of_what_it_runs(hooks):
+    hooks.create_hook.return_value = {"name": "a"}
+    server.hooks_save(name="a", url="http://x/", cron="* * * * *", headers={"X-A": "1"})
+    hooks.create_hook.assert_called_once_with(
+        "a", "webhook", cron="* * * * *", url="http://x/", headers=[{"name": "X-A", "value": "1"}]
+    )
+    server.hooks_save(name="b", command="id", run_at="2999-01-01T00:00:00Z")
+    hooks.create_hook.assert_called_with("b", "command", run_at="2999-01-01T00:00:00Z", command="id")
+    assert "error" in server.hooks_save(name="c") and "error" in server.hooks_save(command="id")
+
+
+def test_hooks_save_updates_and_never_sends_a_secret_value(hooks):
+    hooks.update_hook.return_value = {"name": "a"}
+    server.hooks_save(hook="a", enabled=False, headers={"Authorization": None})
+    hooks.update_hook.assert_called_once_with("a", enabled=False, headers=[{"name": "Authorization", "secret": True}])
+
+
+def test_hooks_save_test_saves_nothing(hooks):
+    hooks.test_hook.return_value = {"status": "success"}
+    assert server.hooks_save(command="id", test=True, cron="* * * * *") == {"result": {"status": "success"}}
+    hooks.test_hook.assert_called_once_with("command", command="id")
+    hooks.create_hook.assert_not_called()
+
+
+def test_hooks_run_waits_for_the_result(hooks, monkeypatch):
+    monkeypatch.setattr(server.time, "sleep", lambda s: None)
+    hooks.run_hook.return_value = {"id": "r", "status": "running"}
+    hooks.get_run.return_value = {"id": "r", "status": "success"}
+    assert server.hooks_run("a") == {"run": {"id": "r", "status": "success"}}
+
+
+def test_hooks_script_and_delete(hooks):
+    hooks.create_script.side_effect = CerebroAPIError(409, "exists", response=MagicMock())
+    hooks.replace_script.return_value = {"name": "a.sh", "content": "true"}
+    assert server.hooks_script("a.sh", content="true") == {"script": {"name": "a.sh", "size_chars": 4}}
+    server.hooks_script("a.sh", delete=True)
+    hooks.delete_script.assert_called_once_with("a.sh")
+    assert "error" in server.hooks_script(delete=True)
+    hooks.delete_hook.side_effect = _api_error(403, "hooks are for administrators only")
+    assert server.hooks_delete("a") == {"error": "hooks are for administrators only"}

@@ -4164,6 +4164,583 @@
       ]
     },
     {
+      "name": "Hooks",
+      "description": "cerebro-hooks (served at /api/hooks)",
+      "item": [
+        {
+          "name": "health",
+          "item": [
+            {
+              "name": "Check that the service is up",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/hooks/health",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "hooks",
+                    "health"
+                  ]
+                },
+                "description": "Answers `ok` when the service can reach its database. Needs no token."
+              }
+            }
+          ]
+        },
+        {
+          "name": "hooks",
+          "item": [
+            {
+              "name": "List hooks",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/hooks/hooks",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "hooks",
+                    "hooks"
+                  ],
+                  "query": [
+                    {
+                      "key": "kind",
+                      "value": "webhook",
+                      "disabled": true,
+                      "description": "Only this kind."
+                    },
+                    {
+                      "key": "enabled",
+                      "value": "false",
+                      "disabled": true,
+                      "description": "Only enabled, or only disabled."
+                    }
+                  ]
+                },
+                "description": "Every hook by name, with its schedule, next run and the outcome of its last one."
+              }
+            },
+            {
+              "name": "Create a hook",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "x-agent-name",
+                    "value": "string",
+                    "disabled": true
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/hooks/hooks",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "hooks",
+                    "hooks"
+                  ]
+                },
+                "description": "Saves a webhook or command hook with its schedule. A command hook can be saved while the runner is off; its runs fail until it is on.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"timeout_seconds\": 1.0,\n  \"method\": \"GET\",\n  \"url\": \"string\",\n  \"headers\": [\n    {\n      \"name\": \"string\",\n      \"value\": \"string\",\n      \"secret\": false\n    }\n  ],\n  \"body\": \"string\",\n  \"retries\": 0.0,\n  \"command\": \"string\",\n  \"script\": \"string\",\n  \"args\": [\n    \"string\"\n  ],\n  \"name\": \"string\",\n  \"description\": \"string\",\n  \"kind\": \"webhook\",\n  \"enabled\": true,\n  \"cron\": \"string\",\n  \"run_at\": \"2026-01-01T00:00:00Z\",\n  \"timezone\": \"UTC\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Test a definition",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/hooks/hooks/test",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "hooks",
+                    "hooks",
+                    "test"
+                  ]
+                },
+                "description": "Runs a webhook or command definition once, without retries, waits for it and returns the result. Nothing is saved. The timeout is at most 300 seconds.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"timeout_seconds\": 1.0,\n  \"method\": \"GET\",\n  \"url\": \"string\",\n  \"headers\": [\n    {\n      \"name\": \"string\",\n      \"value\": \"string\",\n      \"secret\": false\n    }\n  ],\n  \"body\": \"string\",\n  \"retries\": 0.0,\n  \"command\": \"string\",\n  \"script\": \"string\",\n  \"args\": [\n    \"string\"\n  ],\n  \"kind\": \"webhook\",\n  \"secrets_from\": \"string\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Get a hook",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/hooks/hooks/:hook",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "hooks",
+                    "hooks",
+                    ":hook"
+                  ],
+                  "variable": [
+                    {
+                      "key": "hook",
+                      "value": "",
+                      "description": "path parameter"
+                    }
+                  ]
+                },
+                "description": "One hook with its definition. Secret header values are never returned."
+              }
+            },
+            {
+              "name": "Update a hook",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/hooks/hooks/:hook",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "hooks",
+                    "hooks",
+                    ":hook"
+                  ],
+                  "variable": [
+                    {
+                      "key": "hook",
+                      "value": "",
+                      "description": "path parameter"
+                    }
+                  ]
+                },
+                "description": "Changes the fields given, also to enable or disable it. `headers` is the whole list; a secret header sent without a value keeps the stored one. The next run is computed again when the schedule changes or the hook is enabled.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"timeout_seconds\": 1.0,\n  \"method\": \"GET\",\n  \"url\": \"string\",\n  \"headers\": [\n    {\n      \"name\": \"string\",\n      \"value\": \"string\",\n      \"secret\": false\n    }\n  ],\n  \"body\": \"string\",\n  \"retries\": 0.0,\n  \"command\": \"string\",\n  \"script\": \"string\",\n  \"args\": [\n    \"string\"\n  ],\n  \"name\": \"string\",\n  \"description\": \"string\",\n  \"enabled\": false,\n  \"cron\": \"string\",\n  \"run_at\": \"2026-01-01T00:00:00Z\",\n  \"timezone\": \"string\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Delete a hook",
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/hooks/hooks/:hook",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "hooks",
+                    "hooks",
+                    ":hook"
+                  ],
+                  "variable": [
+                    {
+                      "key": "hook",
+                      "value": "",
+                      "description": "path parameter"
+                    }
+                  ]
+                },
+                "description": "Deletes the hook and its run history. A run in progress is given up."
+              }
+            },
+            {
+              "name": "Run a hook now",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/hooks/hooks/:hook/run",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "hooks",
+                    "hooks",
+                    ":hook",
+                    "run"
+                  ],
+                  "variable": [
+                    {
+                      "key": "hook",
+                      "value": "",
+                      "description": "path parameter"
+                    }
+                  ]
+                },
+                "description": "Starts a run in the background, without changing the schedule; it works on a disabled hook too. Read the run to see how it ends. 409 while the hook is already running."
+              }
+            },
+            {
+              "name": "List the runs of a hook",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/hooks/hooks/:hook/runs",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "hooks",
+                    "hooks",
+                    ":hook",
+                    "runs"
+                  ],
+                  "variable": [
+                    {
+                      "key": "hook",
+                      "value": "",
+                      "description": "path parameter"
+                    }
+                  ],
+                  "query": [
+                    {
+                      "key": "limit",
+                      "value": "20",
+                      "disabled": true,
+                      "description": "Most runs to return."
+                    }
+                  ]
+                },
+                "description": "The runs kept, newest first, without their output. Only the last ones of each hook are kept."
+              }
+            },
+            {
+              "name": "Get a run",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/hooks/hooks/:hook/runs/:run_id",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "hooks",
+                    "hooks",
+                    ":hook",
+                    "runs",
+                    ":run_id"
+                  ],
+                  "variable": [
+                    {
+                      "key": "hook",
+                      "value": "",
+                      "description": "path parameter"
+                    },
+                    {
+                      "key": "run_id",
+                      "value": "",
+                      "description": "path parameter"
+                    }
+                  ]
+                },
+                "description": "One run with its response body or command output, truncated."
+              }
+            }
+          ]
+        },
+        {
+          "name": "runner",
+          "item": [
+            {
+              "name": "Check the command runner",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/hooks/runner",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "hooks",
+                    "runner"
+                  ]
+                },
+                "description": "Whether command hooks can run now, and why not. The runner is a separate container, off by default."
+              }
+            }
+          ]
+        },
+        {
+          "name": "schedule",
+          "item": [
+            {
+              "name": "Preview a schedule",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/hooks/schedule/preview",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "hooks",
+                    "schedule",
+                    "preview"
+                  ]
+                },
+                "description": "The next 3 run times (one for `run_at`) of a schedule that need not be saved, in UTC.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"cron\": \"string\",\n  \"run_at\": \"2026-01-01T00:00:00Z\",\n  \"timezone\": \"UTC\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "scripts",
+          "item": [
+            {
+              "name": "List scripts",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/hooks/scripts",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "hooks",
+                    "scripts"
+                  ]
+                },
+                "description": "The uploaded scripts, without their content, with the hooks that use each one."
+              }
+            },
+            {
+              "name": "Upload a script",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "x-agent-name",
+                    "value": "string",
+                    "disabled": true
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/hooks/scripts",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "hooks",
+                    "scripts"
+                  ]
+                },
+                "description": "Stores a shell script in the database. Windows line endings are converted.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"string\",\n  \"content\": \"string\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Get a script",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/hooks/scripts/:script",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "hooks",
+                    "scripts",
+                    ":script"
+                  ],
+                  "variable": [
+                    {
+                      "key": "script",
+                      "value": "",
+                      "description": "path parameter"
+                    }
+                  ]
+                },
+                "description": "One script with its content."
+              }
+            },
+            {
+              "name": "Replace a script",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/hooks/scripts/:script",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "hooks",
+                    "scripts",
+                    ":script"
+                  ],
+                  "variable": [
+                    {
+                      "key": "script",
+                      "value": "",
+                      "description": "path parameter"
+                    }
+                  ]
+                },
+                "description": "Replaces the content; the hooks that use it run the new one from their next run.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"content\": \"string\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Delete a script",
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/hooks/scripts/:script",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "hooks",
+                    "scripts",
+                    ":script"
+                  ],
+                  "variable": [
+                    {
+                      "key": "script",
+                      "value": "",
+                      "description": "path parameter"
+                    }
+                  ]
+                },
+                "description": "409 while a hook uses it."
+              }
+            }
+          ]
+        },
+        {
+          "name": "stats",
+          "item": [
+            {
+              "name": "Get hook statistics",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/hooks/stats",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "hooks",
+                    "stats"
+                  ]
+                },
+                "description": "Counts of hooks, of the active ones (enabled, with a next run), of runs in progress and of failed runs that ended in the last 24 hours (among the runs still kept)."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "Auth",
       "description": "cerebro-auth (served at /api/auth)",
       "item": [

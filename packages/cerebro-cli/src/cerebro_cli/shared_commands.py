@@ -94,7 +94,7 @@ def cmd_backup(args: argparse.Namespace, *, client: AuthClient | None = None) ->
         pass
 
     size = out_file.stat().st_size
-    print(f"Backup saved to {out_file} ({size} bytes) - covers memory, docs, flows, planner and auth (a single shared Postgres).")
+    print(f"Backup saved to {out_file} ({size} bytes) - covers memory, docs, flows, planner, hooks and auth (a single shared Postgres).")
 
 
 def cmd_restore(args: argparse.Namespace) -> None:
@@ -189,7 +189,7 @@ def cmd_token_create(args: argparse.Namespace, *, client: AuthClient | None = No
         sys.exit(1)
 
     modules = _split_csv(args.modules)
-    narrowed = (modules is not None and set(modules) != {"memory", "docs", "flows", "planner"}) or any(
+    narrowed = (modules is not None and set(modules) != {"memory", "docs", "flows", "planner", "hooks"}) or any(
         v is not None for v in (args.memory_contexts, args.docs_categories, args.flows_categories, args.planner_projects)
     )
     if args.access_level == "admin" and narrowed:

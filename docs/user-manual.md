@@ -70,7 +70,7 @@ covered in section 7):
 ### A. Through an AI assistant (MCP)
 
 `cerebro-mcp` is a single MCP server that exposes all three modules
-(`memory_*`, `docs_*`, `flow_*`, `planner_*`, `auth_*`) over stdio. It runs on
+(`memory_*`, `docs_*`, `flow_*`, `planner_*`, `hooks_*`, `auth_*`) over stdio. It runs on
 **your** machine (e.g. inside Claude Desktop or Claude Code) and talks to the
 remote cerebro APIs over HTTPS. You don't call these tools yourself — you
 just talk to the assistant normally, and it decides when to use them (it
@@ -89,6 +89,7 @@ along these lines (Windows path shown; adjust for your OS) in
     "CEREBRO_DOCS_URL": "https://your-cerebro-host/api/docs",
     "CEREBRO_FLOWS_URL": "https://your-cerebro-host/api/flows",
         "CEREBRO_PLANNER_URL": "https://your-cerebro-host/api/planner",
+        "CEREBRO_HOOKS_URL": "https://your-cerebro-host/api/hooks",
     "CEREBRO_TOKEN": "<your personal/agent token, not the root token>",
     "CEREBRO_AGENT_NAME": "claude-desktop"
   }
@@ -138,6 +139,7 @@ export CEREBRO_MEMORY_URL=https://your-cerebro-host/api/memory
 export CEREBRO_DOCS_URL=https://your-cerebro-host/api/docs
 export CEREBRO_FLOWS_URL=https://your-cerebro-host/api/flows
 export CEREBRO_PLANNER_URL=https://your-cerebro-host/api/planner
+export CEREBRO_HOOKS_URL=https://your-cerebro-host/api/hooks
 export CEREBRO_TOKEN=<your token>
 
 cerebro docs list
@@ -360,6 +362,27 @@ ones (`--memory-context`, `--docs-category`). Whoever can use the project has fu
 including to what others wrote. They are archived with the project, and **deleting the project deletes them
 with everything inside**, for good; `cerebro planner project delete-preview web` shows how much that is.
 Linked ones are left alone.
+
+---
+
+## 5c. Scheduled hooks (administrators)
+
+A **hook** is something the server does at a set time: it calls a webhook, or runs a command or `.sh` script.
+It runs once (`--at`) or repeatedly (`--cron`, five fields), in the time zone you give.
+
+```bash
+cerebro hooks preview --cron "0 7 * * 1-5" --timezone Europe/Madrid
+cerebro hooks create --help
+cerebro hooks list
+cerebro hooks run <name> --wait
+cerebro hooks runs <name>
+cerebro hooks script upload cleanup.sh
+```
+
+Headers marked secret are stored encrypted and never shown again. Commands run in a separate container that
+whoever hosts the server has to turn on (`cerebro hooks status` says whether it is available). You can also ask
+your assistant ("call that address every morning at 7"); it should confirm with you first. The web portal has no
+screens for hooks yet.
 
 ---
 

@@ -61,6 +61,10 @@ Memory los agrega a `read_filter` y `write_filter`; docs a su filtro de lectura 
 
 Agregar contenido por slug exacto no está limitado (ver [Contenedores](#containers)), así que alguien ajeno al proyecto aún puede escribir en su contexto o categoría; no puede leer ni cambiar lo que otros escribieron ahí.
 
+## Hooks {#hooks}
+
+`cerebro-hooks` es solo para administradores, también para leer (`cerebro_hooks.auth.get_principal`): el token raíz, o un principal de nivel `admin`. Nada se filtra por propietario y los grupos no conceden nada en él. Un token cuya propia lista de módulos no incluye `hooks` se rechaza, porque un token acota. Todo cambio, prueba y ejecución necesita además `write` (`require_write`).
+
 ## Respuestas ante lo prohibido {#responses}
 
 | Caso | Respuesta |

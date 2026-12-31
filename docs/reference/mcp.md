@@ -27,6 +27,8 @@ The tools available:
 - **`planner_*`** (8, talk to `cerebro-planner`): `planner_projects`, `planner_tasks`,
   `planner_create_project`, `planner_update_project`, `planner_stage`, `planner_add_task`,
   `planner_update_task`, `planner_delete`.
+- **`hooks_*`** (5, talk to `cerebro-hooks`; administrators only): `hooks_list`, `hooks_save`, `hooks_run`,
+  `hooks_delete`, `hooks_script`. They never send the value of a secret header.
 - **`auth_*`** (8, talk to `cerebro-auth`): users, groups and tokens.
 - **`content_size(module?, scope?, top=10)`** (1, talks to the content services): size in
   characters of stored content; `module` is `memory`, `docs`, `flows` or `planner` (all if omitted), `scope` a
@@ -112,6 +114,7 @@ Environment variables the MCP server reads (via `cerebro_clients.config`):
 | `CEREBRO_DOCS_URL` | `http://localhost:8006` | `cerebro-docs` base URL |
 | `CEREBRO_FLOWS_URL` | `http://localhost:8007` | `cerebro-flows` base URL |
 | `CEREBRO_PLANNER_URL` | `http://localhost:8009` | `cerebro-planner` base URL |
+| `CEREBRO_HOOKS_URL` | `http://localhost:8011` | `cerebro-hooks` base URL |
 | `CEREBRO_TOKEN` | *(empty)* | shared token for the APIs |
 | `CEREBRO_AGENT_NAME` | `cerebro-client` | identity sent as `X-Agent-Name` (audit log, `memory.source`/`documents.created_by`) |
 | `KNOWLEDGEOS_API_URL` / `KNOWLEDGEOS_API_TOKEN` / `KNOWLEDGEOS_AGENT_NAME` | *(fallback)* | legacy, **applies only to `cerebro-memory`**; if you already had these set from before the migration they keep working |
@@ -156,6 +159,7 @@ claude mcp add cerebro --scope user \
   -e CEREBRO_DOCS_URL=http://localhost:8006 \
   -e CEREBRO_FLOWS_URL=http://localhost:8007 \
   -e CEREBRO_PLANNER_URL=http://localhost:8009 \
+  -e CEREBRO_HOOKS_URL=http://localhost:8011 \
   -e CEREBRO_TOKEN="$CEREBRO_TOKEN" \
   -e CEREBRO_AGENT_NAME=claude-code \
   -- cerebro-mcp
@@ -176,6 +180,7 @@ Config):
         "CEREBRO_DOCS_URL": "http://localhost:8006",
         "CEREBRO_FLOWS_URL": "http://localhost:8007",
         "CEREBRO_PLANNER_URL": "http://localhost:8009",
+        "CEREBRO_HOOKS_URL": "http://localhost:8011",
         "CEREBRO_TOKEN": "<your token>",
         "CEREBRO_AGENT_NAME": "claude-desktop"
       }

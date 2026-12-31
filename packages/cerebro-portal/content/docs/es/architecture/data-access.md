@@ -1,6 +1,6 @@
 # Esquema de identidad {#data-access}
 
-Pertenece a `cerebro-auth`, el único servicio que escribe aquí; `cerebro-memory`, `cerebro-docs`, `cerebro-flows` y `cerebro-planner` leen `api_tokens`, `users`, `user_groups` y `group_scopes` en cada petición con una consulta entre esquemas (usan el prefijo `cerebro_auth.`). Migraciones: `packages/cerebro-auth/db/migrations/` (de `001` a `010`), aplicadas por `cerebro_auth.db.apply_migrations`.
+Pertenece a `cerebro-auth`, el único servicio que escribe aquí; `cerebro-memory`, `cerebro-docs`, `cerebro-flows`, `cerebro-planner` y `cerebro-hooks` leen `api_tokens`, `users`, `user_groups` y `group_scopes` en cada petición con una consulta entre esquemas (usan el prefijo `cerebro_auth.`). Migraciones: `packages/cerebro-auth/db/migrations/` (de `001` a `011`), aplicadas por `cerebro_auth.db.apply_migrations`.
 
 ## Diagrama {#diagram}
 
@@ -167,12 +167,12 @@ Lo que abre un grupo. Como máximo una fila por grupo.
 | Columna | Tipo | Nulo | Por defecto | Significado |
 |---|---|---|---|---|
 | `group_id` | `uuid` | no | ninguno | El grupo; también es la clave primaria, de ahí la relación uno a uno. |
-| `allowed_modules` | `text[]` | no | ninguno | Subconjunto no vacío de `memory`, `docs`, `flows`, `planner`. |
+| `allowed_modules` | `text[]` | no | ninguno | Subconjunto no vacío de `memory`, `docs`, `flows`, `planner`, `hooks`. |
 | `module_scopes` | `jsonb` | no | `'{}'` | Alcance fino por módulo, como `{"memory": {"contexts": ["a"]}, "docs": {"categories": ["b"]}}`. Un módulo sin lista no tiene restricción. |
 
 **Restricciones e índices.**
 
-- `CHECK` de que `allowed_modules` sea un subconjunto no vacío de los cuatro módulos. `ON DELETE CASCADE` desde `groups`.
+- `CHECK` de que `allowed_modules` sea un subconjunto no vacío de los cinco módulos. `ON DELETE CASCADE` desde `groups`.
 
 **Ciclo de vida.** Se escribe completa (upsert) cada vez que se define el acceso del grupo.
 

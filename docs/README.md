@@ -1,6 +1,6 @@
 # Documentation index
 
-- [`user-manual.md`](user-manual.md) — day-to-day use: memory, documents, flows, the planner, the CLI, the portal, access.
+- [`user-manual.md`](user-manual.md) — day-to-day use: memory, documents, flows, the planner, hooks, the CLI, the portal, access.
 - [`technical-manual.md`](technical-manual.md) — architecture, per-package internals, API, auth model, flows protocol, gateway, testing, extending.
 - [`../DEPLOY.md`](../DEPLOY.md) — deploying and updating a server.
 - [`postman/`](postman) — Postman collection generated from the services' OpenAPI documents.

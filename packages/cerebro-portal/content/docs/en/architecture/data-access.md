@@ -1,6 +1,6 @@
 # Identity schema {#data-access}
 
-Owned by `cerebro-auth`. It is the only service that writes here; `cerebro-memory`, `cerebro-docs`, `cerebro-flows` and `cerebro-planner` read `api_tokens`, `users`, `user_groups` and `group_scopes` on every request with a cross-schema query (they use the `cerebro_auth.` prefix). Migrations: `packages/cerebro-auth/db/migrations/` (`001` to `010`), applied by `cerebro_auth.db.apply_migrations`.
+Owned by `cerebro-auth`. It is the only service that writes here; `cerebro-memory`, `cerebro-docs`, `cerebro-flows`, `cerebro-planner` and `cerebro-hooks` read `api_tokens`, `users`, `user_groups` and `group_scopes` on every request with a cross-schema query (they use the `cerebro_auth.` prefix). Migrations: `packages/cerebro-auth/db/migrations/` (`001` to `011`), applied by `cerebro_auth.db.apply_migrations`.
 
 ## Diagram {#diagram}
 
@@ -167,12 +167,12 @@ What a group opens. At most one row per group.
 | Column | Type | Null | Default | Meaning |
 |---|---|---|---|---|
 | `group_id` | `uuid` | no | none | The group; also the primary key, hence one to one. |
-| `allowed_modules` | `text[]` | no | none | Non-empty subset of `memory`, `docs`, `flows`, `planner`. |
+| `allowed_modules` | `text[]` | no | none | Non-empty subset of `memory`, `docs`, `flows`, `planner`, `hooks`. |
 | `module_scopes` | `jsonb` | no | `'{}'` | Fine scope per module, such as `{"memory": {"contexts": ["a"]}, "docs": {"categories": ["b"]}}`. A module without a list is unrestricted. |
 
 **Constraints and indexes.**
 
-- `CHECK` that `allowed_modules` is a non-empty subset of the four modules. `ON DELETE CASCADE` from `groups`.
+- `CHECK` that `allowed_modules` is a non-empty subset of the five modules. `ON DELETE CASCADE` from `groups`.
 
 **Lifecycle.** Written whole (upsert) every time the group's access is set.
 

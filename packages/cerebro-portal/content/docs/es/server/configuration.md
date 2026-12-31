@@ -26,6 +26,7 @@ Todo se define con variables de entorno en `.env`, junto a `compose.yaml`. `.env
 | `CEREBRO_FLOWS_HOST_PORT` | 8007 |
 | `CEREBRO_AUTH_HOST_PORT` | 8008 |
 | `CEREBRO_PLANNER_HOST_PORT` | 8009 |
+| `CEREBRO_HOOKS_HOST_PORT` | 8011 |
 
 Desde fuera solo se debe llegar al gateway.
 
@@ -38,6 +39,29 @@ Desde fuera solo se debe llegar al gateway.
 | `MAX_FAILED_ATTEMPTS_PER_ACCOUNT`, `MAX_FAILED_ATTEMPTS_PER_ADDRESS` | Lo mismo por cuenta desde cualquier lugar, y por dirección pública | 20 y 30 |
 | `LOCKOUT_MINUTES` | Cuánto dura el rechazo | 15 |
 | `FLOW_RUN_TTL_HOURS` | Tiempo sin actividad antes de que expire una ejecución | 72 |
+
+## Hooks {#hooks}
+
+Los [hooks](/docs/concepts/hooks) no necesitan nada para llamar webhooks. Las cabeceras secretas y los comandos necesitan cada uno su secreto.
+
+| Variable | Significado | Valor por defecto |
+|---|---|---|
+| `HOOKS_SECRET_KEY` | Cifra las cabeceras secretas. Al menos 32 caracteres aleatorios | vacía: se rechazan las cabeceras secretas |
+| `HOOKS_RUNNER_SECRET` | Lo comparten la API y el ejecutor de comandos. Al menos 32 caracteres aleatorios | vacía: el ejecutor no arranca |
+| `HOOKS_RUNNER_MEMORY`, `HOOKS_RUNNER_CPUS` | Límites del ejecutor | `512m` y 1 |
+| `HOOKS_RUNNER_NO_NEW_PRIVILEGES` | Ponla en `false` solo si el ejecutor no arranca con "operation not permitted", como pasa con Docker instalado como snap | `true` |
+| `HOOKS_MAX_CONCURRENT` | Ejecuciones simultáneas, por proceso de la API | 10 |
+| `HOOKS_KEEP_RUNS` | Ejecuciones que se guardan de cada hook | 50 |
+
+Genera cada secreto con `openssl rand -hex 32`. Guarda `HOOKS_SECRET_KEY` en un lugar seguro: un respaldo de la base de datos no la incluye, y sin ella no se pueden leer los secretos guardados.
+
+El ejecutor de comandos está apagado por defecto. Para encenderlo, define `HOOKS_RUNNER_SECRET` y agrega su perfil:
+
+```bash
+docker compose --profile full --profile hooks-runner up -d
+```
+
+Usa los mismos dos perfiles al actualizar, o el ejecutor se queda con la imagen anterior. Corre en una red propia, con la API como única vecina, y puede llegar a internet y a tu red local.
 
 ## Embeddings {#embeddings}
 

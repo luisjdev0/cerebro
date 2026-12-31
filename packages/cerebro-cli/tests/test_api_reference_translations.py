@@ -17,7 +17,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[3]
 SPANISH = ROOT / "packages/cerebro-portal/content/docs/es/api-reference.json"
-SERVICES = ("memory", "docs", "flows", "planner", "auth")
+SERVICES = ("memory", "docs", "flows", "planner", "hooks", "auth")
 METHODS = ("get", "post", "put", "patch", "delete")
 
 pytestmark = pytest.mark.skipif(not SPANISH.exists(), reason="repo checkout not available")

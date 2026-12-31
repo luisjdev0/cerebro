@@ -8,6 +8,7 @@ One PostgreSQL 17 instance with pgvector, one database, one schema per service; 
 | `cerebro_docs` | `cerebro-docs` | [Documents](/docs/architecture/data-documents) |
 | `cerebro_flows` | `cerebro-flows` | [Flows](/docs/architecture/data-flows) |
 | `cerebro_planner` | `cerebro-planner` | [Planner](/docs/architecture/data-planner) |
+| `cerebro_hooks` | `cerebro-hooks` | [Hooks](/docs/architecture/data-hooks) |
 | `cerebro_auth` | `cerebro-auth` | [Identity](/docs/architecture/data-access) |
 
 ## Across schemas {#across}
@@ -35,10 +36,15 @@ flowchart LR
     p1["tasks.owner_user_id"]
     p2["projects.created_by_user_id"]
   end
+  subgraph hooks["cerebro_hooks"]
+    h1["hooks.created_by_user_id"]
+    h2["scripts.created_by_user_id"]
+  end
   U -.-> m1 & m2 & m3 & m4
   U -.-> d1 & d2
   U -.-> f1 & f2
   U -.-> p1 & p2
+  U -.-> h1 & h2
 ```
 
 Text references also cross schemas: the `contexts`, `categories` and `projects` lists inside `group_scopes.module_scopes` and `api_tokens.module_scopes` are slugs, so renaming a category leaves those lists pointing at the old slug.

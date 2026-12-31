@@ -222,6 +222,76 @@ services:
       retries: 10
       start_period: 15s
 
+  # cerebro-hooks API: scheduled webhooks and commands, administrators only. Same shared Postgres
+  # (cerebro_hooks schema). The scheduler runs inside it. Besides the default network it joins
+  # `hooks-runner`, the only way to the command runner below.
+  cerebro-hooks-api:
+    build:
+      context: ./packages/cerebro-hooks
+    image: cerebro-hooks-api
+    container_name: cerebro-hooks-api
+    restart: unless-stopped
+    profiles: ["full"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      cerebro-auth-api:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql://knowledgeos:${POSTGRES_PASSWORD}@postgres:5432/knowledgeos
+      APP_PORT: 8000
+      HOOKS_RUNNER_URL: http://cerebro-hooks-runner:8060
+    networks:
+      - default
+      - hooks-runner
+    ports:
+      # Host-side port made configurable via CEREBRO_HOOKS_HOST_PORT (default 8011) - same reason
+      # as POSTGRES_HOST_PORT above.
+      - "127.0.0.1:${CEREBRO_HOOKS_HOST_PORT:-8011}:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:8000/health', timeout=3).status==200 else 1)"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+
+  # Where command hooks run. OFF by default: it has its own profile and is started with
+  # `docker compose --profile full --profile hooks-runner up -d`. It runs whatever an administrator
+  # schedules, so it gets nothing of the deployment: no env_file (only the secret it shares with
+  # the hooks API), no volume, and a network of its own that reaches that API and the internet, not
+  # postgres or the other services. No `init:`: the runner is PID 1 itself, so that no process
+  # in here shows its environment (the secret) to a job.
+  cerebro-hooks-runner:
+    build:
+      context: ./packages/cerebro-hooks/runner
+    image: cerebro-hooks-runner
+    container_name: cerebro-hooks-runner
+    restart: unless-stopped
+    profiles: ["hooks-runner"]
+    environment:
+      # Required, at least 32 random characters: the runner does not start without it.
+      HOOKS_RUNNER_SECRET: ${HOOKS_RUNNER_SECRET:-}
+    networks:
+      - hooks-runner
+    user: "10001:10001"
+    read_only: true
+    tmpfs:
+      # The only places a job can write. noexec: run a downloaded script with `bash file`.
+      - /work:rw,noexec,nosuid,nodev,size=256m,mode=0700,uid=10001,gid=10001
+      - /tmp:rw,noexec,nosuid,nodev,size=64m,mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      # Docker installed as a snap cannot start any container with this on: there, and only there,
+      # set HOOKS_RUNNER_NO_NEW_PRIVILEGES=false.
+      - no-new-privileges:${HOOKS_RUNNER_NO_NEW_PRIVILEGES:-true}
+    mem_limit: ${HOOKS_RUNNER_MEMORY:-512m}
+    memswap_limit: ${HOOKS_RUNNER_MEMORY:-512m}
+    pids_limit: 256
+    cpus: ${HOOKS_RUNNER_CPUS:-1}
+
   # cerebro-auth API (luisjdev-pendientes/ecosistema-cerebro, auth + users section)
   # -- owns the shared cerebro_auth schema (users, groups, api_tokens)
   # that memory/docs/flows now validate every request against directly (cross-
@@ -277,6 +347,8 @@ services:
         condition: service_healthy
       cerebro-planner-api:
         condition: service_healthy
+      cerebro-hooks-api:
+        condition: service_healthy
       cerebro-auth-api:
         condition: service_healthy
     environment:
@@ -284,6 +356,7 @@ services:
       CEREBRO_DOCS_URL: http://cerebro-docs-api:8000
       CEREBRO_FLOWS_URL: http://cerebro-flows-api:8000
       CEREBRO_PLANNER_URL: http://cerebro-planner-api:8000
+      CEREBRO_HOOKS_URL: http://cerebro-hooks-api:8000
       CEREBRO_AUTH_URL: http://cerebro-auth-api:8000
       CEREBRO_PUBLIC_URL: ${CEREBRO_PUBLIC_URL:-}
       CEREBRO_AGENT_NAME: cerebro-mcp-http
@@ -333,6 +406,8 @@ services:
         condition: service_healthy
       cerebro-planner-api:
         condition: service_healthy
+      cerebro-hooks-api:
+        condition: service_healthy
       cerebro-auth-api:
         condition: service_healthy
       cerebro-portal:
@@ -363,3 +438,7 @@ services:
 volumes:
   knowledgeos-pgdata:
   cerebro-redis-data:
+
+networks:
+  # Shared by the hooks API and its runner, nothing else.
+  hooks-runner:
