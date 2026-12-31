@@ -9,6 +9,7 @@ from cerebro_clients.base import CerebroAPIError, CerebroConnectionError
 from cerebro_clients.docs_client import DocsClient
 from cerebro_clients.flows_client import FlowsClient
 from cerebro_clients.memory_client import MemoryClient
+from cerebro_clients.planner_client import PlannerClient
 
 __all__ = [
     "AuthClient",
@@ -17,4 +18,5 @@ __all__ = [
     "DocsClient",
     "FlowsClient",
     "MemoryClient",
+    "PlannerClient",
 ]

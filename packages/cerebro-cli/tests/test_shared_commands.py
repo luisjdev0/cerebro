@@ -32,6 +32,7 @@ def _token_create_args(**overrides):
         memory_contexts=None,
         docs_categories=None,
         flows_categories=None,
+        planner_projects=None,
     )
     defaults.update(overrides)
     return argparse.Namespace(**defaults)

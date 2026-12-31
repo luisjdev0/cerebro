@@ -265,6 +265,8 @@ def cmd_group_set_scopes(args: argparse.Namespace, *, client: AuthClient | None 
         module_scopes["docs"] = {"categories": _split_csv(args.docs_categories) or []}
     if args.flows_categories is not None:
         module_scopes["flows"] = {"categories": _split_csv(args.flows_categories) or []}
+    if args.planner_projects is not None:
+        module_scopes["planner"] = {"projects": _split_csv(args.planner_projects) or []}
 
     try:
         client.set_group_scopes(args.slug, modules, module_scopes=module_scopes or None)
