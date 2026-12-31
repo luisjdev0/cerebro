@@ -479,7 +479,7 @@ export const en = {
     closeTitle: 'Close this session?', closeDesc: 'Whatever uses it has to sign in again.', closeConfirm: 'Close session',
     closeOthersTitle: 'Close the other sessions?', closeOthersDesc: 'The CLI, connectors and browsers signed in with your account have to sign in again. This one stays open. API tokens are not affected.',
     noSessions: 'No open sessions.', sessionsError: 'Could not load the sessions.', closeError: 'Could not close it. Try again.',
-    preferences: 'Preferences', preferencesHint: 'Only in this browser', themes: { system: 'System', light: 'Light', dark: 'Dark' },
+    preferences: 'Preferences', preferencesHint: 'Only in this browser', weekStart: 'Week starts on', weekDays: { monday: 'Monday', sunday: 'Sunday' }, themes: { system: 'System', light: 'Light', dark: 'Dark' },
   },
   admin: {
     cancel: 'Cancel', create: 'Create', creating: 'Creating…', save: 'Save', saving: 'Saving…', saved: 'Saved.',

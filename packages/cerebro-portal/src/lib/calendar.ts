@@ -132,8 +132,8 @@ export const isDay = (value: string | null | undefined): value is string =>
   !!value && /^\d{4}-\d{2}-\d{2}$/.test(value) && fromUtc(toUtc(value)) === value;
 export const addDays = (day: string, n: number): string => fromUtc(toUtc(day) + n * DAY_MS);
 export const diffDays = (from: string, to: string): number => Math.round((toUtc(to) - toUtc(from)) / DAY_MS);
-/** The Monday of the day's week. */
-export const weekStart = (day: string): string => addDays(day, -((new Date(toUtc(day)).getUTCDay() + 6) % 7));
+/** The first day of the day's week; `first` is 1 for weeks from Monday, 0 from Sunday. */
+export const weekStart = (day: string, first: 0 | 1 = 1): string => addDays(day, -((new Date(toUtc(day)).getUTCDay() + 7 - first) % 7));
 export const monthStart = (day: string): string => `${day.slice(0, 7)}-01`;
 
 /** The first day of the month `n` months away. */
@@ -144,9 +144,9 @@ export function addMonths(day: string, n: number): string {
 
 export type View = 'month' | 'week';
 
-/** The days on view: whole weeks, from a Monday. */
-export function viewDays(view: View, date: string): string[] {
-  const first = weekStart(view === 'month' ? monthStart(date) : date);
+/** The days on view: whole weeks. */
+export function viewDays(view: View, date: string, firstDay: 0 | 1 = 1): string[] {
+  const first = weekStart(view === 'month' ? monthStart(date) : date, firstDay);
   const count = view === 'week' ? 7 : (Math.floor(diffDays(first, addDays(addMonths(date, 1), -1)) / 7) + 1) * 7;
   return Array.from({ length: count }, (_, i) => addDays(first, i));
 }
@@ -156,12 +156,12 @@ export const shiftDate = (view: View, date: string, step: -1 | 1): string => (vi
 const utcDate = (day: string) => new Date(toUtc(day));
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
-export function rangeTitle(view: View, date: string, lang: string): string {
+export function rangeTitle(view: View, date: string, lang: string, firstDay: 0 | 1 = 1): string {
   if (view === 'month') {
     const month = new Intl.DateTimeFormat(lang, { month: 'long', timeZone: 'UTC' }).format(utcDate(date));
     return `${capital(month)} ${date.slice(0, 4)}`;
   }
-  const first = weekStart(date);
+  const first = weekStart(date, firstDay);
   return new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).formatRange(utcDate(first), utcDate(addDays(first, 6)));
 }
 

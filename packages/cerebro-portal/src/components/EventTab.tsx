@@ -5,6 +5,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { Plus, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Button } from 'tabdeck-ui';
+import { useFirstWeekday } from '../lib/preferences';
 import {
   CALENDAR_PATH,
   createBody,
@@ -53,6 +54,7 @@ const Field = ({ label, children }: { label: string; children: ReactNode }) => (
 );
 
 function Repetition({ form, update }: { form: EventForm; update: Update }) {
+  const firstWeekday = useFirstWeekday();
   const { t } = useTranslation();
   const { lang } = useLocale();
   const repeating = form.repeat !== 'none' && form.repeat !== 'custom';
@@ -84,7 +86,11 @@ function Repetition({ form, update }: { form: EventForm; update: Update }) {
             <div className="cb-field" role="group" aria-label={t('calendar.form.weekdays')}>
               <span>{t('calendar.form.weekdays')}</span>
               <div className="cb-chips">
-                {WEEKDAYS.map((code, i) => (
+                {WEEKDAYS.map((_, n) => {
+                  // Monday first, or Sunday first.
+                  const i = (n + 6 + firstWeekday) % 7;
+                  const code = WEEKDAYS[i]!;
+                  return (
                   <button
                     key={code}
                     type="button"
@@ -94,7 +100,8 @@ function Repetition({ form, update }: { form: EventForm; update: Update }) {
                     {/* 2024-01-01 was a Monday. */}
                     {weekdayShort(addDays('2024-01-01', i), lang)}
                   </button>
-                ))}
+                  );
+                })}
               </div>
             </div>
           )}

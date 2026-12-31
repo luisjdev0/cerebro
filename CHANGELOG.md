@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added (first day of the week)
+
+- **Account › Preferences** chooses whether the week starts on Monday or Sunday, for the calendar views,
+  the date pickers and the activity chart.
+
 ### Changed (calendars are personal)
 
 - A calendar and its events are read and written only by the user who owns it. Administrators, group `owner`

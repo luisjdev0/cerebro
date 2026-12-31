@@ -4,7 +4,7 @@ Tu [calendario](/docs/concepts/calendar) en el portal. La sección **Calendario*
 
 ## Mes y semana {#views}
 
-**Calendario › Calendario** muestra un mes o, con **Semana**, siete días por horas. Las flechas pasan al anterior o al siguiente y **Hoy** vuelve. Las semanas empiezan en lunes.
+**Calendario › Calendario** muestra un mes o, con **Semana**, siete días por horas. Las flechas pasan al anterior o al siguiente y **Hoy** vuelve. Las semanas empiezan en lunes, o el domingo si así lo eliges en [tus preferencias](/docs/web-portal/account).
 
 A la derecha, una casilla muestra u oculta cada origen: tus calendarios, **Tareas**, **Proyectos y etapas**, **Programaciones** (solo administradores, ocultas hasta que las pidas) y los calendarios que conectaste. La elección se guarda en este navegador.
 

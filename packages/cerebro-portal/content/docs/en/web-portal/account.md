@@ -18,7 +18,7 @@ Lists where your account is open: **Portal**, **CLI** or **MCP connector**, when
 
 ## Preferences
 
-Theme (system, light or dark) and language. They are kept in this browser only.
+Theme (system, light or dark), language and the day the week starts on (Monday or Sunday). They are kept in this browser only.
 
 ## The master user
 

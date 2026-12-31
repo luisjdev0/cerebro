@@ -13,7 +13,7 @@ import { MIN_PASSWORD_LENGTH } from '../lib/admin';
 import { ApiError } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { LANGS, useLocale } from '../lib/i18n';
-import { setLangPreference, setThemePreference, useLangPreference, useThemePreference, type LangPreference, type ThemePreference } from '../lib/preferences';
+import { setLangPreference, setThemePreference, setWeekStart, useLangPreference, useThemePreference, useWeekStart, type LangPreference, type ThemePreference, type WeekStart } from '../lib/preferences';
 import { useIntent } from '../lib/intents';
 
 function Section({ title, hint, children }: { title: string; hint: string; children: ReactNode }) {
@@ -289,6 +289,7 @@ function PreferencesSection() {
   const { t } = useTranslation();
   const theme = useThemePreference();
   const language = useLangPreference();
+  const weekStart = useWeekStart();
   return (
     <Section title={t('account.preferences')} hint={t('account.preferencesHint')}>
       <Choice<ThemePreference>
@@ -306,6 +307,12 @@ function PreferencesSection() {
           // Each language by its own name.
           ...[...LANGS].reverse().map(({ code, label }) => ({ value: code as LangPreference, label, lang: code })),
         ]}
+      />
+      <Choice<WeekStart>
+        label={t('account.weekStart')}
+        value={weekStart}
+        onChange={setWeekStart}
+        options={(['monday', 'sunday'] as const).map((value) => ({ value, label: t(`account.weekDays.${value}`) }))}
       />
     </Section>
   );
