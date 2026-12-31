@@ -8,7 +8,7 @@ and uses < 1.5 GB of RAM at rest.
 ## 1. Prepare the VPS (one time only)
 
 ```bash
-# Docker + compose plugin
+# Docker Engine 25 or later + compose plugin
 curl -fsSL https://get.docker.com | sudo sh
 sudo usermod -aG docker $USER
 # log out and back in for the group change to take effect

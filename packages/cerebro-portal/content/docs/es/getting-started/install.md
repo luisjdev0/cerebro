@@ -4,7 +4,7 @@ Todo el conjunto se ejecuta con Docker Compose detrás de un solo puerto.
 
 ## Requisitos {#requirements}
 
-- Docker con el plugin Compose.
+- Docker Engine 25 o posterior, con el plugin Compose.
 - Git, para clonar el repositorio.
 
 ## Levantarlo {#start-it}

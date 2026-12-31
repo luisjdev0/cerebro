@@ -64,10 +64,9 @@ ENV PATH="/opt/venv/bin:${PATH}" \
 WORKDIR /app
 
 COPY --from=builder /opt/venv /opt/venv
-COPY --from=builder /opt/model-cache /opt/model-cache
-COPY --from=builder /app /app
-
-RUN chown -R cerebro-memory:cerebro-memory /app /opt/model-cache
+# Owner set while copying: a later `chown -R` would store the model a second time, in its own layer.
+COPY --from=builder --chown=cerebro-memory:cerebro-memory /opt/model-cache /opt/model-cache
+COPY --from=builder --chown=cerebro-memory:cerebro-memory /app /app
 USER cerebro-memory
 
 EXPOSE 8000

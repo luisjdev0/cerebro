@@ -4,7 +4,7 @@ Instala cerebro en un servidor con Docker Compose. Para una prueba rápida en tu
 
 ## Requisitos {#requirements}
 
-- Un servidor Linux con Docker y el plugin Compose, y Git.
+- Un servidor Linux con Docker Engine 25 o posterior y el plugin Compose, y Git.
 - Memoria para PostgreSQL, Redis y los servicios; el servicio de memoria carga un modelo de embeddings.
 - Un nombre de dominio, si los asistentes o las personas van a llegar por internet.
 
