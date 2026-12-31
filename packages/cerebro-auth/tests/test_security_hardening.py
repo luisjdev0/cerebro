@@ -131,7 +131,7 @@ def test_administrators_are_never_scoped():
             admin = _user(c, "admin")
             r = c.post("/tokens", json={"name": _unique("a"), "scopes": ["read"], "user": admin, **extra}, headers=_root())
             assert r.status_code == 422, extra
-        for extra in ({}, {"allowed_modules": ["memory", "docs", "flows", "planner", "hooks"], "module_scopes": {}}):
+        for extra in ({}, {"allowed_modules": ["memory", "docs", "flows", "planner", "hooks", "calendar"], "module_scopes": {}}):
             r = c.post("/tokens", json={"name": _unique("a"), "scopes": ["read"], "access_level": "admin", **extra}, headers=_root())
             assert r.status_code == 201, r.text
             assert c.post("/login", json={"token": r.json()["token"]}).json()["allowed_modules"] == sorted(ALL_MODULES)
