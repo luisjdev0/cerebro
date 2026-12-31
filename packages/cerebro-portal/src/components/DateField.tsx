@@ -6,7 +6,7 @@ import { DateTimePicker } from 'tabdeck-ui';
 import { today } from '../lib/planner';
 import { useLocale } from '../lib/i18n';
 
-export function DateField({ label, value, disabled, onChange }: { label: string; value: string; disabled?: boolean; onChange: (value: string) => void }) {
+export function DateField({ label, value, disabled, required, onChange }: { label: string; value: string; disabled?: boolean; required?: boolean; onChange: (value: string) => void }) {
   const { t } = useTranslation();
   const { formatDate } = useLocale();
   const id = useId();
@@ -29,7 +29,7 @@ export function DateField({ label, value, disabled, onChange }: { label: string;
         >
           <span id={`${id}-value`} className={value ? undefined : 'cb-muted'}>{value ? formatDate(value) : t('planner.noDate')}</span>
         </button>
-        {value && !disabled && (
+        {value && !disabled && !required && (
           <button type="button" className="cb-icon" aria-label={t('planner.clearDate', { name: label })} title={t('planner.clearDate', { name: label })} onClick={() => onChange('')}>
             <X size={14} aria-hidden />
           </button>

@@ -61,7 +61,7 @@ export function TokenPanel({ token, owner, busy, error, onToggle, onRevoke, onCl
         <Facts
           rows={MODULES.filter((m) => token.allowed_modules!.includes(m)).map((m) => [
             t(`admin.modules.${m}`),
-            token.module_scopes[m]?.[RESTRICTION_KEY[m]]?.join(', ') ?? t('admin.scope.everything'),
+            (RESTRICTION_KEY[m] && token.module_scopes[m]?.[RESTRICTION_KEY[m]]?.join(', ')) || t('admin.scope.everything'),
           ])}
         />
       )}

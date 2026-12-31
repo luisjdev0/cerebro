@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { MODULES, type ModuleId } from '../lib/admin';
+import { MODULES, RESTRICTION_KEY, type ModuleId } from '../lib/admin';
 import type { ScopeValue } from '../lib/adminForms';
 import { listCategories as listDocCategories } from '../lib/documents';
 import { listFlowCategories } from '../lib/flows';
@@ -11,7 +11,7 @@ import { Picker, Switch } from './adminUi';
 type Option = { slug: string; name: string };
 
 function useOptions(): Record<ModuleId, Option[] | null> {
-  const [opts, setOpts] = useState<Record<ModuleId, Option[] | null>>({ memory: null, docs: null, flows: null, planner: null });
+  const [opts, setOpts] = useState<Record<ModuleId, Option[] | null>>({ memory: null, docs: null, flows: null, planner: null, calendar: null });
   useEffect(() => {
     const set = (m: ModuleId) => (o: Option[]) => setOpts((p) => ({ ...p, [m]: o }));
     listContexts().then(set('memory'), () => set('memory')([]));
@@ -47,7 +47,7 @@ export function ScopeEditor({ value, onChange, disabled }: { value: ScopeValue; 
             <div className="cb-scope__head">
               <Switch checked={on} disabled={disabled} label={name} onChange={() => toggleModule(m)} />
               <b>{name}</b>
-              {on && (
+              {on && RESTRICTION_KEY[m] && (
                 <div className="cb-seg" role="group" aria-label={name}>
                   <button type="button" aria-pressed={!list} disabled={disabled} title={t(`admin.scope.all.${m}`)} onClick={() => setRestriction(m, null)}>
                     {t('admin.scope.everything')}

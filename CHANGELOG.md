@@ -18,7 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added (calendar)
 
-- **New module `cerebro-calendar`** (server side; no portal screens yet): events with time zones, all-day and
+- **New module `cerebro-calendar`**: events with time zones, all-day and
   recurrence, several calendars per person, and one range query that also brings planner due dates, project and stage
   target dates and, for administrators, scheduled hook runs.
 - External calendars imported by `.ics` address (read-only, refreshed periodically) and a per-person subscription
@@ -29,6 +29,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   all of `memory`, `docs`, `flows` and `planner`. **`cerebro-planner`** `006` and **`cerebro-hooks`** `002` publish
   the SQL functions the calendar reads their dates through.
 - **Skill.** New `references/calendar.md`; re-install the skill to get it.
+- **Portal.** A **Calendar** section: month and week views with each source shown or hidden at the side, events
+  created and edited in their own tab, and **Connections** to import `.ics` calendars and manage the subscription
+  link. The runs of a schedule are shown as one entry per day with their number. Calendar actions are in the search.
 - **MCP.** Some tool descriptions were shortened to stay within the size limit.
 
 ### Changed (lighter deployment)

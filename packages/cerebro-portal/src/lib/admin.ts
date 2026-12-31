@@ -1,10 +1,13 @@
 import { api, ApiError } from './api';
 
 export type AccessLevel = 'user' | 'owner' | 'admin';
-export type ModuleId = 'memory' | 'docs' | 'flows' | 'planner';
-export const MODULES: ModuleId[] = ['memory', 'docs', 'flows', 'planner'];
-/** The key inside each module's scope that narrows it: memory by context, docs/flows by category, planner by project. */
-export const RESTRICTION_KEY: Record<ModuleId, 'contexts' | 'categories' | 'projects'> = { memory: 'contexts', docs: 'categories', flows: 'categories', planner: 'projects' };
+export type ModuleId = 'memory' | 'docs' | 'flows' | 'planner' | 'calendar';
+export const MODULES: ModuleId[] = ['memory', 'docs', 'flows', 'planner', 'calendar'];
+/**
+ * The key inside each module's scope that narrows it: memory by context, docs/flows by category, planner by
+ * project. Calendar has none: calendars are personal, so the module is on or off.
+ */
+export const RESTRICTION_KEY: Partial<Record<ModuleId, 'contexts' | 'categories' | 'projects'>> = { memory: 'contexts', docs: 'categories', flows: 'categories', planner: 'projects' };
 
 export type ModuleScopes = Partial<Record<ModuleId, { contexts?: string[] | null; categories?: string[] | null; projects?: string[] | null }>>;
 

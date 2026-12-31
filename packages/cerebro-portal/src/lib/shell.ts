@@ -2,6 +2,7 @@
 // what the shell remembers. The URL is the source of truth for the active tab (no active tab on the
 // Home, at `/`); this state only keeps what a URL cannot carry.
 import { defaultShellState, type ShellState, type ShellTab } from 'tabdeck-ui';
+import { connectUrl, eventUrl } from './calendar';
 import { docUrl, parseDocParam } from './documents';
 import { flowUrl } from './flows';
 import { projectUrl } from './planner';
@@ -9,11 +10,11 @@ import { scheduleUrl } from './schedules';
 
 // `memory` is the Records panel: the id predates Contexts and is what browsers have stored.
 // `workflows` is the Flows list: the id predates the three flows panels and is what browsers have stored.
-export const PANELS = ['contexts', 'memory', 'categories', 'documents', 'flowCategories', 'workflows', 'runs', 'projects', 'myTasks', 'schedules', 'scripts', 'users', 'groups', 'tokens', 'logs', 'backup', 'account', 'newDocument'] as const;
+export const PANELS = ['contexts', 'memory', 'categories', 'documents', 'flowCategories', 'workflows', 'runs', 'projects', 'myTasks', 'calendar', 'connections', 'schedules', 'scripts', 'users', 'groups', 'tokens', 'logs', 'backup', 'account', 'newDocument'] as const;
 export type PanelId = (typeof PANELS)[number];
-export const CATEGORIES = ['memory', 'documents', 'flows', 'planner', 'schedules', 'admin'] as const;
+export const CATEGORIES = ['memory', 'documents', 'flows', 'planner', 'calendar', 'schedules', 'admin'] as const;
 export type CategoryId = (typeof CATEGORIES)[number];
-type Module = 'memory' | 'docs' | 'flows' | 'planner';
+type Module = 'memory' | 'docs' | 'flows' | 'planner' | 'calendar';
 
 // Client-side routes must not collide with the gateway's prefixes (/memory, /docs, /flows, /auth, /api, /mcp).
 export const PANEL_PATHS: Record<PanelId, string> = {
@@ -26,6 +27,8 @@ export const PANEL_PATHS: Record<PanelId, string> = {
   runs: '/workflows/runs',
   projects: '/projects',
   myTasks: '/my-tasks',
+  calendar: '/calendar',
+  connections: '/calendar/connections',
   schedules: '/schedules',
   scripts: '/scripts',
   users: '/admin',
@@ -37,8 +40,8 @@ export const PANEL_PATHS: Record<PanelId, string> = {
   newDocument: '/documents/new',
 };
 
-const MODULE_OF: Partial<Record<PanelId, Module>> = { contexts: 'memory', memory: 'memory', categories: 'docs', documents: 'docs', newDocument: 'docs', flowCategories: 'flows', workflows: 'flows', runs: 'flows', projects: 'planner', myTasks: 'planner' };
-const CATEGORY_OF_MODULE: Record<Module, CategoryId> = { memory: 'memory', docs: 'documents', flows: 'flows', planner: 'planner' };
+const MODULE_OF: Partial<Record<PanelId, Module>> = { contexts: 'memory', memory: 'memory', categories: 'docs', documents: 'docs', newDocument: 'docs', flowCategories: 'flows', workflows: 'flows', runs: 'flows', projects: 'planner', myTasks: 'planner', calendar: 'calendar', connections: 'calendar' };
+const CATEGORY_OF_MODULE: Record<Module, CategoryId> = { memory: 'memory', docs: 'documents', flows: 'flows', planner: 'planner', calendar: 'calendar' };
 
 /** Screens with a tab but no entry in the sidebar or the search: opened from somewhere else. */
 export const UNLISTED = ['account', 'newDocument'] as const;
@@ -79,19 +82,20 @@ const panelOfView = (id: string): PanelId | undefined => PANELS.find((panel) => 
 
 /** A tab is a panel, or one document, flow, project or schedule in a tab of its own (`doc:` and its key). */
 export type TabId = PanelId | `doc:${string}`;
-export type ItemKind = 'doc' | 'flow' | 'project' | 'schedule';
+export type ItemKind = 'doc' | 'flow' | 'project' | 'schedule' | 'event' | 'connection';
+const NAMED_KINDS: readonly string[] = ['flow', 'project', 'schedule', 'event', 'connection'];
 /**
- * An open document, flow or project. The key names its tab and stays; where it is can change. `ref` is
- * `category/slug` for a document, the code for a flow, the slug for a project and the id (or `new`) for a
- * schedule; `kind` is left out for documents.
+ * An open document, flow, project, schedule or calendar form. The key names its tab and stays; where it is
+ * can change. `ref` is `category/slug` for a document, the code for a flow, the slug for a project, the id
+ * (or `new`) for a schedule or an event and `new` for a connection; `kind` is left out for documents.
  */
-export type DocTab = { ref: string; title?: string; kind?: 'flow' | 'project' | 'schedule' };
+export type DocTab = { ref: string; title?: string; kind?: Exclude<ItemKind, 'doc'> };
 
 export const docTabId = (key: string): TabId => `doc:${key}`;
 export const docKeyOf = (tab: TabId): string | null => (tab.startsWith('doc:') ? tab.slice(4) : null);
 export const kindOf = (item: Pick<DocTab, 'kind'>): ItemKind => item.kind ?? 'doc';
 /** The list each kind of item belongs to. */
-const ITEM_PANEL: Record<ItemKind, PanelId> = { doc: 'documents', flow: 'workflows', project: 'projects', schedule: 'schedules' };
+const ITEM_PANEL: Record<ItemKind, PanelId> = { doc: 'documents', flow: 'workflows', project: 'projects', schedule: 'schedules', event: 'calendar', connection: 'connections' };
 
 /** The `category/slug` the address shows in a tab of its own, if it does. */
 export function docFromUrl(panel: PanelId | null, search: string): string | null {
@@ -109,7 +113,11 @@ export function itemFromUrl(panel: PanelId | null, search: string): { kind: Item
   const project = panel === 'projects' ? new URLSearchParams(search).get('project') : null;
   if (project) return { kind: 'project', ref: project };
   const schedule = panel === 'schedules' ? new URLSearchParams(search).get('edit') : null;
-  return schedule ? { kind: 'schedule', ref: schedule } : null;
+  if (schedule) return { kind: 'schedule', ref: schedule };
+  const event = panel === 'calendar' ? new URLSearchParams(search).get('edit') : null;
+  if (event) return { kind: 'event', ref: event };
+  const connection = panel === 'connections' ? new URLSearchParams(search).get('connect') : null;
+  return connection ? { kind: 'connection', ref: connection } : null;
 }
 
 /** Where an address of an earlier screen leads now; `null` if it is still good as it is. */
@@ -184,7 +192,7 @@ export function parseShell(raw: string | null): PortalShell {
       const key = entry.slice(4);
       const doc = savedDocs[key] as Partial<DocTab> | undefined;
       if (!key || typeof doc?.ref !== 'string') continue;
-      const named = doc.kind === 'flow' || doc.kind === 'project' || doc.kind === 'schedule';
+      const named = NAMED_KINDS.includes(doc.kind ?? '');
       if (named ? !doc.ref : !parseDocParam(doc.ref)) continue;
       docs[key] = { ref: doc.ref, ...(typeof doc.title === 'string' ? { title: doc.title } : {}), ...(named ? { kind: doc.kind } : {}) };
       tabs.push(docTabId(key));
@@ -266,6 +274,8 @@ export function urlFor(shell: PortalShell, tab: TabId | null): string {
   if (item?.kind === 'flow') return flowUrl(item.ref);
   if (item?.kind === 'project') return projectUrl(item.ref);
   if (item?.kind === 'schedule') return scheduleUrl(item.ref);
+  if (item?.kind === 'event') return eventUrl(item.ref);
+  if (item?.kind === 'connection') return connectUrl(item.ref);
   const ref = parseDocParam(item?.ref ?? null);
   return ref ? docUrl(ref.category, ref.slug) : PANEL_PATHS.documents;
 }
