@@ -3252,6 +3252,11 @@
                 "method": "POST",
                 "header": [
                   {
+                    "key": "x-agent-name",
+                    "value": "string",
+                    "disabled": true
+                  },
+                  {
                     "key": "Content-Type",
                     "value": "application/json"
                   }
@@ -3267,7 +3272,7 @@
                     "projects"
                   ]
                 },
-                "description": "Creates a project, optionally with its stages. The slug must be unique.",
+                "description": "Creates a project, optionally with its stages. The slug must be unique. The project gets a memory context and a document category of its own, named after it, unless `memory_context` or `docs_category` links it to an existing one.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"slug\": \"string\",\n  \"name\": \"string\",\n  \"description\": \"string\",\n  \"target_date\": \"2026-01-01\",\n  \"memory_context\": \"string\",\n  \"docs_category\": \"string\",\n  \"stages\": [\n    {\n      \"name\": \"string\",\n      \"start_date\": \"2026-01-01\",\n      \"target_date\": \"2026-01-01\"\n    }\n  ]\n}",
@@ -3359,7 +3364,13 @@
               "name": "Delete a project",
               "request": {
                 "method": "DELETE",
-                "header": [],
+                "header": [
+                  {
+                    "key": "x-agent-name",
+                    "value": "string",
+                    "disabled": true
+                  }
+                ],
                 "url": {
                   "raw": "{{baseUrl}}/api/planner/projects/:slug",
                   "host": [
@@ -3383,18 +3394,24 @@
                       "key": "force",
                       "value": "false",
                       "disabled": true,
-                      "description": "Also permanently delete its tasks."
+                      "description": "Also permanently delete its tasks, memories and documents."
                     }
                   ]
                 },
-                "description": "Permanently deletes a project and its stages. It fails with 409 while it has tasks, unless `force=true`, which deletes them too. Only its creator or an admin can."
+                "description": "Permanently deletes a project and its stages, with the memory context and document category it owns: all their memories, documents and history, whoever created them. Linked ones are kept. It fails with 409 while there are tasks, memories or documents, unless `force=true`. Only its creator or an admin can; a token whose own limits leave out that content cannot delete it."
               }
             },
             {
               "name": "Archive a project",
               "request": {
                 "method": "POST",
-                "header": [],
+                "header": [
+                  {
+                    "key": "x-agent-name",
+                    "value": "string",
+                    "disabled": true
+                  }
+                ],
                 "url": {
                   "raw": "{{baseUrl}}/api/planner/projects/:slug/archive",
                   "host": [
@@ -3415,7 +3432,7 @@
                     }
                   ]
                 },
-                "description": "Takes a project and its tasks out of listings, and refuses new or edited stages and tasks in it. Nothing is deleted: it is still read by its slug. Only its creator or an admin can."
+                "description": "Takes a project and its tasks out of listings, and refuses new or edited stages and tasks in it. The context and category it owns are archived with it; linked ones are left as they are. Nothing is deleted: it is still read by its slug. Only its creator or an admin can."
               }
             },
             {
@@ -3464,6 +3481,34 @@
                   ]
                 },
                 "description": "The tasks of a project in four columns, one per status, in their order."
+              }
+            },
+            {
+              "name": "See what deleting a project would delete",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/planner/projects/:slug/deletion-preview",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "planner",
+                    "projects",
+                    ":slug",
+                    "deletion-preview"
+                  ],
+                  "variable": [
+                    {
+                      "key": "slug",
+                      "value": "",
+                      "description": "path parameter"
+                    }
+                  ]
+                },
+                "description": "Counts the tasks of a project and the memories and documents of the context and category it owns, and how many of each someone else than the caller created. Only its creator or an admin can."
               }
             },
             {
@@ -3691,7 +3736,13 @@
               "name": "Restore a project",
               "request": {
                 "method": "POST",
-                "header": [],
+                "header": [
+                  {
+                    "key": "x-agent-name",
+                    "value": "string",
+                    "disabled": true
+                  }
+                ],
                 "url": {
                   "raw": "{{baseUrl}}/api/planner/projects/:slug/unarchive",
                   "host": [
@@ -3712,7 +3763,7 @@
                     }
                   ]
                 },
-                "description": "Brings an archived project back. Only its creator or an admin can."
+                "description": "Brings an archived project back, with the context and category it owns. Only its creator or an admin can."
               }
             }
           ]

@@ -13,11 +13,13 @@ Las herramientas `planner_*`, para seguir [proyectos, etapas y tareas](/docs/con
 
 | Herramienta | Qué hace |
 |---|---|
-| `planner_create_project` | Crea un proyecto, opcionalmente con sus `stages` |
+| `planner_create_project` | Crea un proyecto con su propio contexto de memoria y categoría de documentos, opcionalmente con sus `stages` |
 | `planner_update_project` | Lo edita, o lo archiva y restaura con `archived` (creador o administrador) |
 | `planner_stage` | Agrega, edita, reordena o elimina una etapa (creador o administrador) |
 | `planner_add_task` | Agrega una tarea |
 | `planner_update_task` | Cambia estado, textos, fechas o etapa; `before_id` reordena la columna |
-| `planner_delete` | Elimina para siempre una tarea o un proyecto |
+| `planner_delete` | Elimina para siempre una tarea o un proyecto; un proyecto se lleva su contexto y categoría propios |
+
+Al trabajar en un proyecto, el asistente busca primero en su [contexto y categoría](/docs/concepts/planner) propios y guarda ahí las decisiones y los documentos del proyecto.
 
 Al empezar una conversación sobre trabajo en curso, `planner_projects` responde a bajo costo en qué va todo. `content_size` también informa cuánto texto guarda el planner.

@@ -1,6 +1,6 @@
 # Esquema de memoria {#data-memory}
 
-Pertenece a `cerebro-memory`. Migraciones: `packages/cerebro-memory/db/migrations/` (de `001` a `011`), aplicadas por `cerebro_memory.db.apply_migrations`. Las cuatro primeras crearon las tablas en `public`; `005_schema_cerebro_memory.sql` las movió aquí. El pool de conexiones fija `search_path = cerebro_memory, public` (en `public` vive el tipo `vector`).
+Pertenece a `cerebro-memory`. Migraciones: `packages/cerebro-memory/db/migrations/` (de `001` a `013`), aplicadas por `cerebro_memory.db.apply_migrations`. Las cuatro primeras crearon las tablas en `public`; `005_schema_cerebro_memory.sql` las movió aquí. El pool de conexiones fija `search_path = cerebro_memory, public` (en `public` vive el tipo `vector`).
 
 ## Diagrama {#diagram}
 
@@ -25,6 +25,7 @@ erDiagram
     uuid created_by_user_id
     timestamptz archived_at
     timestamptz expires_at
+    text project_slug UK
   }
   memories {
     uuid id PK
@@ -110,10 +111,11 @@ Un proyecto, persona, organización o dominio que mantiene separadas memorias si
 | `created_by_user_id` | `uuid` | sí | ninguno | Creador (`cerebro_auth.users.id`, sin FK). Solo él o un admin pueden cambiar el contexto; NULL = solo admin. |
 | `archived_at` | `timestamptz` | sí | ninguno | Fecha en que se archivó el contexto; NULL = no está archivado. |
 | `expires_at` | `timestamptz` | sí | ninguno | Contextos temporales: desde ese momento el contexto cuenta como archivado, calculado al leer, con esta fecha como fecha de archivo. NULL = permanente. |
+| `project_slug` | `text` | sí | ninguno | Proyecto del planner al que pertenece (sin FK); NULL = a ninguno. Quien puede usar el proyecto tiene acceso completo dentro. |
 
 **Restricciones e índices.**
 
-- `UNIQUE (slug)`. `memories.context_id` no tiene cascada, así que la base por sí sola no deja borrar un contexto con memorias.
+- `UNIQUE (slug)`. `contexts_project_slug_idx`, único sobre `project_slug` cuando no es NULL. `memories.context_id` no tiene cascada, así que la base por sí sola no deja borrar un contexto con memorias.
 
 **Ciclo de vida.** `DELETE /contexts/{slug}` exige admin y responde 409 si aún tiene memorias; con `force=true` primero vacía `superseded_by`, borra las memorias y luego el contexto. `POST /contexts/{slug}/archive` y `/unarchive` ponen y quitan `archived_at`: un contexto archivado sale de las listas, de las búsquedas sin contexto nombrado y de la elección automática, y no admite memorias nuevas ni editadas. Un contexto pasado su `expires_at` se trata igual, sin que ninguna tarea escriba nada; restaurarlo borra la fecha.
 

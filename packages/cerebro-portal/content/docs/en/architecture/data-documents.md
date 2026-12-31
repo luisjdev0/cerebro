@@ -1,6 +1,6 @@
 # Documents schema {#data-documents}
 
-Owned by `cerebro-docs`. Migrations: `packages/cerebro-docs/db/migrations/` (`001` to `005`), applied by `cerebro_docs.db.apply_migrations`. `004_search.sql` creates the `unaccent` extension and the text search configuration `cerebro_docs.search` (`simple` plus accent folding and Spanish stemming) that the search vector and the queries use.
+Owned by `cerebro-docs`. Migrations: `packages/cerebro-docs/db/migrations/` (`001` to `007`), applied by `cerebro_docs.db.apply_migrations`. `004_search.sql` creates the `unaccent` extension and the text search configuration `cerebro_docs.search` (`simple` plus accent folding and Spanish stemming) that the search vector and the queries use.
 
 ## Diagram {#diagram}
 
@@ -21,6 +21,7 @@ erDiagram
     boolean locked
     uuid created_by_user_id
     timestamptz archived_at
+    text project_slug UK
   }
   documents {
     uuid id PK
@@ -73,10 +74,11 @@ The first level of a document's address.
 | `locked` | `boolean` | no | `false` | A locked category can never be revealed: `hidden=false` answers 409. The API has no way to set it. |
 | `created_by_user_id` | `uuid` | yes | none | Creator (no FK). Only they or an admin change the category. |
 | `archived_at` | `timestamptz` | yes | none | Set when the category is archived; NULL = not. |
+| `project_slug` | `text` | yes | none | Planner project that owns it (no FK); NULL = none. Whoever can use that project has full access inside. |
 
 **Constraints and indexes.**
 
-- `UNIQUE (slug)`. `categories_locked_requires_hidden`: `NOT locked OR hidden`.
+- `UNIQUE (slug)`. `categories_project_slug_idx`, unique on `project_slug` when set. `categories_locked_requires_hidden`: `NOT locked OR hidden`.
 
 **Lifecycle.** Renaming the slug records a redirect for each of its documents. Deleting is for admins and cascades to documents, versions and redirects. Archiving (`/categories/{slug}/archive`) sets `archived_at`: the category and its documents leave listings and search, and nothing is created or edited in it.
 

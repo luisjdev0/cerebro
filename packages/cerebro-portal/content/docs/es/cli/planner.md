@@ -11,11 +11,12 @@ cerebro planner project create <slug> [name] [--stage NAME]... [--description TE
 cerebro planner project update <slug> [--name TEXT] [--description TEXT] [--target-date YYYY-MM-DD] [--memory-context SLUG] [--docs-category SLUG]
 cerebro planner project archive <slug>
 cerebro planner project unarchive <slug>
+cerebro planner project delete-preview <slug>
 cerebro planner project delete <slug> [--force]
 cerebro planner board <slug> [--stage NAME] [--limit N]
 ```
 
-`--force` elimina también las tareas del proyecto. En `update`, `""` borra un campo.
+`create` sin `--memory-context` o `--docs-category` le da al proyecto [los suyos](/docs/concepts/planner); con ellos solo enlaza los existentes. `delete-preview` muestra qué se llevaría una eliminación. `--force` elimina también las tareas, los recuerdos y los documentos del proyecto. En `update`, `""` borra un campo; el contexto y la categoría propios del proyecto no se pueden cambiar.
 
 ## Etapas {#stages}
 

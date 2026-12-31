@@ -7,6 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added (project spaces)
+
+- **A project has its own memory context and document category.** Creating one without `memory_context` or
+  `docs_category` creates them, named after the project (slug suffixed with `-2`, `-3`... if taken). Giving an
+  existing slug only links it. Archiving the project archives its own ones, restoring restores them, and
+  **deleting it permanently deletes them with all their memories, documents and history**, also when the creator
+  is not an admin. `GET /projects/{slug}/deletion-preview` tells beforehand how much, and how much of it other
+  people created; without `force` the deletion is refused with those counts. CLI:
+  `planner project delete-preview`.
+- **Full access inside a project's space (change in behavior).** Whoever can use the project (its creator,
+  members of a group that names it, `owner` members of the creator's groups, admins) reads, adds, edits,
+  archives and deletes inside its context and category, including what others wrote. Narrowed and read-only
+  tokens gain nothing beyond their limits. The owned context and category cannot be archived, deleted,
+  expired or renamed to another slug through memory or docs (`409`).
+- **Linking checks the target (change in behavior).** `memory_context` / `docs_category` of a project must now
+  name something that exists and that the caller can see. Projects created before keep theirs as plain links.
+- New migrations: memory `013`, docs `007`, planner `004`. Upgrade all three services together; the planner
+  now starts after memory and docs are healthy (`compose.yaml`). The MCP tool descriptions and the skill
+  changed: upload the skill again.
+- **Known gap:** the portal's delete confirmation still mentions only stages and tasks, although deleting a
+  project now also deletes its own memories and documents. Its screens are a later change.
+
 ### Added (planner)
 
 - **New module `cerebro-planner`**: projects with ordered stages and tasks (`pending`, `in_progress`, `blocked`

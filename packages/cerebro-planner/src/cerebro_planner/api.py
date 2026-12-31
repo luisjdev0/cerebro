@@ -11,8 +11,8 @@ Who can do what (same model as the other modules):
 - Progress, the current stage and a stage's state are derived, on every read, from the tasks the
   caller can see. Nothing of it is stored.
 
-`memory_context` and `docs_category` are plain slugs of other modules: this service never reads
-their schemas.
+- A project owns a memory context and a document category, created, archived and deleted with it,
+  or links to existing ones (`spaces.py`).
 """
 
 import logging
@@ -25,6 +25,7 @@ import asyncpg
 from fastapi import Depends, FastAPI, Header, HTTPException, Path, Query, Request, status
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, StringConstraints, field_validator, model_validator
 
+from cerebro_planner import spaces
 from cerebro_planner.auth import Principal, get_principal, require_scope
 from cerebro_planner.config import Settings, get_settings, require_api_token
 from cerebro_planner.db import apply_migrations, check_health, create_pool
@@ -110,8 +111,20 @@ class ProjectCreate(StrictIn):
     name: Name = Field(description="Display name.")
     description: ProjectDescription = Field(default=None, description="What the project is.")
     target_date: OptionalDate = Field(default=None, description="Date the project should be done by.")
-    memory_context: Reference = Field(default=None, description="Slug of the memory context about this project. A reference only.")
-    docs_category: Reference = Field(default=None, description="Slug of the document category of this project. A reference only.")
+    memory_context: Reference = Field(
+        default=None,
+        description=(
+            "Slug of an existing memory context to link to; it is never archived or deleted with the project. "
+            "When missing, the project gets its own."
+        ),
+    )
+    docs_category: Reference = Field(
+        default=None,
+        description=(
+            "Slug of an existing document category to link to; it is never archived or deleted with the project. "
+            "When missing, the project gets its own."
+        ),
+    )
     stages: list[StageCreate] = Field(default_factory=list, max_length=MAX_STAGES, description="Stages to create, in order.")
 
     @field_validator("stages")
@@ -126,8 +139,8 @@ class ProjectUpdate(StrictIn):
     name: Name | None = Field(default=None, description="New display name.")
     description: ProjectDescription = Field(default=None, description="New description; null or an empty string clears it.")
     target_date: OptionalDate = Field(default=None, description="New target date; null or an empty string clears it.")
-    memory_context: Reference = Field(default=None, description="Slug of a memory context; null or an empty string clears it.")
-    docs_category: Reference = Field(default=None, description="Slug of a document category; null or an empty string clears it.")
+    memory_context: Reference = Field(default=None, description="Slug of a memory context to link to; null or an empty string clears it. A project's own context cannot be replaced.")
+    docs_category: Reference = Field(default=None, description="Slug of a document category to link to; null or an empty string clears it. A project's own category cannot be replaced.")
 
 
 class TaskCreate(StrictIn):
@@ -210,6 +223,8 @@ class ProjectOut(ProjectSummary):
     description: str | None
     memory_context: str | None
     docs_category: str | None
+    owns_memory_context: bool
+    owns_docs_category: bool
     created_at: datetime
     updated_at: datetime
     stages: list[StageOut]
@@ -224,6 +239,23 @@ class ProjectDeleteOut(BaseModel):
     slug: str
     status: str
     tasks_deleted: int
+    memories_deleted: int
+    documents_deleted: int
+
+
+class ProjectDeletionPreviewOut(BaseModel):
+    """What deleting a project would delete. "By others": created by someone else than the
+    caller."""
+
+    slug: str
+    memory_context: str | None  # the project's own context; null when it owns none
+    docs_category: str | None
+    tasks: int
+    tasks_by_others: int
+    memories: int
+    memories_by_others: int
+    documents: int
+    documents_by_others: int
 
 
 class StageDeleteOut(BaseModel):
@@ -481,6 +513,8 @@ async def project_out(
         "description": project["description"],
         "memory_context": project["memory_context"],
         "docs_category": project["docs_category"],
+        "owns_memory_context": project["owns_memory_context"],
+        "owns_docs_category": project["owns_docs_category"],
         "created_at": project["created_at"],
         "updated_at": project["updated_at"],
         "stages": [stage_out(s) for s in stages],
@@ -796,9 +830,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         response_model=ProjectOut,
         tags=["Projects"],
         summary="Create a project",
-        description="Creates a project, optionally with its stages. The slug must be unique.",
+        description=(
+            "Creates a project, optionally with its stages. The slug must be unique. The project gets a memory "
+            "context and a document category of its own, named after it, unless `memory_context` or "
+            "`docs_category` links it to an existing one."
+        ),
     )
-    async def create_project(body: ProjectCreate, pool: Pool, principal: Writer):
+    async def create_project(
+        body: ProjectCreate,
+        pool: Pool,
+        principal: Writer,
+        author: Annotated[str, Depends(created_by_name)],
+    ):
         require_project_allowed(principal, body.slug)
         async with pool.acquire() as conn:
             async with conn.transaction():
@@ -832,6 +875,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     raise HTTPException(
                         status_code=status.HTTP_409_CONFLICT, detail=f"project slug '{body.slug}' already exists"
                     ) from exc
+                for module in spaces.MODULES:
+                    linked = getattr(body, module.column)
+                    if linked is not None:
+                        await spaces.require_visible(conn, principal, module, linked)
+                        continue
+                    owned = await spaces.create(conn, module, body.slug, body.name, principal.user_id, author)
+                    # the column names are those of spaces.MODULES, never anything the caller wrote
+                    project = await conn.fetchrow(
+                        f"UPDATE projects SET {module.column} = $2, {module.owns} = true WHERE id = $1 RETURNING *",
+                        project["id"],
+                        owned,
+                    )
                 await conn.executemany(
                     "INSERT INTO stages (project_id, name, start_date, target_date, position) VALUES ($1, $2, $3, $4, $5)",
                     [(project["id"], s.name, s.start_date, s.target_date, i) for i, s in enumerate(body.stages)],
@@ -895,6 +950,19 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             async with conn.transaction():
                 project = await get_project_row(conn, principal, slug, lock="FOR UPDATE")
                 require_may_modify(principal, project)
+                for module in spaces.MODULES:
+                    if module.column not in fields or fields[module.column] == project[module.column]:
+                        continue
+                    if project[module.owns]:
+                        raise HTTPException(
+                            status_code=status.HTTP_409_CONFLICT,
+                            detail=(
+                                f"project '{slug}' owns its {module.noun} '{project[module.column]}': it cannot "
+                                "be replaced or removed"
+                            ),
+                        )
+                    if fields[module.column] is not None:
+                        await spaces.require_visible(conn, principal, module, fields[module.column])
                 if fields:
                     # the names are those of ProjectUpdate, never anything the caller wrote
                     sets = ", ".join(f"{name} = ${i}" for i, name in enumerate(fields, start=2))
@@ -905,7 +973,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     )
                 return await project_out(conn, principal, project, today_or_utc(None))
 
-    async def set_archived(pool: asyncpg.Pool, principal: Principal, slug: str, archived: bool) -> dict[str, Any]:
+    async def set_archived(
+        pool: asyncpg.Pool, principal: Principal, slug: str, archived: bool, author: str
+    ) -> dict[str, Any]:
         async with pool.acquire() as conn:
             async with conn.transaction():
                 project = await get_project_row(conn, principal, slug, lock="FOR UPDATE")
@@ -917,6 +987,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     project["id"],
                     archived,
                 )
+                await spaces.archive(conn, project, archived, author)
                 return await project_out(conn, principal, project, today_or_utc(None))
 
     @app.post(
@@ -926,21 +997,70 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         summary="Archive a project",
         description=(
             "Takes a project and its tasks out of listings, and refuses new or edited stages and tasks in it. "
+            "The context and category it owns are archived with it; linked ones are left as they are. "
             "Nothing is deleted: it is still read by its slug. Only its creator or an admin can."
         ),
     )
-    async def archive_project(slug: Slug, pool: Pool, principal: Writer):
-        return await set_archived(pool, principal, slug, True)
+    async def archive_project(
+        slug: Slug, pool: Pool, principal: Writer, author: Annotated[str, Depends(created_by_name)]
+    ):
+        return await set_archived(pool, principal, slug, True, author)
 
     @app.post(
         "/projects/{slug}/unarchive",
         response_model=ProjectOut,
         tags=["Projects"],
         summary="Restore a project",
-        description="Brings an archived project back. Only its creator or an admin can.",
+        description=(
+            "Brings an archived project back, with the context and category it owns. Only its creator or an "
+            "admin can."
+        ),
     )
-    async def unarchive_project(slug: Slug, pool: Pool, principal: Writer):
-        return await set_archived(pool, principal, slug, False)
+    async def unarchive_project(
+        slug: Slug, pool: Pool, principal: Writer, author: Annotated[str, Depends(created_by_name)]
+    ):
+        return await set_archived(pool, principal, slug, False, author)
+
+    async def deletion_preview(
+        conn: asyncpg.Connection, principal: Principal, project: asyncpg.Record
+    ) -> ProjectDeletionPreviewOut:
+        tasks = await conn.fetchrow(
+            "SELECT count(*)::int AS total, "
+            "count(*) FILTER (WHERE owner_user_id IS DISTINCT FROM $2)::int AS by_others "
+            "FROM tasks WHERE project_id = $1",
+            project["id"],
+            principal.user_id,
+        )
+        memory = await spaces.count(conn, project, spaces.MEMORY, principal.user_id)
+        docs = await spaces.count(conn, project, spaces.DOCS, principal.user_id)
+        return ProjectDeletionPreviewOut(
+            slug=project["slug"],
+            memory_context=memory.slug,
+            docs_category=docs.slug,
+            tasks=tasks["total"],
+            tasks_by_others=tasks["by_others"],
+            memories=memory.total,
+            memories_by_others=memory.by_others,
+            documents=docs.total,
+            documents_by_others=docs.by_others,
+        )
+
+    @app.get(
+        "/projects/{slug}/deletion-preview",
+        response_model=ProjectDeletionPreviewOut,
+        tags=["Projects"],
+        summary="See what deleting a project would delete",
+        description=(
+            "Counts the tasks of a project and the memories and documents of the context and category it owns, "
+            "and how many of each someone else than the caller created. Only its creator or an admin can."
+        ),
+    )
+    async def get_deletion_preview(slug: Slug, pool: Pool, principal: Reader):
+        async with pool.acquire() as conn:
+            async with conn.transaction():
+                project = await get_project_row(conn, principal, slug)
+                require_may_modify(principal, project)
+                return await deletion_preview(conn, principal, project)
 
     @app.delete(
         "/projects/{slug}",
@@ -948,31 +1068,55 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         tags=["Projects"],
         summary="Delete a project",
         description=(
-            "Permanently deletes a project and its stages. It fails with 409 while it has tasks, unless "
-            "`force=true`, which deletes them too. Only its creator or an admin can."
+            "Permanently deletes a project and its stages, with the memory context and document category it "
+            "owns: all their memories, documents and history, whoever created them. Linked ones are kept. It "
+            "fails with 409 while there are tasks, memories or documents, unless `force=true`. Only its "
+            "creator or an admin can; a token whose own limits leave out that content cannot delete it."
         ),
     )
     async def delete_project(
         slug: Slug,
         pool: Pool,
         principal: Writer,
-        force: Annotated[bool, Query(description="Also permanently delete its tasks.")] = False,
+        author: Annotated[str, Depends(created_by_name)],
+        force: Annotated[bool, Query(description="Also permanently delete its tasks, memories and documents.")] = False,
     ):
         async with pool.acquire() as conn:
             async with conn.transaction():
                 project = await get_project_row(conn, principal, slug, lock="FOR UPDATE")
                 require_may_modify(principal, project)
-                tasks = await conn.fetchval("SELECT count(*) FROM tasks WHERE project_id = $1", project["id"])
-                if tasks and not force:
+                found = await deletion_preview(conn, principal, project)
+                for module, owned, total in (
+                    (spaces.MEMORY, found.memory_context, found.memories),
+                    (spaces.DOCS, found.docs_category, found.documents),
+                ):
+                    if owned is not None and total and not spaces.token_reaches(principal, module, owned):
+                        raise HTTPException(
+                            status_code=status.HTTP_403_FORBIDDEN,
+                            detail=(
+                                f"token '{principal.name}' cannot reach the {module.noun} '{owned}' of project "
+                                f"'{slug}', which holds content: it cannot delete it"
+                            ),
+                        )
+                if (found.tasks or found.memories or found.documents) and not force:
                     raise HTTPException(
                         status_code=status.HTTP_409_CONFLICT,
                         detail=(
-                            f"project '{slug}' still has {tasks} tasks - archive it instead, or pass ?force=true "
-                            "to delete them with it"
+                            f"project '{slug}' still has {found.tasks} tasks, {found.memories} memories "
+                            f"({found.memories_by_others} created by others) and {found.documents} documents "
+                            f"({found.documents_by_others} created by others) - archive it instead, or pass "
+                            "?force=true to delete them with it"
                         ),
                     )
+                await spaces.delete(conn, project, author)
                 await conn.execute("DELETE FROM projects WHERE id = $1", project["id"])
-        return ProjectDeleteOut(slug=slug, status="deleted", tasks_deleted=tasks)
+        return ProjectDeleteOut(
+            slug=slug,
+            status="deleted",
+            tasks_deleted=found.tasks,
+            memories_deleted=found.memories,
+            documents_deleted=found.documents,
+        )
 
     # ---------------------------------------------------------------- stages
 

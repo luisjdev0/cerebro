@@ -105,6 +105,17 @@ class Principal:
     is_root: bool = False
     # `user` level only: categories a group names, readable whoever created the content.
     shared_categories: frozenset[str] = frozenset()
+    # Categories owned by planner projects this person can use: full access inside them, whoever
+    # created the document. Empty for unrestricted callers, who need no exception.
+    space_categories: frozenset[str] = frozenset()
+
+    def owns(self, owner_user_id: uuid.UUID | None) -> bool:
+        """The ownership gate alone: whether this caller may change a document of
+        `owner_user_id` whatever category it is in."""
+        if self.owner_filter is None:
+            return True
+        ids = self.owner_filter.get("user_id_in", [self.owner_filter.get("user_id")])
+        return owner_user_id is not None and owner_user_id in ids
 
     def has_scope(self, scope: str) -> bool:
         return scope in self.scopes
@@ -222,6 +233,68 @@ async def _resolve_shared_categories(pool: asyncpg.Pool, user_id: uuid.UUID) -> 
     return frozenset(shared)
 
 
+def _planner_limit(group_rows: list[Any], token_scopes: dict[str, Any] | None) -> list[str] | None:
+    """The projects this token is limited to by the planner's own rules (None = any): the union
+    of what the groups of an `owner` name, narrowed by the token."""
+
+    def named(scopes: Any) -> list[str] | None:
+        if isinstance(scopes, str):
+            scopes = json.loads(scopes)
+        scope = scopes.get("planner") if isinstance(scopes, dict) else None
+        projects = scope.get("projects") if isinstance(scope, dict) else None
+        if projects is None:
+            return None
+        return [p for p in projects if isinstance(p, str)] if isinstance(projects, list) else []
+
+    union: list[str] | None = None
+    for row in group_rows:
+        projects = named(row["module_scopes"])
+        if projects is not None:
+            union = [*(union or []), *projects]
+    own = named(token_scopes)
+    if own is None:
+        return union
+    return own if union is None else [p for p in union if p in own]
+
+
+async def _resolve_project_spaces(
+    pool: asyncpg.Pool, user_id: uuid.UUID, access_level: str, modules: set[str] | None,
+    token_scopes: dict[str, Any] | None,
+) -> frozenset[str]:
+    """The categories owned by planner projects that this caller can use, where they have full
+    access: the projects they created, those a group of theirs names and, for an `owner`, those
+    of the people they share a group with. A token that cannot use the planner, or that project,
+    gets none."""
+    if modules is not None and "planner" not in modules:
+        return frozenset()
+    group_rows: list[Any] = []
+    if access_level == "owner":
+        group_rows = await pool.fetch(
+            "SELECT gs.module_scopes FROM cerebro_auth.user_groups ug "
+            "JOIN cerebro_auth.group_scopes gs ON gs.group_id = ug.group_id WHERE ug.user_id = $1",
+            user_id,
+        )
+    rows = await pool.fetch(
+        """
+        SELECT c.slug FROM cerebro_docs.categories c
+        WHERE c.project_slug IS NOT NULL
+          AND ($3::text[] IS NULL OR c.project_slug = ANY($3::text[]))
+          AND (c.created_by_user_id = $1
+               OR EXISTS (SELECT 1 FROM cerebro_auth.user_groups ug
+                          JOIN cerebro_auth.group_scopes gs ON gs.group_id = ug.group_id
+                          WHERE ug.user_id = $1 AND 'planner' = ANY(gs.allowed_modules)
+                            AND gs.module_scopes -> 'planner' -> 'projects' ? c.project_slug)
+               OR ($2 AND EXISTS (SELECT 1 FROM cerebro_auth.user_groups a
+                                  JOIN cerebro_auth.user_groups b ON b.group_id = a.group_id
+                                  WHERE a.user_id = $1 AND b.user_id = c.created_by_user_id)))
+        """,
+        user_id,
+        access_level == "owner",
+        _planner_limit(group_rows, token_scopes),
+    )
+    return frozenset(r["slug"] for r in rows)
+
+
 # --------------------------------------------------------------------------- auth dependency
 
 
@@ -295,6 +368,7 @@ async def get_principal(
     )
 
     module_scopes: dict[str, Any]
+    spaces: frozenset[str] = frozenset()
     if access_level == "admin":
         allowed_modules = set(ALL_MODULES)  # administrators are never scoped
         module_scopes = {}
@@ -318,6 +392,12 @@ async def get_principal(
             if group_scopes:
                 base_scopes = _merge_module_scopes(base_scopes, group_scopes)
         allowed_modules = _narrow_allowed_modules(base_modules, token_allowed_modules)
+        spaces = await _resolve_project_spaces(pool, user_id, access_level, allowed_modules, token_module_scopes)
+        # A project's category needs no grant of its own: it widens what the groups give, before
+        # the token narrows it.
+        granted = base_scopes.get(THIS_MODULE)
+        if isinstance(granted, dict) and isinstance(granted.get("categories"), list):
+            base_scopes[THIS_MODULE] = {**granted, "categories": [*granted["categories"], *sorted(spaces)]}
         module_scopes = _narrow_module_scopes(base_scopes, token_module_scopes)
     else:  # access_level == "user" -- base case, nothing to inherit
         if token_allowed_modules is not None:
@@ -328,6 +408,8 @@ async def get_principal(
             # nothing.
             allowed_modules = set(ALL_MODULES) if user_id is not None else set()
         module_scopes = token_module_scopes or {}
+        if access_level == "user" and user_id is not None:
+            spaces = await _resolve_project_spaces(pool, user_id, access_level, allowed_modules, token_module_scopes)
 
     if THIS_MODULE not in allowed_modules:
         raise HTTPException(
@@ -365,6 +447,8 @@ async def get_principal(
         shared_categories = await _resolve_shared_categories(pool, user_id)
         if allowed_categories is not None:  # a narrowed token gains nothing outside its list
             shared_categories &= allowed_categories
+    if allowed_categories is not None:
+        spaces &= allowed_categories
 
     return Principal(
         name=name,
@@ -374,6 +458,7 @@ async def get_principal(
         allowed_categories=allowed_categories,
         owner_filter=owner_filter,
         shared_categories=shared_categories,
+        space_categories=spaces,
         is_root=False,
     )
 

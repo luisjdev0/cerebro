@@ -58,12 +58,10 @@ def test_week_ends_on_sunday():
 
 
 def test_project_shows_progress_and_current_stage(client, root):
-    project = make_project(
-        client, root, target_date="2027-03-01", memory_context="ctx", docs_category="cat", description="What it is"
-    )
+    project = make_project(client, root, target_date="2027-03-01", description="What it is")
     assert [s["name"] for s in project["stages"]] == ["Design", "Build"]
     assert project["current_stage"]["name"] == "Design"
-    assert (project["memory_context"], project["docs_category"]) == ("ctx", "cat")
+    assert (project["memory_context"], project["docs_category"]) == (project["slug"], project["slug"])
     slug = project["slug"]
     first = make_task(client, root, slug)  # no stage: the current one
     assert first["stage"]["name"] == "Design" and first["project"]["slug"] == slug
@@ -99,10 +97,10 @@ def test_slug_is_unique_and_shaped(client, root):
 
 
 def test_edit_and_clear_project_fields(client, root):
-    slug = make_project(client, root, target_date="2027-01-01", memory_context="ctx")["slug"]
-    resp = client.patch(f"/projects/{slug}", headers=root, json={"name": "New", "target_date": "", "memory_context": None})
+    slug = make_project(client, root, target_date="2027-01-01", description="old")["slug"]
+    resp = client.patch(f"/projects/{slug}", headers=root, json={"name": "New", "target_date": "", "description": None})
     assert resp.status_code == 200, resp.text
-    assert (resp.json()["name"], resp.json()["target_date"], resp.json()["memory_context"]) == ("New", None, None)
+    assert (resp.json()["name"], resp.json()["target_date"], resp.json()["description"]) == ("New", None, None)
     assert client.patch(f"/projects/{slug}", headers=root, json={"name": None}).status_code == 422
     assert client.patch(f"/projects/{slug}", headers=root, json={"slug": "other"}).status_code == 422
 

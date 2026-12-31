@@ -465,13 +465,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     def apply_read_filter(filters: list[str], params: list[Any], principal: Principal) -> None:
         """The ownership gate for reading: `apply_owner_filter`, widened to the categories
-        shared with a `user` by a group. Needs `documents d` joined to `categories c`."""
-        if not principal.shared_categories:
+        shared with a `user` by a group and to those of the caller's projects. Needs
+        `documents d` joined to `categories c`."""
+        readable = principal.shared_categories | principal.space_categories
+        if principal.owner_filter is None or not readable:
             apply_owner_filter(filters, params, principal.owner_filter)
             return
         own: list[str] = []
         apply_owner_filter(own, params, principal.owner_filter)
-        params.append(sorted(principal.shared_categories))
+        params.append(sorted(readable))
         filters.append(f"({own[0]} OR c.slug = ANY(${len(params)}::text[]))")
 
     def version_condition(principal: Principal, params: list[Any]) -> str | None:
@@ -482,12 +484,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if principal.allowed_categories is not None:
             params.append(list(principal.allowed_categories))
             conditions.append(f"dv.category_id IN (SELECT id FROM categories WHERE slug = ANY(${len(params)}::text[]))")
-        if principal.shared_categories:
-            params.append(principal.user_id)
-            owner = len(params)
-            params.append(sorted(principal.shared_categories))
+        readable = principal.shared_categories | principal.space_categories
+        if principal.owner_filter is not None and readable:
+            own: list[str] = []
+            apply_owner_filter(own, params, principal.owner_filter)
+            params.append(sorted(readable))
             conditions.append(
-                f"(d.owner_user_id = ${owner} OR dv.category_id IN "
+                f"({own[0]} OR dv.category_id IN "
                 f"(SELECT id FROM categories WHERE slug = ANY(${len(params)}::text[])))"
             )
         return " AND ".join(conditions) or None
@@ -499,7 +502,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             return None
         params.append(principal.user_id)
         user = len(params)
-        params.append(sorted(principal.shared_categories))
+        params.append(sorted(principal.shared_categories | principal.space_categories))
         return (
             f"(c.created_by_user_id = ${user} OR c.slug = ANY(${len(params)}::text[]) OR EXISTS "
             f"(SELECT 1 FROM documents d WHERE d.category_id = c.id AND d.owner_user_id = ${user}))"
@@ -529,6 +532,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             ),
         )
 
+    def refuse_project_category(slug: str, project: str) -> None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=(
+                f"category '{slug}' belongs to the project '{project}': it is archived, restored and "
+                "deleted with the project, and its slug cannot be changed"
+            ),
+        )
+
     async def require_response_size(pool: asyncpg.Pool, sql: str, params: list[Any], advice: str) -> None:
         """413 when the `content` of the rows of `sql` is too much for one response."""
         row = await pool.fetchrow(
@@ -551,7 +563,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         """The document (with its `category` slug) if the caller may act on it. Ownership is
         part of the lookup, so someone else's document is the same 404 as a missing one, and
         it is checked before the category gate, whose 403 would reveal that it exists.
-        `write` requires ownership: a document the caller can only read is a 403."""
+        `write` requires ownership, or using the project that owns its category: a document the
+        caller can only read is a 403."""
         filters = ["d.id = $1"]
         params: list[Any] = [document_id]
         apply_read_filter(filters, params, principal)
@@ -567,7 +580,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if row is None:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="document not found")
         require_category_allowed(principal, row["category"])
-        if write and principal.shared_categories and row["owner_user_id"] != principal.user_id:
+        if write and row["category"] not in principal.space_categories and not principal.owns(row["owner_user_id"]):
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="you can read this document, but only its owner can change it",
@@ -916,18 +929,22 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         async with pool.acquire() as conn:
             async with conn.transaction():
                 old = await conn.fetchrow(
-                    "SELECT id, slug, hidden, locked, created_by_user_id FROM categories "
+                    "SELECT id, slug, hidden, locked, created_by_user_id, project_slug FROM categories "
                     "WHERE slug = $1 FOR UPDATE",
                     slug,
                 )
                 if old is None:
                     raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"category '{slug}' not found")
 
-                if not principal.may_modify(old["created_by_user_id"]):
+                # The members of its project may also describe a project's category.
+                member = slug in principal.space_categories and body.hidden is None and body.slug in (None, slug)
+                if not member and not principal.may_modify(old["created_by_user_id"]):
                     raise HTTPException(
                         status_code=status.HTTP_403_FORBIDDEN,
                         detail=f"only the user who created category '{slug}', or an admin, can modify it",
                     )
+                if old["project_slug"] is not None and body.slug not in (None, slug):
+                    refuse_project_category(slug, old["project_slug"])
 
                 if old["locked"] and body.hidden is False:
                     raise HTTPException(
@@ -986,9 +1003,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         require_category_allowed(principal, slug)
         async with pool.acquire() as conn:
             async with conn.transaction():
-                old = await conn.fetchrow("SELECT created_by_user_id FROM categories WHERE slug = $1 FOR UPDATE", slug)
+                old = await conn.fetchrow(
+                    "SELECT created_by_user_id, project_slug FROM categories WHERE slug = $1 FOR UPDATE", slug
+                )
                 if old is None:
                     raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"category '{slug}' not found")
+                if old["project_slug"] is not None and (
+                    slug in principal.space_categories or principal.may_modify(old["created_by_user_id"])
+                ):
+                    refuse_project_category(slug, old["project_slug"])
                 if not principal.may_modify(old["created_by_user_id"]):
                     raise HTTPException(
                         status_code=status.HTTP_403_FORBIDDEN,
@@ -1060,9 +1083,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         require_category_allowed(principal, slug)
         async with pool.acquire() as conn:
             async with conn.transaction():
-                category_id = await conn.fetchval("SELECT id FROM categories WHERE slug = $1 FOR UPDATE", slug)
-                if category_id is None:
+                category = await conn.fetchrow("SELECT id, project_slug FROM categories WHERE slug = $1 FOR UPDATE", slug)
+                if category is None:
                     raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"category '{slug}' not found")
+                if category["project_slug"] is not None:
+                    refuse_project_category(slug, category["project_slug"])
+                category_id = category["id"]
 
                 doc_count = await conn.fetchval("SELECT count(*) FROM documents WHERE category_id = $1", category_id)
                 if doc_count > 0 and not force:
@@ -1537,6 +1563,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             async with conn.transaction():
                 old = await require_document(conn, principal, document_id, for_update=True)
                 require_category_allowed(principal, body.category)
+                # Full access inside a project does not extend to taking someone else's document
+                # out of it.
+                if body.category != old["category"] and not principal.owns(old["owner_user_id"]):
+                    raise HTTPException(
+                        status_code=status.HTTP_403_FORBIDDEN,
+                        detail="you can edit this document in its project, but only its owner can move it",
+                    )
 
                 if old["category_archived_at"] is not None:
                     refuse_archived(old["category"])
@@ -1598,7 +1631,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     redirect_params: list[Any] = [old["category"], old["slug"], document_id]
                     # A redirect that leads to someone else's document stays theirs.
                     target = ["d.id = slug_redirects.document_id"]
-                    apply_owner_filter(target, redirect_params, principal.owner_filter)
+                    if principal.space_categories:
+                        own: list[str] = []
+                        apply_owner_filter(own, redirect_params, principal.owner_filter)
+                        redirect_params.append(sorted(principal.space_categories))
+                        target.append(
+                            f"({own[0]} OR d.category_id IN "
+                            f"(SELECT id FROM categories WHERE slug = ANY(${len(redirect_params)}::text[])))"
+                        )
+                    else:
+                        apply_owner_filter(target, redirect_params, principal.owner_filter)
                     await conn.execute(
                         f"""
                         INSERT INTO slug_redirects (old_category, old_slug, document_id)

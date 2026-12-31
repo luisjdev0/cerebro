@@ -4,9 +4,24 @@ The planner keeps track of work that lasts longer than a conversation: what each
 
 ## Projects
 
-A project has a slug that never changes, a name, a description and, optionally, a target date. It can name a memory context and a document category; these are references only, so nothing is copied and the planner does not read them.
+A project has a slug that never changes, a name, a description and, optionally, a target date.
 
 Only its creator or an administrator can edit, archive or delete a project and change its stages. Archiving hides it and its tasks from lists and makes them read only, without deleting anything; it can be restored.
+
+## Its memory context and document category
+
+A project is created with its own [memory context](/docs/concepts/contexts) and [document category](/docs/concepts/categories), named after it, so its decisions and documents live with it. Their slug is the project's, with `-2`, `-3` and so on if that one is taken: an existing one is never adopted.
+
+While creating a project you can name an existing context or category you can see instead. That is only a link: it keeps its own permissions, and nothing happens to it when the project is archived or deleted.
+
+The ones a project owns follow it:
+
+- **Access.** Whoever can use the project has [full access](/docs/concepts/roles#project-spaces) inside them.
+- **Archiving** the project archives them, and restoring it restores them.
+- **Deleting** the project permanently deletes them, with every memory, every document and their history, including what other people wrote. The planner reports how much that is before you confirm, and refuses to delete a project that has tasks or content unless you force it.
+- They cannot be archived or deleted on their own, renamed to another slug, given an expiry or replaced in the project. Their name and description can be edited.
+
+Projects that existed before this keep their context and category as links.
 
 ## Stages
 

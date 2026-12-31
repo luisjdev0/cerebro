@@ -6,9 +6,9 @@ Follow [projects, stages and tasks](/docs/concepts/planner) on a board. The **Pl
 
 **Planner › Projects** shows each project as a card: the tasks done out of all of them, the target date and the current stage. Clicking a card opens the project in its own tab.
 
-**New project** asks for a name, an identifier that cannot change later and, optionally, a description, a target date, a memory context, a document category and the first stages, one per line.
+**New project** asks for a name, an identifier that cannot change later and, optionally, a description, a target date, a memory context, a document category and the first stages, one per line. A context or category left empty is [created for the project](/docs/concepts/planner); choosing one only links to it.
 
-The pencil next to the name of a project opens a panel at the side, to edit those fields, **Archive** it or delete it. Only its creator or an administrator can. **Archived**, above the list, shows the archived projects with **Restore**; their boards are read only.
+The pencil next to the name of a project opens a panel at the side, to edit those fields, **Archive** it or delete it. Only its creator or an administrator can. Deleting a project also deletes its own context and category with everything in them. **Archived**, above the list, shows the archived projects with **Restore**; their boards are read only.
 
 ## A project
 

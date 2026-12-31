@@ -1,6 +1,6 @@
 # Planner schema {#data-planner}
 
-Owned by `cerebro-planner`. Migrations: `packages/cerebro-planner/db/migrations/` (`001` to `003`), applied by `cerebro_planner.db.apply_migrations`.
+Owned by `cerebro-planner`. Migrations: `packages/cerebro-planner/db/migrations/` (`001` to `004`), applied by `cerebro_planner.db.apply_migrations`.
 
 ## Diagram {#diagram}
 
@@ -19,6 +19,8 @@ erDiagram
     date target_date
     text memory_context
     text docs_category
+    boolean owns_memory_context
+    boolean owns_docs_category
     uuid created_by_user_id
     timestamptz created_at
     timestamptz updated_at
@@ -82,8 +84,10 @@ A project: the container of stages and tasks.
 | `name` | `text` | no | none | Display name. |
 | `description` | `text` | yes | none | What the project is. |
 | `target_date` | `date` | yes | none | When it should be done. |
-| `memory_context` | `text` | yes | none | Slug of a memory context. A plain reference, never followed by this service. |
-| `docs_category` | `text` | yes | none | Slug of a document category. A plain reference too. |
+| `memory_context` | `text` | yes | none | Slug of the project's memory context: its own, or a link to an existing one. |
+| `docs_category` | `text` | yes | none | Slug of its document category: its own, or a link. |
+| `owns_memory_context` | `boolean` | no | `false` | The context was created for the project, and is archived and deleted with it. |
+| `owns_docs_category` | `boolean` | no | `false` | The same, for the category. |
 | `created_by_user_id` | `uuid` | yes | none | Creator (no FK). Only they or an admin change the project. |
 | `created_at` | `timestamptz` | no | `now()` | Creation time. |
 | `updated_at` | `timestamptz` | no | `now()` | Last change of its own fields. |
@@ -93,9 +97,9 @@ A project: the container of stages and tasks.
 
 - `UNIQUE (slug)`.
 
-**Lifecycle.** Archiving sets `archived_at`: the project and its tasks leave listings, and nothing is created or edited in it. Deleting cascades to stages, tasks and history, and needs `force` while there are tasks.
+**Lifecycle.** Creating the project creates its context and category. Archiving sets `archived_at`: the project and its tasks leave listings, nothing is created or edited in it, and its own context and category are archived. Deleting cascades to stages, tasks and history, and also deletes its own context and category with everything in them; it needs `force` while there are tasks, memories or documents.
 
-**Code.** `api.py` (`create_project`, `update_project`, `set_archived`, `delete_project`, `list_projects`).
+**Code.** `api.py` (`create_project`, `update_project`, `set_archived`, `delete_project`, `list_projects`), `spaces.py`.
 
 ### `cerebro_planner.stages` {#stages}
 

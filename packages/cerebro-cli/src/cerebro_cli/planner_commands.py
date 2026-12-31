@@ -52,9 +52,12 @@ def _print_summary(project: dict[str, Any]) -> None:
 
 def _print_project(project: dict[str, Any]) -> None:
     _print_summary(project)
-    for key in ("description", "memory_context", "docs_category"):
+    if project["description"]:
+        print(f"  description: {project['description']}")
+    for key, owned in (("memory_context", "owns_memory_context"), ("docs_category", "owns_docs_category")):
         if project[key]:
-            print(f"  {key}: {project[key]}")
+            note = " (the project's own)" if project.get(owned) else " (linked)"
+            print(f"  {key}: {project[key]}{note}")
     for stage in project["stages"]:
         dates = " - ".join(d or "?" for d in (stage["start_date"], stage["target_date"]))
         dated = f", {dates}" if stage["start_date"] or stage["target_date"] else ""
@@ -113,7 +116,7 @@ def cmd_project_archive(args: argparse.Namespace, *, client: PlannerClient | Non
     client = client or _client()
     with _errors():
         client.archive_project(args.slug)
-    print(f"Project '{args.slug}' archived. Nothing was deleted.")
+    print(f"Project '{args.slug}' archived, with its own memory context and document category. Nothing was deleted.")
 
 
 def cmd_project_unarchive(args: argparse.Namespace, *, client: PlannerClient | None = None) -> None:
@@ -127,7 +130,23 @@ def cmd_project_delete(args: argparse.Namespace, *, client: PlannerClient | None
     client = client or _client()
     with _errors():
         result = client.delete_project(args.slug, force=args.force)
-    print(f"Project '{args.slug}' deleted ({result['tasks_deleted']} tasks).")
+    deleted = [f"{result['tasks_deleted']} tasks"]
+    for key, label in (("memories_deleted", "memories"), ("documents_deleted", "documents")):
+        if result.get(key):
+            deleted.append(f"{result[key]} {label}")
+    print(f"Project '{args.slug}' deleted ({', '.join(deleted)}).")
+
+
+def cmd_project_delete_preview(args: argparse.Namespace, *, client: PlannerClient | None = None) -> None:
+    client = client or _client()
+    with _errors():
+        preview = client.get_deletion_preview(args.slug)
+    print(f"Deleting project '{args.slug}' would permanently delete:")
+    for key, label in (("tasks", "tasks"), ("memories", "memories"), ("documents", "documents")):
+        print(f"  {preview[key]} {label} ({preview[key + '_by_others']} created by other people)")
+    for key in ("memory_context", "docs_category"):
+        if preview[key]:
+            print(f"  {key}: {preview[key]}")
 
 
 def cmd_board(args: argparse.Namespace, *, client: PlannerClient | None = None) -> None:
@@ -231,8 +250,9 @@ def add_subparser(sub: argparse._SubParsersAction) -> None:
         note = f" ({CLEARABLE})" if clear else ""
         parser.add_argument("--description", default=None, help=f"what the project is{note}")
         parser.add_argument("--target-date", default=None, help=f"YYYY-MM-DD{note}")
-        parser.add_argument("--memory-context", default=None, help=f"slug of its memory context{note}")
-        parser.add_argument("--docs-category", default=None, help=f"slug of its document category{note}")
+        omitted = "" if clear else "; omitted: the project gets its own"
+        parser.add_argument("--memory-context", default=None, help=f"slug of an existing memory context to link{omitted}{note}")
+        parser.add_argument("--docs-category", default=None, help=f"slug of an existing document category to link{omitted}{note}")
 
     projects = planner.add_parser("project", help="Manage projects").add_subparsers(
         dest="project_command", required=True
@@ -251,11 +271,12 @@ def add_subparser(sub: argparse._SubParsersAction) -> None:
     p.add_argument("slug")
     p.add_argument("--name", default=None)
     project_fields(p, clear=True)
-    command(projects, "archive", cmd_project_archive, "Archive a project (nothing is deleted)").add_argument("slug")
+    command(projects, "archive", cmd_project_archive, "Archive a project and its own context and category (nothing is deleted)").add_argument("slug")
     command(projects, "unarchive", cmd_project_unarchive, "Restore an archived project").add_argument("slug")
-    p = command(projects, "delete", cmd_project_delete, "Delete a project")
+    p = command(projects, "delete", cmd_project_delete, "Delete a project, with its own context and category")
     p.add_argument("slug")
-    p.add_argument("--force", action="store_true", help="also delete its tasks")
+    p.add_argument("--force", action="store_true", help="also delete its tasks, memories and documents")
+    command(projects, "delete-preview", cmd_project_delete_preview, "Show what deleting a project would delete").add_argument("slug")
 
     p = command(planner, "board", cmd_board, "Show the kanban board of a project")
     p.add_argument("slug")

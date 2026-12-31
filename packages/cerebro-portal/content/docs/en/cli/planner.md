@@ -11,11 +11,12 @@ cerebro planner project create <slug> [name] [--stage NAME]... [--description TE
 cerebro planner project update <slug> [--name TEXT] [--description TEXT] [--target-date YYYY-MM-DD] [--memory-context SLUG] [--docs-category SLUG]
 cerebro planner project archive <slug>
 cerebro planner project unarchive <slug>
+cerebro planner project delete-preview <slug>
 cerebro planner project delete <slug> [--force]
 cerebro planner board <slug> [--stage NAME] [--limit N]
 ```
 
-`--force` also deletes the tasks of the project. In `update`, `""` clears a field.
+`create` without `--memory-context` or `--docs-category` gives the project [its own](/docs/concepts/planner); with them it only links to existing ones. `delete-preview` shows what a deletion would take. `--force` also deletes the tasks, memories and documents of the project. In `update`, `""` clears a field; the project's own context and category cannot be changed.
 
 ## Stages
 

@@ -355,6 +355,12 @@ cerebro planner task list --due overdue
 Only the project's creator or an administrator changes the project or its stages. Finished with it? Archive it
 (`cerebro planner project archive web`): nothing is deleted and it can be restored.
 
+**A project brings its own memory context and document category**, named after it, unless you link existing
+ones (`--memory-context`, `--docs-category`). Whoever can use the project has full access inside them,
+including to what others wrote. They are archived with the project, and **deleting the project deletes them
+with everything inside**, for good; `cerebro planner project delete-preview web` shows how much that is.
+Linked ones are left alone.
+
 ---
 
 ## 6. The `cerebro` CLI
@@ -689,7 +695,8 @@ keep `admin`-scoped tokens (and the root token) for actual administration.
 Signing in with a password, they use memory, documents, flows and the planner, and see what
 they created. If one of their groups names contexts, categories or projects one by one,
 they can also read everything in those, whoever created it: they cannot edit,
-delete or archive it, or run someone else's flow. A group that gives a whole
+delete or archive it, or run someone else's flow. The exception is the context and category of a
+project they can use, where they have full access. A group that gives a whole
 module without naming any shows them nothing of other people's.
 
 ### What can mine do?

@@ -204,7 +204,9 @@ mcp = FastMCP(
         "(never read a full definition to 'follow' it manually), and flow_validate/"
         "flow_save/flow_update let you author new flows iterating over specific "
         "errors before saving them. Use planner_* for the user's projects, their stages "
-        "and tasks: planner_projects shows where each one stands. Use auth_* to manage identities, groups and "
+        "and tasks: planner_projects shows where each one stands. A project has its own memory context and "
+        "document category (memory_context, docs_category): when working on a project, search them first and "
+        "save its decisions and documents there. Use auth_* to manage identities, groups and "
         "tokens in cerebro-auth -- these tools grant real access to other "
         "identities, so read each one's docstring in full before calling it, "
         "especially auth_create_token."
@@ -385,7 +387,8 @@ def planner_projects(
     project: str | None = None, include_archived: bool = False, limit: int = 20, offset: int = 0
 ) -> dict[str, Any]:
     """Where the user's projects stand: tasks done/total, current stage, blocked and overdue. With
-    `project`, its details and stages (id, state, dates).
+    `project`, its details and stages (id, state, dates) and its memory_context and docs_category:
+    when working on it, search those first and save its decisions and documents there.
 
     Args:
         project: a project slug.
@@ -445,7 +448,8 @@ def planner_create_project(
     memory_context: str | None = None,
     docs_category: str | None = None,
 ) -> dict[str, Any]:
-    """Creates a project. Only when none fits (see planner_projects).
+    """Creates a project, with its own memory context and document category. Only when none fits
+    (see planner_projects).
 
     Args:
         slug: unique id, lowercase with hyphens; fixed.
@@ -453,8 +457,8 @@ def planner_create_project(
         stages: stage names in order; tasks need at least one.
         description: what it is.
         target_date: YYYY-MM-DD.
-        memory_context: slug of its memory context.
-        docs_category: slug of its document category.
+        memory_context: link an existing context instead of creating its own; only if asked.
+        docs_category: link an existing category instead of creating its own; only if asked.
     """
     fields = _set_fields(
         description=description, target_date=target_date, memory_context=memory_context, docs_category=docs_category
@@ -478,15 +482,15 @@ def planner_update_project(
     archived: bool | None = None,
 ) -> dict[str, Any]:
     """Edits, archives or restores a project (creator or admin). Archived: left out of lists and
-    read-only; nothing is deleted.
+    read-only, with its own context and category; nothing is deleted.
 
     Args:
         slug: the project.
         name: new name.
         description: new text; "" clears it.
         target_date: YYYY-MM-DD; "" clears it.
-        memory_context: context slug; "" clears it.
-        docs_category: category slug; "" clears it.
+        memory_context: another context's slug, "" unlinks; the project's own can't be replaced.
+        docs_category: same, for the category.
         archived: true to archive, false to restore.
     """
     fields = _set_fields(
@@ -632,12 +636,13 @@ def planner_update_task(
 @_tool
 def planner_delete(task_id: str | None = None, project: str | None = None, force: bool = False) -> dict[str, Any]:
     """Deletes a task or a project. IRREVERSIBLE: confirm with the user; prefer archiving a
-    project (planner_update_project).
+    project (planner_update_project). A project takes its own memory context and document
+    category with it, including what others wrote: without `force` the error counts it.
 
     Args:
         task_id: a task.
         project: or a project slug (creator or admin).
-        force: also delete the project's tasks.
+        force: also delete the project's tasks, memories and documents.
     """
     if (task_id is None) == (project is None):
         return {"error": "give either task_id or project."}

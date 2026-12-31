@@ -200,6 +200,12 @@ services:
         condition: service_healthy
       cerebro-auth-api:
         condition: service_healthy
+      # A project owns a memory context and a document category: the planner calls the SQL
+      # functions that those two services' migrations create.
+      cerebro-memory-api:
+        condition: service_healthy
+      cerebro-docs-api:
+        condition: service_healthy
     env_file:
       - .env
     environment:

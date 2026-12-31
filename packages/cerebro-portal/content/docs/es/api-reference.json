@@ -863,8 +863,9 @@
       },
       "create_project_projects_post": {
         "summary": "Crear un proyecto",
-        "description": "Crea un proyecto, opcionalmente con sus etapas. El slug debe ser único.",
+        "description": "Crea un proyecto, opcionalmente con sus etapas. El slug debe ser único. El proyecto recibe un contexto de memoria y una categoría de documentos propios, con su nombre, salvo que `memory_context` o `docs_category` lo enlacen a uno existente.",
         "params": {
+          "x-agent-name": "Nombre del agente que llama, que queda como autor. Solo se usa con el token raíz; con cualquier otro token se registra su propio nombre.",
           "authorization": "`Bearer <token>`: un token de API o de sesión."
         }
       },
@@ -898,26 +899,29 @@
       },
       "delete_project_projects__slug__delete": {
         "summary": "Eliminar un proyecto",
-        "description": "Elimina para siempre un proyecto y sus etapas. Falla con 409 mientras tenga tareas, salvo con `force=true`, que también las elimina. Solo puede su creador o un administrador.",
+        "description": "Elimina para siempre un proyecto y sus etapas, con el contexto de memoria y la categoría de documentos que le pertenecen: todos sus recuerdos, documentos e historial, los haya creado quien sea. Los enlazados se conservan. Falla con 409 mientras haya tareas, recuerdos o documentos, salvo con `force=true`. Solo puede su creador o un administrador; un token cuyos propios límites dejen fuera ese contenido no puede eliminarlo.",
         "params": {
           "slug": "Slug del proyecto.",
-          "force": "Eliminar también para siempre sus tareas.",
+          "force": "Eliminar también para siempre sus tareas, recuerdos y documentos.",
+          "x-agent-name": "Nombre del agente que llama, que queda como autor. Solo se usa con el token raíz; con cualquier otro token se registra su propio nombre.",
           "authorization": "`Bearer <token>`: un token de API o de sesión."
         }
       },
       "archive_project_projects__slug__archive_post": {
         "summary": "Archivar un proyecto",
-        "description": "Saca un proyecto y sus tareas de los listados e impide crear o editar etapas y tareas en él. No se elimina nada: se sigue leyendo por su slug. Solo puede su creador o un administrador.",
+        "description": "Saca un proyecto y sus tareas de los listados y rechaza crear o editar etapas y tareas en él. El contexto y la categoría que le pertenecen se archivan con él; los enlazados quedan como están. No se elimina nada: se sigue leyendo por su slug. Solo puede su creador o un administrador.",
         "params": {
           "slug": "Slug del proyecto.",
+          "x-agent-name": "Nombre del agente que llama, que queda como autor. Solo se usa con el token raíz; con cualquier otro token se registra su propio nombre.",
           "authorization": "`Bearer <token>`: un token de API o de sesión."
         }
       },
       "unarchive_project_projects__slug__unarchive_post": {
         "summary": "Restaurar un proyecto",
-        "description": "Recupera un proyecto archivado. Solo puede su creador o un administrador.",
+        "description": "Recupera un proyecto archivado, con el contexto y la categoría que le pertenecen. Solo puede su creador o un administrador.",
         "params": {
           "slug": "Slug del proyecto.",
+          "x-agent-name": "Nombre del agente que llama, que queda como autor. Solo se usa con el token raíz; con cualquier otro token se registra su propio nombre.",
           "authorization": "`Bearer <token>`: un token de API o de sesión."
         }
       },
@@ -1034,6 +1038,14 @@
           "task_id": "Id de la tarea.",
           "authorization": "`Bearer <token>`: un token de API o de sesión."
         }
+      },
+      "get_deletion_preview_projects__slug__deletion_preview_get": {
+        "summary": "Ver qué borraría eliminar un proyecto",
+        "description": "Cuenta las tareas de un proyecto y los recuerdos y documentos del contexto y la categoría que le pertenecen, y cuántos de cada uno creó alguien distinto de quien llama. Solo puede su creador o un administrador.",
+        "params": {
+          "slug": "Slug del proyecto.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
       }
     },
     "fields": {
@@ -1041,14 +1053,14 @@
       "ProjectCreate.name": "Nombre visible.",
       "ProjectCreate.description": "De qué trata el proyecto.",
       "ProjectCreate.target_date": "Fecha en que el proyecto debería estar terminado.",
-      "ProjectCreate.memory_context": "Slug del contexto de memoria de este proyecto. Solo una referencia.",
-      "ProjectCreate.docs_category": "Slug de la categoría de documentos de este proyecto. Solo una referencia.",
+      "ProjectCreate.memory_context": "Slug de un contexto de memoria existente al que enlazarlo; nunca se archiva ni se elimina con el proyecto. Si falta, el proyecto recibe el suyo.",
+      "ProjectCreate.docs_category": "Slug de una categoría de documentos existente a la que enlazarlo; nunca se archiva ni se elimina con el proyecto. Si falta, el proyecto recibe la suya.",
       "ProjectCreate.stages": "Etapas a crear, en orden.",
       "ProjectUpdate.name": "Nuevo nombre visible.",
       "ProjectUpdate.description": "Nueva descripción; null o una cadena vacía la borra.",
       "ProjectUpdate.target_date": "Nueva fecha objetivo; null o una cadena vacía la borra.",
-      "ProjectUpdate.memory_context": "Slug de un contexto de memoria; null o una cadena vacía lo borra.",
-      "ProjectUpdate.docs_category": "Slug de una categoría de documentos; null o una cadena vacía lo borra.",
+      "ProjectUpdate.memory_context": "Slug de un contexto de memoria al que enlazarlo; null o una cadena vacía lo quita. El contexto propio de un proyecto no se puede reemplazar.",
+      "ProjectUpdate.docs_category": "Slug de una categoría de documentos a la que enlazarlo; null o una cadena vacía la quita. La categoría propia de un proyecto no se puede reemplazar.",
       "StageAdd.name": "Nombre, único dentro del proyecto.",
       "StageAdd.start_date": "Fecha en que se planea empezar la etapa. No posterior a `target_date`.",
       "StageAdd.target_date": "Fecha en que la etapa debería estar terminada.",

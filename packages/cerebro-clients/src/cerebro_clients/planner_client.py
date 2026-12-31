@@ -62,6 +62,9 @@ class PlannerClient(BaseClient):
     def unarchive_project(self, slug: str) -> dict[str, Any]:
         return self._request("POST", f"/projects/{slug}/unarchive").json()
 
+    def get_deletion_preview(self, slug: str) -> dict[str, Any]:
+        return self._request("GET", f"/projects/{slug}/deletion-preview").json()
+
     def delete_project(self, slug: str, *, force: bool = False) -> dict[str, Any]:
         return self._request("DELETE", f"/projects/{slug}", params=_given(force=force)).json()
 

@@ -1,6 +1,6 @@
 # Esquema de documentos {#data-documents}
 
-Pertenece a `cerebro-docs`. Migraciones: `packages/cerebro-docs/db/migrations/` (de `001` a `005`), aplicadas por `cerebro_docs.db.apply_migrations`. `004_search.sql` crea la extensión `unaccent` y la configuración de texto `cerebro_docs.search` (`simple` más eliminación de acentos y raíces del español) que usan el vector de búsqueda y las consultas.
+Pertenece a `cerebro-docs`. Migraciones: `packages/cerebro-docs/db/migrations/` (de `001` a `007`), aplicadas por `cerebro_docs.db.apply_migrations`. `004_search.sql` crea la extensión `unaccent` y la configuración de texto `cerebro_docs.search` (`simple` más eliminación de acentos y raíces del español) que usan el vector de búsqueda y las consultas.
 
 ## Diagrama {#diagram}
 
@@ -21,6 +21,7 @@ erDiagram
     boolean locked
     uuid created_by_user_id
     timestamptz archived_at
+    text project_slug UK
   }
   documents {
     uuid id PK
@@ -73,10 +74,11 @@ El primer nivel de la dirección de un documento.
 | `locked` | `boolean` | no | `false` | Una categoría bloqueada nunca se puede mostrar: `hidden=false` responde 409. La API no tiene forma de activarlo. |
 | `created_by_user_id` | `uuid` | sí | ninguno | Creador (sin FK). Solo él o un admin cambian la categoría. |
 | `archived_at` | `timestamptz` | sí | ninguno | Fecha en que se archivó la categoría; NULL = no está archivada. |
+| `project_slug` | `text` | sí | ninguno | Proyecto del planner al que pertenece (sin FK); NULL = a ninguno. Quien puede usar el proyecto tiene acceso completo dentro. |
 
 **Restricciones e índices.**
 
-- `UNIQUE (slug)`. `categories_locked_requires_hidden`: `NOT locked OR hidden`.
+- `UNIQUE (slug)`. `categories_project_slug_idx`, único sobre `project_slug` cuando no es NULL. `categories_locked_requires_hidden`: `NOT locked OR hidden`.
 
 **Ciclo de vida.** Renombrar el slug registra una redirección por cada documento. Borrar es de admins y arrastra documentos, versiones y redirecciones. Archivar (`/categories/{slug}/archive`) pone `archived_at`: la categoría y sus documentos salen de las listas y la búsqueda, y no se crea ni edita nada en ella.
 
