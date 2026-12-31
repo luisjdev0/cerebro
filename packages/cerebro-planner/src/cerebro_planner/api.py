@@ -151,13 +151,13 @@ class TaskUpdate(StrictIn):
 
 
 class TaskMove(StrictIn):
-    status: TaskStatus | None = Field(default=None, description="Column to drop it in. The current one when missing.")
-    before_id: UUID | None = Field(default=None, description="Place it above this task of that column. At the end when missing.")
+    status: TaskStatus | None = Field(default=None, description="Column to drop it in: `before_id` must be in it. The current status when missing, and then `before_id` may have any.")
+    before_id: UUID | None = Field(default=None, description="Place it above this task. At the end when missing.")
     blocked_reason: Reason = Field(default=None, description="Why it is blocked. Only when the column is blocked.")
 
 
 class TaskRank(StrictIn):
-    before_id: UUID | None = Field(default=None, description="Place it above this task of its column. At the end when missing.")
+    before_id: UUID | None = Field(default=None, description="Place it above this task, of any status. At the end when missing.")
 
 
 class Progress(BaseModel):
@@ -550,12 +550,9 @@ async def find_stage(db: asyncpg.Connection, project: asyncpg.Record, reference:
     )
 
 
-async def end_of_column(db: asyncpg.Connection, project_id: UUID, task_status: str) -> int:
-    return await db.fetchval(
-        "SELECT coalesce(max(position), -1) + 1 FROM tasks WHERE project_id = $1 AND status = $2",
-        project_id,
-        task_status,
-    )
+async def end_of_project(db: asyncpg.Connection, project_id: UUID) -> int:
+    """The position after every task of the project, so also the end of any column."""
+    return await db.fetchval("SELECT coalesce(max(position), -1) + 1 FROM tasks WHERE project_id = $1", project_id)
 
 
 def check_reason(task_status: str, reason: str | None) -> None:
@@ -1217,7 +1214,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     body.status,
                     body.blocked_reason,
                     body.due_date,
-                    await end_of_column(conn, project["id"], body.status),
+                    await end_of_project(conn, project["id"]),
                     creator,
                     principal.user_id,
                     body.start_date,
@@ -1245,8 +1242,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         limit: Annotated[int, Query(ge=1, le=100, description="Page size.")] = 50,
         offset: Annotated[int, Query(ge=0, description="Tasks to skip.")] = 0,
         order: Annotated[
-            Literal["due", "manual"],
-            Query(description="`due`: soonest due date first. `manual`: the caller's own order (`/tasks/{task_id}/rank`), the rest after it by due date."),
+            Literal["due", "manual", "board"],
+            Query(description="`due`: soonest due date first. `manual`: the caller's own order (`/tasks/{task_id}/rank`), the rest after it by due date. `board`: each project's own order."),
         ] = "due",
         today: Today = None,
     ):
@@ -1281,8 +1278,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         source, first = TASK_FROM, ""
         if order == "manual":
             params.append(ranker(principal))
-            source += f" LEFT JOIN task_ranks r ON r.task_id = t.id AND r.status = t.status AND r.user_id = ${len(params)}"
+            source += f" LEFT JOIN task_ranks r ON r.task_id = t.id AND r.user_id = ${len(params)}"
             first = "r.position NULLS LAST, "
+        elif order == "board":
+            first = "p.name, p.id, t.position, t.created_at, "
         rows = await pool.fetch(
             f"SELECT {TASK_COLUMNS} FROM {source} WHERE {where} "
             f"ORDER BY {first}t.due_date NULLS LAST, p.name, p.id, {STATUS_RANK}, t.position, t.created_at, t.id "
@@ -1344,7 +1343,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     project = {"id": task["project_id"], "slug": task["project_slug"]}
                     fields["stage_id"] = await find_stage(conn, project, fields.pop("stage"))  # type: ignore[arg-type]
                 if new_status != task["status"]:
-                    fields["position"] = await end_of_column(conn, task["project_id"], new_status)
                     if new_status != "blocked":
                         fields["blocked_reason"] = None
                 if fields:
@@ -1359,7 +1357,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         tags=["Tasks"],
         summary="Order a task among your own",
         description=(
-            "Places a task above another of the same status, or at the end, in the caller's own order "
+            "Places a task above another, or at the end, in the caller's own order "
             "(`GET /tasks?order=manual`). A personal view: the task and its project's board do not change."
         ),
     )
@@ -1370,15 +1368,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         async with pool.acquire() as conn:
             async with conn.transaction():
                 await conn.execute("SELECT pg_advisory_xact_lock(hashtext($1))", f"task_ranks:{user}")
-                task = await require_task(conn, principal, task_id, write=False)
+                await require_task(conn, principal, task_id, write=False)
                 params: list[Any] = []
                 filters = scoped_projects(principal, params, False)
                 filters.append(read_condition(principal, params))
-                params.extend([task["status"], user])
+                params.append(user)
                 rows = await conn.fetch(
                     f"SELECT t.id FROM {TASK_FROM} "
-                    f"LEFT JOIN task_ranks r ON r.task_id = t.id AND r.status = t.status AND r.user_id = ${len(params)} "
-                    f"WHERE {' AND '.join(filters)} AND t.status = ${len(params) - 1} "
+                    f"LEFT JOIN task_ranks r ON r.task_id = t.id AND r.user_id = ${len(params)} "
+                    f"WHERE {' AND '.join(filters)} "
                     f"ORDER BY r.position NULLS LAST, t.due_date NULLS LAST, p.name, p.id, t.position, t.created_at, t.id",
                     *params,
                 )
@@ -1390,11 +1388,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     )
                 ids.insert(len(ids) if body.before_id is None else ids.index(body.before_id), task_id)
                 await conn.execute(
-                    "INSERT INTO task_ranks (user_id, task_id, status, position) "
-                    "SELECT $1, n.id, $2, n.ordinality - 1 FROM unnest($3::uuid[]) WITH ORDINALITY AS n(id, ordinality) "
-                    "ON CONFLICT (user_id, task_id) DO UPDATE SET status = excluded.status, position = excluded.position",
+                    "INSERT INTO task_ranks (user_id, task_id, position) "
+                    "SELECT $1, n.id, n.ordinality - 1 FROM unnest($2::uuid[]) WITH ORDINALITY AS n(id, ordinality) "
+                    "ON CONFLICT (user_id, task_id) DO UPDATE SET position = excluded.position",
                     user,
-                    task["status"],
                     ids,
                 )
 
@@ -1403,7 +1400,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         response_model=TaskOut,
         tags=["Tasks"],
         summary="Move a task on the board",
-        description="Drops a task in a column, above another task or at the end.",
+        description="Places a task above another one or at the end, and changes its status when one is given. A project has one order for its tasks; a column is that order narrowed to a status.",
     )
     async def move_task(
         task_id: TaskId,
@@ -1420,20 +1417,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 new_status = body.status or task["status"]
                 check_reason(new_status, body.blocked_reason)
                 if body.before_id is None:
-                    position = await end_of_column(conn, task["project_id"], new_status)
+                    position = await end_of_project(conn, task["project_id"])
                 else:
                     anchor = await require_task(conn, principal, body.before_id, write=False)
-                    if anchor["project_id"] != task["project_id"] or anchor["status"] != new_status:
+                    if anchor["project_id"] != task["project_id"] or (body.status is not None and anchor["status"] != new_status):
                         raise HTTPException(
                             status_code=status.HTTP_409_CONFLICT,
                             detail="the task to place it above is not in that column - read the board again",
                         )
                     position = anchor["position"]
                     await conn.execute(
-                        "UPDATE tasks SET position = position + 1 "
-                        "WHERE project_id = $1 AND status = $2 AND position >= $3 AND id <> $4",
+                        "UPDATE tasks SET position = position + 1 WHERE project_id = $1 AND position >= $2 AND id <> $3",
                         task["project_id"],
-                        new_status,
                         position,
                         task_id,
                     )

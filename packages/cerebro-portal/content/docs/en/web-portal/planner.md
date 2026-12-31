@@ -32,4 +32,10 @@ The stages in order, each with its progress, state and target date. Open one to 
 
 ## My tasks
 
+## List view {#list}
+
+A project has a **List** view next to its board, **My tasks** switches between **Board** and **List**, and **Projects** between cards and a table.
+
+In a list of tasks, the status is changed in the row itself and a row is moved with the handle on its left, or with Space and the arrow keys. Inside a project that order is the project's, the same its board columns follow; in **My tasks** it is yours alone. A column header sorts the table; a third click, or **Back to my order**, returns to the manual order. On a phone the rows are shown as cards, without the handle.
+
 **Planner › My tasks** is the same board with the tasks of every project you can see, each card tagged with its project. Filter by **Project** and by **Date**: **Overdue**, **This week** or **No date**. Cards move between columns and inside one. A column starts ordered by due date; once you move a card in it, it keeps your order, and new tasks go after it. That order is yours alone: it does not change a project's board or what other people see.

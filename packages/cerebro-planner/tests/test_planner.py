@@ -181,7 +181,15 @@ def test_cards_move_between_columns_and_keep_their_order(client, root):
     assert move(a, status="in_progress", before_id=b["id"]).status_code == 200
     assert column(client, root, slug, "in_progress") == ["a", "b"]
     assert column(client, root, slug) == ["c"]
-    assert move(c, before_id=a["id"]).status_code == 409  # `a` is no longer in that column
+    assert move(c, status="pending", before_id=a["id"]).status_code == 409  # `a` is no longer in that column
+    # without a column it is a move in the list of the whole project, and the status stays
+    assert move(c, before_id=a["id"]).json()["status"] == "pending"
+    listed = client.get("/tasks", headers=root, params={"project": slug, "order": "board"}).json()["items"]
+    assert [t["title"] for t in listed] == ["c", "a", "b"]
+    client.patch(f"/tasks/{c['id']}", headers=root, json={"status": "done"})  # keeps its place
+    listed = client.get("/tasks", headers=root, params={"project": slug, "order": "board"}).json()["items"]
+    assert [t["title"] for t in listed] == ["c", "a", "b"]
+    client.patch(f"/tasks/{c['id']}", headers=root, json={"status": "pending"})
     assert move(c, before_id=c["id"]).status_code == 422
     elsewhere = make_task(client, root, make_project(client, root)["slug"])
     assert move(c, before_id=elsewhere["id"]).status_code == 409
@@ -205,11 +213,8 @@ def test_each_caller_orders_their_tasks_without_touching_the_board(client, root)
     assert rank(c).status_code == 204
     assert mine() == ["a", "b", "c"]
     assert rank(c, before_id=c["id"]).status_code == 422
-    # a task that changes column leaves its old place behind
-    client.post(f"/tasks/{b['id']}/move", headers=root, json={"status": "done"})
-    assert rank(a, before_id=b["id"]).status_code == 409
     make_task(client, root, slug, "d")
-    assert mine() == ["a", "c", "d"]  # not ordered yet: after the ordered ones
+    assert mine() == ["a", "b", "c", "d"]  # not ordered yet: after the ordered ones
 
 
 def test_blocked_reason_belongs_to_blocked_tasks(client, root):

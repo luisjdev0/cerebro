@@ -676,7 +676,7 @@ export const en = {
     events: { step_entered: 'Step entered', decision_taken: 'Decision taken', checkpoint_approved: 'Checkpoint approved', checkpoint_rejected: 'Checkpoint rejected', completed: 'Completed', aborted: 'Aborted' },
   },
   planner: {
-    board: 'Board', stages: 'Stages', view: 'View', noDate: 'No date', clearDate: 'Clear {{name}}',
+    board: 'Board', list: 'List', stages: 'Stages', view: 'View', noDate: 'No date', clearDate: 'Clear {{name}}',
     status: { pending: 'Pending', in_progress: 'In progress', blocked: 'Blocked', done: 'Done' },
     errors: {
       denied: 'You cannot make this change. Only its creator or an administrator changes a project and its stages; a task, whoever can write it.',
@@ -703,6 +703,7 @@ export const en = {
       progress_one: '{{done}} of {{count}} task · {{percent}}%', progress_other: '{{done}} of {{count}} tasks · {{percent}}%',
       archiveTitle: 'Archive “{{name}}”?', archiveDesc: 'The project and its tasks leave the lists and cannot be edited. Nothing is deleted: you can restore it.',
       archivedNote: 'Archived project: read only.',
+      currentStage: 'Current stage', progressColumn: 'Progress', goalColumn: 'Target',
       delete: 'Delete project', deleteTitle: 'Delete “{{name}}”?',
       deleteDesc_one: 'The project, its stages and its tasks (at least {{count}}) are deleted. This cannot be undone.',
       deleteDesc_other: 'The project, its stages and its tasks (at least {{count}}) are deleted. This cannot be undone.',
@@ -721,6 +722,7 @@ export const en = {
       start: 'Start date', due: 'Due date', project: 'Project', chooseProject: 'Choose a project',
       openBoard: 'View the board of {{name}}', overdue: 'Overdue', missing: 'The task does not exist or you cannot access it.',
       noStages: 'The project has no stages: add one in the Stages view to create tasks.',
+      list: 'Tasks', statusOf: 'Status of {{name}}', shownOf: 'Showing {{shown}} of {{total}}', ownOrder: 'Back to my order', none: 'No tasks.',
       delete: 'Delete task', deleteTitle: 'Delete “{{name}}”?', deleteDesc: 'This cannot be undone.',
     },
     mine: {

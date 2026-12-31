@@ -119,6 +119,20 @@ export async function getTaskColumns(filters: { project?: string; due?: DueFilte
   );
 }
 
+/** The tasks as one list: a project's in its own order, or "My tasks" in the caller's. */
+export async function getTaskList(filters: { project?: string; stage?: string; due?: DueFilter; order: 'board' | 'manual' }) {
+  return api<{ items: TaskSummary[]; total: number }>(`/planner/tasks${query({ ...filters, limit: COLUMN_LIMIT, today: today() })}`);
+}
+
+/** The row `id` put above `beforeId`, or at the end. */
+export function placeBefore<T extends { id: string }>(items: T[], id: string, beforeId: string | null): T[] {
+  const moved = items.find((item) => item.id === id);
+  if (!moved) return items;
+  const rest = items.filter((item) => item !== moved);
+  const at = beforeId === null ? -1 : rest.findIndex((item) => item.id === beforeId);
+  return at < 0 ? [...rest, moved] : [...rest.slice(0, at), moved, ...rest.slice(at)];
+}
+
 /** The place of a task among the caller's own, in "My tasks". */
 export const rankTask = (id: string, beforeId: string | null) =>
   api<void>(`/planner/tasks/${enc(id)}/rank`, { method: 'POST', json: beforeId ? { before_id: beforeId } : {} });
@@ -135,7 +149,7 @@ export type TaskInput = {
 export const getTask = (id: string) => api<Task>(`/planner/tasks/${enc(id)}`);
 export const createTask = (slug: string, body: TaskInput) => api<Task>(`${projectPath(slug)}/tasks`, { method: 'POST', json: body });
 export const updateTask = (id: string, body: Partial<TaskInput>) => api<Task>(`/planner/tasks/${enc(id)}`, { method: 'PATCH', json: body });
-export const moveTask = (id: string, body: { status: Status; before_id?: string }) =>
+export const moveTask = (id: string, body: { status?: Status; before_id?: string }) =>
   api<Task>(`/planner/tasks/${enc(id)}/move`, { method: 'POST', json: body });
 export const deleteTask = (id: string) => api<unknown>(`/planner/tasks/${enc(id)}`, { method: 'DELETE' });
 
