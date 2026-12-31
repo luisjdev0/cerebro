@@ -182,7 +182,7 @@ def test_scripts(client, root):
     created = client.post("/scripts", headers=root, json={"name": name, "content": "echo a\r\n"}).json()
     assert created["content"] == "echo a\n" and created["size_bytes"] == 7 and created["used_by"] == []
     assert client.post("/scripts", headers=root, json={"name": name, "content": "x"}).status_code == 409
-    for bad in ({"name": "a.py", "content": "x"}, {"name": "../a.sh", "content": "x"}, {"name": "a.sh", "content": "é" * 40000}):
+    for bad in ({"name": "a.py", "content": "x"}, {"name": "../a.sh", "content": "x"}, {"name": "a.sh", "content": "\u00e9" * 40000}):
         assert client.post("/scripts", headers=root, json=bad).status_code == 422
     hook = make(client, root, command(command=None, script=name, args=["one", "two words"]))
     assert hook["script"] == name and hook["args"] == ["one", "two words"]
