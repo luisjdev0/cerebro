@@ -26,6 +26,7 @@ Everything is set with environment variables in `.env`, next to `compose.yaml`. 
 | `CEREBRO_FLOWS_HOST_PORT` | 8007 |
 | `CEREBRO_AUTH_HOST_PORT` | 8008 |
 | `CEREBRO_PLANNER_HOST_PORT` | 8009 |
+| `CEREBRO_HOOKS_HOST_PORT` | 8011 |
 
 Only the gateway is meant to be reached from outside.
 
@@ -38,6 +39,29 @@ Only the gateway is meant to be reached from outside.
 | `MAX_FAILED_ATTEMPTS_PER_ACCOUNT`, `MAX_FAILED_ATTEMPTS_PER_ADDRESS` | The same per account from anywhere, and per public address | 20 and 30 |
 | `LOCKOUT_MINUTES` | How long the refusal lasts | 15 |
 | `FLOW_RUN_TTL_HOURS` | Idle time before a run expires | 72 |
+
+## Hooks
+
+[Hooks](/docs/concepts/hooks) need nothing to call webhooks. Secret headers and commands need a secret each.
+
+| Variable | Meaning | Default |
+|---|---|---|
+| `HOOKS_SECRET_KEY` | Encrypts the secret headers. At least 32 random characters | empty: secret headers are refused |
+| `HOOKS_RUNNER_SECRET` | Shared by the API and the command runner. At least 32 random characters | empty: the runner does not start |
+| `HOOKS_RUNNER_MEMORY`, `HOOKS_RUNNER_CPUS` | Limits of the runner | `512m` and 1 |
+| `HOOKS_RUNNER_NO_NEW_PRIVILEGES` | Set to `false` only if the runner fails to start with "operation not permitted", as happens with Docker installed as a snap | `true` |
+| `HOOKS_MAX_CONCURRENT` | Runs at the same time, per API process | 10 |
+| `HOOKS_KEEP_RUNS` | Runs kept of each hook | 50 |
+
+Generate each secret with `openssl rand -hex 32`. Keep `HOOKS_SECRET_KEY` somewhere safe: a backup of the database does not include it, and without it the stored secrets cannot be read.
+
+The command runner is off by default. To turn it on, set `HOOKS_RUNNER_SECRET` and add its profile:
+
+```bash
+docker compose --profile full --profile hooks-runner up -d
+```
+
+Use the same two profiles when you update, or the runner keeps the old image. It runs on a network of its own, with the API as its only neighbour, and can reach the internet and your local network.
 
 ## Embeddings
 

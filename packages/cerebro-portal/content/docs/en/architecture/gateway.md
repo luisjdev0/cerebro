@@ -7,11 +7,11 @@ The `gateway` service is a Caddy (`gateway/Caddyfile`) and the only port meant t
 | Path | Goes to | Note |
 |---|---|---|
 | `/health` | The gateway itself | Plain text |
-| `/api/memory/*`, `/api/docs/*`, `/api/flows/*`, `/api/planner/*`, `/api/auth/*` | The five APIs on port 8000 | The prefix is removed |
+| `/api/memory/*`, `/api/docs/*`, `/api/flows/*`, `/api/planner/*`, `/api/hooks/*`, `/api/auth/*` | The six APIs on port 8000 | The prefix is removed |
 | `/api`, `/api/` | Redirect to `/docs/api` | Temporary, 302 |
 | `/.well-known/oauth-*` | `cerebro-auth` | OAuth discovery |
 | `/mcp*` | `cerebro-mcp` | Not stripped, flushed immediately |
-| `/memory/*`, `/flows/*`, `/auth/*` | The same APIs | Older aliases. The planner has none |
+| `/memory/*`, `/flows/*`, `/auth/*` | The same APIs | Older aliases. The planner and hooks have none |
 | A list of paths under `/docs` | `cerebro-docs` | Older alias, `@docs_api` |
 | `/install/*` | Files of `gateway/install` | Installers of the command line |
 | Everything else | `cerebro-portal` | Portal and documentation |

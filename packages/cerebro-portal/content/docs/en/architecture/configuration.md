@@ -8,7 +8,7 @@ Settings come from the environment, usually a `.env` next to `compose.yaml` (sta
 |---|---|---|
 | `DATABASE_URL` | A local PostgreSQL | The APIs |
 | `API_TOKEN` | None: required, at least 16 characters | The APIs, as the root token |
-| `APP_HOST`, `APP_PORT` | `0.0.0.0` and 8000 (docs 8010, flows 8020, planner 8040 outside Docker) | The APIs |
+| `APP_HOST`, `APP_PORT` | `0.0.0.0` and 8000 (docs 8010, flows 8020, planner 8040, hooks 8050 outside Docker) | The APIs |
 
 ## Per service {#per-service}
 
@@ -19,6 +19,8 @@ Settings come from the environment, usually a `.env` next to `compose.yaml` (sta
 | `OLLAMA_URL`, `OLLAMA_MODEL` | Local Ollama | memory, with `CONTEXT_ENGINE_RESOLVER=ollama` |
 | `REDIS_URL` | A local Redis | flows |
 | `FLOW_RUN_TTL_HOURS` | 72 | flows |
+| `HOOKS_SECRET_KEY`, `HOOKS_RUNNER_SECRET` | Empty: no secret headers, no commands | hooks (the runner gets only the second) |
+| `HOOKS_RUNNER_URL`, `HOOKS_MAX_CONCURRENT`, `HOOKS_KEEP_RUNS`, `HOOKS_SCHEDULER` | Set by compose, 10, 50, `true` | hooks |
 | `ADMIN_USER`, `ADMIN_PASSWORD` | Empty: no master user | auth |
 | `SESSION_TTL_HOURS` | 12 | auth |
 | `MAX_FAILED_ATTEMPTS`, `LOCKOUT_MINUTES` | 5 and 15 | auth |
@@ -31,7 +33,7 @@ Settings come from the environment, usually a `.env` next to `compose.yaml` (sta
 
 ## Clients {#clients}
 
-`CEREBRO_MEMORY_URL`, `CEREBRO_DOCS_URL`, `CEREBRO_FLOWS_URL`, `CEREBRO_PLANNER_URL`, `CEREBRO_AUTH_URL`, `CEREBRO_GATEWAY_URL` (proposed at sign-in), `CEREBRO_TOKEN`, `CEREBRO_AGENT_NAME`, `CEREBRO_NO_INTERACTIVE`, and `MCP_HOST`, `MCP_PORT` for the HTTP server. See [clients](/docs/architecture/clients#configuration).
+`CEREBRO_MEMORY_URL`, `CEREBRO_DOCS_URL`, `CEREBRO_FLOWS_URL`, `CEREBRO_PLANNER_URL`, `CEREBRO_HOOKS_URL`, `CEREBRO_AUTH_URL`, `CEREBRO_GATEWAY_URL` (proposed at sign-in), `CEREBRO_TOKEN`, `CEREBRO_AGENT_NAME`, `CEREBRO_NO_INTERACTIVE`, and `MCP_HOST`, `MCP_PORT` for the HTTP server. See [clients](/docs/architecture/clients#configuration).
 
 ## Data that persists {#volumes}
 

@@ -1100,6 +1100,205 @@
       "ProjectRank.before_slug": "El proyecto encima del cual ubicarlo; nulo o ausente lo pone al final."
     }
   },
+  "hooks": {
+    "tags": {
+      "Service": "Servicio",
+      "Insights": "Métricas",
+      "Hooks": "Hooks",
+      "Runs": "Ejecuciones",
+      "Scripts": "Scripts"
+    },
+    "operations": {
+      "health_health_get": {
+        "summary": "Comprobar que el servicio funciona",
+        "description": "Responde `ok` cuando el servicio puede llegar a su base de datos. No necesita token."
+      },
+      "get_stats_stats_get": {
+        "summary": "Ver las cifras de los hooks",
+        "description": "Cuántos hooks hay, cuántos están activos (habilitados y con próxima ejecución), cuántas ejecuciones siguen en curso y cuántas fallidas terminaron en las últimas 24 horas (entre las que aún se conservan).",
+        "params": {
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "get_runner_runner_get": {
+        "summary": "Comprobar el ejecutor de comandos",
+        "description": "Si los hooks de comando pueden ejecutarse ahora y, si no, por qué. El ejecutor es un contenedor aparte, apagado por defecto.",
+        "params": {
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "preview_schedule_schedule_preview_post": {
+        "summary": "Previsualizar una programación",
+        "description": "Las próximas 3 ejecuciones (una con `run_at`) de una programación que no hace falta guardar, en UTC.",
+        "params": {
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "list_hooks_hooks_get": {
+        "summary": "Listar hooks",
+        "description": "Todos los hooks por nombre, con su programación, la próxima ejecución y el resultado de la última.",
+        "params": {
+          "kind": "Solo de este tipo.",
+          "enabled": "Solo los habilitados, o solo los deshabilitados.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "create_hook_hooks_post": {
+        "summary": "Crear un hook",
+        "description": "Guarda un hook de webhook o de comando con su programación. Un hook de comando puede guardarse con el ejecutor apagado; sus ejecuciones fallan hasta que esté encendido.",
+        "params": {
+          "authorization": "`Bearer <token>`: un token de API o de sesión.",
+          "x-agent-name": "Nombre del agente que llama, guardado como autor. Solo se usa con el token raíz; cualquier otro token queda registrado con su propio nombre."
+        }
+      },
+      "test_hook_hooks_test_post": {
+        "summary": "Probar una definición",
+        "description": "Ejecuta una vez la definición de un webhook o de un comando, sin reintentos, espera a que termine y devuelve el resultado. No guarda nada. El tiempo límite es de 300 segundos como máximo.",
+        "params": {
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "get_hook_hooks__hook__get": {
+        "summary": "Ver un hook",
+        "description": "Un hook con su definición. Los valores de las cabeceras secretas nunca se devuelven.",
+        "params": {
+          "hook": "Nombre o id del hook.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "update_hook_hooks__hook__patch": {
+        "summary": "Editar un hook",
+        "description": "Cambia los campos indicados, también para habilitarlo o deshabilitarlo. `headers` es la lista completa; una cabecera secreta enviada sin valor conserva el guardado. La próxima ejecución se vuelve a calcular cuando cambia la programación o se habilita el hook.",
+        "params": {
+          "hook": "Nombre o id del hook.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "delete_hook_hooks__hook__delete": {
+        "summary": "Eliminar un hook",
+        "description": "Elimina el hook y su historial. Una ejecución en curso se abandona.",
+        "params": {
+          "hook": "Nombre o id del hook.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "run_hook_hooks__hook__run_post": {
+        "summary": "Ejecutar un hook ahora",
+        "description": "Inicia una ejecución en segundo plano sin cambiar la programación; también con el hook deshabilitado. Consulta la ejecución para saber cómo termina. Responde 409 mientras el hook se está ejecutando.",
+        "params": {
+          "hook": "Nombre o id del hook.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "list_runs_hooks__hook__runs_get": {
+        "summary": "Listar las ejecuciones de un hook",
+        "description": "Las ejecuciones que se conservan, de la más reciente a la más antigua, sin su salida. De cada hook solo se guardan las últimas.",
+        "params": {
+          "hook": "Nombre o id del hook.",
+          "limit": "Máximo de ejecuciones a devolver.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "get_run_hooks__hook__runs__run_id__get": {
+        "summary": "Ver una ejecución",
+        "description": "Una ejecución con el cuerpo de la respuesta o la salida del comando, recortados.",
+        "params": {
+          "hook": "Nombre o id del hook.",
+          "run_id": "Id de la ejecución.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "list_scripts_scripts_get": {
+        "summary": "Listar scripts",
+        "description": "Los scripts subidos, sin su contenido, con los hooks que usan cada uno.",
+        "params": {
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "create_script_scripts_post": {
+        "summary": "Subir un script",
+        "description": "Guarda un script de shell en la base de datos. Los finales de línea de Windows se convierten.",
+        "params": {
+          "authorization": "`Bearer <token>`: un token de API o de sesión.",
+          "x-agent-name": "Nombre del agente que llama, guardado como autor. Solo se usa con el token raíz; cualquier otro token queda registrado con su propio nombre."
+        }
+      },
+      "get_script_scripts__script__get": {
+        "summary": "Ver un script",
+        "description": "Un script con su contenido.",
+        "params": {
+          "script": "Nombre o id del script.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "replace_script_scripts__script__put": {
+        "summary": "Reemplazar un script",
+        "description": "Reemplaza el contenido; los hooks que lo usan ejecutan el nuevo desde su siguiente ejecución.",
+        "params": {
+          "script": "Nombre o id del script.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "delete_script_scripts__script__delete": {
+        "summary": "Eliminar un script",
+        "description": "Responde 409 mientras un hook lo usa.",
+        "params": {
+          "script": "Nombre o id del script.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      }
+    },
+    "fields": {
+      "HookCreate.timeout_seconds": "Lo máximo que puede durar una ejecución (cada intento de un webhook). Si falta, 30 para un webhook y 300 para un comando.",
+      "HookCreate.method": "Webhook: método HTTP. POST si falta.",
+      "HookCreate.url": "Webhook: URL http o https. Se permiten direcciones internas.",
+      "HookCreate.headers": "Webhook: cabeceras de la petición, la lista completa.",
+      "HookCreate.body": "Webhook: cuerpo de la petición, que se envía tal cual.",
+      "HookCreate.retries": "Webhook: intentos adicionales tras un error de conexión, un tiempo agotado, un 429 o un 5xx.",
+      "HookCreate.command": "Comando: una línea de bash. Indica este o `script`.",
+      "HookCreate.script": "Comando: nombre o id de un script subido. Indica este o `command`.",
+      "HookCreate.args": "Comando: argumentos del script.",
+      "HookTest.timeout_seconds": "Lo máximo que puede durar una ejecución (cada intento de un webhook). Si falta, 30 para un webhook y 300 para un comando.",
+      "HookTest.method": "Webhook: método HTTP. POST si falta.",
+      "HookTest.url": "Webhook: URL http o https. Se permiten direcciones internas.",
+      "HookTest.headers": "Webhook: cabeceras de la petición, la lista completa.",
+      "HookTest.body": "Webhook: cuerpo de la petición, que se envía tal cual.",
+      "HookTest.retries": "Webhook: intentos adicionales tras un error de conexión, un tiempo agotado, un 429 o un 5xx.",
+      "HookTest.command": "Comando: una línea de bash. Indica este o `script`.",
+      "HookTest.script": "Comando: nombre o id de un script subido. Indica este o `command`.",
+      "HookTest.args": "Comando: argumentos del script.",
+      "HookUpdate.timeout_seconds": "Lo máximo que puede durar una ejecución (cada intento de un webhook). Si falta, 30 para un webhook y 300 para un comando.",
+      "HookUpdate.method": "Webhook: método HTTP. POST si falta.",
+      "HookUpdate.url": "Webhook: URL http o https. Se permiten direcciones internas.",
+      "HookUpdate.headers": "Webhook: cabeceras de la petición, la lista completa.",
+      "HookUpdate.body": "Webhook: cuerpo de la petición, que se envía tal cual.",
+      "HookUpdate.retries": "Webhook: intentos adicionales tras un error de conexión, un tiempo agotado, un 429 o un 5xx.",
+      "HookUpdate.command": "Comando: una línea de bash. Indica este o `script`.",
+      "HookUpdate.script": "Comando: nombre o id de un script subido. Indica este o `command`.",
+      "HookUpdate.args": "Comando: argumentos del script.",
+      "HookCreate.name": "Nombre único.",
+      "HookCreate.description": "Para qué es el hook.",
+      "HookCreate.kind": "`webhook` llama a una URL; `command` se ejecuta en el ejecutor. No se puede cambiar.",
+      "HookCreate.enabled": "Si la programación está activa.",
+      "HookCreate.cron": "Repetido: expresión cron de 5 campos. Indica esta o `run_at`.",
+      "HookCreate.run_at": "Una vez: fecha y hora, en el futuro. Sin desfase horario se interpreta en `timezone`.",
+      "HookCreate.timezone": "Zona horaria IANA de la programación, como Europe/Madrid.",
+      "HookUpdate.name": "Nombre nuevo.",
+      "HookUpdate.description": "Descripción nueva; null o vacía la borra.",
+      "HookUpdate.enabled": "Activa o desactiva la programación.",
+      "HookUpdate.cron": "Expresión cron nueva.",
+      "HookUpdate.run_at": "Fecha y hora nuevas de una única ejecución, en el futuro.",
+      "HookUpdate.timezone": "Zona horaria IANA nueva.",
+      "HookTest.kind": "`webhook` o `command`.",
+      "HookTest.secrets_from": "Nombre o id de un hook guardado cuyos secretos completan las cabeceras secretas enviadas sin valor. Solo si `url` tiene el mismo esquema, host y puerto que la guardada.",
+      "ScheduleIn.cron": "Expresión cron de 5 campos. Indica esta o `run_at`.",
+      "ScheduleIn.run_at": "Una única fecha y hora. Sin desfase horario se interpreta en `timezone`.",
+      "ScheduleIn.timezone": "Zona horaria IANA.",
+      "ScriptCreate.name": "Nombre de archivo único terminado en `.sh`.",
+      "ScriptCreate.content": "El script, que se ejecuta con bash. Como máximo 65536 bytes.",
+      "ScriptReplace.content": "El script nuevo. Como máximo 65536 bytes."
+    }
+  },
   "auth": {
     "tags": {
       "Service": "Servicio",

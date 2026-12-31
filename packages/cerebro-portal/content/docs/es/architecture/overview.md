@@ -15,8 +15,8 @@ flowchart TB
     gateway["gateway: Caddy, un solo puerto"]
     static["cerebro-portal<br/>nginx, archivos estáticos"]
     mcp["cerebro-mcp<br/>HTTP con streaming"]
-    apis["Servicios FastAPI<br/>cerebro-memory, cerebro-docs<br/>cerebro-flows, cerebro-planner<br/>cerebro-auth"]
-    pg[("PostgreSQL 17 con pgvector: cinco esquemas")]
+    apis["Servicios FastAPI<br/>cerebro-memory, cerebro-docs<br/>cerebro-flows, cerebro-planner<br/>cerebro-hooks, cerebro-auth"]
+    pg[("PostgreSQL 17 con pgvector: seis esquemas")]
     redis[("Redis: punteros de ejecución")]
     portal_ui --> gateway
     cli --> gateway
@@ -28,6 +28,7 @@ flowchart TB
     mcp --> apis
     apis --> pg
     apis -->|"solo flows"| redis
+    apis -->|"hooks de comando"| runner["ejecutor: aislado, apagado por defecto"]
 ```
 
 ## Decisiones de diseño {#decisions}
@@ -59,6 +60,6 @@ flowchart TB
 | Orientarte en el código | [Estructura del repositorio](/docs/architecture/repository), [cuatro capas](/docs/architecture/four-layers) |
 | Seguir una petición | [Ciclo de una petición](/docs/architecture/request-path), [gateway](/docs/architecture/gateway) |
 | Entender quién puede hacer qué | [Autenticación](/docs/architecture/authentication), [autorización](/docs/architecture/authorization) |
-| Saber qué se guarda | [Modelo de datos](/docs/architecture/data-model): [memoria](/docs/architecture/data-memory), [documentos](/docs/architecture/data-documents), [flujos](/docs/architecture/data-flows), [planner](/docs/architecture/data-planner), [acceso](/docs/architecture/data-access) |
+| Saber qué se guarda | [Modelo de datos](/docs/architecture/data-model): [memoria](/docs/architecture/data-memory), [documentos](/docs/architecture/data-documents), [flujos](/docs/architecture/data-flows), [planner](/docs/architecture/data-planner), [hooks](/docs/architecture/data-hooks), [acceso](/docs/architecture/data-access) |
 | Trabajar dentro de un módulo | [Recuperación de memoria](/docs/architecture/memory-retrieval), [documentos](/docs/architecture/documents), [motor de flujos](/docs/architecture/flows-engine), [servidor MCP](/docs/architecture/mcp-server), [línea de comandos y clientes](/docs/architecture/clients), [portal](/docs/architecture/portal) |
 | Ejecutarlo, probarlo, publicarlo o ampliarlo | [Configuración](/docs/architecture/configuration), [pruebas](/docs/architecture/testing), [versiones](/docs/architecture/releases), [contribuir](/docs/architecture/extending) |

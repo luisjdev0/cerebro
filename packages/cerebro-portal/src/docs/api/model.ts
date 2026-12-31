@@ -1,6 +1,6 @@
 // What the API reference shows, made from a service's OpenAPI document. Pure functions: no network.
 
-export const SERVICE_IDS = ['memory', 'docs', 'flows', 'planner', 'auth'] as const;
+export const SERVICE_IDS = ['memory', 'docs', 'flows', 'planner', 'hooks', 'auth'] as const;
 export type ServiceId = (typeof SERVICE_IDS)[number];
 export type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 const METHODS = ['get', 'post', 'put', 'patch', 'delete'] as const;
@@ -107,6 +107,9 @@ const DESTRUCTIVE = new Set([
   'auth POST /users/{name}/password',
   'auth POST /groups/{slug}/scopes',
   'flows POST /runs/{run_id}/abort',
+  'hooks POST /hooks/test',
+  'hooks POST /hooks/{hook}/run',
+  'hooks PUT /scripts/{script}',
   'memory POST /contexts/{slug}/compaction',
   'memory POST /contexts/{slug}/compaction/{compaction_id}/undo',
 ]);

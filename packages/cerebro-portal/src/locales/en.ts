@@ -85,7 +85,7 @@ export const en = {
     api: {
       collection: 'Download the Postman collection (JSON)',
       endpoints: 'Endpoints',
-      service: { memory: 'Memory', docs: 'Documents', flows: 'Flows', planner: 'Planner', auth: 'Access' },
+      service: { memory: 'Memory', docs: 'Documents', flows: 'Flows', planner: 'Planner', hooks: 'Hooks', auth: 'Access' },
       loading: 'Reading the API…',
       down: 'The {{service}} service did not answer, so its reference cannot be shown.',
       retry: 'Try again',
@@ -144,7 +144,7 @@ export const en = {
       save: 'Save {{name}}',
     },
     section: { 'getting-started': 'Getting started', concepts: 'Concepts', 'web-portal': 'Web portal', agents: 'Agents (MCP)', cli: 'CLI', api: 'API', architecture: 'Architecture', server: 'Server' },
-    group: { memory: 'Memory', documents: 'Documents', flows: 'Flows', planner: 'Planner', access: 'Access', connecting: 'Connecting', tools: 'Tools', system: 'The system', data: 'Data model', modules: 'Modules', project: 'Project' },
+    group: { memory: 'Memory', documents: 'Documents', flows: 'Flows', planner: 'Planner', hooks: 'Hooks', access: 'Access', connecting: 'Connecting', tools: 'Tools', system: 'The system', data: 'Data model', modules: 'Modules', project: 'Project' },
   },
   ui: {
     resetColumns: 'Reset columns',

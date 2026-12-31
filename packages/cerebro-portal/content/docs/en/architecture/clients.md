@@ -4,7 +4,7 @@
 
 ## The clients {#library}
 
-`BaseClient` (`base.py`) wraps a synchronous `httpx` client: it adds `Authorization` and `X-Agent-Name`, uses a 30 second timeout, raises `CerebroAPIError` or `CerebroConnectionError` and streams downloads to a file. `MemoryClient`, `DocsClient`, `FlowsClient` and `AuthClient` add one method per endpoint.
+`BaseClient` (`base.py`) wraps a synchronous `httpx` client: it adds `Authorization` and `X-Agent-Name`, uses a 30 second timeout, raises `CerebroAPIError` or `CerebroConnectionError` and streams downloads to a file. `MemoryClient`, `DocsClient`, `FlowsClient`, `PlannerClient`, `HooksClient` and `AuthClient` add one method per endpoint.
 
 ## Finding the server and the token {#configuration}
 
@@ -17,7 +17,7 @@ flowchart TD
     s -->|"no"| local["Local default port"]
 ```
 
-The token is `CEREBRO_TOKEN`, else the saved one. The agent name is `CEREBRO_AGENT_NAME`, else `cerebro-client`. The older `KNOWLEDGEOS_*` variables still work for memory. The local defaults are the ports `compose.yaml` publishes: 8005 for memory, 8006 docs, 8007 flows, 8008 auth and 8009 planner. A download (`backup`) is written aside and renamed when it is complete.
+The token is `CEREBRO_TOKEN`, else the saved one. The agent name is `CEREBRO_AGENT_NAME`, else `cerebro-client`. The older `KNOWLEDGEOS_*` variables still work for memory. The local defaults are the ports `compose.yaml` publishes: 8005 for memory, 8006 docs, 8007 flows, 8008 auth, 8009 planner and 8011 hooks. A download (`backup`) is written aside and renamed when it is complete.
 
 ## Saved sign-in {#sign-in}
 
@@ -25,7 +25,7 @@ The token is `CEREBRO_TOKEN`, else the saved one. The agent name is `CEREBRO_AGE
 
 ## The command tree {#commands}
 
-`main.py` builds an `argparse` tree: `memory`, `docs`, `flows`, `planner`, `auth`-related commands, `size`, `backup`, `restore`, `token`. Each leaf sets `func` to a function such as `memory_commands.cmd_search(args, *, client=None)`; the optional client is how tests inject a fake one. Errors go to standard error with exit status 1.
+`main.py` builds an `argparse` tree: `memory`, `docs`, `flows`, `planner`, `hooks`, `auth`-related commands, `size`, `backup`, `restore`, `token`. Each leaf sets `func` to a function such as `memory_commands.cmd_search(args, *, client=None)`; the optional client is how tests inject a fake one. Errors go to standard error with exit status 1.
 
 ## Interactive mode {#interactive}
 

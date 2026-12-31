@@ -1,6 +1,6 @@
 # The cerebro API
 
-Five services behind one address. The sidebar lists every endpoint, and **Try it**, on the right of each one, runs it against this instance.
+Six services behind one address. The sidebar lists every endpoint, and **Try it**, on the right of each one, runs it against this instance.
 
 ## Services
 
@@ -10,6 +10,7 @@ Five services behind one address. The sidebar lists every endpoint, and **Try it
 | Documents | `/api/docs` | Markdown documents with their history |
 | Flows | `/api/flows` | Step by step processes |
 | Planner | `/api/planner` | Projects, stages and tasks |
+| Hooks | `/api/hooks` | Scheduled webhooks and commands (administrators) |
 | Access | `/api/auth` | Users, groups and tokens |
 
 Each service publishes its own OpenAPI document at `/api/<service>/openapi.json`, which is where these pages come from.

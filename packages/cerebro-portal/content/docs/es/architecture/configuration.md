@@ -8,7 +8,7 @@ Los ajustes vienen del entorno, normalmente un `.env` junto a `compose.yaml` (pa
 |---|---|---|
 | `DATABASE_URL` | Un PostgreSQL local | Las API |
 | `API_TOKEN` | Ninguno: obligatorio, mínimo 16 caracteres | Las API, como token raíz |
-| `APP_HOST`, `APP_PORT` | `0.0.0.0` y 8000 (docs 8010, flows 8020, planner 8040 fuera de Docker) | Las API |
+| `APP_HOST`, `APP_PORT` | `0.0.0.0` y 8000 (docs 8010, flows 8020, planner 8040, hooks 8050 fuera de Docker) | Las API |
 
 ## Por servicio {#per-service}
 
@@ -19,6 +19,8 @@ Los ajustes vienen del entorno, normalmente un `.env` junto a `compose.yaml` (pa
 | `OLLAMA_URL`, `OLLAMA_MODEL` | Ollama local | memory, con `CONTEXT_ENGINE_RESOLVER=ollama` |
 | `REDIS_URL` | Un Redis local | flows |
 | `FLOW_RUN_TTL_HOURS` | 72 | flows |
+| `HOOKS_SECRET_KEY`, `HOOKS_RUNNER_SECRET` | Vacías: sin cabeceras secretas ni comandos | hooks (el ejecutor solo recibe la segunda) |
+| `HOOKS_RUNNER_URL`, `HOOKS_MAX_CONCURRENT`, `HOOKS_KEEP_RUNS`, `HOOKS_SCHEDULER` | La define compose, 10, 50, `true` | hooks |
 | `ADMIN_USER`, `ADMIN_PASSWORD` | Vacío: sin usuario maestro | auth |
 | `SESSION_TTL_HOURS` | 12 | auth |
 | `MAX_FAILED_ATTEMPTS`, `LOCKOUT_MINUTES` | 5 y 15 | auth |
@@ -31,7 +33,7 @@ Los ajustes vienen del entorno, normalmente un `.env` junto a `compose.yaml` (pa
 
 ## Clientes {#clients}
 
-`CEREBRO_MEMORY_URL`, `CEREBRO_DOCS_URL`, `CEREBRO_FLOWS_URL`, `CEREBRO_PLANNER_URL`, `CEREBRO_AUTH_URL`, `CEREBRO_GATEWAY_URL` (se propone al iniciar sesión), `CEREBRO_TOKEN`, `CEREBRO_AGENT_NAME`, `CEREBRO_NO_INTERACTIVE`, y `MCP_HOST`, `MCP_PORT` para el servidor HTTP. Mira [clientes](/docs/architecture/clients#configuration).
+`CEREBRO_MEMORY_URL`, `CEREBRO_DOCS_URL`, `CEREBRO_FLOWS_URL`, `CEREBRO_PLANNER_URL`, `CEREBRO_HOOKS_URL`, `CEREBRO_AUTH_URL`, `CEREBRO_GATEWAY_URL` (se propone al iniciar sesión), `CEREBRO_TOKEN`, `CEREBRO_AGENT_NAME`, `CEREBRO_NO_INTERACTIVE`, y `MCP_HOST`, `MCP_PORT` para el servidor HTTP. Mira [clientes](/docs/architecture/clients#configuration).
 
 ## Datos que persisten {#volumes}
 

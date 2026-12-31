@@ -15,8 +15,8 @@ flowchart TB
     gateway["gateway: Caddy, one port"]
     static["cerebro-portal<br/>nginx, static files"]
     mcp["cerebro-mcp<br/>streamable HTTP"]
-    apis["FastAPI services<br/>cerebro-memory, cerebro-docs<br/>cerebro-flows, cerebro-planner<br/>cerebro-auth"]
-    pg[("PostgreSQL 17 with pgvector: five schemas")]
+    apis["FastAPI services<br/>cerebro-memory, cerebro-docs<br/>cerebro-flows, cerebro-planner<br/>cerebro-hooks, cerebro-auth"]
+    pg[("PostgreSQL 17 with pgvector: six schemas")]
     redis[("Redis: run pointers")]
     portal_ui --> gateway
     cli --> gateway
@@ -28,6 +28,7 @@ flowchart TB
     mcp --> apis
     apis --> pg
     apis -->|"flows only"| redis
+    apis -->|"command hooks"| runner["runner: isolated, off by default"]
 ```
 
 ## Design decisions {#decisions}
@@ -59,6 +60,6 @@ flowchart TB
 | Find your way in the code | [Repository layout](/docs/architecture/repository), [four layers](/docs/architecture/four-layers) |
 | Follow a request | [Request lifecycle](/docs/architecture/request-path), [gateway](/docs/architecture/gateway) |
 | Understand who may do what | [Authentication](/docs/architecture/authentication), [authorization](/docs/architecture/authorization) |
-| Know what is stored | [Data model](/docs/architecture/data-model): [memory](/docs/architecture/data-memory), [documents](/docs/architecture/data-documents), [flows](/docs/architecture/data-flows), [planner](/docs/architecture/data-planner), [access](/docs/architecture/data-access) |
+| Know what is stored | [Data model](/docs/architecture/data-model): [memory](/docs/architecture/data-memory), [documents](/docs/architecture/data-documents), [flows](/docs/architecture/data-flows), [planner](/docs/architecture/data-planner), [hooks](/docs/architecture/data-hooks), [access](/docs/architecture/data-access) |
 | Work inside a module | [Memory retrieval](/docs/architecture/memory-retrieval), [documents](/docs/architecture/documents), [flow engine](/docs/architecture/flows-engine), [MCP server](/docs/architecture/mcp-server), [command line and clients](/docs/architecture/clients), [portal](/docs/architecture/portal) |
 | Run, test, release or extend it | [Configuration](/docs/architecture/configuration), [tests](/docs/architecture/testing), [releases](/docs/architecture/releases), [contributing](/docs/architecture/extending) |

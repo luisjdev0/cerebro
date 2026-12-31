@@ -50,6 +50,7 @@ Then add it to the client's configuration. This is the format of Claude Desktop:
         "CEREBRO_DOCS_URL": "https://your-domain/api/docs",
         "CEREBRO_FLOWS_URL": "https://your-domain/api/flows",
         "CEREBRO_PLANNER_URL": "https://your-domain/api/planner",
+        "CEREBRO_HOOKS_URL": "https://your-domain/api/hooks",
         "CEREBRO_AUTH_URL": "https://your-domain/api/auth",
         "CEREBRO_TOKEN": "<token>",
         "CEREBRO_AGENT_NAME": "claude-desktop"

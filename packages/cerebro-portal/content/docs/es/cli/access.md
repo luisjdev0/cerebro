@@ -16,7 +16,7 @@ cerebro user set-password <name>
 
 ```bash
 cerebro group create <slug> [--name TEXT]
-cerebro group set-scopes <slug> --modules memory,docs,flows,planner
+cerebro group set-scopes <slug> --modules memory,docs,flows,planner,hooks
                          [--memory-contexts a,b] [--docs-categories c] [--flows-categories d] [--planner-projects e]
 cerebro group add-member <slug> <user>
 ```
