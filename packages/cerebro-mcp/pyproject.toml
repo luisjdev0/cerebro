@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "cerebro-mcp"
 version = "0.1.0"
-description = "cerebro-mcp - single stdio MCP server for the cerebro ecosystem (memory_* + docs_* + flow_*)"
+description = "cerebro-mcp - single stdio MCP server for the cerebro ecosystem (memory_* + docs_* + flow_* + planner_* + hooks_* + auth_*)"
 requires-python = ">=3.11"
 dependencies = [
     "mcp>=1.10.0,<2.0.0",

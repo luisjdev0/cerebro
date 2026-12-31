@@ -23,6 +23,7 @@ from cerebro_cli import (
     auth_commands,
     docs_commands,
     flow_commands,
+    hooks_commands,
     interactive,
     memory_commands,
     planner_commands,
@@ -467,6 +468,7 @@ def build_parser() -> argparse.ArgumentParser:
     _add_docs_subparser(sub)
     _add_flows_subparser(sub)
     planner_commands.add_subparser(sub)
+    hooks_commands.add_subparser(sub)
     _add_size_subparser(sub)
     _add_shared_subparsers(sub)
     _add_auth_subparsers(sub)
