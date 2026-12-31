@@ -9,7 +9,7 @@ Cinco servicios detrás de una sola dirección. El menú lateral lista todos los
 | Memoria | `/api/memory` | Memorias y contextos |
 | Documentos | `/api/docs` | Documentos Markdown con su historial |
 | Flujos | `/api/flows` | Procesos paso a paso |
-| Planner | `/api/planner` | Proyectos, etapas y tareas |
+| Planificador | `/api/planner` | Proyectos, etapas y tareas |
 | Acceso | `/api/auth` | Usuarios, grupos y tokens |
 
 Cada servicio publica su propio documento OpenAPI en `/api/<service>/openapi.json`, de donde salen estas páginas.
