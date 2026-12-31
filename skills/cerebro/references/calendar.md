@@ -1,7 +1,9 @@
 # cerebro-calendar (`calendar_*`)
 
 The user's appointments, the calendars they import from other services and the
-dates of their work, in one place.
+dates of their work, in one place. Calendars are **personal**: you only reach
+the user's own, never another person's, even for an administrator, and no group
+shares one. Task, project and stage dates are the ones the user has access to.
 
 ## When to use it
 
@@ -30,8 +32,8 @@ dates of their work, in one place.
    deleting.
 3. Events of imported calendars (`external`) are read-only: they are changed in
    the service they come from.
-4. An administrator sees everyone's calendars. When they ask about "my" agenda,
-   pass `mine=true`.
+4. An `owner` or an administrator also sees other people's task and project
+   dates. When they ask only about their own, pass `mine=true`.
 5. Importing a calendar by address and the feed link another application
    subscribes to are secrets: they are done in the CLI (`cerebro calendar import`,
    `cerebro calendar feed`) or the portal. Do not ask the user to paste them into

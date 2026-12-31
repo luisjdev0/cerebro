@@ -64,9 +64,10 @@ def test_it_holds_only_the_owners_events_even_for_an_administrator(client):
     admin, _ = person("admin")
     member, _ = person()
     make_event(client, member, "Somebody elses")
-    link = turn_on(client, admin)
-    assert "Somebody elses" not in download(client, link).text
-    assert "Somebody elses" in download(client, turn_on(client, admin, include_others=True)).text
+    make_event(client, admin, "My own")
+    text = download(client, turn_on(client, admin)).text
+    assert "My own" in text and "Somebody elses" not in text
+    assert client.put("/feed", headers=admin, json={"include_others": True}).status_code == 422
 
 
 def test_it_stops_with_the_user(client):

@@ -1,6 +1,6 @@
 # Calendar schema {#data-calendar}
 
-Owned by `cerebro-calendar`. Migrations: `packages/cerebro-calendar/db/migrations/` (`001`), applied by `cerebro_calendar.db.apply_migrations`.
+Owned by `cerebro-calendar`. Migrations: `packages/cerebro-calendar/db/migrations/` (`001` and `002`), applied by `cerebro_calendar.db.apply_migrations`.
 
 ## Diagram {#diagram}
 
@@ -59,7 +59,6 @@ erDiagram
     text token_hash UK
     text token_enc
     text_array sources
-    boolean include_others
     timestamptz created_at
     timestamptz rotated_at
   }
@@ -144,7 +143,6 @@ The subscription link of a person.
 | `token_hash` | `text` | no | none | SHA-256 of the secret, to find it. |
 | `token_enc` | `text` | no | none | The secret, encrypted, so its owner can read the link again. |
 | `sources` | `text[]` | no | none | What it includes. |
-| `include_others` | `boolean` | no | `false` | Also what belongs to others and the owner may read. |
 | `created_at` | `timestamptz` | no | `now()` | Creation time. |
 | `rotated_at` | `timestamptz` | yes | none | Last time the link was replaced. |
 

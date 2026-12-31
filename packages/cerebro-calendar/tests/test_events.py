@@ -85,48 +85,70 @@ def test_nobody_sees_another_users_events(client):
     assert client.post("/events", headers=bob, json={"title": "x", "start": "2027-03-01", "calendar_id": calendar_id}).status_code == 404
 
 
-def test_a_group_shares_a_calendar_to_read_only(client):
-    alice, alice_id = person()
-    bob, bob_id = person()
-    shared, private = make_calendar(client, alice, "Team"), make_calendar(client, alice, "Own")
-    event = make_event(client, alice, "Shared", calendar_id=shared["id"])
-    make_event(client, alice, "Hidden", calendar_id=private["id"])
-    group(alice_id, bob_id, module_scopes={"calendar": {"calendars": [shared["id"]]}})
+def assert_out_of_reach(client, other, event, calendar_id):
+    """Everything another account could try on a calendar and its event answers as if absent."""
+    assert event["title"] not in titles(items(client, other))
+    assert calendar_id not in [c["id"] for c in client.get("/calendars", headers=other).json()["items"]]
+    for method, path, body in (
+        ("get", f"/events/{event['id']}", None),
+        ("patch", f"/events/{event['id']}", {"title": "x"}),
+        ("delete", f"/events/{event['id']}", None),
+        ("get", f"/calendars/{calendar_id}", None),
+        ("patch", f"/calendars/{calendar_id}", {"name": "x"}),
+        ("delete", f"/calendars/{calendar_id}", None),
+        ("post", f"/calendars/{calendar_id}/sync", None),
+        ("post", "/events", {"title": "x", "start": "2027-03-01", "calendar_id": calendar_id}),
+    ):
+        response = client.request(method.upper(), path, headers=other, json=body)
+        assert response.status_code == 404, (method, path, response.status_code)
+    assert client.get("/items", headers=other, params={"calendar_id": calendar_id}).status_code == 404
+    link = client.put("/feed", headers=other, json={}) if other != ROOT else None
+    if link is not None:
+        assert event["title"] not in client.get(link.json()["path"].removeprefix("/api/calendar")).text
 
-    assert titles(items(client, bob)) == ["Shared"]
-    assert titles(items(client, bob, mine=True)) == []
-    seen = client.get(f"/events/{event['id']}", headers=bob).json()
-    assert seen["editable"] is False
-    assert client.patch(f"/events/{event['id']}", headers=bob, json={"title": "x"}).status_code == 403
-    assert client.delete(f"/calendars/{shared['id']}", headers=bob).status_code == 403
-    assert client.post("/events", headers=bob, json={"title": "x", "start": "2027-03-01", "calendar_id": shared["id"]}).status_code == 403
-    # a group that grants the module without naming calendars shares nothing
-    carol, carol_id = person()
-    group(alice_id, carol_id)
-    assert titles(items(client, carol)) == []
 
-
-def test_owner_reaches_group_members_events_but_not_their_calendars(client):
+def test_no_other_account_reaches_a_calendar(client):
     member, member_id = person()
+    calendar = make_calendar(client, member, helpers.unique("cal"))
+    event = make_event(client, member, helpers.unique("private"), calendar_id=calendar["id"])
+
+    admin, _ = person("admin")
     boss, boss_id = person("owner")
-    group(member_id, boss_id)
-    event = make_event(client, member, "Report")
-    found = items(client, boss, sources=["event"])
-    assert titles(found) == ["Report"] and found[0]["mine"] is False
-    assert client.patch(f"/events/{event['id']}", headers=boss, json={"title": "Report 2"}).status_code == 200
-    calendar = make_calendar(client, member)
-    assert client.patch(f"/calendars/{calendar['id']}", headers=boss, json={"name": "x"}).status_code == 403
-    assert client.delete(f"/calendars/{calendar['id']}", headers=boss).status_code == 403
+    mate, mate_id = person()
+    # neither sharing a group nor one that still names the calendar opens it
+    group(member_id, boss_id, mate_id, module_scopes={"calendar": {"calendars": [calendar["id"]]}})
+    for other in (admin, boss, mate, ROOT):
+        assert_out_of_reach(client, other, event, calendar["id"])
+    # nor can an event be moved into it
+    theirs = make_event(client, admin, "mine")
+    moved = client.patch(f"/events/{theirs['id']}", headers=admin, json={"calendar_id": calendar["id"]})
+    assert moved.status_code == 404
+    assert client.get(f"/events/{event['id']}", headers=member).json()["title"] == event["title"]
+
+
+def test_a_group_naming_calendars_does_not_limit_an_owner(client):
+    boss, boss_id = person("owner")
+    group(boss_id, module_scopes={"calendar": {"calendars": []}})
+    make_event(client, boss, "own")
+    assert titles(items(client, boss, sources=["event"])) == ["own"]
+
+
+def test_root_keeps_only_ownerless_calendars(client):
+    member, _ = person()
+    admin, _ = person("admin")
+    make_event(client, member, "Personal")
+    name = helpers.unique("root")
+    calendar = make_calendar(client, ROOT, name)
+    event = make_event(client, ROOT, name, calendar_id=calendar["id"])
+    assert "Personal" not in titles(items(client, ROOT))
+    assert all(c["owner_user_id"] is None for c in client.get("/calendars", headers=ROOT).json()["items"])
+    assert_out_of_reach(client, admin, event, calendar["id"])
 
 
 def test_administrators_are_never_scoped(client):
-    member, _ = person()
     admin, _ = person("admin", module_scopes={"calendar": {"calendars": []}}, modules=["memory"])
-    event = make_event(client, member, "Anything")
+    make_event(client, admin, "Anything")
     assert "Anything" in titles(items(client, admin))
-    assert "Anything" not in titles(items(client, admin, mine=True))
-    assert client.delete(f"/events/{event['id']}", headers=admin).status_code == 200
-    assert client.get("/calendars", headers=ROOT).status_code == 200
 
 
 def test_a_token_narrows(client):

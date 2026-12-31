@@ -1,6 +1,6 @@
 # Identity schema {#data-access}
 
-Owned by `cerebro-auth`. It is the only service that writes here; `cerebro-memory`, `cerebro-docs`, `cerebro-flows`, `cerebro-planner`, `cerebro-hooks` and `cerebro-calendar` read `api_tokens`, `users`, `user_groups` and `group_scopes` on every request with a cross-schema query (they use the `cerebro_auth.` prefix). Migrations: `packages/cerebro-auth/db/migrations/` (`001` to `012`), applied by `cerebro_auth.db.apply_migrations`.
+Owned by `cerebro-auth`. It is the only service that writes here; `cerebro-memory`, `cerebro-docs`, `cerebro-flows`, `cerebro-planner`, `cerebro-hooks` and `cerebro-calendar` read `api_tokens`, `users`, `user_groups` and `group_scopes` on every request with a cross-schema query (they use the `cerebro_auth.` prefix). Migrations: `packages/cerebro-auth/db/migrations/` (`001` to `013`), applied by `cerebro_auth.db.apply_migrations`.
 
 ## Diagram {#diagram}
 

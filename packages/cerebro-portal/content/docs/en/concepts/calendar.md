@@ -10,17 +10,11 @@ Repetitions follow the iCalendar rule format (`RRULE`): daily, weekly, monthly o
 
 ## Who sees what {#access}
 
-The usual [levels](/docs/concepts/roles) apply to calendars, and events follow their calendar:
+**Calendars are personal.** A calendar and its events, your own or imported, are read and written only by you. Nobody else sees them: not the members of your groups, whatever their [level](/docs/concepts/roles), and not administrators. Groups cannot share a calendar. A token can be limited to some of your calendars.
 
-| Level | Reads | Adds and changes events in |
-|---|---|---|
-| `user` | Their calendars, and those a group of theirs names one by one | Their calendars |
-| `owner` | Theirs and their group members' | The same |
-| `admin` | All | All |
+Your calendar is also fed by the work you have access to: task due dates and project and stage target dates follow the rules of the [planner](/docs/concepts/planner), so an `owner` or an administrator sees more of them than a `user`, and hook runs are shown to administrators only. You can ask for only your own.
 
-Only the person who created a calendar, or an administrator, can rename or delete it. A group shares a calendar by naming its id in its scopes (`calendar.calendars`); for `owner` members, naming calendars also limits them to the ones named, as with any other module. A token can be limited to some calendars.
-
-Task, project and stage dates follow the rules of the [planner](/docs/concepts/planner), and hook runs are shown to administrators only.
+The root token belongs to nobody, so its calendars are apart from everyone's.
 
 ## Imported calendars {#imports}
 
@@ -30,7 +24,7 @@ The address is a secret: it is stored encrypted and never shown again. The serve
 
 ## Subscribing from another application {#feed}
 
-Each person can turn on a link that other calendar applications subscribe to. You choose what it includes. By default it holds only what is yours, not what others share with you.
+Each person can turn on a link that other calendar applications subscribe to. It is your calendar: your events and the dates you have access to, of the kinds you choose.
 
 > Anyone who has the link can read what it includes, without signing in. Keep it private, and replace it if it leaks: the old one stops working at once. It also stops when your account is deactivated.
 

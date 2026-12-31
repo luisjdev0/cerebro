@@ -390,7 +390,7 @@ saving drops it. A script that creates an administrator token naming modules mus
 
 **Upgrading to the calendar.** A new service, `cerebro-calendar-api` (schema `cerebro_calendar`, created on
 startup), and a new gateway route: rebuild everything and recreate the gateway, whose configuration also keeps feed
-secrets out of its logs. `cerebro-auth` applies `012_calendar_module.sql`; `cerebro-planner` and `cerebro-hooks`
+secrets out of its logs. `cerebro-auth` applies `012_calendar_module.sql` and `013_personal_calendars.sql`; `cerebro-planner` and `cerebro-hooks`
 each apply one migration with the function the calendar reads. To import calendars and offer feed links, add
 `CALENDAR_SECRET_KEY` (`openssl rand -hex 32`) to `.env` and keep a copy of it. If another reverse proxy sits in
 front, keep the path of `/api/calendar/feed/...` out of its access log.

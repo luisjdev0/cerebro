@@ -48,8 +48,8 @@ class CalendarClient(BaseClient):
 
     # --------------------------------------------------------------------- calendars
 
-    def list_calendars(self, *, mine: bool = False) -> dict[str, Any]:
-        return self._request("GET", "/calendars", params={"mine": True} if mine else None).json()
+    def list_calendars(self) -> dict[str, Any]:
+        return self._request("GET", "/calendars").json()
 
     def get_calendar(self, calendar_id: str) -> dict[str, Any]:
         return self._request("GET", f"/calendars/{_ref(calendar_id)}").json()

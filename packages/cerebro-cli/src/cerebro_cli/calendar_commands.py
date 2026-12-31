@@ -45,8 +45,6 @@ def _ask_url(given: str | None) -> str:
 
 def _calendar_line(calendar: dict[str, Any]) -> str:
     notes = [calendar["kind"] if calendar["kind"] != "local" else "", "default" if calendar["is_default"] else ""]
-    if not calendar["mine"]:
-        notes.append(f"of {calendar['owner_name'] or 'another account'}")
     notes = ", ".join(n for n in notes if n)
     return f"{calendar['id']}  {calendar['name']}  {calendar['color']}{f'  ({notes})' if notes else ''}"
 
@@ -97,7 +95,7 @@ def _event_fields(args: argparse.Namespace) -> dict[str, Any]:
 def cmd_calendars(args: argparse.Namespace, *, client: CalendarClient | None = None) -> None:
     client = client or _client()
     with _errors():
-        page = client.list_calendars(mine=args.mine)
+        page = client.list_calendars()
     for calendar in page["items"]:
         print(_calendar_line(calendar))
     print(f"({page['total']} calendars)")
@@ -202,7 +200,7 @@ def _print_feed(feed: dict[str, Any]) -> None:
         print("You have no feed link. Turn it on with `cerebro calendar feed on`.")
         return
     print(feed["url"] or f"<your gateway address>{feed['path']}")
-    print(f"  includes: {', '.join(feed['sources']) or 'nothing'}" + (", of others too" if feed["include_others"] else ""))
+    print(f"  includes: {', '.join(feed['sources']) or 'nothing'}")
     print("  Anyone with this link can read it: keep it private.")
 
 
@@ -215,8 +213,6 @@ def cmd_feed(args: argparse.Namespace, *, client: CalendarClient | None = None) 
             fields: dict[str, Any] = {}
             if args.source is not None:
                 fields["sources"] = args.source
-            if args.include_others is not None:
-                fields["include_others"] = args.include_others
             _print_feed(client.set_feed(**fields))
         elif args.action == "rotate":
             _print_feed(client.rotate_feed())
@@ -250,7 +246,7 @@ def add_subparser(sub: argparse._SubParsersAction) -> None:
     p.add_argument("--source", action="append", choices=SOURCES, default=None, help="repeatable (default: all)")
     p.add_argument("--calendar", default=None, help="only the events of this calendar id")
     p.add_argument("--search", default=None, help="only items containing this text")
-    p.add_argument("--mine", action="store_true", help="only your own")
+    p.add_argument("--mine", action="store_true", help="of tasks, projects and stages, only your own; no scheduled runs")
     p.set_defaults(func=cmd_items)
 
     p = commands.add_parser("show", help="One event")
@@ -274,8 +270,7 @@ def add_subparser(sub: argparse._SubParsersAction) -> None:
     p.add_argument("event_id")
     p.set_defaults(func=cmd_delete)
 
-    p = commands.add_parser("list", help="List calendars")
-    p.add_argument("--mine", action="store_true", help="only your own")
+    p = commands.add_parser("list", help="List your calendars")
     p.set_defaults(func=cmd_calendars)
 
     p = commands.add_parser("new", help="Create a calendar")
@@ -309,5 +304,4 @@ def add_subparser(sub: argparse._SubParsersAction) -> None:
     p = commands.add_parser("feed", help="Your subscription link (.ics) for other calendar apps")
     p.add_argument("action", choices=["show", "on", "rotate", "off"])
     p.add_argument("--source", action="append", choices=SOURCES, default=None, help="with 'on'; repeatable")
-    p.add_argument("--include-others", action=argparse.BooleanOptionalAction, default=None, help="with 'on'")
     p.set_defaults(func=cmd_feed)

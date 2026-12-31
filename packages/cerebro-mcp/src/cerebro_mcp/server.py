@@ -855,7 +855,7 @@ def calendar_items(
     mine: bool = False,
     event_id: str | None = None,
 ) -> dict[str, Any]:
-    """Events (own and imported) and task, project and stage dates in a range (hook runs for
+    """The user's events and visible task, project and stage dates in a range (hook runs for
     admins). With `event_id`, that event in full.
 
     Args:
@@ -863,6 +863,7 @@ def calendar_items(
         timezone: the user's IANA zone.
         q: text to search.
         sources: event, external, task, project, stage, hook.
+        mine: only their dates.
     """
     try:
         if event_id is not None:
@@ -934,9 +935,8 @@ def calendar_calendars(
     delete: bool = False,
     sync: bool = False,
 ) -> dict[str, Any]:
-    """No arguments lists calendars; `name` creates one; with `calendar_id`: rename, recolour,
-    `sync` an imported one, or `delete` it with its events (IRREVERSIBLE: confirm). Importing and
-    the feed link: CLI or portal.
+    """Lists calendars; `name` creates one; with `calendar_id`: rename, recolour, `sync` an
+    imported one, or `delete` it with its events (IRREVERSIBLE: confirm). Import, feed: CLI or portal.
 
     Args:
         color: #rrggbb.

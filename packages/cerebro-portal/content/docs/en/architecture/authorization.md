@@ -67,7 +67,7 @@ Adding content by exact slug is not limited (see [Containers](#containers)), so 
 
 ## Calendar {#calendar}
 
-A calendar belongs to whoever created it, and its events follow it. Reading: the owner gate on the calendar (`cerebro_calendar.items.visible_condition`), widened for `user` to the calendars a group of theirs names. Writing events: the same without that widening. Changing or deleting the calendar: its creator or an `admin`. Dates of other modules are asked of the functions they publish, under their own rules. The subscription link takes no token: the secret in its path is the credential and shows what its owner may read at that moment; it stops working when the account is deactivated. A limited token can neither read nor change it.
+Calendars are personal, the one exception to the levels: a calendar and its events are read and written only by the user who owns it (`cerebro_calendar.items.visible_condition`). An `admin` and an `owner` get the same `404` as anyone else, and no group names a calendar. The root token and administrator tokens with no user reach only calendars with no owner. A token may be narrowed to some of its user's calendars, and the module gate applies as everywhere. Dates of other modules are asked of the functions they publish, under their own rules. The subscription link takes no token: the secret in its path is the credential and shows its owner's calendar at that moment; it stops working when the account is deactivated. A limited token can neither read nor change it.
 
 ## Answers to what is forbidden {#responses}
 

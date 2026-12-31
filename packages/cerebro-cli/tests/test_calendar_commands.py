@@ -34,7 +34,7 @@ def test_the_address_of_an_import_is_asked_without_echo(monkeypatch, capsys):
 def test_feed_on_and_off():
     client = MagicMock()
     client.set_feed.return_value = {"enabled": False}
-    run(client, "feed", "on", "--source", "event", "--no-include-others")
-    client.set_feed.assert_called_once_with(sources=["event"], include_others=False)
+    run(client, "feed", "on", "--source", "event")
+    client.set_feed.assert_called_once_with(sources=["event"])
     run(client, "feed", "off")
     client.delete_feed.assert_called_once_with()

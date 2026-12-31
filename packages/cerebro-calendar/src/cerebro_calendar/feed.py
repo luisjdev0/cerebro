@@ -1,4 +1,4 @@
-"""The subscription feed of a person: an .ics with the sources they chose."""
+"""The subscription feed of a person: their calendar as an .ics, limited to the sources they chose."""
 
 from __future__ import annotations
 
@@ -20,18 +20,17 @@ HOOKS_AHEAD = timedelta(days=60)
 CATEGORIES = {"task": "Tasks", "project": "Projects", "stage": "Stages", "hook": "Schedules"}
 
 
-async def build(pool: asyncpg.Pool, viewer: Principal, sources: set[str], include_others: bool) -> bytes:
+async def build(pool: asyncpg.Pool, viewer: Principal, sources: set[str]) -> bytes:
     now = datetime.now(UTC).replace(microsecond=0)
-    mine = not include_others
     rows: list = []
     wanted = sources & {"event", "external"}
     if wanted:
-        rows, _ = await items.event_rows(pool, viewer, since=now - EVENTS_BACK, until=None, mine=mine)
+        rows, _ = await items.event_rows(pool, viewer, since=now - EVENTS_BACK, until=None)
         rows = [r for r in rows if ("event" if r["kind"] == "local" else "external") in wanted]
     dates = []
     if sources & {"task", "project", "stage"}:
         dates = await items.planner_dates(pool, viewer, (now - DATES_BACK).date(), (now + DATES_AHEAD).date()) or []
-        dates = [r for r in dates if r["source"] in sources and (include_others or r["mine"])]
+        dates = [r for r in dates if r["source"] in sources]
     runs: list = []
     if "hook" in sources:
         found = await items.hook_runs(pool, viewer, now - HOOKS_BACK, now + HOOKS_AHEAD)

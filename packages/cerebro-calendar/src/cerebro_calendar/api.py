@@ -1,14 +1,12 @@
 """FastAPI app: calendars (local ones and imported .ics subscriptions), events, the range query that
 also brings the dates of other modules, each person's subscription feed, and health.
 
-Who can do what (same model as the other modules):
+Who can do what:
 
-- A calendar belongs to the person who created it: only they, or an administrator, rename,
-  repoint or delete it.
-- Events follow their calendar. Reading: the owner gate (`user`: their calendars, plus those a
-  group names; `owner`: theirs and their group members'; `admin`: all). Adding and changing:
-  the same without the group-named ones.
+- Calendars are personal: a calendar and its events are read and written only by the user who owns
+  it. Administrators, group `owner` accounts and groups reach nobody else's (404, as if absent).
 - Imported calendars are read-only, and read like any other.
+- Dates of other modules follow those modules' own rules.
 - A token narrows: its scopes, its modules and `module_scopes.calendar.calendars`.
 """
 
@@ -143,7 +141,6 @@ class EventUpdate(StrictIn):
 
 class FeedUpdate(StrictIn):
     sources: list[Source] | None = Field(default=None, max_length=12, description="What the feed includes. `hook` only for administrators.")
-    include_others: bool | None = Field(default=None, description="Also what belongs to others and you may read. Off by default.")
 
 
 class CalendarOut(BaseModel):
@@ -241,7 +238,6 @@ class FeedOut(BaseModel):
     url: str | None  # the whole link, when the deployment has a public address
     path: str | None
     sources: list[Source]
-    include_others: bool
     created_at: datetime | None
     rotated_at: datetime | None
 
@@ -345,8 +341,8 @@ def calendar_out(row: asyncpg.Record, principal: Principal) -> dict[str, Any]:
         "is_default": row["is_default"],
         "read_only": not providers.writable(row["kind"]),
         "mine": owner == principal.user_id,
-        "editable": providers.writable(row["kind"]) and principal.has_scope("write") and items.owns(principal, owner),
-        "manageable": principal.has_scope("write") and principal.may_modify(owner),
+        "editable": providers.writable(row["kind"]) and principal.has_scope("write"),
+        "manageable": principal.has_scope("write"),
         "owner_user_id": owner,
         "owner_name": row["owner_name"],
         "events": row["events"],
@@ -376,20 +372,9 @@ async def find_calendar(db: asyncpg.Pool | asyncpg.Connection, principal: Princi
     return row
 
 
-async def managed_calendar(db: asyncpg.Pool, principal: Principal, calendar_id: UUID) -> asyncpg.Record:
-    row = await find_calendar(db, principal, calendar_id)
-    if not principal.may_modify(row["created_by_user_id"]):
-        raise HTTPException(
-            status.HTTP_403_FORBIDDEN, detail="only the user who created the calendar, or an admin, can modify it"
-        )
-    return row
-
-
 async def writable_calendar(db: asyncpg.Pool, principal: Principal, calendar_id: UUID) -> asyncpg.Record:
     """A calendar whose events the caller may change. Every event write goes through here."""
     row = await find_calendar(db, principal, calendar_id)
-    if not items.owns(principal, row["created_by_user_id"]):
-        raise HTTPException(status.HTTP_403_FORBIDDEN, detail="this calendar is shared with you to read only")
     if not providers.writable(row["kind"]):
         raise HTTPException(status.HTTP_409_CONFLICT, detail="an imported calendar is read-only")
     return row
@@ -419,7 +404,7 @@ async def check_may_create(pool: asyncpg.Pool, principal: Principal, *, local: b
     if principal.allowed_calendars is not None:
         raise HTTPException(status.HTTP_403_FORBIDDEN, detail="a token limited to some calendars cannot create one")
     if principal.user_id is None and not principal.is_admin:
-        raise HTTPException(status.HTTP_403_FORBIDDEN, detail="a calendar needs a user or an administrator")
+        raise HTTPException(status.HTTP_403_FORBIDDEN, detail="a calendar needs a user, or the root token")
     count = await pool.fetchval(
         "SELECT count(*) FROM calendars WHERE created_by_user_id IS NOT DISTINCT FROM $1 AND (kind = 'local') = $2",
         principal.user_id,
@@ -455,7 +440,6 @@ def event_out(row: asyncpg.Record, principal: Principal) -> dict[str, Any]:
         except ZoneError:
             tz = UTC
         start, end = row["start_at"].astimezone(tz).isoformat(), row["end_at"].astimezone(tz).isoformat()
-    owner = row["calendar_owner"]
     return {
         **{key: row[key] for key in ("id", "calendar_id", "calendar_name", "title", "all_day", "rrule", "description")},
         **{key: row[key] for key in ("location", "cancelled", "created_by", "created_at", "updated_at")},
@@ -468,8 +452,8 @@ def event_out(row: asyncpg.Record, principal: Principal) -> dict[str, Any]:
         "reminder_minutes": list(row["reminder_minutes"]),
         "color": row["color"] or row["calendar_color"],
         "read_only": not providers.writable(row["kind"]),
-        "editable": providers.writable(row["kind"]) and principal.has_scope("write") and items.owns(principal, owner),
-        "owner_user_id": owner,
+        "editable": providers.writable(row["kind"]) and principal.has_scope("write"),
+        "owner_user_id": row["calendar_owner"],
     }
 
 
@@ -491,7 +475,7 @@ def feed_user(principal: Principal) -> UUID:
 def feed_out(row: asyncpg.Record | None, settings: Settings) -> dict[str, Any]:
     if row is None:
         return {
-            "enabled": False, "url": None, "path": None, "sources": [], "include_others": False,
+            "enabled": False, "url": None, "path": None, "sources": [],
             "created_at": None, "rotated_at": None,
         }  # fmt: skip
     try:
@@ -505,7 +489,6 @@ def feed_out(row: asyncpg.Record | None, settings: Settings) -> dict[str, Any]:
         "url": public + path if public else None,
         "path": path,
         "sources": list(row["sources"]),
-        "include_others": row["include_others"],
         "created_at": row["created_at"],
         "rotated_at": row["rotated_at"],
     }
@@ -599,19 +582,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         response_model=CalendarList,
         tags=["Calendars"],
         summary="List calendars",
-        description="The calendars the caller can read: local ones and imported ones. Creates the caller's \"My events\" the first time.",
+        description="The caller's own calendars, local and imported: calendars are personal. Creates \"My events\" the first time.",
     )
-    async def list_calendars(
-        pool: Pool,
-        principal: Reader,
-        mine: Annotated[bool, Query(description="Only the caller's own.")] = False,
-    ):
+    async def list_calendars(pool: Pool, principal: Reader):
         await ensure_default(pool, principal)
         params: list[Any] = []
         where = items.visible_condition(principal, params)
-        if mine:
-            params.append(principal.user_id)
-            where += f" AND c.created_by_user_id IS NOT DISTINCT FROM ${len(params)}"
         rows = await pool.fetch(f"{CALENDAR_SELECT} WHERE {where} ORDER BY NOT c.is_default, lower(c.name), c.id", *params)
         return {"items": [calendar_out(row, principal) for row in rows], "total": len(rows)}
 
@@ -680,10 +656,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         response_model=CalendarOut,
         tags=["Calendars"],
         summary="Change a calendar",
-        description="Name and colour; for an imported one also its address and refresh interval. Its creator or an administrator.",
+        description="Name and colour; for an imported one also its address and refresh interval.",
     )
     async def update_calendar(calendar_id: CalendarId, body: CalendarUpdate, pool: Pool, syncer: Sync, principal: Writer):
-        row = await managed_calendar(pool, principal, calendar_id)
+        row = await find_calendar(pool, principal, calendar_id)
         local = row["kind"] == providers.LOCAL
         if local and (body.url is not None or body.refresh_minutes is not None):
             raise invalid("only an imported calendar has an address and a refresh interval")
@@ -710,10 +686,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         response_model=DeleteOut,
         tags=["Calendars"],
         summary="Delete a calendar",
-        description="Deletes it with all its events. \"My events\" cannot be deleted. Its creator or an administrator.",
+        description="Deletes it with all its events. \"My events\" cannot be deleted.",
     )
     async def delete_calendar(calendar_id: CalendarId, pool: Pool, principal: Writer):
-        row = await managed_calendar(pool, principal, calendar_id)
+        row = await find_calendar(pool, principal, calendar_id)
         if row["is_default"]:
             raise HTTPException(status.HTTP_409_CONFLICT, detail='"My events" cannot be deleted')
         await pool.execute("DELETE FROM calendars WHERE id = $1", calendar_id)
@@ -724,10 +700,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         response_model=CalendarOut,
         tags=["Calendars"],
         summary="Refresh an imported calendar now",
-        description="Reads the source again and answers with the outcome. Its creator or an administrator.",
+        description="Reads the source again and answers with the outcome.",
     )
     async def sync_calendar(calendar_id: CalendarId, pool: Pool, syncer: Sync, principal: Writer):
-        row = await managed_calendar(pool, principal, calendar_id)
+        row = await find_calendar(pool, principal, calendar_id)
         if row["kind"] == providers.LOCAL:
             raise HTTPException(status.HTTP_409_CONFLICT, detail="a local calendar has nothing to refresh")
         wait = timedelta(seconds=settings.calendar_manual_sync_seconds)
@@ -747,8 +723,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         tags=["Items"],
         summary="List what falls in a range",
         description=(
-            "Events of own and imported calendars (series expanded), planner task due dates, project and stage "
-            "target dates and, for administrators, scheduled hook runs; each item says its `source`. "
+            "Events of the caller's own and imported calendars (series expanded), plus the planner task due dates and "
+            "project and stage target dates they have access to and, for administrators, scheduled hook runs; each "
+            "item says its `source`. "
             "`unavailable` names sources whose module is not deployed."
         ),
     )
@@ -761,7 +738,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         sources: Annotated[list[Source] | None, Query(description="Only these sources; repeat the parameter.")] = None,
         calendar_id: Annotated[UUID | None, Query(description="Only the events of this calendar.")] = None,
         q: Annotated[str | None, Query(max_length=MAX_QUERY_CHARS, description="Only items containing this text.")] = None,
-        mine: Annotated[bool, Query(description="Only what is the caller's own.")] = False,
+        mine: Annotated[bool, Query(description="Of the published dates, only the caller's own tasks, projects and stages; no scheduled runs.")] = False,
     ):
         tz = time_zone(timezone)
         first = parse_when(start, tz) if start else datetime.now(tz).date()
@@ -796,7 +773,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         status_code=status.HTTP_201_CREATED,
         tags=["Events"],
         summary="Create an event",
-        description="In a local calendar the caller may write in.",
+        description="In a local calendar of the caller's own.",
     )
     async def create_event(body: EventCreate, pool: Pool, principal: Writer):
         calendar_id = body.calendar_id or await ensure_default(pool, principal)
@@ -921,20 +898,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             hashed, encrypted = new_token(settings)
             default = [s for s in items.SOURCES if s != "hook"]
             await pool.execute(
-                "INSERT INTO feeds (user_id, token_hash, token_enc, sources, include_others) VALUES ($1, $2, $3, $4, $5) "
+                "INSERT INTO feeds (user_id, token_hash, token_enc, sources) VALUES ($1, $2, $3, $4) "
                 "ON CONFLICT (user_id) DO NOTHING",
                 user_id,
                 hashed,
                 encrypted,
                 default if chosen is None else chosen,
-                bool(body.include_others),
             )
         else:
             await pool.execute(
-                "UPDATE feeds SET sources = coalesce($2, sources), include_others = coalesce($3, include_others) WHERE user_id = $1",
-                user_id,
-                chosen,
-                body.include_others,
+                "UPDATE feeds SET sources = coalesce($2, sources) WHERE user_id = $1", user_id, chosen
             )
         return feed_out(await pool.fetchrow("SELECT * FROM feeds WHERE user_id = $1", user_id), settings)
 
@@ -991,7 +964,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         viewer = await load_viewer(pool, row["user_id"])
         if viewer is None:
             raise gone
-        content = await feed.build(pool, viewer, set(row["sources"]), row["include_others"])
+        content = await feed.build(pool, viewer, set(row["sources"]))
         return Response(
             content,
             media_type="text/calendar; charset=utf-8",

@@ -67,7 +67,7 @@ Agregar contenido por slug exacto no está limitado (ver [Contenedores](#contain
 
 ## Calendario {#calendar}
 
-Un calendario pertenece a quien lo creó y sus eventos lo siguen. Leer: la puerta de propiedad sobre el calendario (`cerebro_calendar.items.visible_condition`), ampliada para `user` a los calendarios que un grupo suyo nombra. Escribir eventos: la misma sin esa ampliación. Cambiar o eliminar el calendario: su creador o un `admin`. Las fechas de otros módulos se piden a las funciones que estos publican, con sus propias reglas. El enlace de suscripción no pide token: el secreto de su ruta es la credencial y muestra lo que su dueño puede leer en ese momento; deja de funcionar si la cuenta se desactiva. Un token limitado no puede leerlo ni cambiarlo.
+Los calendarios son personales, la única excepción a los niveles: un calendario y sus eventos solo los lee y escribe el usuario que es su dueño (`cerebro_calendar.items.visible_condition`). Un `admin` y un `owner` reciben el mismo `404` que cualquiera, y ningún grupo nombra un calendario. El token raíz y los tokens de administrador sin usuario solo alcanzan los calendarios sin dueño. Un token puede limitarse a algunos calendarios de su usuario, y la puerta de módulo se aplica como en todas partes. Las fechas de otros módulos se piden a las funciones que estos publican, con sus propias reglas. El enlace de suscripción no pide token: el secreto de su ruta es la credencial y muestra el calendario de su dueño en ese momento; deja de funcionar si la cuenta se desactiva. Un token limitado no puede leerlo ni cambiarlo.
 
 ## Respuestas ante lo prohibido {#responses}
 
