@@ -18,9 +18,10 @@ Modules (each an independent Python package under `packages/`):
 | `cerebro-docs` | Complete markdown documents, categories, versioning, redirects | 8000 |
 | `cerebro-flows` | Step-by-step workflow execution engine ("traffic light"), Redis + Postgres | 8000 |
 | `cerebro-planner` | Projects, ordered stages and tasks (kanban board); progress and stage state derived from the tasks | 8000 |
-| `cerebro-auth` | Owns the shared `cerebro_auth` schema (users, groups, tokens); memory/docs/flows/planner validate every request against it directly | 8000 |
-| `cerebro-clients` | Shared thin httpx SDK (`MemoryClient`/`DocsClient`/`FlowsClient`/`PlannerClient`/`AuthClient`) — no business logic | — |
-| `cerebro-mcp` | Single MCP server (`FastMCP`; stdio, and streamable HTTP at the gateway's `/mcp`: OAuth sign-in for connectors or a token header) exposing `memory_*`/`docs_*`/`flow_*`/`planner_*`/`auth_*` as tools | — |
+| `cerebro-hooks` | **Administrators only**: webhooks and commands that run once or by cron. Commands run in `cerebro-hooks-runner`, a separate container with no credentials, off by default (compose profile `hooks-runner`) | 8000 |
+| `cerebro-auth` | Owns the shared `cerebro_auth` schema (users, groups, tokens); memory/docs/flows/planner/hooks validate every request against it directly | 8000 |
+| `cerebro-clients` | Shared thin httpx SDK (`MemoryClient`/`DocsClient`/`FlowsClient`/`PlannerClient`/`HooksClient`/`AuthClient`) — no business logic | — |
+| `cerebro-mcp` | Single MCP server (`FastMCP`; stdio, and streamable HTTP at the gateway's `/mcp`: OAuth sign-in for connectors or a token header) exposing `memory_*`/`docs_*`/`flow_*`/`planner_*`/`hooks_*`/`auth_*` as tools | — |
 | `cerebro-cli` | CLI (`cerebro <module> <subcommand>`) on top of `cerebro-clients`; interactive layer (`rich` + `questionary`) that walks the argparse tree | — |
 | `cerebro-portal` | Web portal (React + Vite + TS + Tailwind, Ixchel components); static SPA served by nginx behind the gateway, talks to the same APIs and session tokens | 80 (internal, via the gateway) |
 
@@ -33,10 +34,10 @@ never hardcode ports, everything is `${VAR:-default}`).
 Every new feature in a module follows the same path, in this order:
 
 1. **SQL migration** (`packages/<package>/db/migrations/`) — each service has its
-   own Postgres schema (`cerebro_memory`, `cerebro_docs`, `cerebro_flows`, `cerebro_planner`), all in
+   own Postgres schema (`cerebro_memory`, `cerebro_docs`, `cerebro_flows`, `cerebro_planner`, `cerebro_hooks`), all in
    the **same** shared Postgres instance (`pgvector/pgvector:pg17`).
 2. **FastAPI API** (`packages/<package>/src/<package>/api.py`) — token auth
-   (`Authorization: Bearer`). memory/docs/flows/planner validate every request by reading
+   (`Authorization: Bearer`). memory/docs/flows/planner/hooks validate every request by reading
    the shared `cerebro_auth` schema directly (cross-schema query, same Postgres,
    no network hop) — see "Auth model" below. `cerebro-auth` itself is the one
    service that owns token/user/group management (`POST /tokens`, `/users`,
@@ -95,7 +96,7 @@ Python dependencies are pinned: after changing those of a `pyproject.toml`, run 
   default) with a database built from the migrations and fails when they differ.
 - **The skill must follow the MCP tools.** `skills/cerebro/` (`SKILL.md` + `references/*.md`) is
   what teaches a model to use the MCP tools, and it is not generated. Whenever you add, remove,
-  rename or change the behavior of a `memory_*`/`docs_*`/`flow_*`/`planner_*`/`auth_*` tool, update the skill in the
+  rename or change the behavior of a `memory_*`/`docs_*`/`flow_*`/`planner_*`/`hooks_*`/`auth_*` tool, update the skill in the
   same change (in English) and mention it in `CHANGELOG.md`. Check that every tool in
   `cerebro-mcp/server.py` is named somewhere in `skills/cerebro/`. The copy the owner uploaded to
   claude.ai is manual: say in the PR when the skill changed so it can be re-uploaded.
@@ -132,7 +133,7 @@ Python dependencies are pinned: after changing those of a `pyproject.toml`, run 
 ## Internal gateway (`gateway/`)
 
 `gateway` service in `compose.yaml` (Caddy, `full` profile): routes `/api/memory`,
-`/api/docs`, `/api/flows`, `/api/planner`, `/api/auth` by prefix (`handle_path`) to each API, redirects `/api/`
+`/api/docs`, `/api/flows`, `/api/planner`, `/api/hooks`, `/api/auth` by prefix (`handle_path`) to each API, redirects `/api/`
 to the API reference of the documentation site (`/docs/api`) and serves the MCP server at `/mcp`
 (`cerebro-mcp` container, token on every request), keeps the old unprefixed `/memory` etc. as
 aliases (under `/docs` only the docs API's own paths, listed in the `@docs_api` matcher: add new top-level
@@ -169,6 +170,12 @@ Contexts, document/flow categories and planner projects have a `created_by_user_
 `admin`/root may modify them (`Principal.may_modify`; group `owner` access does not count).
 Adding content to them is not modifying them, and a row with no creator is admin-only.
 
+**`cerebro-hooks` is for administrators only. No one else has any permission on it, not even to read**:
+`owner` and `user` get `403` whatever their groups or token say, and no group or module grant opens it. A new
+endpoint, tool, command or portal screen of this module must keep that. Administrators' agents (MCP included)
+do manage hooks: the owner's decision. A token narrows as usual (its own module list without `hooks`, or no
+`write` scope).
+
 **Project spaces** are a deliberate exception to gate 2: a planner project owns a memory context and a
 document category, and whoever can use the project has full read and write inside them, including other
 people's memories and documents. Token scopes still narrow it, and a context or category that is only linked
@@ -178,7 +185,7 @@ publish for it (`project_space_*`), the one exception to modules never reaching 
 The root token (`.env`'s `API_TOKEN`) still bypasses both gates with no DB row, same
 as before unification. Token/user/group management (`cerebro token create`,
 `cerebro user create`, `cerebro group ...`, MCP `auth_*` tools) lives exclusively in
-`cerebro-auth` — memory/docs/flows/planner only read the schema, they don't write to it.
+`cerebro-auth` — memory/docs/flows/planner/hooks only read the schema, they don't write to it.
 `cerebro login` (`--token`, or `--user` + password) persists credentials to
 `~/.cerebro/config.json`, which `cerebro-clients` reads as a fallback below
 environment variables.
