@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentType } from 'react';
-import { AlarmClock, Brain, FileTerminal, MonitorSmartphone, DatabaseBackup, FileText, Folder, FolderOpen, History, KeyRound, List, ScrollText, ShieldCheck, ChartGantt, ListTodo, User, Users as UsersIcon, Workflow, type LucideIcon } from 'lucide-react';
+import { AlarmClock, Brain, CalendarDays, Link2, FileTerminal, MonitorSmartphone, DatabaseBackup, FileText, Folder, FolderOpen, History, KeyRound, List, ScrollText, ShieldCheck, ChartGantt, ListTodo, User, Users as UsersIcon, Workflow, type LucideIcon } from 'lucide-react';
 import { LogOut, Undo2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
@@ -15,6 +15,8 @@ import { activeTab, allowedPanels, cardId, CATEGORIES, categoryOf, closeDoc, doc
 import { Account } from '../pages/Account';
 import { ApiTokens } from '../pages/ApiTokens';
 import { Backup } from '../pages/Backup';
+import { Calendar } from '../pages/Calendar';
+import { Connections } from '../pages/Connections';
 import { Categories } from '../pages/Categories';
 import { Contexts } from '../pages/Contexts';
 import { Dashboard } from '../pages/Dashboard';
@@ -30,7 +32,9 @@ import { Runs } from '../pages/Runs';
 import { Schedules } from '../pages/Schedules';
 import { Scripts } from '../pages/Scripts';
 import { Users } from '../pages/Users';
+import { ConnectTab } from './ConnectTab';
 import { Credits } from './Credits';
+import { EventTab } from './EventTab';
 import { DocumentTab } from './DocumentTab';
 import { NewDocumentTab } from './NewDocumentTab';
 import { docUrl } from '../lib/documents';
@@ -55,6 +59,8 @@ const PANEL_UI: Record<Exclude<PanelId, UnlistedPanel>, { label: string; icon: L
   runs: { label: 'nav.runs', icon: History, page: Runs, flush: true },
   projects: { label: 'nav.projects', icon: Folder, page: Projects, flush: true },
   myTasks: { label: 'nav.myTasks', icon: ListTodo, page: MyTasks, flush: true },
+  calendar: { label: 'nav.calendar', icon: CalendarDays, page: Calendar, flush: true },
+  connections: { label: 'nav.connections', icon: Link2, page: Connections, flush: true },
   schedules: { label: 'nav.schedules', icon: AlarmClock, page: Schedules, flush: true },
   scripts: { label: 'nav.scripts', icon: FileTerminal, page: Scripts, flush: true },
   users: { label: 'nav.users', icon: User, page: Users, flush: true },
@@ -68,6 +74,7 @@ const CATEGORY_UI: Record<CategoryId, { label: string; icon: LucideIcon }> = {
   documents: { label: 'nav.documents', icon: FileText },
   flows: { label: 'nav.flows', icon: Workflow },
   planner: { label: 'nav.planner', icon: ChartGantt },
+  calendar: { label: 'nav.calendar', icon: CalendarDays },
   schedules: { label: 'nav.schedules', icon: AlarmClock },
   admin: { label: 'nav.administration', icon: ShieldCheck },
 };
@@ -355,6 +362,16 @@ export function Shell() {
             return (
               <div className="cb-flush">
                 <ScheduleTab docKey={id} />
+              </div>
+            );
+          }
+          if (kind === 'event' || kind === 'connection') {
+            // Both stay mounted out of sight: what is being written is only here.
+            if (!canSee('calendar')) return null;
+            const Form = kind === 'event' ? EventTab : ConnectTab;
+            return (
+              <div className="cb-flush">
+                <Form docKey={id} />
               </div>
             );
           }

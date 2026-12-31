@@ -12,6 +12,8 @@ export const ACTIONS = [
   { id: 'newProject', panel: 'projects', words: 'create' },
   { id: 'newTask', panel: 'myTasks', words: 'create' },
   { id: 'newSchedule', panel: 'schedules', words: 'create' },
+  { id: 'newEvent', panel: 'calendar', words: 'create' },
+  { id: 'connectCalendar', panel: 'connections', words: 'create' },
   { id: 'newUser', panel: 'users', words: 'create' },
   { id: 'newGroup', panel: 'groups', words: 'create' },
   { id: 'newToken', panel: 'tokens', words: 'create' },

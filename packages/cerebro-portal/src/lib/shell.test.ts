@@ -19,7 +19,8 @@ describe('routes', () => {
   it('limits modules to the token and administration to admins', () => {
     expect(allowedPanels((m) => m === 'docs', false)).toEqual(['categories', 'documents', 'account', 'newDocument']);
     expect(allowedPanels(() => true, true)).toEqual([...PANELS]);
-    expect(allowedPanels(() => true, false)).toEqual(['contexts', 'memory', 'categories', 'documents', 'flowCategories', 'workflows', 'runs', 'projects', 'myTasks', 'account', 'newDocument']);
+    expect(allowedPanels(() => true, false)).toEqual(['contexts', 'memory', 'categories', 'documents', 'flowCategories', 'workflows', 'runs', 'projects', 'myTasks', 'calendar', 'connections', 'account', 'newDocument']);
+    expect(allowedPanels((m) => m === 'calendar', false)).toEqual(['calendar', 'connections', 'account']);
     expect(allowedPanels((m) => m === 'planner', false)).toEqual(['projects', 'myTasks', 'account']);
     expect(allowedPanels((m) => m === 'memory', false)).toEqual(['contexts', 'memory', 'account']);
   });
@@ -27,7 +28,7 @@ describe('routes', () => {
 
 describe('categories', () => {
   it('groups panels by module, with administration apart', () => {
-    expect(PANELS.map(categoryOf)).toEqual(['memory', 'memory', 'documents', 'documents', 'flows', 'flows', 'flows', 'planner', 'planner', 'schedules', 'schedules', 'admin', 'admin', 'admin', 'admin', 'admin', null, 'documents']);
+    expect(PANELS.map(categoryOf)).toEqual(['memory', 'memory', 'documents', 'documents', 'flows', 'flows', 'flows', 'planner', 'planner', 'calendar', 'calendar', 'schedules', 'schedules', 'admin', 'admin', 'admin', 'admin', 'admin', null, 'documents']);
   });
   it('accepts what earlier versions stored: the Knowledge category, which is gone', () => {
     const old = parseShell(JSON.stringify({ tabs: ['memory'], queries: { memory: '?id=1' }, categoryId: 'knowledge' }));

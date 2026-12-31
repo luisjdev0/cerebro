@@ -13,7 +13,8 @@ export const emptyScope = (): ScopeValue => ({ modules: [], restrictions: {} });
 export function scopeFrom(allowed: ModuleId[] | null | undefined, scopes: ModuleScopes | undefined): ScopeValue {
   const restrictions: ScopeValue['restrictions'] = {};
   for (const m of MODULES) {
-    const list = scopes?.[m]?.[RESTRICTION_KEY[m]];
+    const key = RESTRICTION_KEY[m];
+    const list = key && scopes?.[m]?.[key];
     if (Array.isArray(list)) restrictions[m] = list;
   }
   return { modules: allowed ?? [], restrictions };
@@ -24,7 +25,8 @@ export function scopesPayload(v: ScopeValue): ModuleScopes {
   const out: ModuleScopes = {};
   for (const m of v.modules) {
     const list = v.restrictions[m];
-    if (list) out[m] = { [RESTRICTION_KEY[m]]: list };
+    const key = RESTRICTION_KEY[m];
+    if (list && key) out[m] = { [key]: list };
   }
   return out;
 }
@@ -108,4 +110,9 @@ export const filterTokens = (tokens: ApiToken[], search: string, state: TokenSta
 
 /** Which modules are limited to a list. */
 export const restrictedModules = (scopes: ModuleScopes): Partial<Record<ModuleId, boolean>> =>
-  Object.fromEntries(MODULES.map((m) => [m, Array.isArray(scopes[m]?.[RESTRICTION_KEY[m]])]));
+  Object.fromEntries(
+    MODULES.map((m) => {
+      const key = RESTRICTION_KEY[m];
+      return [m, !!key && Array.isArray(scopes[m]?.[key])];
+    }),
+  );
