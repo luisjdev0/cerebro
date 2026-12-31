@@ -16,8 +16,8 @@ cerebro user set-password <name>
 
 ```bash
 cerebro group create <slug> [--name TEXT]
-cerebro group set-scopes <slug> --modules memory,docs,flows,planner,hooks
-                         [--memory-contexts a,b] [--docs-categories c] [--flows-categories d] [--planner-projects e]
+cerebro group set-scopes <slug> --modules memory,docs,flows,planner,hooks,calendar
+                         [--memory-contexts a,b] [--docs-categories c] [--flows-categories d] [--planner-projects e] [--calendars id,id]
 cerebro group add-member <slug> <user>
 ```
 
@@ -31,7 +31,7 @@ cerebro token create <name> --scopes read --user <user> --modules docs --docs-ca
 cerebro token revoke <name>
 ```
 
-Un token pertenece a un `--user`, o es un token de servicio con `--access-level owner|admin` (`owner` necesita además `--modules`). El de un usuario se puede acotar con `--modules`, `--memory-contexts`, `--docs-categories`, `--flows-categories` y `--planner-projects`; el de un administrador no. Los permisos son `read` y `write`. El secreto se imprime una sola vez.
+Un token pertenece a un `--user`, o es un token de servicio con `--access-level owner|admin` (`owner` necesita además `--modules`). El de un usuario se puede acotar con `--modules`, `--memory-contexts`, `--docs-categories`, `--flows-categories`, `--planner-projects` y `--calendars`; el de un administrador no. Los permisos son `read` y `write`. El secreto se imprime una sola vez.
 
 Para listar tokens o apagar uno por un tiempo, usa el [portal](/docs/web-portal/administration#tokens).
 

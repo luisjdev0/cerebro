@@ -28,6 +28,7 @@ flowchart LR
     clients --> flows["cerebro-flows"]
     clients --> planner["cerebro-planner"]
     clients --> hooks["cerebro-hooks"]
+    clients --> calendar["cerebro-calendar"]
     clients --> auth["cerebro-auth"]
     portal["cerebro-portal: TypeScript"] --> memory & docs & flows & planner & auth
 ```
@@ -54,6 +55,7 @@ La lógica de cada módulo vive junto a ellos:
 | `cerebro-flows` | `engine.py`, `schema.py` (modelo del YAML), `diagram.py` |
 | `cerebro-planner` | Todas sus reglas están en `api.py` |
 | `cerebro-hooks` | `scheduler.py`, `cron.py`, `execute.py`, `secretbox.py`; el ejecutor es `runner/runner.py` |
+| `cerebro-calendar` | `items.py`, `recurrence.py`, `fetcher.py`, `ics.py`, `sync.py` |
 | `cerebro-auth` | `passwords.py`, `oauth.py`, `account.py` |
 
 ## Qué puede hacer cada paquete {#boundaries}
@@ -65,6 +67,7 @@ La lógica de cada módulo vive junto a ellos:
 | `cerebro-flows` | Valida y ejecuta flujos. Dueño de `cerebro_flows` y de los punteros de ejecución | Ejecutar las herramientas que menciona un paso: eso lo hace quien llama |
 | `cerebro-planner` | Proyectos, etapas y tareas. Dueño de `cerebro_planner` | Leer otros módulos: guarda sus slugs como texto |
 | `cerebro-hooks` | Webhooks y comandos programados. Dueño de `cerebro_hooks` | Ejecutar un comando él mismo: lo hace el ejecutor |
+| `cerebro-calendar` | Calendarios, eventos, importaciones y enlaces `.ics`. Dueño de `cerebro_calendar` | Leer las tablas de otros módulos: llama a las funciones que publican |
 | `cerebro-auth` | Usuarios, grupos, tokens, inicio de sesión, OAuth, respaldo. Dueño de `cerebro_auth` | Estar en el camino de las demás peticiones |
 | `cerebro-clients` | Un método por endpoint y el reporte de errores | Validar o decidir algo |
 | `cerebro-mcp` | Convierte llamadas de herramientas en llamadas del cliente y recorta las respuestas para un modelo | Tener lógica de negocio o manejar contraseñas |

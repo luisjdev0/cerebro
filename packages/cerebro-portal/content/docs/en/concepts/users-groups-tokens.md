@@ -8,7 +8,7 @@ A user has a name, a level (`user`, `owner` or `admin`) and optionally a passwor
 
 ## Groups
 
-A group collects users and states what they can reach: which modules (memory, documents, flows, planner, hooks) and, if wanted, only some contexts, categories or projects. Groups give access to users of the `owner` level. For users of the `user` level, the contexts, categories and projects a group names one by one become readable; see [roles](/docs/concepts/roles#what-a-group-gives-the-user-level).
+A group collects users and states what they can reach: which modules (memory, documents, flows, planner, hooks, calendar) and, if wanted, only some contexts, categories, projects or calendars. Groups give access to users of the `owner` level. For users of the `user` level, the contexts, categories, projects and calendars a group names one by one become readable; see [roles](/docs/concepts/roles#what-a-group-gives-the-user-level).
 
 ## Tokens
 

@@ -1,6 +1,6 @@
 # Esquema de programaciones {#data-hooks}
 
-Propiedad de `cerebro-hooks`. Migraciones: `packages/cerebro-hooks/db/migrations/` (`001`), aplicadas por `cerebro_hooks.db.apply_migrations`.
+Propiedad de `cerebro-hooks`. Migraciones: `packages/cerebro-hooks/db/migrations/` (`001` y `002`), aplicadas por `cerebro_hooks.db.apply_migrations`.
 
 ## Diagrama {#diagram}
 

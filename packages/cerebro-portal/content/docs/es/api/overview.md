@@ -11,6 +11,7 @@ Seis servicios detrás de una sola dirección. El menú lateral lista todos los 
 | Flujos | `/api/flows` | Procesos paso a paso |
 | Planificador | `/api/planner` | Proyectos, etapas y tareas |
 | Programaciones | `/api/hooks` | Webhooks y comandos programados (administradores) |
+| Calendario | `/api/calendar` | Calendarios, eventos, importaciones y enlaces |
 | Acceso | `/api/auth` | Usuarios, grupos y tokens |
 
 Cada servicio publica su propio documento OpenAPI en `/api/<service>/openapi.json`, de donde salen estas páginas.

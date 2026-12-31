@@ -27,15 +27,16 @@ clone it, deploy your own instance, change it.
 | [`cerebro-flows`](packages/cerebro-flows) | Flow engine: YAML workflows, runs, checkpoints, diagrams (Postgres + Redis) |
 | [`cerebro-planner`](packages/cerebro-planner) | Planner API: projects, ordered stages and tasks on a kanban board |
 | [`cerebro-hooks`](packages/cerebro-hooks) | Scheduled webhooks and commands, for administrators; commands run in an isolated runner that is off by default |
+| [`cerebro-calendar`](packages/cerebro-calendar) | Events, imported `.ics` calendars and subscription feeds, with task, project and schedule dates |
 | [`cerebro-auth`](packages/cerebro-auth) | Users, groups, tokens, password login and the OAuth 2.1 server for MCP connectors |
-| [`cerebro-mcp`](packages/cerebro-mcp) | MCP server (`memory_*`, `docs_*`, `flow_*`, `planner_*`, `hooks_*`, `auth_*` tools): stdio, or HTTP at `/mcp` |
+| [`cerebro-mcp`](packages/cerebro-mcp) | MCP server (`memory_*`, `docs_*`, `flow_*`, `planner_*`, `hooks_*`, `calendar_*`, `auth_*` tools): stdio, or HTTP at `/mcp` |
 | [`cerebro-cli`](packages/cerebro-cli) | The `cerebro` command (interactive menu or plain subcommands) |
 | [`cerebro-clients`](packages/cerebro-clients) | Shared thin `httpx` SDK used by the MCP server and the CLI |
 | [`cerebro-portal`](packages/cerebro-portal) | Web portal (React): browse and manage documents, flows, memory, users and tokens |
 
 ```
 Agent / person ──► gateway (Caddy, one port)
-                     ├─ /api/memory  /api/docs  /api/flows  /api/planner  /api/hooks  /api/auth   (FastAPI services)
+                     ├─ /api/memory  /api/docs  /api/flows  /api/planner  /api/hooks  /api/calendar  /api/auth   (FastAPI services)
                      ├─ /mcp         (MCP over HTTP, OAuth sign-in or token header)
                      ├─ /docs        (documentation and API reference, public)
                      └─ /            (web portal)

@@ -51,6 +51,7 @@ Después agrégalo a la configuración del cliente. Este es el formato de Claude
         "CEREBRO_FLOWS_URL": "https://tu-dominio/api/flows",
         "CEREBRO_PLANNER_URL": "https://tu-dominio/api/planner",
         "CEREBRO_HOOKS_URL": "https://tu-dominio/api/hooks",
+        "CEREBRO_CALENDAR_URL": "https://tu-dominio/api/calendar",
         "CEREBRO_AUTH_URL": "https://tu-dominio/api/auth",
         "CEREBRO_TOKEN": "<token>",
         "CEREBRO_AGENT_NAME": "claude-desktop"

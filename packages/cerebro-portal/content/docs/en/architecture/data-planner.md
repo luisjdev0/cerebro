@@ -1,6 +1,6 @@
 # Planner schema {#data-planner}
 
-Owned by `cerebro-planner`. Migrations: `packages/cerebro-planner/db/migrations/` (`001` to `005`), applied by `cerebro_planner.db.apply_migrations`.
+Owned by `cerebro-planner`. Migrations: `packages/cerebro-planner/db/migrations/` (`001` to `006`), applied by `cerebro_planner.db.apply_migrations`.
 
 ## Diagram {#diagram}
 

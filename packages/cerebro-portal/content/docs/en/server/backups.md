@@ -3,6 +3,8 @@
 One PostgreSQL database holds all the content, so one dump covers memory, documents, flows, the planner, hooks and their scripts, and access. Redis only keeps the current position of runs in progress.
 
 > The secret headers of hooks are stored encrypted with `HOOKS_SECRET_KEY`, which is in `.env` and not in the dump. Keep a copy of it too.
+>
+> The same goes for `CALENDAR_SECRET_KEY`, which encrypts the addresses of imported calendars and the subscription links.
 
 > A dump contains everything, including password and token hashes. Store it encrypted or in a private place, and keep a copy away from the server.
 

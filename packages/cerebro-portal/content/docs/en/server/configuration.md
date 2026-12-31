@@ -63,6 +63,23 @@ docker compose --profile full --profile hooks-runner up -d
 
 Use the same two profiles when you update, or the runner keeps the old image. It runs on a network of its own, with the API as its only neighbour, and can reach the internet and your local network.
 
+## Calendar {#calendar}
+
+Own events in the [calendar](/docs/concepts/calendar) need nothing. Importing calendars and subscription links need a key.
+
+| Variable | Meaning | Default |
+|---|---|---|
+| `CALENDAR_SECRET_KEY` | Encrypts imported addresses and links. At least 32 random characters | empty: no imports and no links |
+| `CEREBRO_PUBLIC_URL` | The whole link is built on it | empty: only the path is shown |
+| `CALENDAR_ALLOW_PRIVATE_URLS` | Lets calendars be imported from private networks | `false` |
+| `CALENDAR_MAX_BYTES`, `CALENDAR_MAX_EVENTS` | Limits of an imported file | 5000000 and 5000 |
+
+Generate the key with `openssl rand -hex 32` and keep a copy: a backup of the database does not include it.
+
+> With `CALENDAR_ALLOW_PRIVATE_URLS=true`, anyone who can import a calendar can make the server request addresses of your network. Link-local addresses are always refused.
+
+If you put another proxy in front, note that the secret of a link is in the path: do not log it.
+
 ## Embeddings
 
 | Variable | Default |

@@ -116,7 +116,7 @@ change to the day-to-day flow if you run the APIs outside Docker.
 
 **Recommended: a single subdomain, via the internal gateway.** `compose.yaml` already
 includes a `gateway` container (Caddy, `full` profile, see `gateway/Caddyfile`) that
-routes `/api/<service>` (memory, docs, flows, planner, hooks, auth) by prefix to each internal API and exposes
+routes `/api/<service>` (memory, docs, flows, planner, hooks, calendar, auth) by prefix to each internal API and exposes
 everything on a single port (`CEREBRO_GATEWAY_HOST_PORT`, default `8080`) -- so your
 VPS's Caddy only needs one block, no matter how many modules the ecosystem has:
 
@@ -387,6 +387,13 @@ applies `010_planner_module.sql`: active administrator service tokens that named
 `planner` too. Give `planner` to the groups and `owner` service tokens that should use it. Until the portal
 knows the module, set it with the CLI or MCP, and do not save the access of a group that has it from the portal:
 saving drops it. A script that creates an administrator token naming modules must now name all four.
+
+**Upgrading to the calendar.** A new service, `cerebro-calendar-api` (schema `cerebro_calendar`, created on
+startup), and a new gateway route: rebuild everything and recreate the gateway, whose configuration also keeps feed
+secrets out of its logs. `cerebro-auth` applies `012_calendar_module.sql`; `cerebro-planner` and `cerebro-hooks`
+each apply one migration with the function the calendar reads. To import calendars and offer feed links, add
+`CALENDAR_SECRET_KEY` (`openssl rand -hex 32`) to `.env` and keep a copy of it. If another reverse proxy sits in
+front, keep the path of `/api/calendar/feed/...` out of its access log.
 
 **Upgrading to hooks.** A new service, `cerebro-hooks-api` (schema `cerebro_hooks`, created on startup), and a
 new gateway route: rebuild everything and recreate the gateway. `cerebro-auth` applies `011_hooks_module.sql`:

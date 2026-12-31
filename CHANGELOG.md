@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added (calendar)
+
+- **New module `cerebro-calendar`** (server side; no portal screens yet): events with time zones, all-day and
+  recurrence, several calendars per person, and one range query that also brings planner due dates, project and stage
+  target dates and, for administrators, scheduled hook runs.
+- External calendars imported by `.ics` address (read-only, refreshed periodically) and a per-person subscription
+  link that can be replaced. Both addresses are stored encrypted (`CALENDAR_SECRET_KEY`); downloads from private
+  addresses are refused unless `CALENDAR_ALLOW_PRIVATE_URLS` is set.
+- `cerebro calendar ...`, the `calendar_*` MCP tools, `CalendarClient`, and `--calendars` on token and group scopes.
+- **`cerebro-auth`** `012_calendar_module.sql` adds the `calendar` module, to every group and active token that had
+  all of `memory`, `docs`, `flows` and `planner`. **`cerebro-planner`** `006` and **`cerebro-hooks`** `002` publish
+  the SQL functions the calendar reads their dates through.
+- **Skill.** New `references/calendar.md`; re-install the skill to get it.
+- **MCP.** Some tool descriptions were shortened to stay within the size limit.
+
 ### Changed (lighter deployment)
 
 - The memory image no longer stores the embeddings model twice (about 250 MB less).

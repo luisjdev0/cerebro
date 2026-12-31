@@ -1299,6 +1299,191 @@
       "ScriptReplace.content": "El script nuevo. Como máximo 65536 bytes."
     }
   },
+  "calendar": {
+    "tags": {
+      "Service": "Servicio",
+      "Calendars": "Calendarios",
+      "Items": "Elementos",
+      "Events": "Eventos",
+      "Feed": "Suscripción"
+    },
+    "operations": {
+      "health_health_get": {
+        "summary": "Comprobar que el servicio funciona",
+        "description": "Responde `ok` cuando el servicio puede llegar a su base de datos. No necesita token."
+      },
+      "list_calendars_calendars_get": {
+        "summary": "Listar calendarios",
+        "description": "Los calendarios que quien llama puede leer: locales e importados. La primera vez crea su \"My events\".",
+        "params": {
+          "mine": "Solo los propios.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "create_calendar_calendars_post": {
+        "summary": "Crear un calendario",
+        "description": "Un calendario local propio.",
+        "params": {
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "import_calendar_calendars_import_post": {
+        "summary": "Importar un calendario por dirección",
+        "description": "Se suscribe a un calendario .ics externo, de solo lectura, y lo lee una vez antes de responder; si falla, `sync_error` dice por qué. Solo direcciones públicas, salvo que el operador permita las privadas.",
+        "params": {
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "get_calendar_calendars__calendar_id__get": {
+        "summary": "Leer un calendario",
+        "description": "Un calendario, con el estado de su última actualización si es importado.",
+        "params": {
+          "calendar_id": "Id del calendario.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "update_calendar_calendars__calendar_id__patch": {
+        "summary": "Editar un calendario",
+        "description": "Nombre y color; en uno importado también su dirección y cada cuánto se actualiza. Su creador o un administrador.",
+        "params": {
+          "calendar_id": "Id del calendario.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "delete_calendar_calendars__calendar_id__delete": {
+        "summary": "Eliminar un calendario",
+        "description": "Lo elimina con todos sus eventos. \"My events\" no se puede eliminar. Su creador o un administrador.",
+        "params": {
+          "calendar_id": "Id del calendario.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "sync_calendar_calendars__calendar_id__sync_post": {
+        "summary": "Actualizar ahora un calendario importado",
+        "description": "Vuelve a leer el origen y responde con el resultado. Su creador o un administrador.",
+        "params": {
+          "calendar_id": "Id del calendario.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "list_items_items_get": {
+        "summary": "Listar lo que cae en un intervalo",
+        "description": "Eventos de calendarios propios e importados (con las series expandidas), vencimientos de tareas del planificador, fechas objetivo de proyectos y etapas y, para administradores, ejecuciones programadas; cada elemento indica su `source`. `unavailable` nombra los orígenes cuyo módulo no está desplegado.",
+        "params": {
+          "start": "Primer día o instante. Hoy si falta.",
+          "end": "Último día (incluido) o instante. 30 días después de `start` si falta.",
+          "timezone": "Zona horaria IANA de los días y de las horas de la respuesta.",
+          "sources": "Solo estos orígenes; repite el parámetro.",
+          "calendar_id": "Solo los eventos de este calendario.",
+          "q": "Solo los elementos que contienen este texto.",
+          "mine": "Solo lo que es de quien llama.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "create_event_events_post": {
+        "summary": "Crear un evento",
+        "description": "En un calendario local en el que quien llama puede escribir.",
+        "params": {
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "get_event_events__event_id__get": {
+        "summary": "Leer un evento",
+        "description": "Un evento o una serie, local o importado.",
+        "params": {
+          "event_id": "Id del evento.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "update_event_events__event_id__patch": {
+        "summary": "Editar un evento",
+        "description": "Una serie cambia entera. Los eventos de calendarios importados son de solo lectura.",
+        "params": {
+          "event_id": "Id del evento.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "delete_event_events__event_id__delete": {
+        "summary": "Eliminar un evento",
+        "description": "Una serie se elimina entera. Los eventos de calendarios importados son de solo lectura.",
+        "params": {
+          "event_id": "Id del evento.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "get_feed_feed_get": {
+        "summary": "Leer tu enlace de suscripción",
+        "description": "El enlace de quien llama y lo que incluye. Necesita el permiso `write` y un token sin limitar: el enlace es una credencial.",
+        "params": {
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "put_feed_feed_put": {
+        "summary": "Activar el enlace o cambiar lo que incluye",
+        "description": "La primera vez crea el enlace; después el enlace se conserva y solo cambian las opciones.",
+        "params": {
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "delete_feed_feed_delete": {
+        "summary": "Desactivar el enlace",
+        "description": "El enlace deja de funcionar.",
+        "params": {
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "rotate_feed_feed_rotate_post": {
+        "summary": "Sustituir el enlace",
+        "description": "Un enlace nuevo; el anterior deja de funcionar al momento.",
+        "params": {
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "read_feed_feed__token__ics_get": {
+        "summary": "Descargar un enlace de suscripción",
+        "description": "El .ics al que se suscribe una aplicación de calendario. El secreto de la dirección es la única credencial: no usa token. Responde 404 cuando el enlace se sustituyó o se desactivó, o su dueño quedó revocado.",
+        "params": {
+          "token": "El secreto del enlace."
+        }
+      }
+    },
+    "fields": {
+      "CalendarCreate.name": "Nombre visible.",
+      "CalendarCreate.color": "Color como `#rrggbb`.",
+      "CalendarImport.name": "Nombre visible.",
+      "CalendarImport.url": "Dirección del archivo .ics (http, https o webcal). Es un secreto: se guarda cifrada y nunca se devuelve.",
+      "CalendarImport.color": "Color como `#rrggbb`.",
+      "CalendarImport.refresh_minutes": "Cada cuánto se vuelve a leer.",
+      "CalendarUpdate.name": "Nombre nuevo.",
+      "CalendarUpdate.color": "Color nuevo como `#rrggbb`.",
+      "CalendarUpdate.url": "Calendarios importados: dirección nueva. Sus eventos se sustituyen.",
+      "CalendarUpdate.refresh_minutes": "Calendarios importados: cada cuánto se vuelve a leer.",
+      "EventCreate.calendar_id": "Calendario al que se añade. \"My events\" de quien llama si falta.",
+      "EventCreate.title": "Qué es.",
+      "EventCreate.start": "`YYYY-MM-DD` en un evento de día completo; si no, fecha y hora ISO 8601; sin desfase se lee en `timezone`.",
+      "EventCreate.end": "Misma forma que `start`. Día completo: el último día, incluido. Una hora después del inicio (o el mismo día) si falta.",
+      "EventCreate.all_day": "Si falta, se deduce de la forma de `start`.",
+      "EventCreate.timezone": "Zona horaria IANA, como Europe/Madrid. Una serie conserva en ella su hora de reloj.",
+      "EventCreate.rrule": "Repetición RFC 5545, como `FREQ=WEEKLY;BYDAY=MO,WE`. FREQ es DAILY, WEEKLY, MONTHLY o YEARLY.",
+      "EventCreate.description": "Detalles.",
+      "EventCreate.location": "Lugar.",
+      "EventCreate.reminder_minutes": "Recordatorios, en minutos antes del inicio.",
+      "EventCreate.color": "Color de este evento; el del calendario si falta.",
+      "EventUpdate.calendar_id": "Moverlo a este calendario.",
+      "EventUpdate.title": "Título nuevo.",
+      "EventUpdate.start": "Inicio nuevo. Sin `end` se conserva la duración.",
+      "EventUpdate.end": "Fin nuevo.",
+      "EventUpdate.all_day": "Cambiar entre día completo y con hora; indica también `start`.",
+      "EventUpdate.timezone": "Zona horaria IANA nueva.",
+      "EventUpdate.rrule": "Repetición nueva; null o vacío lo deja como evento único.",
+      "EventUpdate.description": "Detalles nuevos.",
+      "EventUpdate.location": "Lugar nuevo.",
+      "EventUpdate.reminder_minutes": "Recordatorios nuevos, la lista completa.",
+      "EventUpdate.color": "Color nuevo; null o vacío vuelve al del calendario.",
+      "FeedUpdate.sources": "Qué incluye el enlace. `hook` solo para administradores.",
+      "FeedUpdate.include_others": "También lo que es de otros y puedes leer. Desactivado de forma predeterminada."
+    }
+  },
   "auth": {
     "tags": {
       "Service": "Servicio",

@@ -1,0 +1,39 @@
+# Calendar
+
+The calendar brings together your own events, calendars you import from elsewhere and the dates of your work: task due dates, project and stage target dates and, for administrators, the runs of [scheduled hooks](/docs/concepts/hooks).
+
+## Calendars and events {#events}
+
+Every person has a calendar called **My events**, which cannot be deleted, and can create more, each with its colour. An event has a title, a start and an end (with a time zone) or whole days, and optionally a place, a description, reminders, its own colour and a repetition.
+
+Repetitions follow the iCalendar rule format (`RRULE`): daily, weekly, monthly or yearly, such as `FREQ=WEEKLY;BYDAY=MO,WE`. A series keeps its wall-clock time across daylight saving changes. It is changed or deleted as a whole.
+
+## Who sees what {#access}
+
+The usual [levels](/docs/concepts/roles) apply to calendars, and events follow their calendar:
+
+| Level | Reads | Adds and changes events in |
+|---|---|---|
+| `user` | Their calendars, and those a group of theirs names one by one | Their calendars |
+| `owner` | Theirs and their group members' | The same |
+| `admin` | All | All |
+
+Only the person who created a calendar, or an administrator, can rename or delete it. A group shares a calendar by naming its id in its scopes (`calendar.calendars`); for `owner` members, naming calendars also limits them to the ones named, as with any other module. A token can be limited to some calendars.
+
+Task, project and stage dates follow the rules of the [planner](/docs/concepts/planner), and hook runs are shown to administrators only.
+
+## Imported calendars {#imports}
+
+A calendar published as an `.ics` address (Google, Outlook, iCloud and others offer one) can be imported. It is **read-only**, read again every hour unless another interval is chosen, and its events are searched and read like your own. The last successful read and the last problem are shown; when a read fails, the events already there stay.
+
+The address is a secret: it is stored encrypted and never shown again. The server only downloads from public addresses, unless the operator [allows private ones](/docs/server/configuration#calendar).
+
+## Subscribing from another application {#feed}
+
+Each person can turn on a link that other calendar applications subscribe to. You choose what it includes. By default it holds only what is yours, not what others share with you.
+
+> Anyone who has the link can read what it includes, without signing in. Keep it private, and replace it if it leaks: the old one stops working at once. It also stops when your account is deactivated.
+
+Only an account can have a link, not the root token or the master user, and it is managed with a sign-in or token that is not limited to some modules, calendars or projects.
+
+The same operations are in the API, on the command line (`cerebro calendar`) and, except importing and the link, as tools for an [assistant](/docs/agents/connect).

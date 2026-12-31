@@ -21,6 +21,7 @@ They are kept apart on purpose, so that each stays good at its job.
 - An incident response or an onboarding checklist, with an order of steps, is a [flow](/docs/concepts/how-a-flow-runs).
 - Work to follow over weeks, with its stages and what is left to do, is a [project of the planner](/docs/concepts/planner).
 - Something the server must do at a set time, such as calling a webhook or running a script, is a [hook](/docs/concepts/hooks), which administrators manage.
+- An appointment, or seeing the dates of your work next to your other calendars, is the [calendar](/docs/concepts/calendar).
 
 A memory can point at a document instead of copying it, with an address such as `cerebro-docs://category/slug`.
 
@@ -37,7 +38,7 @@ A memory can point at a document instead of copying it, with an address such as 
 assistant / CLI / browser
           |
        gateway            one port
-          |-- /api/memory  /api/docs  /api/flows  /api/planner  /api/hooks  /api/auth
+          |-- /api/memory  /api/docs  /api/flows  /api/planner  /api/hooks  /api/calendar  /api/auth
           |-- /mcp         tools for assistants
           |-- /docs/api    interactive API reference
           |-- /docs        this documentation

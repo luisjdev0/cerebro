@@ -1,6 +1,6 @@
 # Esquema del planner {#data-planner}
 
-Pertenece a `cerebro-planner`. Migraciones: `packages/cerebro-planner/db/migrations/` (`001` a `005`), aplicadas por `cerebro_planner.db.apply_migrations`.
+Pertenece a `cerebro-planner`. Migraciones: `packages/cerebro-planner/db/migrations/` (`001` a `006`), aplicadas por `cerebro_planner.db.apply_migrations`.
 
 ## Diagrama {#diagram}
 
