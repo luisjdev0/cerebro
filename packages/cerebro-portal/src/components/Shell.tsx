@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentType } from 'react';
-import { Brain, MonitorSmartphone, DatabaseBackup, FileText, Folder, FolderOpen, History, KeyRound, List, ScrollText, ShieldCheck, SquareKanban, ListTodo, User, Users as UsersIcon, Workflow, type LucideIcon } from 'lucide-react';
+import { Brain, MonitorSmartphone, DatabaseBackup, FileText, Folder, FolderOpen, History, KeyRound, List, ScrollText, ShieldCheck, ChartGantt, ListTodo, User, Users as UsersIcon, Workflow, type LucideIcon } from 'lucide-react';
 import { LogOut, Undo2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
@@ -62,7 +62,7 @@ const CATEGORY_UI: Record<CategoryId, { label: string; icon: LucideIcon }> = {
   memory: { label: 'nav.memory', icon: Brain },
   documents: { label: 'nav.documents', icon: FileText },
   flows: { label: 'nav.flows', icon: Workflow },
-  planner: { label: 'nav.planner', icon: SquareKanban },
+  planner: { label: 'nav.planner', icon: ChartGantt },
   admin: { label: 'nav.administration', icon: ShieldCheck },
 };
 

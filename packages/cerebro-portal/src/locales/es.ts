@@ -5,7 +5,7 @@ export const es = {
   themes: { light: 'Tema claro', dark: 'Tema oscuro', system: 'Tema del sistema' },
   systemLanguage: 'Idioma del sistema',
   languages: { en: 'Inglés', es: 'Español' },
-  nav: { memory: 'Memoria', contexts: 'Contextos', records: 'Registros', documents: 'Documentos', categories: 'Categorías', flows: 'Flujos', workflows: 'Flujos', runs: 'Ejecuciones', users: 'Usuarios', groups: 'Grupos', tokens: 'Tokens', logs: 'Logs', backup: 'Respaldo', administration: 'Administración', planner: 'Planner', projects: 'Proyectos', myTasks: 'Mis tareas' },
+  nav: { memory: 'Memoria', contexts: 'Contextos', records: 'Registros', documents: 'Documentos', categories: 'Categorías', flows: 'Flujos', workflows: 'Flujos', runs: 'Ejecuciones', users: 'Usuarios', groups: 'Grupos', tokens: 'Tokens', logs: 'Logs', backup: 'Respaldo', administration: 'Administración', planner: 'Planificador', projects: 'Proyectos', myTasks: 'Mis tareas' },
   login: {
     docs: 'Documentación',
     passwordChanged: 'Contraseña cambiada. Se cerraron todas las sesiones: entra con la nueva.',
@@ -85,7 +85,7 @@ export const es = {
     api: {
       collection: 'Descargar la colección de Postman (JSON)',
       endpoints: 'Endpoints',
-      service: { memory: 'Memoria', docs: 'Documentos', flows: 'Flujos', planner: 'Planner', auth: 'Acceso' },
+      service: { memory: 'Memoria', docs: 'Documentos', flows: 'Flujos', planner: 'Planificador', auth: 'Acceso' },
       loading: 'Leyendo la API…',
       down: 'El servicio {{service}} no respondió, así que no se puede mostrar su referencia.',
       retry: 'Reintentar',
@@ -144,7 +144,7 @@ export const es = {
       save: 'Guardar {{name}}',
     },
     section: { 'getting-started': 'Empezar', concepts: 'Conceptos', 'web-portal': 'Portal web', agents: 'Agentes (MCP)', cli: 'CLI', api: 'API', architecture: 'Arquitectura', server: 'Servidor' },
-    group: { memory: 'Memoria', documents: 'Documentos', flows: 'Flujos', planner: 'Planner', access: 'Acceso', connecting: 'Conexión', tools: 'Herramientas', system: 'El sistema', data: 'Modelo de datos', modules: 'Módulos', project: 'Proyecto' },
+    group: { memory: 'Memoria', documents: 'Documentos', flows: 'Flujos', planner: 'Planificador', access: 'Acceso', connecting: 'Conexión', tools: 'Herramientas', system: 'El sistema', data: 'Modelo de datos', modules: 'Módulos', project: 'Proyecto' },
   },
   ui: {
     resetColumns: 'Restablecer columnas',
@@ -483,7 +483,7 @@ export const es = {
   admin: {
     cancel: 'Cancelar', create: 'Crear', creating: 'Creando…', save: 'Guardar', saving: 'Guardando…', saved: 'Guardado.',
     status: 'Estado', all: 'Todos', clearFilters: 'Limpiar filtros', loadError: 'No se pudieron cargar los datos.',
-    modules: { memory: 'Memoria', docs: 'Documentos', flows: 'Flujos', planner: 'Planner' },
+    modules: { memory: 'Memoria', docs: 'Documentos', flows: 'Flujos', planner: 'Planificador' },
     level: { user: 'Usuario', owner: 'Propietario', admin: 'Admin' },
     levelHint: {
       user: 'Ve y modifica lo que creó, y lee los contextos y categorías que nombren sus grupos.',

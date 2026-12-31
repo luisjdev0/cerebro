@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed (portal names)
+
+- **Portal.** The Planner section is "Planificador" in Spanish and has its own icon (a schedule chart).
+
 ### Added (project status)
 
 - **A project has a status** (`active` by default, `paused`, `done`, `cancelled`): `PATCH /projects/{slug}`,

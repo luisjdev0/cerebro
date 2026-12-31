@@ -1,10 +1,10 @@
 # Pantallas del planner {#planner-screens}
 
-Sigue [proyectos, etapas y tareas](/docs/concepts/planner) en un tablero. La sección **Planner** tiene dos pantallas, **Proyectos** y **Mis tareas**.
+Sigue [proyectos, etapas y tareas](/docs/concepts/planner) en un tablero. La sección **Planificador** tiene dos pantallas, **Proyectos** y **Mis tareas**.
 
 ## Proyectos {#projects}
 
-**Planner › Proyectos** muestra cada proyecto como una tarjeta: las tareas hechas sobre el total, la fecha meta y la etapa actual. Al hacer clic en una tarjeta, el proyecto se abre en su propia pestaña.
+**Planificador › Proyectos** muestra cada proyecto como una tarjeta: las tareas hechas sobre el total, la fecha meta y la etapa actual. Al hacer clic en una tarjeta, el proyecto se abre en su propia pestaña.
 
 **Nuevo proyecto** pide un nombre, un identificador que después no se puede cambiar y, opcionalmente, una descripción, una fecha meta y las primeras etapas, una por línea. En **Memorias y documentos**, **Espacio propio del proyecto** [crea un contexto y una categoría para él](/docs/concepts/planner); **Enlazar unos que ya existen** permite elegirlos, lo que solo los enlaza, y lo que dejes vacío se crea para el proyecto.
 
@@ -40,4 +40,4 @@ Un proyecto tiene la vista **Lista** junto a su tablero, **Mis tareas** cambia e
 
 En una lista de tareas, el estado se cambia en la misma fila y una fila se mueve con el asa de la izquierda, o con Espacio y las flechas. Dentro de un proyecto ese orden es el del proyecto, el mismo que siguen las columnas del tablero; en **Mis tareas** es solo tuyo. El encabezado de una columna ordena la tabla; un tercer clic, o **Volver al orden manual**, regresa a tu orden. En el celular las filas se ven como tarjetas, sin el asa.
 
-**Planner › Mis tareas** es el mismo tablero con las tareas de todos los proyectos que ves, cada tarjeta etiquetada con su proyecto. Filtra por **Proyecto** y por **Fecha**: **Vencidas**, **Esta semana** o **Sin fecha**. Las tarjetas se mueven entre columnas y dentro de una. Una columna empieza ordenada por fecha límite; cuando mueves una tarjeta en ella, conserva tu orden, y las tareas nuevas van después. Ese orden es solo tuyo: no cambia el tablero de un proyecto ni lo que ven los demás.
+**Planificador › Mis tareas** es el mismo tablero con las tareas de todos los proyectos que ves, cada tarjeta etiquetada con su proyecto. Filtra por **Proyecto** y por **Fecha**: **Vencidas**, **Esta semana** o **Sin fecha**. Las tarjetas se mueven entre columnas y dentro de una. Una columna empieza ordenada por fecha límite; cuando mueves una tarjeta en ella, conserva tu orden, y las tareas nuevas van después. Ese orden es solo tuyo: no cambia el tablero de un proyecto ni lo que ven los demás.

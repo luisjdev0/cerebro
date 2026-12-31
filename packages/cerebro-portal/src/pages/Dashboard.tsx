@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Brain, ChartLine, ChartPie, Check, FileText, GripVertical, Workflow, SquareKanban, type LucideIcon } from 'lucide-react';
+import { ArrowRight, Brain, ChartLine, ChartPie, Check, FileText, GripVertical, Workflow, ChartGantt, type LucideIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Button, Select } from 'tabdeck-ui';
 import { ActivityHeatmap, ChartCard, DonutChart, LineChart, SegmentedControl } from 'tabdeck-ui/charts';
@@ -143,7 +143,7 @@ export function Dashboard() {
       {modules.includes('memory') && <Tile to="/memories" icon={Brain} label={t('dashboard.activeMemories')} value={val(stats.memories)} detail={detail('dashboard.contexts', stats.contexts)} />}
       {modules.includes('docs') && <Tile to="/documents" icon={FileText} label={t('dashboard.documents')} value={val(stats.documents)} detail={detail('dashboard.categories', stats.categories)} />}
       {modules.includes('flows') && <Tile to="/workflows" icon={Workflow} label={t('dashboard.flows')} value={val(stats.flows)} detail={detail('dashboard.runs', stats.runs)} />}
-      {planner && <Tile to="/projects" icon={SquareKanban} label={t('dashboard.projects')} value={val(projects?.projects ?? null)} detail={detail('dashboard.openTasks', projects?.open ?? null)} />}
+      {planner && <Tile to="/projects" icon={ChartGantt} label={t('dashboard.projects')} value={val(projects?.projects ?? null)} detail={detail('dashboard.openTasks', projects?.open ?? null)} />}
     </div>
   );
 

@@ -7,7 +7,7 @@ Una instancia de PostgreSQL 17 con pgvector, una base de datos y un esquema por 
 | `cerebro_memory` | `cerebro-memory` | [Memoria](/docs/architecture/data-memory) |
 | `cerebro_docs` | `cerebro-docs` | [Documentos](/docs/architecture/data-documents) |
 | `cerebro_flows` | `cerebro-flows` | [Flujos](/docs/architecture/data-flows) |
-| `cerebro_planner` | `cerebro-planner` | [Planner](/docs/architecture/data-planner) |
+| `cerebro_planner` | `cerebro-planner` | [Planificador](/docs/architecture/data-planner) |
 | `cerebro_auth` | `cerebro-auth` | [Identidad](/docs/architecture/data-access) |
 
 ## Entre esquemas {#across}

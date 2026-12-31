@@ -11,7 +11,7 @@ La barra lateral tiene las secciones y, de la seleccionada, sus pantallas.
 | Memoria | Contextos, Registros |
 | Documentos | Categorías, Documentos |
 | Flujos | Categorías, Flujos, Ejecuciones |
-| Planner | Proyectos, Mis tareas |
+| Planificador | Proyectos, Mis tareas |
 | Administración | Usuarios, Grupos, Tokens, Logs, Respaldo |
 
 Solo ves los módulos que tu usuario puede abrir. **Administración** es para administradores.
