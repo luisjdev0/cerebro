@@ -53,7 +53,7 @@ export type ServiceState = {
   endpoints: Endpoint[];
 };
 
-/** The four services in the reader's language. */
+/** The services in the reader's language. */
 export function useApi(lang: Lang): { services: ServiceState[]; byId: Map<string, Endpoint> } {
   const current = useSyncExternalStore(subscribe, () => version);
   useEffect(() => {

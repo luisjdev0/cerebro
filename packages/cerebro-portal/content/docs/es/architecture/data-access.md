@@ -1,6 +1,6 @@
 # Esquema de identidad {#data-access}
 
-Pertenece a `cerebro-auth`, el único servicio que escribe aquí; `cerebro-memory`, `cerebro-docs` y `cerebro-flows` leen `api_tokens`, `users`, `user_groups` y `group_scopes` en cada petición con una consulta entre esquemas (usan el prefijo `cerebro_auth.`). Migraciones: `packages/cerebro-auth/db/migrations/` (de `001` a `009`), aplicadas por `cerebro_auth.db.apply_migrations`.
+Pertenece a `cerebro-auth`, el único servicio que escribe aquí; `cerebro-memory`, `cerebro-docs`, `cerebro-flows` y `cerebro-planner` leen `api_tokens`, `users`, `user_groups` y `group_scopes` en cada petición con una consulta entre esquemas (usan el prefijo `cerebro_auth.`). Migraciones: `packages/cerebro-auth/db/migrations/` (de `001` a `010`), aplicadas por `cerebro_auth.db.apply_migrations`.
 
 ## Diagrama {#diagram}
 
@@ -122,7 +122,7 @@ Una persona que puede ser dueña de contenido e iniciar sesión. El usuario maes
 
 **Ciclo de vida.** Activa (`revoked_at` NULL) o desactivada, alternando con `PATCH /users/{name}` (`active`). No se puede degradar ni desactivar al último admin activo (409). Los inicios de sesión fallidos se limitan en memoria (`throttle.py`), no aquí.
 
-**Código.** La escriben `api.py` (`create_user`, `update_user`), `account.py` (email propio) y `passwords.py` (`set_user_password`). La lee `get_principal` de los cuatro servicios.
+**Código.** La escriben `api.py` (`create_user`, `update_user`), `account.py` (email propio) y `passwords.py` (`set_user_password`). La lee `get_principal` de todos los servicios.
 
 ### `cerebro_auth.groups` {#groups}
 
@@ -167,12 +167,12 @@ Lo que abre un grupo. Como máximo una fila por grupo.
 | Columna | Tipo | Nulo | Por defecto | Significado |
 |---|---|---|---|---|
 | `group_id` | `uuid` | no | ninguno | El grupo; también es la clave primaria, de ahí la relación uno a uno. |
-| `allowed_modules` | `text[]` | no | ninguno | Subconjunto no vacío de `memory`, `docs`, `flows`. |
+| `allowed_modules` | `text[]` | no | ninguno | Subconjunto no vacío de `memory`, `docs`, `flows`, `planner`. |
 | `module_scopes` | `jsonb` | no | `'{}'` | Alcance fino por módulo, como `{"memory": {"contexts": ["a"]}, "docs": {"categories": ["b"]}}`. Un módulo sin lista no tiene restricción. |
 
 **Restricciones e índices.**
 
-- `CHECK` de que `allowed_modules` sea un subconjunto no vacío de los tres módulos. `ON DELETE CASCADE` desde `groups`.
+- `CHECK` de que `allowed_modules` sea un subconjunto no vacío de los cuatro módulos. `ON DELETE CASCADE` desde `groups`.
 
 **Ciclo de vida.** Se escribe completa (upsert) cada vez que se define el acceso del grupo.
 
@@ -205,7 +205,7 @@ Todos los tokens bearer salvo el root: tokens de API, sesiones de contraseña y 
 
 **Ciclo de vida.** Un token funciona mientras `revoked_at` y `disabled_at` sean NULL, `expires_at` sea NULL o futuro y su usuario (si tiene) no esté desactivado. Activo y apagado se alternan con `PATCH /tokens/{id}`; revocado es definitivo. `mint_session` borra las sesiones que expiraron hace más de 7 días salvo que un refresh token aún las señale.
 
-**Código.** `auth.py` (`create_api_token`, `revoke_api_token`), `passwords.py` (sesiones), `oauth.py` (sesiones de conectores), `account.py` (cerrar sesiones propias). La leen los cuatro servicios en cada petición.
+**Código.** `auth.py` (`create_api_token`, `revoke_api_token`), `passwords.py` (sesiones), `oauth.py` (sesiones de conectores), `account.py` (cerrar sesiones propias). La leen todos los servicios en cada petición.
 
 ### `cerebro_auth.oauth_clients` {#oauth_clients}
 

@@ -48,7 +48,7 @@ from cerebro_auth.config import Settings
 TOKEN_PREFIX = "cbra_"
 VALID_SCOPES = ("read", "write")
 VALID_ACCESS_LEVELS = ("user", "owner", "admin")
-ALL_MODULES = frozenset({"memory", "docs", "flows"})
+ALL_MODULES = frozenset({"memory", "docs", "flows", "planner"})
 
 ROOT_TOKEN_NAME = "root"
 

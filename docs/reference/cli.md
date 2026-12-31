@@ -148,6 +148,21 @@ cerebro flow delete INC-1 --yes
 cerebro flow stats
 ```
 
+### `cerebro planner ...`
+
+```bash
+cerebro planner project create web "Website" --stage Design --stage Build
+cerebro planner project list
+cerebro planner board web
+cerebro planner stage add web QA --target-date 2027-03-01
+cerebro planner task add web "Draft the home page" --due-date 2027-01-15
+cerebro planner task list --due overdue
+cerebro planner task update <task-id> --status done
+cerebro planner project archive web
+```
+
+`project show|update|unarchive|delete`, `stage update|delete` and `task show|move|delete` complete the set.
+
 ### Cross-cutting commands (no prefix)
 
 ```bash

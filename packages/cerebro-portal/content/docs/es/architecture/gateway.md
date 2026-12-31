@@ -7,11 +7,11 @@ El servicio `gateway` es un Caddy (`gateway/Caddyfile`) y el único puerto pensa
 | Ruta | Va a | Nota |
 |---|---|---|
 | `/health` | El propio gateway | Texto plano |
-| `/api/memory/*`, `/api/docs/*`, `/api/flows/*`, `/api/auth/*` | Las cuatro API en el puerto 8000 | Se quita el prefijo |
+| `/api/memory/*`, `/api/docs/*`, `/api/flows/*`, `/api/planner/*`, `/api/auth/*` | Las cinco API en el puerto 8000 | Se quita el prefijo |
 | `/api`, `/api/` | Redirige a `/docs/api` | Temporal, 302 |
 | `/.well-known/oauth-*` | `cerebro-auth` | Descubrimiento OAuth |
 | `/mcp*` | `cerebro-mcp` | No se quita el prefijo, envío inmediato |
-| `/memory/*`, `/flows/*`, `/auth/*` | Las mismas API | Alias antiguos |
+| `/memory/*`, `/flows/*`, `/auth/*` | Las mismas API | Alias antiguos. El planner no tiene |
 | Una lista de rutas bajo `/docs` | `cerebro-docs` | Alias antiguo, `@docs_api` |
 | `/install/*` | Archivos de `gateway/install` | Instaladores de la línea de comandos |
 | Todo lo demás | `cerebro-portal` | Portal y documentación |

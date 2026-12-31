@@ -1,6 +1,6 @@
 # Qué es cerebro {#what-is-cerebro}
 
-Servicios autoalojados que le dan a un modelo de IA memoria, documentos y flujos de trabajo paso a paso que duran más que una conversación.
+Servicios autoalojados que le dan a un modelo de IA memoria, documentos, flujos de trabajo paso a paso y un planner de proyectos que duran más que una conversación.
 
 El modelo los usa a través de [MCP](https://modelcontextprotocol.io). Las personas usan un portal web y una herramienta de línea de comandos. Tú ejecutas tu propia instancia: clonas el repositorio, la levantas y, si quieres, la modificas. El código está [en GitHub](https://github.com/luisjdev0/cerebro) con licencia MIT.
 
@@ -19,6 +19,7 @@ Se mantienen separados a propósito, para que cada uno haga bien su trabajo.
 - "Recuerda que prefiero respuestas cortas" o "Elegimos PostgreSQL por su búsqueda de texto completo" es una [memoria](/docs/concepts/memory).
 - Una guía de despliegue, un acta de reunión o una especificación, donde las palabras importan, es un [documento](/docs/concepts/documents).
 - Una respuesta a incidentes o una lista de incorporación, con un orden de pasos, es un [flujo](/docs/concepts/how-a-flow-runs).
+- Un trabajo que se sigue durante semanas, con sus etapas y lo que falta, es un [proyecto del planner](/docs/concepts/planner).
 
 Una memoria puede apuntar a un documento en lugar de copiarlo, con una dirección como `cerebro-docs://category/slug`.
 
@@ -35,7 +36,7 @@ Una memoria puede apuntar a un documento en lugar de copiarlo, con una direcció
 asistente / CLI / navegador
           |
        gateway            un solo puerto
-          |-- /api/memory  /api/docs  /api/flows  /api/auth
+          |-- /api/memory  /api/docs  /api/flows  /api/planner  /api/auth
           |-- /mcp         herramientas para asistentes
           |-- /docs/api    referencia interactiva de la API
           |-- /docs        esta documentación

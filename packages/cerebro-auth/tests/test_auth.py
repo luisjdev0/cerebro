@@ -306,7 +306,7 @@ class TestLogin:
         assert resp.status_code == 200, resp.text
         body = resp.json()
         assert body["access_level"] == "admin"
-        assert sorted(body["allowed_modules"]) == ["docs", "flows", "memory"]
+        assert sorted(body["allowed_modules"]) == ["docs", "flows", "memory", "planner"]
 
     def test_login_with_invalid_token_is_401(self, client):
         resp = client.post("/login", json={"token": "cbra_not-a-real-token"})

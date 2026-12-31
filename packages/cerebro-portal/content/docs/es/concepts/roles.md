@@ -4,7 +4,7 @@ En cada petición se responden dos preguntas: qué partes puedes abrir y de qui�
 
 ## Los tres niveles {#the-three-levels}
 
-| Nivel | Módulos, contextos y categorías | Contenido de quién |
+| Nivel | Módulos, contextos, categorías y proyectos | Contenido de quién |
 |---|---|---|
 | `user` | Lo que indica el propio token; todos los módulos si no nombra ninguno | El suyo, más la lectura de lo que nombren sus grupos |
 | `owner` | Lo que conceden sus grupos, con la posibilidad de que el token lo acote | El suyo y el de todos los que comparten un grupo con él |
@@ -14,11 +14,11 @@ Un token puede acotar lo que conceden los grupos de un usuario, nunca ampliarlo.
 
 ## Contraseñas y el nivel `user` {#passwords-and-the-user-level}
 
-Una sesión con contraseña no nombra módulos propios. Por eso una persona con nivel `user` abre memoria, documentos y flujos, y trabaja en ellos con lo que ha creado. Sin ningún grupo no ve nada de los demás.
+Una sesión con contraseña no nombra módulos propios. Por eso una persona con nivel `user` abre memoria, documentos, flujos y planner, y trabaja en ellos con lo que ha creado. Sin ningún grupo no ve nada de los demás.
 
 ## Qué da un grupo al nivel `user` {#what-a-group-gives-the-user-level}
 
-Cuando uno de sus grupos nombra una por una categorías (documentos, flujos) o contextos (memoria), un `user` puede además leer todo lo que hay en ellos, lo haya creado quien sea: abrir, listar, buscar, versiones, diagramas, ejecuciones y conteos.
+Cuando uno de sus grupos nombra una por una categorías (documentos, flujos), proyectos (planner) o contextos (memoria), un `user` puede además leer todo lo que hay en ellos, lo haya creado quien sea: abrir, listar, buscar, versiones, diagramas, ejecuciones y conteos.
 
 - Un grupo que concede un módulo entero sin nombrar ninguno no abre nada de los demás.
 - Es solo lectura. Para editar, eliminar, archivar, ejecutar un flujo y actuar sobre una ejecución, el contenido tiene que ser suyo.
@@ -29,16 +29,16 @@ Cuando uno de sus grupos nombra una por una categorías (documentos, flujos) o c
 
 ## Contenido y contenedores {#content-and-containers}
 
-Las memorias, los documentos y los flujos pertenecen a quien los creó, y a ellos se aplica la tabla de arriba. El contenido creado con el token raíz o por el usuario maestro no tiene dueño, así que solo lo ven los administradores.
+Las memorias, los documentos, los flujos y las tareas pertenecen a quien los creó, y a ellos se aplica la tabla de arriba. El contenido creado con el token raíz o por el usuario maestro no tiene dueño, así que solo lo ven los administradores.
 
-Los contextos y las categorías son distintos: los comparten todos los que tienen permiso para usarlos. Solo quien los creó o un administrador puede editarlos.
+Los contextos, las categorías y los proyectos son distintos: los comparten todos los que tienen permiso para usarlos. Solo quien los creó o un administrador puede editarlos.
 
 A una persona de nivel `user` solo se le muestran, en las listas y como candidatos de búsqueda, los contextos y categorías que creó, en los que tiene contenido o que un grupo suyo nombra uno por uno, ocultos incluidos. Usar uno por su slug exacto funciona como para cualquiera. Un slug que un grupo nombra solo puede dárselo un administrador a un contexto o categoría nuevos o renombrados, y a un grupo solo se le pueden dar nombres que existan.
 
 ## Lo que solo hacen los administradores {#what-only-administrators-do}
 
 - Administrar usuarios, grupos y tokens.
-- Eliminar contextos y categorías.
+- Eliminar contextos y categorías. Un proyecto lo elimina su creador o un administrador.
 - Leer los logs y descargar un respaldo.
 
 Un token de servicio que no pertenece a ningún usuario es `owner` o `admin`; para limitar lo que puede hacer un asistente, dale un token de una cuenta `user` u `owner`.

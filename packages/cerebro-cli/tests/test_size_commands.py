@@ -28,7 +28,13 @@ def _clients():
         "top": [{"category": "notes", "slug": "a-doc", "title": "[draft] T", "size_chars": 50}],
     }
     flows.size.return_value = {"categories": [], "totals": {"flows": 0, "chars": 0, "history_chars": 0}, "top": []}
-    return {"memory": memory, "docs": docs, "flows": flows}
+    planner = MagicMock()
+    planner.size.return_value = {
+        "projects": [{"project": "web", "tasks": 3, "chars": 70}],
+        "totals": {"tasks": 3, "chars": 70},
+        "top": [{"project": "web", "id": "t1", "title": "Big task", "size_chars": 40}],
+    }
+    return {"memory": memory, "docs": docs, "flows": flows, "planner": planner}
 
 
 def _api_error(status_code):
@@ -40,10 +46,11 @@ def test_prints_every_module(capsys, monkeypatch):
     clients = _clients()
     size_commands.cmd_size(_args(top=3), clients=clients)
     out = capsys.readouterr().out
-    for text in ("work", "1,234", "notes", "a-doc", "[draft] T", "total", "flows"):
+    for text in ("work", "1,234", "notes", "a-doc", "[draft] T", "total", "flows", "planner", "Big task"):
         assert text in out
     clients["memory"].size.assert_called_once_with(context=None)
     clients["docs"].size.assert_called_once_with(category=None, top=3)
+    clients["planner"].size.assert_called_once_with(project=None, top=3)
 
 
 def test_module_and_scope(capsys):

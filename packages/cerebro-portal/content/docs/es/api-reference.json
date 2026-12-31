@@ -829,6 +829,244 @@
       "OptionalReasonIn.reason": "Por qué se aborta la ejecución."
     }
   },
+  "planner": {
+    "tags": {
+      "Service": "Servicio",
+      "Insights": "Métricas",
+      "Projects": "Proyectos",
+      "Stages": "Etapas",
+      "Tasks": "Tareas"
+    },
+    "operations": {
+      "health_health_get": {
+        "summary": "Comprobar que el servicio funciona",
+        "description": "Responde `ok` cuando el servicio puede llegar a su base de datos. No necesita token."
+      },
+      "get_stats_stats_get": {
+        "summary": "Ver estadísticas del planner",
+        "description": "Cantidad de proyectos, etapas y tareas que el token puede ver.",
+        "params": {
+          "include_archived": "Contar también los proyectos archivados.",
+          "today": "Fecha actual de quien llama, que decide qué está vencido. Si falta, la de hoy en UTC.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "get_size_size_get": {
+        "summary": "Ver el tamaño almacenado",
+        "description": "Caracteres guardados en tareas por proyecto, de mayor a menor, en total, y las tareas más grandes.",
+        "params": {
+          "project": "Solo este proyecto (slug).",
+          "top": "Cuántos de los elementos más grandes listar.",
+          "include_archived": "Contar también los proyectos archivados.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "create_project_projects_post": {
+        "summary": "Crear un proyecto",
+        "description": "Crea un proyecto, opcionalmente con sus etapas. El slug debe ser único.",
+        "params": {
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "list_projects_projects_get": {
+        "summary": "Listar proyectos y en qué va cada uno",
+        "description": "Los proyectos que el token puede ver, del más antiguo al más nuevo, cada uno con su avance, etapa actual y tareas bloqueadas y vencidas.",
+        "params": {
+          "include_archived": "Listar también los proyectos archivados.",
+          "limit": "Tamaño de la página.",
+          "offset": "Proyectos a saltar.",
+          "today": "Fecha actual de quien llama, que decide qué está vencido. Si falta, la de hoy en UTC.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "get_project_projects__slug__get": {
+        "summary": "Obtener un proyecto",
+        "description": "Un proyecto con sus etapas, su estado y avance. Los archivados se leen igual.",
+        "params": {
+          "slug": "Slug del proyecto.",
+          "today": "Fecha actual de quien llama, que decide qué está vencido. Si falta, la de hoy en UTC.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "update_project_projects__slug__patch": {
+        "summary": "Editar un proyecto",
+        "description": "Cambia los campos que se envían. Solo puede su creador o un administrador.",
+        "params": {
+          "slug": "Slug del proyecto.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "delete_project_projects__slug__delete": {
+        "summary": "Eliminar un proyecto",
+        "description": "Elimina para siempre un proyecto y sus etapas. Falla con 409 mientras tenga tareas, salvo con `force=true`, que también las elimina. Solo puede su creador o un administrador.",
+        "params": {
+          "slug": "Slug del proyecto.",
+          "force": "Eliminar también para siempre sus tareas.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "archive_project_projects__slug__archive_post": {
+        "summary": "Archivar un proyecto",
+        "description": "Saca un proyecto y sus tareas de los listados e impide crear o editar etapas y tareas en él. No se elimina nada: se sigue leyendo por su slug. Solo puede su creador o un administrador.",
+        "params": {
+          "slug": "Slug del proyecto.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "unarchive_project_projects__slug__unarchive_post": {
+        "summary": "Restaurar un proyecto",
+        "description": "Recupera un proyecto archivado. Solo puede su creador o un administrador.",
+        "params": {
+          "slug": "Slug del proyecto.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "add_stage_projects__slug__stages_post": {
+        "summary": "Agregar una etapa",
+        "description": "Agrega una etapa a un proyecto. Solo puede el creador del proyecto o un administrador.",
+        "params": {
+          "slug": "Slug del proyecto.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "get_stage_view_projects__slug__stages_get": {
+        "summary": "Ver la vista de etapas",
+        "description": "Las etapas en orden, cada una con su fecha objetivo, avance, estado (derivado de sus tareas) y tareas.",
+        "params": {
+          "slug": "Slug del proyecto.",
+          "limit": "Máximo de tareas por etapa. `progress.total` dice cuántas hay.",
+          "today": "Fecha actual de quien llama, que decide qué está vencido. Si falta, la de hoy en UTC.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "update_stage_projects__slug__stages__stage_id__patch": {
+        "summary": "Editar o reordenar una etapa",
+        "description": "Renombra una etapa, o cambia su fecha objetivo o su lugar. Solo puede el creador del proyecto o un administrador.",
+        "params": {
+          "slug": "Slug del proyecto.",
+          "stage_id": "Id de la etapa.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "delete_stage_projects__slug__stages__stage_id__delete": {
+        "summary": "Eliminar una etapa",
+        "description": "Elimina una etapa. Falla con 409 mientras tenga tareas, salvo con `force=true`, que también las elimina. Solo puede el creador del proyecto o un administrador.",
+        "params": {
+          "slug": "Slug del proyecto.",
+          "stage_id": "Id de la etapa.",
+          "force": "Eliminar también para siempre sus tareas.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "get_board_projects__slug__board_get": {
+        "summary": "Ver el tablero kanban",
+        "description": "Las tareas de un proyecto en cuatro columnas, una por estado, en su orden.",
+        "params": {
+          "slug": "Slug del proyecto.",
+          "stage": "Solo las tareas de esta etapa (id o nombre).",
+          "limit": "Máximo de tareas por columna. `total` dice cuántas hay.",
+          "today": "Fecha actual de quien llama, que decide qué está vencido. Si falta, la de hoy en UTC.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "create_task_projects__slug__tasks_post": {
+        "summary": "Crear una tarea",
+        "description": "Agrega una tarea al final de su columna.",
+        "params": {
+          "slug": "Slug del proyecto.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión.",
+          "x-agent-name": "Nombre del agente que llama, que queda como autor. Solo se usa con el token raíz; con cualquier otro token se registra su propio nombre."
+        }
+      },
+      "list_tasks_tasks_get": {
+        "summary": "Listar tareas de todos los proyectos",
+        "description": "Las tareas de todos los proyectos que el token puede ver, primero las que vencen antes, cada una con su proyecto. Los proyectos archivados se omiten salvo que se nombren.",
+        "params": {
+          "project": "Solo este proyecto (slug).",
+          "stage": "Solo esta etapa (id o nombre). Requiere `project`.",
+          "status": "Solo estos estados; se repite para varios.",
+          "due": "`overdue` (pasadas y sin terminar), `this_week` (de hoy al domingo) o `none` (sin fecha límite).",
+          "limit": "Tamaño de la página.",
+          "offset": "Tareas a saltar.",
+          "today": "Fecha actual de quien llama, que decide qué está vencido. Si falta, la de hoy en UTC.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "get_task_tasks__task_id__get": {
+        "summary": "Obtener una tarea",
+        "description": "Una tarea con su descripción completa.",
+        "params": {
+          "task_id": "Id de la tarea.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "update_task_tasks__task_id__patch": {
+        "summary": "Editar una tarea",
+        "description": "Cambia los campos que se envían. Para ubicarla dentro de una columna, hay que moverla.",
+        "params": {
+          "task_id": "Id de la tarea.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión.",
+          "x-agent-name": "Nombre del agente que llama, que queda como autor. Solo se usa con el token raíz; con cualquier otro token se registra su propio nombre."
+        }
+      },
+      "delete_task_tasks__task_id__delete": {
+        "summary": "Eliminar una tarea",
+        "description": "Elimina una tarea para siempre.",
+        "params": {
+          "task_id": "Id de la tarea.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "move_task_tasks__task_id__move_post": {
+        "summary": "Mover una tarea en el tablero",
+        "description": "Deja una tarea en una columna, encima de otra tarea o al final.",
+        "params": {
+          "task_id": "Id de la tarea.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión.",
+          "x-agent-name": "Nombre del agente que llama, que queda como autor. Solo se usa con el token raíz; con cualquier otro token se registra su propio nombre."
+        }
+      }
+    },
+    "fields": {
+      "ProjectCreate.slug": "Identificador único (minúsculas, números y guiones). No se puede cambiar; los alcances de tokens y grupos lo referencian.",
+      "ProjectCreate.name": "Nombre visible.",
+      "ProjectCreate.description": "De qué trata el proyecto.",
+      "ProjectCreate.target_date": "Fecha en que el proyecto debería estar terminado.",
+      "ProjectCreate.memory_context": "Slug del contexto de memoria de este proyecto. Solo una referencia.",
+      "ProjectCreate.docs_category": "Slug de la categoría de documentos de este proyecto. Solo una referencia.",
+      "ProjectCreate.stages": "Etapas a crear, en orden.",
+      "ProjectUpdate.name": "Nuevo nombre visible.",
+      "ProjectUpdate.description": "Nueva descripción; null o una cadena vacía la borra.",
+      "ProjectUpdate.target_date": "Nueva fecha objetivo; null o una cadena vacía la borra.",
+      "ProjectUpdate.memory_context": "Slug de un contexto de memoria; null o una cadena vacía lo borra.",
+      "ProjectUpdate.docs_category": "Slug de una categoría de documentos; null o una cadena vacía lo borra.",
+      "StageAdd.name": "Nombre, único dentro del proyecto.",
+      "StageAdd.start_date": "Fecha en que se planea empezar la etapa. No posterior a `target_date`.",
+      "StageAdd.target_date": "Fecha en que la etapa debería estar terminada.",
+      "StageAdd.position": "Lugar entre las etapas, contando desde cero. Si falta, al final.",
+      "StageUpdate.name": "Nuevo nombre.",
+      "StageUpdate.start_date": "Nueva fecha de inicio; null o una cadena vacía la borra.",
+      "StageUpdate.target_date": "Nueva fecha objetivo; null o una cadena vacía la borra.",
+      "StageUpdate.position": "Nuevo lugar entre las etapas, contando desde cero.",
+      "TaskCreate.title": "Qué hay que hacer.",
+      "TaskCreate.description": "Detalles, en Markdown.",
+      "TaskCreate.stage": "Id o nombre de la etapa. Si falta, la etapa actual.",
+      "TaskCreate.status": "Columna en la que empieza.",
+      "TaskCreate.blocked_reason": "Por qué está bloqueada. Solo con `status` blocked.",
+      "TaskCreate.start_date": "Fecha en que se planea empezar. No posterior a `due_date`.",
+      "TaskCreate.due_date": "Fecha límite.",
+      "TaskUpdate.title": "Nuevo título.",
+      "TaskUpdate.description": "Nuevos detalles; null o una cadena vacía los borra.",
+      "TaskUpdate.stage": "Id o nombre de la etapa a la que pasa.",
+      "TaskUpdate.status": "Nuevo estado. La tarea queda al final de esa columna.",
+      "TaskUpdate.blocked_reason": "Por qué está bloqueada. Solo para una tarea bloqueada.",
+      "TaskUpdate.start_date": "Nueva fecha de inicio; null o una cadena vacía la borra.",
+      "TaskUpdate.due_date": "Nueva fecha límite; null o una cadena vacía la borra.",
+      "TaskMove.status": "Columna en la que se deja. Si falta, la actual.",
+      "TaskMove.before_id": "Ubicarla encima de esta tarea de esa columna. Si falta, al final.",
+      "TaskMove.blocked_reason": "Por qué está bloqueada. Solo cuando la columna es la de bloqueadas."
+    }
+  },
   "auth": {
     "tags": {
       "Service": "Servicio",

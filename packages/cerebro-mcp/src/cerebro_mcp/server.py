@@ -1,6 +1,6 @@
 """Single MCP server for the cerebro ecosystem (stdio transport).
 
-THIN adapter over `cerebro_clients` (`MemoryClient`/`DocsClient`): each tool
+THIN adapter over `cerebro_clients` (`MemoryClient`/`DocsClient`/...): each tool
 calls a client method and translates the result -- or the exception
 (`CerebroAPIError`/`CerebroConnectionError`) -- into something useful for the LLM that calls it.
 There is no business logic here (ecosistema-cerebro.md SS10): all of it lives in the
@@ -17,7 +17,7 @@ content only (no `structuredContent`/`outputSchema`, which would repeat it) and 
 reads drop empty and bookkeeping fields.
 
 Config via environment variables -- see `cerebro_clients.config` (SS4/SS13):
-    CEREBRO_MEMORY_URL / CEREBRO_DOCS_URL   base URLs of each API
+    CEREBRO_<MODULE>_URL                     base URL of each API (MEMORY, DOCS, FLOWS, PLANNER, AUTH)
     CEREBRO_TOKEN                            single token shared between both
     CEREBRO_AGENT_NAME                       identity of this MCP client
     KNOWLEDGEOS_API_URL / KNOWLEDGEOS_API_TOKEN / KNOWLEDGEOS_AGENT_NAME
@@ -42,6 +42,7 @@ from cerebro_clients import (
     DocsClient,
     FlowsClient,
     MemoryClient,
+    PlannerClient,
 )
 from mcp.server.fastmcp import FastMCP
 
@@ -167,6 +168,7 @@ _memory = _ClientProxy(MemoryClient)
 _docs = _ClientProxy(DocsClient)
 _flows = _ClientProxy(FlowsClient)
 _auth = _ClientProxy(AuthClient)
+_planner = _ClientProxy(PlannerClient)
 
 # Process-memory of the last *unresolved* disambiguation (Phase 2 Context Engine,
 # plan_v2.md SS7). If the NEXT memory_search passes an explicit `context`, that is taken as
@@ -201,7 +203,8 @@ mcp = FastMCP(
         "checkpoints -- flow_start/flow_next reveal the flow one step at a time "
         "(never read a full definition to 'follow' it manually), and flow_validate/"
         "flow_save/flow_update let you author new flows iterating over specific "
-        "errors before saving them. Use auth_* to manage identities, groups and "
+        "errors before saving them. Use planner_* for the user's projects, their stages "
+        "and tasks: planner_projects shows where each one stands. Use auth_* to manage identities, groups and "
         "tokens in cerebro-auth -- these tools grant real access to other "
         "identities, so read each one's docstring in full before calling it, "
         "especially auth_create_token."
@@ -286,14 +289,15 @@ def content_size(module: str | None = None, scope: str | None = None, top: int =
     of reading something or to decide what to compact. Zero fields are omitted.
 
     Args:
-        module: "memory", "docs" or "flows"; all of them if omitted.
-        scope: a context (memory) or category (docs/flows); requires `module`.
-        top: how many of the largest documents/flows to list (1-50).
+        module: "memory", "docs", "flows" or "planner"; all of them if omitted.
+        scope: a context (memory), category (docs/flows) or project (planner); requires `module`.
+        top: how many of the largest documents/flows/tasks to list (1-50).
     """
     calls = {
         "memory": lambda: _memory.size(context=scope),
         "docs": lambda: _docs.size(category=scope, top=top),
         "flows": lambda: _flows.size(category=scope, top=top),
+        "planner": lambda: _planner.size(project=scope, top=top),
     }
     if module is not None and module not in calls:
         return {"error": f"Invalid module '{module}': must be one of {', '.join(calls)}."}
@@ -319,6 +323,328 @@ def content_size(module: str | None = None, scope: str | None = None, top: int =
             return {"error": error}
         result[name] = {"error": error}
     return result
+
+
+# =============================================================================== planner_*
+
+_OPEN_STATUSES = ["pending", "in_progress", "blocked"]
+
+
+def _planner_error(exc: Exception) -> dict[str, Any]:
+    if isinstance(exc, CerebroConnectionError):
+        return {"error": _connection_error_message("cerebro-planner", exc)}
+    assert isinstance(exc, CerebroAPIError)
+    if exc.status_code == 401:
+        return {"error": _auth_error_message("cerebro-planner", exc)}
+    if exc.status_code in (403, 404, 409, 422):
+        return {"error": str(exc.detail)}
+    return {"error": _http_error_message("cerebro-planner", exc)}
+
+
+def _set_fields(**fields: Any) -> dict[str, Any]:
+    """The arguments the model gave: "" is kept, it clears the field."""
+    return {name: value for name, value in fields.items() if value is not None}
+
+
+def _filled(item: dict[str, Any]) -> dict[str, Any]:
+    return {key: value for key, value in item.items() if value not in (None, "", [], 0)}
+
+
+def _done_of(progress: dict[str, int]) -> str:
+    return f"{progress['done']}/{progress['total']}"
+
+
+def _compact_project(project: dict[str, Any]) -> dict[str, Any]:
+    result = {key: value for key, value in project.items() if key not in ("id", "created_at", "updated_at")}
+    result["progress"] = _done_of(project["progress"])
+    current = project.get("current_stage")
+    result["current_stage"] = current["name"] if current else None
+    if "stages" in project:
+        result["stages"] = [
+            _filled({**{k: v for k, v in s.items() if k != "position"}, "progress": _done_of(s["progress"])})
+            for s in project["stages"]
+        ]
+    return _filled(result)
+
+
+def _compact_task(task: dict[str, Any], *, full: bool = False, in_project: bool = False) -> dict[str, Any]:
+    keys = ["id", "title", "status", "blocked_reason", "start_date", "due_date"]
+    if full:
+        keys += ["description", "completed_at", "created_by"]
+    result = {key: task.get(key) for key in keys}
+    result["stage"] = task["stage"]["name"]
+    if not in_project:
+        result["project"] = task["project"]["slug"]
+    return _filled(result)
+
+
+@_tool
+def planner_projects(
+    project: str | None = None, include_archived: bool = False, limit: int = 20, offset: int = 0
+) -> dict[str, Any]:
+    """Where the user's projects stand: tasks done/total, current stage, blocked and overdue. With
+    `project`, its details and stages (id, state, dates).
+
+    Args:
+        project: a project slug.
+        include_archived: also list archived ones.
+        limit: page size (max 100).
+        offset: projects to skip.
+    """
+    try:
+        if project is not None:
+            return {"project": _compact_project(_planner.get_project(project))}
+        page = _planner.list_projects(include_archived=include_archived, limit=limit, offset=offset)
+    except (CerebroConnectionError, CerebroAPIError) as exc:
+        return _planner_error(exc)
+    return {"projects": [_compact_project(p) for p in page["items"]], "total": page["total"]}
+
+
+@_tool
+def planner_tasks(
+    project: str | None = None,
+    stage: str | None = None,
+    status: list[str] | None = None,
+    due: str | None = None,
+    task_id: str | None = None,
+    limit: int = 20,
+    offset: int = 0,
+) -> dict[str, Any]:
+    """Tasks of one project or of all, soonest due first; open ones unless `status` says
+    otherwise. With `task_id`, that task with its description.
+
+    Args:
+        project: a project slug.
+        stage: stage name or id; needs `project`.
+        status: any of pending, in_progress, blocked, done.
+        due: "overdue", "this_week" or "none" (no due date).
+        task_id: read one task.
+        limit: page size (max 100).
+        offset: tasks to skip.
+    """
+    try:
+        if task_id is not None:
+            return {"task": _compact_task(_planner.get_task(task_id), full=True)}
+        page = _planner.list_tasks(
+            project=project, stage=stage, status=status or _OPEN_STATUSES, due=due, limit=limit, offset=offset
+        )
+    except (CerebroConnectionError, CerebroAPIError) as exc:
+        return _planner_error(exc)
+    return {"tasks": [_compact_task(t, in_project=project is not None) for t in page["items"]], "total": page["total"]}
+
+
+@_tool
+def planner_create_project(
+    slug: str,
+    name: str,
+    stages: list[str] | None = None,
+    description: str | None = None,
+    target_date: str | None = None,
+    memory_context: str | None = None,
+    docs_category: str | None = None,
+) -> dict[str, Any]:
+    """Creates a project. Only when none fits (see planner_projects).
+
+    Args:
+        slug: unique id, lowercase with hyphens; fixed.
+        name: human-readable name.
+        stages: stage names in order; tasks need at least one.
+        description: what it is.
+        target_date: YYYY-MM-DD.
+        memory_context: slug of its memory context.
+        docs_category: slug of its document category.
+    """
+    fields = _set_fields(
+        description=description, target_date=target_date, memory_context=memory_context, docs_category=docs_category
+    )
+    if stages:
+        fields["stages"] = [{"name": stage} for stage in stages]
+    try:
+        return {"project": _compact_project(_planner.create_project(slug, name, **fields))}
+    except (CerebroConnectionError, CerebroAPIError) as exc:
+        return _planner_error(exc)
+
+
+@_tool
+def planner_update_project(
+    slug: str,
+    name: str | None = None,
+    description: str | None = None,
+    target_date: str | None = None,
+    memory_context: str | None = None,
+    docs_category: str | None = None,
+    archived: bool | None = None,
+) -> dict[str, Any]:
+    """Edits, archives or restores a project (creator or admin). Archived: left out of lists and
+    read-only; nothing is deleted.
+
+    Args:
+        slug: the project.
+        name: new name.
+        description: new text; "" clears it.
+        target_date: YYYY-MM-DD; "" clears it.
+        memory_context: context slug; "" clears it.
+        docs_category: category slug; "" clears it.
+        archived: true to archive, false to restore.
+    """
+    fields = _set_fields(
+        name=name,
+        description=description,
+        target_date=target_date,
+        memory_context=memory_context,
+        docs_category=docs_category,
+    )
+    if not fields and archived is None:
+        return {"error": "give something to change."}
+    try:
+        result = None
+        if archived is False:
+            result = _planner.unarchive_project(slug)
+        if fields:
+            result = _planner.update_project(slug, **fields)
+        if archived:
+            result = _planner.archive_project(slug)
+    except (CerebroConnectionError, CerebroAPIError) as exc:
+        return _planner_error(exc)
+    return {"project": _compact_project(result)}
+
+
+@_tool
+def planner_stage(
+    project: str,
+    stage_id: str | None = None,
+    name: str | None = None,
+    start_date: str | None = None,
+    target_date: str | None = None,
+    position: int | None = None,
+    delete: bool = False,
+    force: bool = False,
+) -> dict[str, Any]:
+    """Adds a stage (no `stage_id`), edits or deletes one. Project creator or admin.
+
+    Args:
+        project: project slug.
+        stage_id: the stage to edit or delete (planner_projects).
+        name: stage name; required to add.
+        start_date: YYYY-MM-DD; "" clears it.
+        target_date: YYYY-MM-DD; "" clears it.
+        position: place among the stages, from 0.
+        delete: delete the stage.
+        force: with delete, also delete its tasks: confirm with the user first.
+    """
+    fields = _set_fields(name=name, start_date=start_date, target_date=target_date, position=position)
+    if stage_id is None and (delete or name is None):
+        return {"error": "give stage_id to delete a stage, or name to add one."}
+    try:
+        if delete:
+            return _planner.delete_stage(project, stage_id, force=force)
+        if stage_id is None:
+            fields.pop("name")
+            return {"project": _compact_project(_planner.add_stage(project, name, **fields))}
+        return {"project": _compact_project(_planner.update_stage(project, stage_id, **fields))}
+    except (CerebroConnectionError, CerebroAPIError) as exc:
+        return _planner_error(exc)
+
+
+@_tool
+def planner_add_task(
+    project: str,
+    title: str,
+    stage: str | None = None,
+    description: str | None = None,
+    status: str | None = None,
+    blocked_reason: str | None = None,
+    start_date: str | None = None,
+    due_date: str | None = None,
+) -> dict[str, Any]:
+    """Adds a task to a project.
+
+    Args:
+        project: project slug.
+        title: what has to be done.
+        stage: stage name or id; the current stage if omitted.
+        description: details (Markdown).
+        status: pending (default), in_progress, blocked or done.
+        blocked_reason: only with status "blocked".
+        start_date: YYYY-MM-DD.
+        due_date: YYYY-MM-DD.
+    """
+    fields = _set_fields(
+        stage=stage,
+        description=description,
+        status=status,
+        blocked_reason=blocked_reason,
+        start_date=start_date,
+        due_date=due_date,
+    )
+    try:
+        return {"task": _compact_task(_planner.create_task(project, title, **fields))}
+    except (CerebroConnectionError, CerebroAPIError) as exc:
+        return _planner_error(exc)
+
+
+@_tool
+def planner_update_task(
+    task_id: str,
+    status: str | None = None,
+    blocked_reason: str | None = None,
+    title: str | None = None,
+    description: str | None = None,
+    stage: str | None = None,
+    start_date: str | None = None,
+    due_date: str | None = None,
+    before_id: str | None = None,
+) -> dict[str, Any]:
+    """Updates a task; keep `status` current as work advances.
+
+    Args:
+        task_id: the task.
+        status: pending, in_progress, blocked or done.
+        blocked_reason: why it is blocked.
+        title: new title.
+        description: new details; "" clears them.
+        stage: stage name or id.
+        start_date: YYYY-MM-DD; "" clears it.
+        due_date: YYYY-MM-DD; "" clears it.
+        before_id: reorder: put it above this task of the same column (only with status and
+            blocked_reason).
+    """
+    others = _set_fields(
+        title=title, description=description, stage=stage, start_date=start_date, due_date=due_date
+    )
+    fields = {**others, **_set_fields(status=status, blocked_reason=blocked_reason)}
+    if before_id is not None and others:
+        return {"error": "before_id only goes with status and blocked_reason: change the rest in another call."}
+    if before_id is None and not fields:
+        return {"error": "give something to change."}
+    try:
+        if before_id is not None:
+            task = _planner.move_task(task_id, status=status, before_id=before_id, blocked_reason=blocked_reason)
+        else:
+            task = _planner.update_task(task_id, **fields)
+    except (CerebroConnectionError, CerebroAPIError) as exc:
+        return _planner_error(exc)
+    return {"task": _compact_task(task)}
+
+
+@_tool
+def planner_delete(task_id: str | None = None, project: str | None = None, force: bool = False) -> dict[str, Any]:
+    """Deletes a task or a project. IRREVERSIBLE: confirm with the user; prefer archiving a
+    project (planner_update_project).
+
+    Args:
+        task_id: a task.
+        project: or a project slug (creator or admin).
+        force: also delete the project's tasks.
+    """
+    if (task_id is None) == (project is None):
+        return {"error": "give either task_id or project."}
+    try:
+        if task_id is not None:
+            return _planner.delete_task(task_id)
+        return _planner.delete_project(project, force=force)
+    except (CerebroConnectionError, CerebroAPIError) as exc:
+        return _planner_error(exc)
 
 
 # =============================================================================== memory_*
@@ -1716,10 +2042,11 @@ def auth_set_group_scopes(
 
     Args:
         group_slug: existing group.
-        allowed_modules: coarse gate, any of "memory", "docs", "flows"; a module left out is
+        allowed_modules: coarse gate, any of "memory", "docs", "flows", "planner"; a module left out is
             fully inaccessible whatever `module_scopes` says.
         module_scopes: optional fine gate within allowed modules, keyed by module, e.g.
-            {"memory": {"contexts": ["project-x"]}}. Every slug it adds must already exist.
+            {"memory": {"contexts": ["project-x"]}} or {"planner": {"projects": ["web"]}}. Every slug it adds
+            must already exist.
     """
     try:
         group = _auth.set_group_scopes(group_slug, allowed_modules, module_scopes=module_scopes)
@@ -1787,7 +2114,7 @@ def auth_create_token(
     Administrators (`access_level` "admin", or a `user` who is admin) are never limited: omit
     `allowed_modules` and `module_scopes`, or the API rejects the call.
 
-    `allowed_modules` is the coarse gate ("memory", "docs", "flows"): a module left out is fully
+    `allowed_modules` is the coarse gate ("memory", "docs", "flows", "planner"): a module left out is fully
     inaccessible whatever `module_scopes` says. `module_scopes` is the fine gate within allowed
     modules, e.g. {"memory": {"contexts": ["project-x"]}}. `scopes` is separate: the
     action-level operations the token may perform within cerebro-auth.

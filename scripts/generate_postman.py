@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""Generate the Postman collection from the four services' OpenAPI documents.
+"""Generate the Postman collection from the services' OpenAPI documents.
 
     python scripts/generate_postman.py            # rewrite docs/postman/cerebro.postman_collection.json
     python scripts/generate_postman.py --check    # exit 1 if the committed file is out of date (CI)
 
 The collection is derived, never edited by hand: every request comes from the live FastAPI
-schema of cerebro-memory/docs/flows/auth, so it cannot drift from the code as long as it is
-regenerated (and CI fails when it is not). It needs the four packages installed
-(`pip install -e packages/cerebro-{auth,memory,docs,flows}`); no database is contacted.
+schema of cerebro-memory/docs/flows/planner/auth, so it cannot drift from the code as long as it is
+regenerated (and CI fails when it is not). It needs those packages installed
+(`pip install -e packages/cerebro-{auth,memory,docs,flows,planner}`); no database is contacted.
 
 Conventions of the collection: `{{baseUrl}}` is the gateway (default http://localhost:8080),
 every service lives under `{{baseUrl}}/api/<service>`, and a collection-level Bearer auth sends
@@ -31,6 +31,7 @@ SERVICES = [
     ("memory", "Memory", "cerebro_memory.api"),
     ("docs", "Documents", "cerebro_docs.api"),
     ("flows", "Flows", "cerebro_flows.api"),
+    ("planner", "Planner", "cerebro_planner.api"),
     ("auth", "Auth", "cerebro_auth.api"),
 ]
 METHODS = ("get", "post", "put", "patch", "delete")

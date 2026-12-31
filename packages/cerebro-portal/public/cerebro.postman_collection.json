@@ -3171,6 +3171,852 @@
       ]
     },
     {
+      "name": "Planner",
+      "description": "cerebro-planner (served at /api/planner)",
+      "item": [
+        {
+          "name": "health",
+          "item": [
+            {
+              "name": "Check that the service is up",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/planner/health",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "planner",
+                    "health"
+                  ]
+                },
+                "description": "Answers `ok` when the service can reach its database. Needs no token."
+              }
+            }
+          ]
+        },
+        {
+          "name": "projects",
+          "item": [
+            {
+              "name": "List projects and where each stands",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/planner/projects",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "planner",
+                    "projects"
+                  ],
+                  "query": [
+                    {
+                      "key": "include_archived",
+                      "value": "false",
+                      "disabled": true,
+                      "description": "Also list archived projects."
+                    },
+                    {
+                      "key": "limit",
+                      "value": "50",
+                      "disabled": true,
+                      "description": "Page size."
+                    },
+                    {
+                      "key": "offset",
+                      "value": "0",
+                      "disabled": true,
+                      "description": "Projects to skip."
+                    },
+                    {
+                      "key": "today",
+                      "value": "2026-01-01",
+                      "disabled": true,
+                      "description": "The caller's current date, which decides what is overdue. Today in UTC when missing."
+                    }
+                  ]
+                },
+                "description": "The projects the token can see, oldest first, each with its progress, current stage and blocked and overdue tasks."
+              }
+            },
+            {
+              "name": "Create a project",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/planner/projects",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "planner",
+                    "projects"
+                  ]
+                },
+                "description": "Creates a project, optionally with its stages. The slug must be unique.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"slug\": \"string\",\n  \"name\": \"string\",\n  \"description\": \"string\",\n  \"target_date\": \"2026-01-01\",\n  \"memory_context\": \"string\",\n  \"docs_category\": \"string\",\n  \"stages\": [\n    {\n      \"name\": \"string\",\n      \"start_date\": \"2026-01-01\",\n      \"target_date\": \"2026-01-01\"\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Get a project",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/planner/projects/:slug",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "planner",
+                    "projects",
+                    ":slug"
+                  ],
+                  "variable": [
+                    {
+                      "key": "slug",
+                      "value": "",
+                      "description": "path parameter"
+                    }
+                  ],
+                  "query": [
+                    {
+                      "key": "today",
+                      "value": "2026-01-01",
+                      "disabled": true,
+                      "description": "The caller's current date, which decides what is overdue. Today in UTC when missing."
+                    }
+                  ]
+                },
+                "description": "A project with its stages, their state and progress. Archived ones are read the same way."
+              }
+            },
+            {
+              "name": "Edit a project",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/planner/projects/:slug",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "planner",
+                    "projects",
+                    ":slug"
+                  ],
+                  "variable": [
+                    {
+                      "key": "slug",
+                      "value": "",
+                      "description": "path parameter"
+                    }
+                  ]
+                },
+                "description": "Changes the fields that are sent. Only its creator or an admin can.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"string\",\n  \"description\": \"string\",\n  \"target_date\": \"2026-01-01\",\n  \"memory_context\": \"string\",\n  \"docs_category\": \"string\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Delete a project",
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/planner/projects/:slug",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "planner",
+                    "projects",
+                    ":slug"
+                  ],
+                  "variable": [
+                    {
+                      "key": "slug",
+                      "value": "",
+                      "description": "path parameter"
+                    }
+                  ],
+                  "query": [
+                    {
+                      "key": "force",
+                      "value": "false",
+                      "disabled": true,
+                      "description": "Also permanently delete its tasks."
+                    }
+                  ]
+                },
+                "description": "Permanently deletes a project and its stages. It fails with 409 while it has tasks, unless `force=true`, which deletes them too. Only its creator or an admin can."
+              }
+            },
+            {
+              "name": "Archive a project",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/planner/projects/:slug/archive",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "planner",
+                    "projects",
+                    ":slug",
+                    "archive"
+                  ],
+                  "variable": [
+                    {
+                      "key": "slug",
+                      "value": "",
+                      "description": "path parameter"
+                    }
+                  ]
+                },
+                "description": "Takes a project and its tasks out of listings, and refuses new or edited stages and tasks in it. Nothing is deleted: it is still read by its slug. Only its creator or an admin can."
+              }
+            },
+            {
+              "name": "Get the kanban board",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/planner/projects/:slug/board",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "planner",
+                    "projects",
+                    ":slug",
+                    "board"
+                  ],
+                  "variable": [
+                    {
+                      "key": "slug",
+                      "value": "",
+                      "description": "path parameter"
+                    }
+                  ],
+                  "query": [
+                    {
+                      "key": "stage",
+                      "value": "string",
+                      "disabled": true,
+                      "description": "Only the tasks of this stage (id or name)."
+                    },
+                    {
+                      "key": "limit",
+                      "value": "100",
+                      "disabled": true,
+                      "description": "Most tasks per column. `total` says how many there are."
+                    },
+                    {
+                      "key": "today",
+                      "value": "2026-01-01",
+                      "disabled": true,
+                      "description": "The caller's current date, which decides what is overdue. Today in UTC when missing."
+                    }
+                  ]
+                },
+                "description": "The tasks of a project in four columns, one per status, in their order."
+              }
+            },
+            {
+              "name": "Get the stage view",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/planner/projects/:slug/stages",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "planner",
+                    "projects",
+                    ":slug",
+                    "stages"
+                  ],
+                  "variable": [
+                    {
+                      "key": "slug",
+                      "value": "",
+                      "description": "path parameter"
+                    }
+                  ],
+                  "query": [
+                    {
+                      "key": "limit",
+                      "value": "100",
+                      "disabled": true,
+                      "description": "Most tasks per stage. `progress.total` says how many there are."
+                    },
+                    {
+                      "key": "today",
+                      "value": "2026-01-01",
+                      "disabled": true,
+                      "description": "The caller's current date, which decides what is overdue. Today in UTC when missing."
+                    }
+                  ]
+                },
+                "description": "The stages in order, each with its target date, progress, state (derived from its tasks) and tasks."
+              }
+            },
+            {
+              "name": "Add a stage",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/planner/projects/:slug/stages",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "planner",
+                    "projects",
+                    ":slug",
+                    "stages"
+                  ],
+                  "variable": [
+                    {
+                      "key": "slug",
+                      "value": "",
+                      "description": "path parameter"
+                    }
+                  ]
+                },
+                "description": "Adds a stage to a project. Only the project's creator or an admin can.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"string\",\n  \"start_date\": \"2026-01-01\",\n  \"target_date\": \"2026-01-01\",\n  \"position\": 0.0\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Edit or reorder a stage",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/planner/projects/:slug/stages/:stage_id",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "planner",
+                    "projects",
+                    ":slug",
+                    "stages",
+                    ":stage_id"
+                  ],
+                  "variable": [
+                    {
+                      "key": "slug",
+                      "value": "",
+                      "description": "path parameter"
+                    },
+                    {
+                      "key": "stage_id",
+                      "value": "",
+                      "description": "path parameter"
+                    }
+                  ]
+                },
+                "description": "Renames a stage, changes its target date or its place. Only the project's creator or an admin can.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"string\",\n  \"start_date\": \"2026-01-01\",\n  \"target_date\": \"2026-01-01\",\n  \"position\": 0.0\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Delete a stage",
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/planner/projects/:slug/stages/:stage_id",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "planner",
+                    "projects",
+                    ":slug",
+                    "stages",
+                    ":stage_id"
+                  ],
+                  "variable": [
+                    {
+                      "key": "slug",
+                      "value": "",
+                      "description": "path parameter"
+                    },
+                    {
+                      "key": "stage_id",
+                      "value": "",
+                      "description": "path parameter"
+                    }
+                  ],
+                  "query": [
+                    {
+                      "key": "force",
+                      "value": "false",
+                      "disabled": true,
+                      "description": "Also permanently delete its tasks."
+                    }
+                  ]
+                },
+                "description": "Deletes a stage. It fails with 409 while it has tasks, unless `force=true`, which deletes them too. Only the project's creator or an admin can."
+              }
+            },
+            {
+              "name": "Create a task",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "x-agent-name",
+                    "value": "string",
+                    "disabled": true
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/planner/projects/:slug/tasks",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "planner",
+                    "projects",
+                    ":slug",
+                    "tasks"
+                  ],
+                  "variable": [
+                    {
+                      "key": "slug",
+                      "value": "",
+                      "description": "path parameter"
+                    }
+                  ]
+                },
+                "description": "Adds a task at the end of its column.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"title\": \"string\",\n  \"description\": \"string\",\n  \"stage\": \"string\",\n  \"status\": \"pending\",\n  \"blocked_reason\": \"string\",\n  \"start_date\": \"2026-01-01\",\n  \"due_date\": \"2026-01-01\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Restore a project",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/planner/projects/:slug/unarchive",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "planner",
+                    "projects",
+                    ":slug",
+                    "unarchive"
+                  ],
+                  "variable": [
+                    {
+                      "key": "slug",
+                      "value": "",
+                      "description": "path parameter"
+                    }
+                  ]
+                },
+                "description": "Brings an archived project back. Only its creator or an admin can."
+              }
+            }
+          ]
+        },
+        {
+          "name": "size",
+          "item": [
+            {
+              "name": "Get stored size",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/planner/size",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "planner",
+                    "size"
+                  ],
+                  "query": [
+                    {
+                      "key": "project",
+                      "value": "string",
+                      "disabled": true,
+                      "description": "Only this project (slug)."
+                    },
+                    {
+                      "key": "top",
+                      "value": "10",
+                      "disabled": true,
+                      "description": "How many of the largest items to list."
+                    },
+                    {
+                      "key": "include_archived",
+                      "value": "false",
+                      "disabled": true,
+                      "description": "Also count archived projects."
+                    }
+                  ]
+                },
+                "description": "Characters stored in tasks per project, largest first, in total, and the largest tasks."
+              }
+            }
+          ]
+        },
+        {
+          "name": "stats",
+          "item": [
+            {
+              "name": "Get planner statistics",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/planner/stats",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "planner",
+                    "stats"
+                  ],
+                  "query": [
+                    {
+                      "key": "include_archived",
+                      "value": "false",
+                      "disabled": true,
+                      "description": "Also count archived projects."
+                    },
+                    {
+                      "key": "today",
+                      "value": "2026-01-01",
+                      "disabled": true,
+                      "description": "The caller's current date, which decides what is overdue. Today in UTC when missing."
+                    }
+                  ]
+                },
+                "description": "Counts of projects, stages and tasks visible to the token."
+              }
+            }
+          ]
+        },
+        {
+          "name": "tasks",
+          "item": [
+            {
+              "name": "List tasks across projects",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/planner/tasks",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "planner",
+                    "tasks"
+                  ],
+                  "query": [
+                    {
+                      "key": "project",
+                      "value": "string",
+                      "disabled": true,
+                      "description": "Only this project (slug)."
+                    },
+                    {
+                      "key": "stage",
+                      "value": "string",
+                      "disabled": true,
+                      "description": "Only this stage (id or name). Needs `project`."
+                    },
+                    {
+                      "key": "status",
+                      "value": "['pending']",
+                      "disabled": true,
+                      "description": "Only these statuses; repeat it for several."
+                    },
+                    {
+                      "key": "due",
+                      "value": "overdue",
+                      "disabled": true,
+                      "description": "`overdue` (past and not done), `this_week` (today to Sunday) or `none` (no due date)."
+                    },
+                    {
+                      "key": "limit",
+                      "value": "50",
+                      "disabled": true,
+                      "description": "Page size."
+                    },
+                    {
+                      "key": "offset",
+                      "value": "0",
+                      "disabled": true,
+                      "description": "Tasks to skip."
+                    },
+                    {
+                      "key": "today",
+                      "value": "2026-01-01",
+                      "disabled": true,
+                      "description": "The caller's current date, which decides what is overdue. Today in UTC when missing."
+                    }
+                  ]
+                },
+                "description": "The tasks of every project the token can see, soonest due first, each with its project. Archived projects are left out unless named."
+              }
+            },
+            {
+              "name": "Get a task",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/planner/tasks/:task_id",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "planner",
+                    "tasks",
+                    ":task_id"
+                  ],
+                  "variable": [
+                    {
+                      "key": "task_id",
+                      "value": "",
+                      "description": "path parameter"
+                    }
+                  ]
+                },
+                "description": "A task with its whole description."
+              }
+            },
+            {
+              "name": "Edit a task",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "x-agent-name",
+                    "value": "string",
+                    "disabled": true
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/planner/tasks/:task_id",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "planner",
+                    "tasks",
+                    ":task_id"
+                  ],
+                  "variable": [
+                    {
+                      "key": "task_id",
+                      "value": "",
+                      "description": "path parameter"
+                    }
+                  ]
+                },
+                "description": "Changes the fields that are sent. To place it inside a column, move it instead.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"title\": \"string\",\n  \"description\": \"string\",\n  \"stage\": \"string\",\n  \"status\": \"pending\",\n  \"blocked_reason\": \"string\",\n  \"start_date\": \"2026-01-01\",\n  \"due_date\": \"2026-01-01\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Delete a task",
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/planner/tasks/:task_id",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "planner",
+                    "tasks",
+                    ":task_id"
+                  ],
+                  "variable": [
+                    {
+                      "key": "task_id",
+                      "value": "",
+                      "description": "path parameter"
+                    }
+                  ]
+                },
+                "description": "Permanently deletes a task."
+              }
+            },
+            {
+              "name": "Move a task on the board",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "x-agent-name",
+                    "value": "string",
+                    "disabled": true
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/planner/tasks/:task_id/move",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "planner",
+                    "tasks",
+                    ":task_id",
+                    "move"
+                  ],
+                  "variable": [
+                    {
+                      "key": "task_id",
+                      "value": "",
+                      "description": "path parameter"
+                    }
+                  ]
+                },
+                "description": "Drops a task in a column, above another task or at the end.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"status\": \"pending\",\n  \"before_id\": \"00000000-0000-0000-0000-000000000000\",\n  \"blocked_reason\": \"string\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "Auth",
       "description": "cerebro-auth (served at /api/auth)",
       "item": [

@@ -186,6 +186,36 @@ services:
       retries: 10
       start_period: 15s
 
+  # cerebro-planner API: projects, ordered stages and tasks. Same shared Postgres (cerebro_planner
+  # schema), no Redis. Same pattern as cerebro-docs-api (profile, healthcheck, depends_on).
+  cerebro-planner-api:
+    build:
+      context: ./packages/cerebro-planner
+    image: cerebro-planner-api
+    container_name: cerebro-planner-api
+    restart: unless-stopped
+    profiles: ["full"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      cerebro-auth-api:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql://knowledgeos:${POSTGRES_PASSWORD}@postgres:5432/knowledgeos
+      APP_PORT: 8000
+    ports:
+      # Host-side port made configurable via CEREBRO_PLANNER_HOST_PORT (default 8009, next free
+      # after auth=8008) - same reason as POSTGRES_HOST_PORT above.
+      - "127.0.0.1:${CEREBRO_PLANNER_HOST_PORT:-8009}:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:8000/health', timeout=3).status==200 else 1)"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+
   # cerebro-auth API (luisjdev-pendientes/ecosistema-cerebro, auth + users section)
   # -- owns the shared cerebro_auth schema (users, groups, api_tokens)
   # that memory/docs/flows now validate every request against directly (cross-
@@ -239,12 +269,15 @@ services:
         condition: service_healthy
       cerebro-flows-api:
         condition: service_healthy
+      cerebro-planner-api:
+        condition: service_healthy
       cerebro-auth-api:
         condition: service_healthy
     environment:
       CEREBRO_MEMORY_URL: http://cerebro-memory-api:8000
       CEREBRO_DOCS_URL: http://cerebro-docs-api:8000
       CEREBRO_FLOWS_URL: http://cerebro-flows-api:8000
+      CEREBRO_PLANNER_URL: http://cerebro-planner-api:8000
       CEREBRO_AUTH_URL: http://cerebro-auth-api:8000
       CEREBRO_PUBLIC_URL: ${CEREBRO_PUBLIC_URL:-}
       CEREBRO_AGENT_NAME: cerebro-mcp-http
@@ -291,6 +324,8 @@ services:
       cerebro-docs-api:
         condition: service_healthy
       cerebro-flows-api:
+        condition: service_healthy
+      cerebro-planner-api:
         condition: service_healthy
       cerebro-auth-api:
         condition: service_healthy

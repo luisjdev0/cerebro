@@ -1,6 +1,6 @@
 # What is cerebro
 
-Self-hosted services that give an AI model memory, documents and step-by-step workflows that last beyond one conversation.
+Self-hosted services that give an AI model memory, documents, step-by-step workflows and a project planner that last beyond one conversation.
 
 A model reaches them through [MCP](https://modelcontextprotocol.io). People use a web portal and a command line tool. You run your own instance: clone the repository, start it, and change it if you want to. The code is [on GitHub](https://github.com/luisjdev0/cerebro) under the MIT license.
 
@@ -19,6 +19,7 @@ They are kept apart on purpose, so that each stays good at its job.
 - "Remember that I prefer short answers" or "We chose PostgreSQL because of its full-text search" is a [memory](/docs/concepts/memory).
 - A deployment guide, meeting minutes or a specification, where the wording matters, is a [document](/docs/concepts/documents).
 - An incident response or an onboarding checklist, with an order of steps, is a [flow](/docs/concepts/how-a-flow-runs).
+- Work to follow over weeks, with its stages and what is left to do, is a [project of the planner](/docs/concepts/planner).
 
 A memory can point at a document instead of copying it, with an address such as `cerebro-docs://category/slug`.
 
@@ -35,7 +36,7 @@ A memory can point at a document instead of copying it, with an address such as 
 assistant / CLI / browser
           |
        gateway            one port
-          |-- /api/memory  /api/docs  /api/flows  /api/auth
+          |-- /api/memory  /api/docs  /api/flows  /api/planner  /api/auth
           |-- /mcp         tools for assistants
           |-- /docs/api    interactive API reference
           |-- /docs        this documentation

@@ -48,7 +48,7 @@ monolith split into two processes that coordinate at runtime.
 A browser UI over the same APIs and session tokens (React + Vite + TypeScript + Tailwind with
 Tabdeck UI for the shell and Home and Ixchel components in the other screens, English/Spanish, light/dark). It is a static SPA built into an nginx
 image and served by the gateway at its root, so everything is same-origin (`/memory`, `/docs`,
-`/flows`, `/auth`) and there is nothing extra to expose. With the `full` profile it comes up
+`/flows`, `/auth`; the planner only under `/api/planner`) and there is nothing extra to expose. With the `full` profile it comes up
 with the rest: open `http://localhost:8080/`.
 
 - **Everyone**: a tabbed shell with the Overview as its Home (counters, activity and charts), Memory, Documents, Flows (definitions, diagrams,

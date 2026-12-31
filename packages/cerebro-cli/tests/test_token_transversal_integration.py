@@ -135,6 +135,7 @@ def _create_args(name: str, **overrides) -> argparse.Namespace:
         memory_contexts=None,
         docs_categories=None,
         flows_categories=None,
+        planner_projects=None,
     )
     defaults.update(overrides)
     return argparse.Namespace(**defaults)

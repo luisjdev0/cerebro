@@ -15,8 +15,8 @@ flowchart TB
     gateway["gateway: Caddy, un solo puerto"]
     static["cerebro-portal<br/>nginx, archivos estáticos"]
     mcp["cerebro-mcp<br/>HTTP con streaming"]
-    apis["Servicios FastAPI<br/>cerebro-memory, cerebro-docs<br/>cerebro-flows, cerebro-auth"]
-    pg[("PostgreSQL 17 con pgvector: cuatro esquemas")]
+    apis["Servicios FastAPI<br/>cerebro-memory, cerebro-docs<br/>cerebro-flows, cerebro-planner<br/>cerebro-auth"]
+    pg[("PostgreSQL 17 con pgvector: cinco esquemas")]
     redis[("Redis: punteros de ejecución")]
     portal_ui --> gateway
     cli --> gateway
@@ -34,7 +34,7 @@ flowchart TB
 
 | Decisión | Lo que implica |
 |---|---|
-| Todas las reglas viven en las cuatro API | El portal, la línea de comandos y las herramientas MCP son delgados: no pueden hacer nada que el token no permita |
+| Todas las reglas viven en las API | El portal, la línea de comandos y las herramientas MCP son delgados: no pueden hacer nada que el token no permita |
 | Un solo PostgreSQL, un esquema por servicio | No hay llamadas de red entre servicios. Un respaldo completo es un `pg_dump` |
 | Los servicios de contenido leen `cerebro_auth` directamente | Cada petición se autoriza con una consulta, así que `cerebro-auth` no está en el camino de las demás peticiones |
 | Sin claves foráneas entre esquemas | Los ids de dueño y creador son referencias lógicas. Mira el [modelo de datos](/docs/architecture/data-model#across) |
@@ -59,6 +59,6 @@ flowchart TB
 | Orientarte en el código | [Estructura del repositorio](/docs/architecture/repository), [cuatro capas](/docs/architecture/four-layers) |
 | Seguir una petición | [Ciclo de una petición](/docs/architecture/request-path), [gateway](/docs/architecture/gateway) |
 | Entender quién puede hacer qué | [Autenticación](/docs/architecture/authentication), [autorización](/docs/architecture/authorization) |
-| Saber qué se guarda | [Modelo de datos](/docs/architecture/data-model): [memoria](/docs/architecture/data-memory), [documentos](/docs/architecture/data-documents), [flujos](/docs/architecture/data-flows), [acceso](/docs/architecture/data-access) |
+| Saber qué se guarda | [Modelo de datos](/docs/architecture/data-model): [memoria](/docs/architecture/data-memory), [documentos](/docs/architecture/data-documents), [flujos](/docs/architecture/data-flows), [planner](/docs/architecture/data-planner), [acceso](/docs/architecture/data-access) |
 | Trabajar dentro de un módulo | [Recuperación de memoria](/docs/architecture/memory-retrieval), [documentos](/docs/architecture/documents), [motor de flujos](/docs/architecture/flows-engine), [servidor MCP](/docs/architecture/mcp-server), [línea de comandos y clientes](/docs/architecture/clients), [portal](/docs/architecture/portal) |
 | Ejecutarlo, probarlo, publicarlo o ampliarlo | [Configuración](/docs/architecture/configuration), [pruebas](/docs/architecture/testing), [versiones](/docs/architecture/releases), [contribuir](/docs/architecture/extending) |

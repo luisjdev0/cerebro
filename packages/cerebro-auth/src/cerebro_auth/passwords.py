@@ -273,7 +273,7 @@ async def mint_session(
         user_id=row["id"],
         # The master has no user row, so the token carries its own level and modules.
         access_level="admin" if master else None,
-        allowed_modules=["memory", "docs", "flows"] if master else None,
+        allowed_modules=["memory", "docs", "flows", "planner"] if master else None,
         module_scopes=None,
         expires_at=expires_at,
         origin=origin,

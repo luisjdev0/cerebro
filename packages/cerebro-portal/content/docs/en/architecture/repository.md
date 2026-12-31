@@ -6,7 +6,7 @@ One repository holds every part. Each folder under `packages/` is an independent
 
 | Path | What is in it |
 |---|---|
-| `packages/` | The eight packages |
+| `packages/` | The nine packages |
 | `gateway/Caddyfile` | The routing table of the single entry point |
 | `gateway/install/` | Install scripts of the command line, served at `/install/` |
 | `compose.yaml`, `.env.example` | The whole stack and every setting |
@@ -26,13 +26,14 @@ flowchart LR
     clients --> memory["cerebro-memory"]
     clients --> docs["cerebro-docs"]
     clients --> flows["cerebro-flows"]
+    clients --> planner["cerebro-planner"]
     clients --> auth["cerebro-auth"]
-    portal["cerebro-portal: TypeScript"] --> memory & docs & flows & auth
+    portal["cerebro-portal: TypeScript"] --> memory & docs & flows & planner & auth
 ```
 
 ## Where things are in a service {#service-files}
 
-The four services share the same shape, under `packages/<package>/src/<module>/`.
+The five services share the same shape, under `packages/<package>/src/<module>/`.
 
 | File | Contents |
 |---|---|
@@ -50,6 +51,7 @@ Module logic lives beside them:
 | `cerebro-memory` | `retrieval.py` (hybrid search), `context_engine.py`, `graph.py`, `embeddings.py`, `security.py`, `markdown_importer.py` |
 | `cerebro-docs` | `sections.py` (edit by heading), `slugs.py` |
 | `cerebro-flows` | `engine.py`, `schema.py` (YAML model), `diagram.py` |
+| `cerebro-planner` | Its rules are all in `api.py` |
 | `cerebro-auth` | `passwords.py`, `oauth.py`, `account.py` |
 
 ## What each package may do {#boundaries}
@@ -59,6 +61,7 @@ Module logic lives beside them:
 | `cerebro-memory` | Memories, contexts, edges, search. Owns `cerebro_memory` | Write to other schemas |
 | `cerebro-docs` | Documents, categories, versions, redirects. Owns `cerebro_docs` | Write to other schemas |
 | `cerebro-flows` | Validates and runs flows. Owns `cerebro_flows` and the run pointers | Run the tools a step mentions: the caller does that |
+| `cerebro-planner` | Projects, stages and tasks. Owns `cerebro_planner` | Read other modules: it keeps their slugs as text |
 | `cerebro-auth` | Users, groups, tokens, sign-in, OAuth, backup. Owns `cerebro_auth` | Sit in the path of other requests |
 | `cerebro-clients` | One method per endpoint and error reporting | Validate or decide anything |
 | `cerebro-mcp` | Maps tool calls to client calls and trims the answers for a model | Hold business logic or handle passwords |

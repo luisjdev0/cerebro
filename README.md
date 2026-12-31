@@ -25,15 +25,16 @@ clone it, deploy your own instance, change it.
 | [`cerebro-memory`](packages/cerebro-memory) | Memory API: PostgreSQL + pgvector, hybrid retrieval, lifecycle by supersession, Context Engine, relationships and timeline |
 | [`cerebro-docs`](packages/cerebro-docs) | Documents API: categories, versions, section patches, archiving, redirects |
 | [`cerebro-flows`](packages/cerebro-flows) | Flow engine: YAML workflows, runs, checkpoints, diagrams (Postgres + Redis) |
+| [`cerebro-planner`](packages/cerebro-planner) | Planner API: projects, ordered stages and tasks on a kanban board |
 | [`cerebro-auth`](packages/cerebro-auth) | Users, groups, tokens, password login and the OAuth 2.1 server for MCP connectors |
-| [`cerebro-mcp`](packages/cerebro-mcp) | MCP server (`memory_*`, `docs_*`, `flow_*`, `auth_*` tools): stdio, or HTTP at `/mcp` |
+| [`cerebro-mcp`](packages/cerebro-mcp) | MCP server (`memory_*`, `docs_*`, `flow_*`, `planner_*`, `auth_*` tools): stdio, or HTTP at `/mcp` |
 | [`cerebro-cli`](packages/cerebro-cli) | The `cerebro` command (interactive menu or plain subcommands) |
 | [`cerebro-clients`](packages/cerebro-clients) | Shared thin `httpx` SDK used by the MCP server and the CLI |
 | [`cerebro-portal`](packages/cerebro-portal) | Web portal (React): browse and manage documents, flows, memory, users and tokens |
 
 ```
 Agent / person ──► gateway (Caddy, one port)
-                     ├─ /api/memory  /api/docs  /api/flows  /api/auth   (FastAPI services)
+                     ├─ /api/memory  /api/docs  /api/flows  /api/planner  /api/auth   (FastAPI services)
                      ├─ /mcp         (MCP over HTTP, OAuth sign-in or token header)
                      ├─ /docs        (documentation and API reference, public)
                      └─ /            (web portal)
@@ -70,7 +71,7 @@ Local development without Docker for the services is in
 | If you want to… | Read |
 |---|---|
 | Learn what cerebro is and how it works | `/docs` on your instance (sources in [`packages/cerebro-portal/content/docs`](packages/cerebro-portal/content/docs)) |
-| Use cerebro day to day (memory, docs, flows, CLI, portal) | [`docs/user-manual.md`](docs/user-manual.md) |
+| Use cerebro day to day (memory, docs, flows, planner, CLI, portal) | [`docs/user-manual.md`](docs/user-manual.md) |
 | Deploy it on a server | [`DEPLOY.md`](DEPLOY.md) |
 | Understand the architecture, API and auth model, or contribute | [`docs/technical-manual.md`](docs/technical-manual.md) |
 | Look up a specific feature (Context Engine, security, MCP, CLI, evaluation…) | [`docs/reference/`](docs/README.md) |

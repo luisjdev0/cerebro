@@ -97,7 +97,7 @@ permissions tight.
 ```bash
 docker compose --profile full build   # downloads the embeddings model during the build (~5 min the first time)
 docker compose --profile full up -d
-docker compose ps                     # all three "healthy" (postgres, cerebro-memory-api, cerebro-docs-api)
+docker compose ps                     # every service "healthy"
 curl -s localhost:8005/health         # {"status":"ok"}  (cerebro-memory-api)
 curl -s localhost:8006/health         # {"status":"ok"}  (cerebro-docs-api)
 ```
@@ -116,7 +116,7 @@ change to the day-to-day flow if you run the APIs outside Docker.
 
 **Recommended: a single subdomain, via the internal gateway.** `compose.yaml` already
 includes a `gateway` container (Caddy, `full` profile, see `gateway/Caddyfile`) that
-routes `/memory`, `/docs`, and `/flows` by prefix to each internal API and exposes
+routes `/api/<service>` (memory, docs, flows, planner, auth) by prefix to each internal API and exposes
 everything on a single port (`CEREBRO_GATEWAY_HOST_PORT`, default `8080`) -- so your
 VPS's Caddy only needs one block, no matter how many modules the ecosystem has:
 
@@ -138,7 +138,7 @@ address, and without it every client shares the proxy's. Only do this while the 
 with a proxy that writes `X-Forwarded-For` itself (Caddy does).
 
 With this, `CEREBRO_MEMORY_URL=https://cerebro.luisjdev.com/api/memory` (same pattern for
-`_DOCS_`/`_FLOWS_`) — `MemoryClient`/`DocsClient`/`FlowsClient` need no code changes,
+`_DOCS_`/`_FLOWS_`/`_PLANNER_`) — `MemoryClient`/`DocsClient`/`FlowsClient` need no code changes,
 since they already build the final URL by concatenating `base_url` + relative path.
 
 <details>
@@ -159,6 +159,10 @@ docs-cerebro.luisjdev.com {
 
 flows-cerebro.luisjdev.com {
     reverse_proxy 127.0.0.1:8007
+}
+
+planner-cerebro.luisjdev.com {
+    reverse_proxy 127.0.0.1:8009
 }
 EOF
 sudo systemctl reload caddy
@@ -273,6 +277,7 @@ From your local machine (the CLI talks to the remote APIs):
 set CEREBRO_MEMORY_URL=https://cerebro.luisjdev.com/api/memory
 set CEREBRO_DOCS_URL=https://cerebro.luisjdev.com/api/docs
 set CEREBRO_FLOWS_URL=https://cerebro.luisjdev.com/api/flows
+set CEREBRO_PLANNER_URL=https://cerebro.luisjdev.com/api/planner
 set CEREBRO_TOKEN=<your root token, the API_TOKEN from .env>
 
 # CROSS-SERVICE token: a single secret (prefix cbr_), registered across the services
@@ -297,8 +302,8 @@ as legacy variables, for cerebro-memory only, if some old script still uses them
 ## 8. Connect your agents (local MCP → remote APIs)
 
 The MCP server runs on YOUR machine (stdio) and talks to the VPS. It's a single
-binary (`cerebro-mcp`, package `cerebro-mcp`) that exposes the 44 tools from the
-services (`memory_*`, `docs_*`, `flow_*`, `auth_*`). In `claude_desktop_config.json`:
+binary (`cerebro-mcp`, package `cerebro-mcp`) that exposes the tools of the
+services (`memory_*`, `docs_*`, `flow_*`, `planner_*`, `auth_*`). In `claude_desktop_config.json`:
 
 ```json
 "cerebro": {
@@ -307,14 +312,15 @@ services (`memory_*`, `docs_*`, `flow_*`, `auth_*`). In `claude_desktop_config.j
     "CEREBRO_MEMORY_URL": "https://cerebro.luisjdev.com/api/memory",
     "CEREBRO_DOCS_URL": "https://cerebro.luisjdev.com/api/docs",
     "CEREBRO_FLOWS_URL": "https://cerebro.luisjdev.com/api/flows",
+    "CEREBRO_PLANNER_URL": "https://cerebro.luisjdev.com/api/planner",
     "CEREBRO_TOKEN": "<cross-service token for the agent, not the root one>",
     "CEREBRO_AGENT_NAME": "claude-desktop"
   }
 }
 ```
 
-None of the three URLs falls back to a useful value for a remote VPS (at most they
-fall back to the local development default) — always include all three explicitly.
+None of these URLs falls back to a useful value for a remote VPS (at most they
+fall back to the local development default) — always include them all explicitly.
 
 ## 9. Automatic backups (plan_v2 §9 / ecosistema-cerebro.md §9: an untested restore isn't a backup)
 
@@ -342,8 +348,8 @@ gunzip -c backups/cerebro-XXXXXXXX.sql.gz | docker compose exec -T postgres psql
 ```
 
 **Remote alternative**: `cerebro backup` (with no arguments) downloads the same
-`pg_dump` — now covering all 4 schemas (`cerebro_memory`, `cerebro_docs`,
-`cerebro_flows`, `cerebro_auth`) — from `POST /backup` on `cerebro-auth`
+`pg_dump` — now covering every schema (`cerebro_memory`, `cerebro_docs`,
+`cerebro_flows`, `cerebro_planner`, `cerebro_auth`) — from `POST /backup` on `cerebro-auth`
 (admin-only, streamed straight to disk, no buffering the whole dump in memory).
 Unlike the cron job above, this doesn't need to run ON the VPS: any machine with
 an admin token and network access to the gateway can pull a backup. It writes
@@ -372,6 +378,16 @@ otherwise it does nothing.
 least 16 characters: the services refuse to start otherwise. Rebuild everything, portal included, and
 recreate the gateway (its `Caddyfile` changed). Remote images in documents are now shown as links.
 
+**Upgrading to the planner.** A new service, `cerebro-planner-api` (schema `cerebro_planner`, created on
+startup), and a new gateway route: build everything, portal included, start with
+`docker compose --profile full up -d --build` and recreate the gateway
+(`docker compose --profile full up -d --force-recreate gateway`), since its `Caddyfile` changed. No new
+variable is required (`CEREBRO_PLANNER_HOST_PORT`, default 8009, only if that port is taken). `cerebro-auth`
+applies `010_planner_module.sql`: active administrator service tokens that named the three earlier modules get
+`planner` too. Give `planner` to the groups and `owner` service tokens that should use it. Until the portal
+knows the module, set it with the CLI or MCP, and do not save the access of a group that has it from the portal:
+saving drops it. A script that creates an administrator token naming modules must now name all four.
+
 ## Final security checklist
 
 - [ ] Random root `API_TOKEN`, kept out of the repo (only in the VPS's `.env`) — it's
@@ -379,7 +395,7 @@ recreate the gateway (its `Caddyfile` changed). Remote images in documents are n
 - [ ] `POSTGRES_PASSWORD` changed in `.env` (not in `compose.yaml`)
 - [ ] `ADMIN_USER` / `ADMIN_PASSWORD` set in `.env` (the portal's master user), `chmod 600 .env`,
       and the password rotated or removed from `.env` once regular admins exist
-- [ ] `ufw` active; 5432/8005/8006 NOT exposed (verify: `ss -tlnp | grep -E '5432|8005|8006'` should show only 127.0.0.1)
+- [ ] `ufw` active; 5432/8005/8006/8009 NOT exposed (verify: `ss -tlnp | grep -E '5432|8005|8006|8009'` should show only 127.0.0.1)
 - [ ] HTTPS working on both subdomains (or Tailscale)
 - [ ] Agents using scoped tokens (cross-service or scoped to a single service), not root
 - [ ] Backup cron active and a restore tested

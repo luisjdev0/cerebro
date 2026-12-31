@@ -13,12 +13,13 @@ from cerebro_clients import (
     DocsClient,
     FlowsClient,
     MemoryClient,
+    PlannerClient,
 )
 from rich.console import Console
 from rich.markup import escape
 from rich.table import Table
 
-MODULES = ("memory", "docs", "flows")
+MODULES = ("memory", "docs", "flows", "planner")
 
 
 def _table(title: str, columns: list[tuple[str, str]], rows: list[dict[str, Any]], totals: dict[str, Any] | None = None) -> Table:
@@ -72,13 +73,21 @@ def _print_flows(console: Console, data: dict[str, Any]) -> None:
         console.print(_table("largest flows", columns, data["top"]))
 
 
+def _print_planner(console: Console, data: dict[str, Any]) -> None:
+    columns = [("project", "project"), ("tasks", "tasks"), ("chars", "chars")]
+    console.print(_table("planner", columns, data["projects"], data["totals"]))
+    if data["top"]:
+        columns = [("project", "project"), ("id", "id"), ("title", "title"), ("chars", "size_chars")]
+        console.print(_table("largest tasks", columns, data["top"]))
+
+
 def cmd_size(args: argparse.Namespace, *, clients: dict[str, Any] | None = None) -> None:
     if args.scope is not None and args.module is None:
         print("Error: --scope requires --module.", file=sys.stderr)
         sys.exit(2)
 
-    factories = {"memory": MemoryClient, "docs": DocsClient, "flows": FlowsClient}
-    printers = {"memory": _print_memory, "docs": _print_docs, "flows": _print_flows}
+    factories = {"memory": MemoryClient, "docs": DocsClient, "flows": FlowsClient, "planner": PlannerClient}
+    printers = {"memory": _print_memory, "docs": _print_docs, "flows": _print_flows, "planner": _print_planner}
     console = Console()
     shown = 0
     for name in [args.module] if args.module else MODULES:
@@ -86,6 +95,8 @@ def cmd_size(args: argparse.Namespace, *, clients: dict[str, Any] | None = None)
         try:
             if name == "memory":
                 data = client.size(context=args.scope)
+            elif name == "planner":
+                data = client.size(project=args.scope, top=args.top)
             else:
                 data = client.size(category=args.scope, top=args.top)
         except CerebroConnectionError as exc:

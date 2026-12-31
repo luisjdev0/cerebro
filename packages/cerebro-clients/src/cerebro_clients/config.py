@@ -3,7 +3,7 @@
 "cross-cutting tokens").
 
 Precedence:
-    URL    -- CEREBRO_MEMORY_URL / CEREBRO_DOCS_URL / CEREBRO_FLOWS_URL / CEREBRO_AUTH_URL
+    URL    -- CEREBRO_MEMORY_URL / CEREBRO_DOCS_URL / CEREBRO_FLOWS_URL / CEREBRO_AUTH_URL / CEREBRO_PLANNER_URL
               >  (memory only) KNOWLEDGEOS_API_URL
               >  ~/.cerebro/config.json's "url" (the gateway base saved by `cerebro login`) + "/api/<module>"
               >  local default
@@ -19,7 +19,7 @@ cerebro-docs, cerebro-flows, and cerebro-auth are newer services, with no legacy
 variables to preserve.
 
 The default URLs are the ports `compose.yaml` publishes (memory 8005, docs 8006, flows 8007,
-auth 8008). A service started by hand (`python -m cerebro_<x>.main`) listens on its own
+auth 8008, planner 8009). A service started by hand (`python -m cerebro_<x>.main`) listens on its own
 `app_port`: set `CEREBRO_<X>_URL` for it.
 
 `~/.cerebro/config.json` is written by `cerebro login` (`cerebro_cli.tokens`), never
@@ -43,6 +43,7 @@ DEFAULT_MEMORY_URL = "http://localhost:8005"
 DEFAULT_DOCS_URL = "http://localhost:8006"
 DEFAULT_FLOWS_URL = "http://localhost:8007"
 DEFAULT_AUTH_URL = "http://localhost:8008"
+DEFAULT_PLANNER_URL = "http://localhost:8009"
 DEFAULT_AGENT_NAME = "cerebro-client"
 
 _CONFIG_PATH = Path.home() / ".cerebro" / "config.json"
@@ -111,6 +112,14 @@ def auth_base_url() -> str:
 
 
 def auth_token() -> str:
+    return os.environ.get("CEREBRO_TOKEN") or _saved_token() or ""
+
+
+def planner_base_url() -> str:
+    return os.environ.get("CEREBRO_PLANNER_URL") or _saved_module_url("planner") or DEFAULT_PLANNER_URL
+
+
+def planner_token() -> str:
     return os.environ.get("CEREBRO_TOKEN") or _saved_token() or ""
 
 

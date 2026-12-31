@@ -6,10 +6,10 @@
 `packages/cerebro-mcp/src/cerebro_mcp/server.py` exposes **all three** services as a
 single stdio MCP server (official `mcp` SDK, `FastMCP`). It's a thin adapter:
 each tool calls the corresponding HTTP API via `cerebro_clients` (`MemoryClient` /
-`DocsClient` / `FlowsClient`), with no business logic of its own -- all of it lives in the APIs,
+`DocsClient` / `FlowsClient` / `PlannerClient`), with no business logic of its own -- all of it lives in the APIs,
 so `cerebro-cli` shares exactly the same path.
 
-48 tools available:
+The tools available:
 
 - **`memory_*`** (12, talk to `cerebro-memory`): `memory_search`,
   `memory_remember`, `memory_update`, `memory_forget`, `memory_contexts`,
@@ -24,10 +24,13 @@ so `cerebro-cli` shares exactly the same path.
   `flow_update`, `flow_delete` (authoring/CRUD) + `flow_start`, `flow_next`,
   `flow_approve_checkpoint`, `flow_reject_checkpoint`, `flow_abort` (execution
   engine -- see "`cerebro-flows`" above for the step-by-step protocol).
+- **`planner_*`** (8, talk to `cerebro-planner`): `planner_projects`, `planner_tasks`,
+  `planner_create_project`, `planner_update_project`, `planner_stage`, `planner_add_task`,
+  `planner_update_task`, `planner_delete`.
 - **`auth_*`** (8, talk to `cerebro-auth`): users, groups and tokens.
-- **`content_size(module?, scope?, top=10)`** (1, talks to the three content services): size in
-  characters of stored content; `module` is `memory`, `docs` or `flows` (all if omitted), `scope` a
-  context/category and requires `module`. A module the token cannot access is reported under its own
+- **`content_size(module?, scope?, top=10)`** (1, talks to the content services): size in
+  characters of stored content; `module` is `memory`, `docs`, `flows` or `planner` (all if omitted), `scope` a
+  context/category/project and requires `module`. A module the token cannot access is reported under its own
   key; zero fields are omitted.
 
 **Answers are kept small for the model; the APIs, clients, CLI and portal are unaffected.**
@@ -108,7 +111,8 @@ Environment variables the MCP server reads (via `cerebro_clients.config`):
 | `CEREBRO_MEMORY_URL` | `http://localhost:8005` | `cerebro-memory` base URL |
 | `CEREBRO_DOCS_URL` | `http://localhost:8006` | `cerebro-docs` base URL |
 | `CEREBRO_FLOWS_URL` | `http://localhost:8007` | `cerebro-flows` base URL |
-| `CEREBRO_TOKEN` | *(empty)* | shared token for the three APIs |
+| `CEREBRO_PLANNER_URL` | `http://localhost:8009` | `cerebro-planner` base URL |
+| `CEREBRO_TOKEN` | *(empty)* | shared token for the APIs |
 | `CEREBRO_AGENT_NAME` | `cerebro-client` | identity sent as `X-Agent-Name` (audit log, `memory.source`/`documents.created_by`) |
 | `KNOWLEDGEOS_API_URL` / `KNOWLEDGEOS_API_TOKEN` / `KNOWLEDGEOS_AGENT_NAME` | *(fallback)* | legacy, **applies only to `cerebro-memory`**; if you already had these set from before the migration they keep working |
 
@@ -151,6 +155,7 @@ claude mcp add cerebro --scope user \
   -e CEREBRO_MEMORY_URL=http://localhost:8005 \
   -e CEREBRO_DOCS_URL=http://localhost:8006 \
   -e CEREBRO_FLOWS_URL=http://localhost:8007 \
+  -e CEREBRO_PLANNER_URL=http://localhost:8009 \
   -e CEREBRO_TOKEN="$CEREBRO_TOKEN" \
   -e CEREBRO_AGENT_NAME=claude-code \
   -- cerebro-mcp
@@ -170,6 +175,7 @@ Config):
         "CEREBRO_MEMORY_URL": "http://localhost:8005",
         "CEREBRO_DOCS_URL": "http://localhost:8006",
         "CEREBRO_FLOWS_URL": "http://localhost:8007",
+        "CEREBRO_PLANNER_URL": "http://localhost:8009",
         "CEREBRO_TOKEN": "<your token>",
         "CEREBRO_AGENT_NAME": "claude-desktop"
       }

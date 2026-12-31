@@ -25,6 +25,7 @@ Todo se define con variables de entorno en `.env`, junto a `compose.yaml`. `.env
 | `CEREBRO_DOCS_HOST_PORT` | 8006 |
 | `CEREBRO_FLOWS_HOST_PORT` | 8007 |
 | `CEREBRO_AUTH_HOST_PORT` | 8008 |
+| `CEREBRO_PLANNER_HOST_PORT` | 8009 |
 
 Desde fuera solo se debe llegar al gateway.
 

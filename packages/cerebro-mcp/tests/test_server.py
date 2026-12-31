@@ -22,6 +22,7 @@ def fake_clients(monkeypatch):
     fake_docs = MagicMock()
     fake_flows = MagicMock()
     fake_auth = MagicMock()
+    monkeypatch.setattr(server, "_planner", MagicMock())
     monkeypatch.setattr(server, "_memory", fake_memory)
     monkeypatch.setattr(server, "_docs", fake_docs)
     monkeypatch.setattr(server, "_flows", fake_flows)
@@ -187,7 +188,7 @@ class TestToolDefinitions:
         tools = asyncio.run(server.mcp.list_tools())
         assert [t.name for t in tools if t.outputSchema is not None] == []
         assert all(t.description and not t.description.startswith(" ") for t in tools)
-        assert sum(len(t.description) for t in tools) < 23_000
+        assert sum(len(t.description) for t in tools) < 25_000
 
 
 class TestMemoryRemember:
@@ -1006,8 +1007,16 @@ def test_all_48_tools_are_registered():
         "auth_list_tokens",
         "auth_revoke_token",
         "content_size",
+        "planner_projects",
+        "planner_tasks",
+        "planner_create_project",
+        "planner_update_project",
+        "planner_stage",
+        "planner_add_task",
+        "planner_update_task",
+        "planner_delete",
     }
-    assert len(tool_names) == 48
+    assert len(tool_names) == 56
     for name in tool_names:
         assert hasattr(server, name), f"falta la tool {name}"
         assert callable(getattr(server, name))
@@ -1025,6 +1034,7 @@ class TestContentSize:
         }
         docs.size.return_value = {"categories": [], "totals": {"documents": 0, "chars": 0}, "top": []}
         flows.size.return_value = {"categories": [], "totals": {"flows": 2, "history_chars": 0}, "top": []}
+        server._planner.size.return_value = {"projects": [], "totals": {"tasks": 0, "chars": 0}, "top": []}
 
         out = server.content_size(top=3)
 
@@ -1035,6 +1045,7 @@ class TestContentSize:
             },
             "docs": {},
             "flows": {"totals": {"flows": 2}},
+            "planner": {},
         }
         memory.size.assert_called_once_with(context=None)
         docs.size.assert_called_once_with(category=None, top=3)
@@ -1138,3 +1149,119 @@ class TestExpiry:
             "ctx", name=None, kind=None, description=None, permanent=True
         )
         assert out == {"context": {"slug": "ctx"}}
+
+
+# =============================================================================== planner_*
+
+_PROJECT = {
+    "id": "p1",
+    "slug": "web",
+    "name": "Web",
+    "description": None,
+    "target_date": None,
+    "memory_context": None,
+    "docs_category": None,
+    "created_at": "2026-01-01T00:00:00Z",
+    "updated_at": "2026-01-01T00:00:00Z",
+    "archived_at": None,
+    "progress": {"done": 0, "total": 2},
+    "current_stage": {"id": "s1", "name": "Build", "target_date": None},
+    "blocked": 0,
+    "overdue": 1,
+}
+_TASK = {
+    "id": "t1",
+    "title": "Task",
+    "excerpt": "d",
+    "description": "d",
+    "status": "pending",
+    "blocked_reason": None,
+    "start_date": None,
+    "due_date": "2026-02-01",
+    "completed_at": None,
+    "created_by": "me",
+    "position": 3,
+    "owner_user_id": "u1",
+    "project": {"slug": "web", "name": "Web"},
+    "stage": {"id": "s1", "name": "Build"},
+}
+
+
+class TestPlanner:
+    def test_overview_is_small(self):
+        server._planner.list_projects.return_value = {"items": [_PROJECT], "total": 1}
+        assert server.planner_projects() == {
+            "projects": [{"slug": "web", "name": "Web", "progress": "0/2", "current_stage": "Build", "overdue": 1}],
+            "total": 1,
+        }
+        server._planner.list_projects.assert_called_once_with(include_archived=False, limit=20, offset=0)
+
+    def test_one_project_lists_its_stages(self):
+        stage = {"id": "s1", "name": "Build", "position": 0, "state": "pending", "start_date": None,
+                 "target_date": None, "progress": {"done": 0, "total": 2}}
+        server._planner.get_project.return_value = {**_PROJECT, "stages": [stage]}
+        out = server.planner_projects("web")["project"]
+        assert out["stages"] == [{"id": "s1", "name": "Build", "state": "pending", "progress": "0/2"}]
+
+    def test_tasks_are_the_open_ones_and_compact(self):
+        server._planner.list_tasks.return_value = {"items": [_TASK], "total": 1}
+        out = server.planner_tasks()
+        assert out["tasks"] == [{"id": "t1", "title": "Task", "status": "pending", "due_date": "2026-02-01",
+                                 "stage": "Build", "project": "web"}]
+        assert server._planner.list_tasks.call_args.kwargs["status"] == ["pending", "in_progress", "blocked"]
+        assert "project" not in server.planner_tasks("web", status=["done"])["tasks"][0]
+        assert server._planner.list_tasks.call_args.kwargs["status"] == ["done"]
+
+    def test_one_task_has_its_description(self):
+        server._planner.get_task.return_value = _TASK
+        assert server.planner_tasks(task_id="t1")["task"]["description"] == "d"
+
+    def test_create_and_update_project(self):
+        server._planner.create_project.return_value = _PROJECT
+        server.planner_create_project("web", "Web", stages=["A"], target_date="2026-03-01")
+        server._planner.create_project.assert_called_once_with(
+            "web", "Web", target_date="2026-03-01", stages=[{"name": "A"}]
+        )
+        server._planner.update_project.return_value = _PROJECT
+        server._planner.archive_project.return_value = _PROJECT
+        server.planner_update_project("web", target_date="", archived=True)
+        server._planner.update_project.assert_called_once_with("web", target_date="")
+        server._planner.archive_project.assert_called_once_with("web")
+        assert "error" in server.planner_update_project("web")
+
+    def test_stage_add_edit_delete(self):
+        server._planner.add_stage.return_value = _PROJECT
+        server._planner.update_stage.return_value = _PROJECT
+        server._planner.delete_stage.return_value = {"status": "deleted"}
+        server.planner_stage("web", name="QA", position=1)
+        server._planner.add_stage.assert_called_once_with("web", "QA", position=1)
+        server.planner_stage("web", "s1", name="QA2")
+        server._planner.update_stage.assert_called_once_with("web", "s1", name="QA2")
+        assert server.planner_stage("web", "s1", delete=True) == {"status": "deleted"}
+        assert "error" in server.planner_stage("web", delete=True)
+        assert "error" in server.planner_stage("web")
+
+    def test_add_and_update_task(self):
+        server._planner.create_task.return_value = _TASK
+        server.planner_add_task("web", "Task", due_date="2026-02-01")
+        server._planner.create_task.assert_called_once_with("web", "Task", due_date="2026-02-01")
+        server._planner.update_task.return_value = _TASK
+        server.planner_update_task("t1", status="done")
+        server._planner.update_task.assert_called_once_with("t1", status="done")
+        server._planner.move_task.return_value = _TASK
+        server.planner_update_task("t1", before_id="t2")
+        server._planner.move_task.assert_called_once_with("t1", status=None, before_id="t2", blocked_reason=None)
+        assert "error" in server.planner_update_task("t1", before_id="t2", title="x")
+        assert "error" in server.planner_update_task("t1")
+
+    def test_delete_takes_one_target(self):
+        assert "error" in server.planner_delete()
+        assert "error" in server.planner_delete("t1", "web")
+        server.planner_delete(project="web", force=True)
+        server._planner.delete_project.assert_called_once_with("web", force=True)
+
+    def test_errors_are_translated(self):
+        server._planner.get_project.side_effect = _api_error(404, "project 'x' not found")
+        assert server.planner_projects("x") == {"error": "project 'x' not found"}
+        server._planner.get_task.side_effect = _conn_error()
+        assert "cerebro-planner" in server.planner_tasks(task_id="t")["error"]

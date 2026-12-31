@@ -25,6 +25,7 @@ from cerebro_cli import (
     flow_commands,
     interactive,
     memory_commands,
+    planner_commands,
     shared_commands,
     size_commands,
     tokens,
@@ -334,7 +335,7 @@ def _add_shared_subparsers(sub: argparse._SubParsersAction) -> None:
     p_token_create.add_argument("name", help="token identity, e.g. 'claude-desktop' (unique among active tokens)")
     p_token_create.add_argument("--scopes", required=True, help="comma-separated list: read,write")
     p_token_create.add_argument(
-        "--modules", default=None, help="comma-separated list: memory,docs,flows (not for administrators)"
+        "--modules", default=None, help="comma-separated list: memory,docs,flows,planner (not for administrators)"
     )
     p_token_create.add_argument(
         "--user", default=None, help="user that owns the token (do not combine with --access-level)"
@@ -348,6 +349,7 @@ def _add_shared_subparsers(sub: argparse._SubParsersAction) -> None:
     p_token_create.add_argument("--memory-contexts", default=None, help="comma-separated list of slugs (optional)")
     p_token_create.add_argument("--docs-categories", default=None, help="comma-separated list of slugs (optional)")
     p_token_create.add_argument("--flows-categories", default=None, help="comma-separated list of slugs (optional)")
+    p_token_create.add_argument("--planner-projects", default=None, help="comma-separated list of slugs (optional)")
     p_token_create.set_defaults(func=shared_commands.cmd_token_create)
 
     p_token_revoke = token_sub.add_parser("revoke", help="Revoke a token in cerebro-auth")
@@ -439,10 +441,11 @@ def _add_auth_subparsers(sub: argparse._SubParsersAction) -> None:
 
     p_group_scopes = group_sub.add_parser("set-scopes", help="Set the modules/scopes allowed for a group")
     p_group_scopes.add_argument("slug")
-    p_group_scopes.add_argument("--modules", required=True, help="comma-separated list: memory,docs,flows")
+    p_group_scopes.add_argument("--modules", required=True, help="comma-separated list: memory,docs,flows,planner")
     p_group_scopes.add_argument("--memory-contexts", default=None, help="comma-separated list of slugs (optional)")
     p_group_scopes.add_argument("--docs-categories", default=None, help="comma-separated list of slugs (optional)")
     p_group_scopes.add_argument("--flows-categories", default=None, help="comma-separated list of slugs (optional)")
+    p_group_scopes.add_argument("--planner-projects", default=None, help="comma-separated list of slugs (optional)")
     p_group_scopes.set_defaults(func=auth_commands.cmd_group_set_scopes)
 
     p_group_member = group_sub.add_parser("add-member", help="Add a user to a group")
@@ -463,6 +466,7 @@ def build_parser() -> argparse.ArgumentParser:
     _add_memory_subparser(sub)
     _add_docs_subparser(sub)
     _add_flows_subparser(sub)
+    planner_commands.add_subparser(sub)
     _add_size_subparser(sub)
     _add_shared_subparsers(sub)
     _add_auth_subparsers(sub)
