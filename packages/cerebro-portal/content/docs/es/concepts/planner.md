@@ -35,4 +35,4 @@ El avance es la cantidad de tareas terminadas sobre el total, para un proyecto y
 | Etapas | Las etapas de un proyecto, cada una con sus tareas |
 | Tareas | Las tareas de todos los proyectos, filtradas por proyecto, estado o fecha límite |
 
-El portal web todavía no tiene pantallas del planner: usa un [asistente](/docs/agents/planner-tools) o la [línea de comandos](/docs/cli/planner).
+Las mismas vistas están en el [portal web](/docs/web-portal/planner), para un [asistente](/docs/agents/planner-tools) y en la [línea de comandos](/docs/cli/planner).

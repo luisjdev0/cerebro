@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentType } from 'react';
-import { Brain, MonitorSmartphone, DatabaseBackup, FileText, Folder, FolderOpen, History, KeyRound, List, ScrollText, ShieldCheck, User, Users as UsersIcon, Workflow, type LucideIcon } from 'lucide-react';
+import { Brain, MonitorSmartphone, DatabaseBackup, FileText, Folder, FolderOpen, History, KeyRound, List, ScrollText, ShieldCheck, SquareKanban, ListTodo, User, Users as UsersIcon, Workflow, type LucideIcon } from 'lucide-react';
 import { LogOut, Undo2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
@@ -23,6 +23,8 @@ import { FlowCategories } from '../pages/FlowCategories';
 import { Flows } from '../pages/Flows';
 import { Groups } from '../pages/Groups';
 import { Logs } from '../pages/Logs';
+import { MyTasks } from '../pages/MyTasks';
+import { Projects } from '../pages/Projects';
 import { Records } from '../pages/Records';
 import { Runs } from '../pages/Runs';
 import { Users } from '../pages/Users';
@@ -31,6 +33,7 @@ import { DocumentTab } from './DocumentTab';
 import { NewDocumentTab } from './NewDocumentTab';
 import { docUrl } from '../lib/documents';
 import { FlowTab } from './FlowTab';
+import { ProjectTab } from './ProjectTab';
 import { Confirm } from './parts';
 import { TopBarControls } from './TopBarControls';
 import { allowedActions } from '../lib/commands';
@@ -47,6 +50,8 @@ const PANEL_UI: Record<Exclude<PanelId, UnlistedPanel>, { label: string; icon: L
   flowCategories: { label: 'nav.categories', icon: FolderOpen, page: FlowCategories, flush: true },
   workflows: { label: 'nav.workflows', icon: Workflow, page: Flows, flush: true },
   runs: { label: 'nav.runs', icon: History, page: Runs, flush: true },
+  projects: { label: 'nav.projects', icon: Folder, page: Projects, flush: true },
+  myTasks: { label: 'nav.myTasks', icon: ListTodo, page: MyTasks, flush: true },
   users: { label: 'nav.users', icon: User, page: Users, flush: true },
   groups: { label: 'nav.groups', icon: UsersIcon, page: Groups, flush: true },
   tokens: { label: 'nav.tokens', icon: KeyRound, page: ApiTokens, flush: true },
@@ -57,6 +62,7 @@ const CATEGORY_UI: Record<CategoryId, { label: string; icon: LucideIcon }> = {
   memory: { label: 'nav.memory', icon: Brain },
   documents: { label: 'nav.documents', icon: FileText },
   flows: { label: 'nav.flows', icon: Workflow },
+  planner: { label: 'nav.planner', icon: SquareKanban },
   admin: { label: 'nav.administration', icon: ShieldCheck },
 };
 
@@ -327,7 +333,17 @@ export function Shell() {
               </div>
             );
           }
-          const Item = kindOf(shell.docs[id] ?? {}) === 'flow' ? FlowTab : DocumentTab;
+          const kind = kindOf(shell.docs[id] ?? {});
+          if (kind === 'project') {
+            // Only the one on view: it loads again when its tab is shown.
+            if (docKeyOf(active ?? 'documents') !== id) return null;
+            return (
+              <div className="cb-flush">
+                <ProjectTab docKey={id} />
+              </div>
+            );
+          }
+          const Item = kind === 'flow' ? FlowTab : DocumentTab;
           return (
             <div className="cb-flush">
               <Item docKey={id} active={docKeyOf(active ?? 'documents') === id} tabId={tabId} />

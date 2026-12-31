@@ -18,12 +18,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - **Access**: `planner` is a module of `allowed_modules` and project slugs are its scopes, with the same rules as
   the others. One new `cerebro-auth` migration, which also adds `planner` to active administrator service tokens
   that named the three earlier modules. Creating an administrator token that names modules now needs all four.
-  Groups and `owner` service tokens get the planner only when it is granted to them; the portal's access screens
-  do not know the module yet and drop it when a group's access is saved there.
+  Groups and `owner` service tokens get the planner only when it is granted to them.
 - MCP: eight `planner_*` tools and `planner` in `content_size`. CLI: `cerebro planner` (`project`, `board`,
   `stage`, `task`), `--planner-projects` on tokens and groups, and `planner` in `cerebro size`. The skill
   changed: upload it again.
-- The portal has no planner screens yet; its documentation site and API reference cover the module.
+- **Portal**: a **Planner** section with **Projects** (cards with progress, create, edit, archive and restore)
+  and **My tasks** (a board across projects, filtered by project and date). A project opens in its own tab with
+  its **Board** (drag and drop with mouse, touch or keyboard) and its **Stages**. Access screens, the overview
+  and the search know the module. Saving a group's access from the portal no longer drops its planner grant.
+  The documentation site has a page for these screens.
+- The project list of the API also returns `excerpt`, `stage_count` and `current_stage.position`.
 
 ### Added (exact expiry and temporary contexts)
 

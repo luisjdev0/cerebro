@@ -42,6 +42,8 @@ flowchart TD
     tabs --> screen["Mount the screen of the active tab"]
 ```
 
+The planner board and the sortable list of stages are Tabdeck UI components (`tabdeck-ui/board`). A project tab keeps its view, stage filter and open panel in memory.
+
 Because inactive tabs unmount, unsaved text lives in `lib/drafts.ts`: maps in memory, never in storage, emptied at sign-out, with secrets held apart. Closing a tab with a draft, leaving the page or signing out asks first.
 
 Theme and language are chosen as light, dark or system and English, Spanish or system (`lib/preferences.ts`). A small script, `public/theme.js`, applies the theme before the app loads.

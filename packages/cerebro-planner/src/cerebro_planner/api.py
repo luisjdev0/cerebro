@@ -173,6 +173,7 @@ class ProjectRef(BaseModel):
 
 class CurrentStage(StageRef):
     target_date: date | None
+    position: int
 
 
 class StageOut(BaseModel):
@@ -190,8 +191,10 @@ class ProjectSummary(BaseModel):
 
     slug: str
     name: str
+    excerpt: str | None
     target_date: date | None
     progress: Progress
+    stage_count: int
     current_stage: CurrentStage | None
     blocked: int
     overdue: int
@@ -451,11 +454,13 @@ def project_summary(project: asyncpg.Record, stages: list[asyncpg.Record]) -> di
     return {
         "slug": project["slug"],
         "name": project["name"],
+        "excerpt": (project["description"] or "")[:EXCERPT_CHARS] or None,
         "target_date": project["target_date"],
         "progress": {"done": sum(s["done"] for s in stages), "total": sum(s["total"] for s in stages)},
+        "stage_count": len(stages),
         "current_stage": None
         if current is None
-        else {"id": current["id"], "name": current["name"], "target_date": current["target_date"]},
+        else {key: current[key] for key in ("id", "name", "target_date", "position")},
         "blocked": sum(s["blocked"] for s in stages),
         "overdue": sum(s["overdue"] for s in stages),
         "archived_at": project["archived_at"],

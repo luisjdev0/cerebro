@@ -1,0 +1,35 @@
+# Planner screens
+
+Follow [projects, stages and tasks](/docs/concepts/planner) on a board. The **Planner** section has two screens, **Projects** and **My tasks**.
+
+## Projects
+
+**Planner › Projects** shows each project as a card: the tasks done out of all of them, the target date and the current stage. **View board** opens the project in its own tab.
+
+**New project** asks for a name, an identifier that cannot change later and, optionally, a description, a target date, a memory context, a document category and the first stages, one per line.
+
+Selecting a card opens the project in a panel at the side, to edit those fields, **Archive** it or delete it. Only its creator or an administrator can. **Archived**, above the list, shows the archived projects with **Restore**; their boards are read only.
+
+## A project
+
+The tab of a project has its progress and links to its memory context and document category. The pencil opens the edit panel. **Board** and **Stages** change the view.
+
+## The board
+
+The tasks in four columns: **Pending**, **In progress**, **Blocked** and **Done**. The buttons above filter by stage. **New task**, or the **+** of a column, creates one.
+
+Move a card to another column, or up and down within it:
+
+- With the mouse, drag it.
+- With a finger, hold it for a moment and then drag it.
+- With the keyboard, press `Space` to pick it up, choose the place with the arrows and press `Space` again. `Escape` cancels.
+
+Selecting a card opens the task in a panel at the side: title, description, status, the reason when it is blocked, stage, start and due dates, and delete. Changing the status there also moves the card. A task past its due date that is not done is marked **Overdue**.
+
+## Stages
+
+The stages in order, each with its progress, state and target date. Open one to see its tasks. **New stage** adds one, and the menu of a stage renames it, sets its dates, moves it up or down, or deletes it with its tasks. You can also drag a stage by its handle.
+
+## My tasks
+
+**Planner › My tasks** is the same board with the tasks of every project you can see, each card tagged with its project. Filter by **Project** and by **Date**: **Overdue**, **This week** or **No date**. Cards move between columns; the order inside a column is by due date.

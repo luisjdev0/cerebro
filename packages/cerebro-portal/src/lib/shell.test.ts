@@ -19,14 +19,15 @@ describe('routes', () => {
   it('limits modules to the token and administration to admins', () => {
     expect(allowedPanels((m) => m === 'docs', false)).toEqual(['categories', 'documents', 'account', 'newDocument']);
     expect(allowedPanels(() => true, true)).toEqual([...PANELS]);
-    expect(allowedPanels(() => true, false)).toEqual(['contexts', 'memory', 'categories', 'documents', 'flowCategories', 'workflows', 'runs', 'account', 'newDocument']);
+    expect(allowedPanels(() => true, false)).toEqual(['contexts', 'memory', 'categories', 'documents', 'flowCategories', 'workflows', 'runs', 'projects', 'myTasks', 'account', 'newDocument']);
+    expect(allowedPanels((m) => m === 'planner', false)).toEqual(['projects', 'myTasks', 'account']);
     expect(allowedPanels((m) => m === 'memory', false)).toEqual(['contexts', 'memory', 'account']);
   });
 });
 
 describe('categories', () => {
   it('groups panels by module, with administration apart', () => {
-    expect(PANELS.map(categoryOf)).toEqual(['memory', 'memory', 'documents', 'documents', 'flows', 'flows', 'flows', 'admin', 'admin', 'admin', 'admin', 'admin', null, 'documents']);
+    expect(PANELS.map(categoryOf)).toEqual(['memory', 'memory', 'documents', 'documents', 'flows', 'flows', 'flows', 'planner', 'planner', 'admin', 'admin', 'admin', 'admin', 'admin', null, 'documents']);
   });
   it('accepts what earlier versions stored: the Knowledge category, which is gone', () => {
     const old = parseShell(JSON.stringify({ tabs: ['memory'], queries: { memory: '?id=1' }, categoryId: 'knowledge' }));
@@ -226,5 +227,19 @@ describe('the tab of a new document', () => {
     const shell = visit(EMPTY_SHELL, 'newDocument', '', true);
     const state = toShellState(shell, 'newDocument', { host: 'contexts', title: '', newDocument: 'New document' });
     expect(state.tabs![0]!.view).toMatchObject({ type: 'item', id: 'newDocument', panel: 'documents', title: 'New document' });
+  });
+});
+
+describe('project tabs', () => {
+  it('opens a project in a tab of its own and remembers it', () => {
+    let s = visit(EMPTY_SHELL, 'projects', '?project=web', true, 'Web');
+    expect(s.categoryId).toBe('planner');
+    expect(s.tabs).toEqual(['doc:p1']);
+    expect(s.docs.p1).toEqual({ ref: 'web', title: 'Web', kind: 'project' });
+    expect(urlFor(s, 'doc:p1')).toBe('/projects?project=web');
+    s = visit(s, 'projects', '?project=web', true);
+    expect(s.tabs).toEqual(['doc:p1']);
+    expect(activeTab(s, 'projects', '?project=web')).toBe('doc:p1');
+    expect(parseShell(JSON.stringify(s))).toMatchObject({ tabs: ['doc:p1'], docs: { p1: { ref: 'web', kind: 'project' } } });
   });
 });

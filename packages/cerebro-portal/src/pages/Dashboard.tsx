@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Brain, ChartLine, ChartPie, Check, FileText, GripVertical, Workflow, type LucideIcon } from 'lucide-react';
+import { ArrowRight, Brain, ChartLine, ChartPie, Check, FileText, GripVertical, Workflow, SquareKanban, type LucideIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Button, Select } from 'tabdeck-ui';
 import { ActivityHeatmap, ChartCard, DonutChart, LineChart, SegmentedControl } from 'tabdeck-ui/charts';
@@ -9,6 +9,7 @@ import { monthlySeries, topSlices, yearSeries, type Slice } from '../lib/charts'
 import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { useLocale } from '../lib/i18n';
+import { getPlannerStats } from '../lib/planner';
 import { fetchActivity, totalsByDate, type ActivityByModule, type ModuleKey } from '../lib/activity';
 
 type Stats = {
@@ -66,6 +67,13 @@ export function Dashboard() {
   const { canSee, session } = useAuth();
   const modules = useMemo(() => (['memory', 'docs', 'flows'] as ModuleKey[]).filter((m) => canSee(m)), [canSee]);
   const [stats, setStats] = useState<Stats>(EMPTY);
+  // The planner records no activity: it has its figure and no charts.
+  const planner = canSee('planner');
+  const [projects, setProjects] = useState<{ projects: number; open: number } | null>(null);
+  useEffect(() => {
+    if (!planner) return;
+    getPlannerStats().then((s) => setProjects({ projects: s.projects, open: s.tasks - s.tasks_by_status.done }), () => undefined);
+  }, [planner]);
   const [breakdown, setBreakdown] = useState<Breakdown>({ memory: [], docs: [], flows: [] });
   const [activity, setActivity] = useState<ActivityByModule | null>(null);
   const [years, setYears] = useState<number[]>([]);
@@ -131,10 +139,11 @@ export function Dashboard() {
   const detail = (key: string, n: number | null) => (n === null ? undefined : t(key, { count: n }));
 
   const statsBlock = (
-    <div className="grid gap-3.5 @2xl:grid-cols-3">
+    <div className={`grid gap-3.5 ${planner ? '@2xl:grid-cols-2 @5xl:grid-cols-4' : '@2xl:grid-cols-3'}`}>
       {modules.includes('memory') && <Tile to="/memories" icon={Brain} label={t('dashboard.activeMemories')} value={val(stats.memories)} detail={detail('dashboard.contexts', stats.contexts)} />}
       {modules.includes('docs') && <Tile to="/documents" icon={FileText} label={t('dashboard.documents')} value={val(stats.documents)} detail={detail('dashboard.categories', stats.categories)} />}
       {modules.includes('flows') && <Tile to="/workflows" icon={Workflow} label={t('dashboard.flows')} value={val(stats.flows)} detail={detail('dashboard.runs', stats.runs)} />}
+      {planner && <Tile to="/projects" icon={SquareKanban} label={t('dashboard.projects')} value={val(projects?.projects ?? null)} detail={detail('dashboard.openTasks', projects?.open ?? null)} />}
     </div>
   );
 

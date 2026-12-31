@@ -11,6 +11,7 @@ La barra lateral tiene las secciones y, de la seleccionada, sus pantallas.
 | Memoria | Contextos, Registros |
 | Documentos | Categorías, Documentos |
 | Flujos | Categorías, Flujos, Ejecuciones |
+| Planner | Proyectos, Mis tareas |
 | Administración | Usuarios, Grupos, Tokens, Logs, Respaldo |
 
 Solo ves los módulos que tu usuario puede abrir. **Administración** es para administradores.
@@ -19,7 +20,7 @@ Solo ves los módulos que tu usuario puede abrir. **Administración** es para ad
 
 La primera pestaña es el **Resumen**:
 
-- Cifras de memorias activas, documentos y flujos, cada una con un enlace a su pantalla.
+- Cifras de memorias activas, documentos, flujos y proyectos del planner con sus tareas abiertas, cada una con un enlace a su pantalla.
 - **Actividad**: un calendario de lo que pasó cada día, filtrado por módulo, de los últimos 12 meses o de un año concreto.
 - Un gráfico por módulo, con su evolución por mes o su distribución.
 
@@ -27,7 +28,7 @@ La primera pestaña es el **Resumen**:
 
 ## Pestañas {#tabs}
 
-Cada pantalla, documento y flujo se abre en su propia pestaña, así puedes tener varios a mano. Las pestañas abiertas se recuerdan para tu usuario en este navegador.
+Cada pantalla, documento, flujo y proyecto se abre en su propia pestaña, así puedes tener varios a mano. Las pestañas abiertas se recuerdan para tu usuario en este navegador.
 
 Un formulario sin guardar se conserva mientras cambias de pestaña. Cerrar su pestaña, recargar la página o cerrar sesión pregunta antes, para que no se pierda nada por error.
 
@@ -35,7 +36,7 @@ Un formulario sin guardar se conserva mientras cambias de pestaña. Cerrar su pe
 
 Pulsa `Ctrl+K`, o `⌘K` en Mac, para buscar. Encuentra pantallas y también ejecuta acciones:
 
-- Crear un registro, contexto, documento, categoría, flujo, usuario, grupo o token.
+- Crear un registro, contexto, documento, categoría, flujo, proyecto, tarea, usuario, grupo o token.
 - **Descargar respaldo** y **Cambiar contraseña**.
 - Cambiar el tema o el idioma.
 - Abrir **Mi cuenta** o cerrar sesión.

@@ -453,3 +453,75 @@ textarea.cb-input { line-height: 1.55; resize: vertical; }
 .td-menu__controls button { min-height: 44px; min-width: 44px; }
 
 .td-shell[data-phone] .td-view__content:has(> .cb-flush) { padding: 0; }
+
+/* Planner: project tabs, the board's cards, stages. */
+.cb-head__title { display: flex; align-items: center; gap: 6px; }
+.cb-projectfacts { display: flex; flex-wrap: wrap; gap: 2px 14px; margin-top: 2px; color: var(--td-muted-text); }
+.cb-projectfacts a { color: var(--td-accent); font-weight: 600; }
+.cb-projectfacts a:hover { text-decoration: underline; }
+.cb-projectfacts b { color: var(--td-text); }
+.cb-progress { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; color: var(--td-muted-text); font-variant-numeric: tabular-nums; }
+.cb-progress .cb-bar { flex: 0 1 440px; min-width: 120px; height: 7px; }
+.cb-archived { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.cb-archived p { margin: 0; }
+.cb-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.cb-chips button { max-width: 100%; min-height: 30px; padding: 4px 14px; overflow: hidden; border: 1px solid var(--td-line); border-radius: 99px; background: transparent; color: var(--td-text); font: inherit; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.cb-chips button[aria-pressed='true'] { border-color: var(--td-accent); background: var(--td-accent); color: var(--td-on-accent); }
+.cb-chips button:focus-visible, .cb-stage button:focus-visible, .cb-menu__list button:focus-visible, .cb-date__value:focus-visible { outline: 2px solid var(--td-focus); outline-offset: 1px; }
+.cb-board { flex: none; }
+.cb-task { display: flex; flex-direction: column; gap: 6px; }
+.cb-task b { font-weight: 600; }
+.cb-task__alert { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; color: #d97706; font-size: 12px; }
+.cb-task__foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; color: var(--td-muted-text); font-size: 12px; }
+.cb-task__foot > :last-child:not(.cb-badge) { flex: none; }
+.cb-task__foot .cb-badge { color: var(--td-text); }
+.cb-link--start { align-self: flex-start; }
+.cb-date { display: flex; align-items: center; gap: 4px; }
+.cb-date__value { flex: 1; min-width: 0; text-align: start; cursor: pointer; }
+.cb-date__value:disabled { cursor: default; }
+
+.cb-state { display: inline-block; padding: 1px 10px; border: 1px solid; border-radius: 99px; font-size: 11px; white-space: nowrap; color: var(--td-muted-text); }
+.cb-state[data-state='in_progress'] { color: color-mix(in srgb, #2563eb 70%, var(--td-text)); }
+.cb-state[data-state='blocked'] { color: color-mix(in srgb, #d97706 85%, var(--td-text)); }
+.cb-state[data-state='done'] { color: color-mix(in srgb, #16a34a 80%, var(--td-text)); }
+
+.cb-stages { container-type: inline-size; }
+.cb-stage { border: 1px solid var(--td-line); border-radius: var(--td-radius-large); }
+.cb-stage__head { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(80px, 260px) 70px 96px 80px 28px; align-items: center; gap: 10px; min-height: 52px; padding: 6px 10px; }
+.cb-stage__head h2 { min-width: 0; margin: 0; font-size: 14px; font-weight: 600; }
+.cb-stage__head h2 button { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 32px; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: start; overflow-wrap: anywhere; cursor: pointer; }
+.cb-stage__head h2 button > svg { flex: none; }
+.cb-stage__head .cb-bar { width: 100%; }
+.cb-stage__count, .cb-stage__date, .cb-stage__due { color: var(--td-muted-text); font-size: 12px; font-variant-numeric: tabular-nums; }
+.cb-stage__due[data-late] { color: #d97706; }
+.cb-stage__tasks { margin: 0; padding: 0; list-style: none; }
+.cb-stage__tasks li { border-top: 1px solid var(--td-line); }
+.cb-stage__tasks li.cb-muted { padding: 10px 16px; }
+.cb-stage__tasks button { display: grid; grid-template-columns: minmax(0, 1fr) 96px 80px 28px; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 6px 10px 6px 48px; border: 0; background: transparent; color: var(--td-text); font: inherit; text-align: start; cursor: pointer; }
+.cb-stage__tasks button:hover { background: var(--td-surface); }
+.cb-stage__tasks button[aria-current] { background: var(--td-selection); }
+.cb-stage__title { overflow-wrap: anywhere; }
+.cb-stage__tasks .cb-state { justify-self: start; }
+@container (max-width: 700px) {
+  .cb-stage__head { grid-template-columns: auto minmax(0, 1fr) auto; row-gap: 4px; }
+  .cb-stage__head .cb-bar { grid-column: 1 / -1; grid-row: 2; }
+  .cb-stage__count { grid-column: 1; grid-row: 3; white-space: nowrap; }
+  .cb-stage__state { grid-column: 2; grid-row: 3; }
+  .cb-stage__date { grid-column: 3; grid-row: 3; justify-self: end; }
+  .cb-stage__menu { grid-column: 3; grid-row: 1; }
+  .cb-stage__tasks button { grid-template-columns: minmax(0, 1fr) auto; row-gap: 2px; padding-inline: 14px 10px; }
+  .cb-stage__title { grid-column: 1 / -1; }
+  .cb-stage__due { justify-self: end; }
+}
+
+.cb-menu { position: relative; display: inline-flex; }
+.cb-menu__list { position: absolute; z-index: 15; inset-block-start: 100%; inset-inline-end: 0; display: flex; flex-direction: column; min-width: 220px; padding: 6px; border: 1px solid var(--td-field-border); border-radius: var(--td-radius-large); background: var(--td-background); box-shadow: 0 8px 20px rgb(0 0 0 / 0.2); }
+.cb-menu__list button { display: flex; align-items: center; gap: 8px; min-height: 34px; padding: 6px 10px; border: 0; border-radius: var(--td-radius-small); background: transparent; color: var(--td-text); font: inherit; text-align: start; cursor: pointer; }
+.cb-menu__list button:hover:not(:disabled) { background: var(--td-surface); }
+.cb-menu__list button:disabled { opacity: 0.45; cursor: default; }
+.cb-menu__list button[data-danger] { color: var(--td-error); }
+
+.td-shell[data-phone] .cb-projectfacts { font-size: 12px; }
+.td-shell[data-phone] .cb-chips { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; }
+.td-shell[data-phone] .cb-chips button { flex: none; max-width: 240px; min-height: 44px; }
+.td-shell[data-phone] :is(.cb-date__value, .cb-menu__list button, .cb-stage__tasks button, .cb-stage__head h2 button) { min-height: 44px; }

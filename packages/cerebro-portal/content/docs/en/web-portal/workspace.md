@@ -11,6 +11,7 @@ The sidebar has the sections and, for the selected one, its screens.
 | Memory | Contexts, Records |
 | Documents | Categories, Documents |
 | Flows | Categories, Flows, Runs |
+| Planner | Projects, My tasks |
 | Administration | Users, Groups, Tokens, Logs, Backup |
 
 You only see the modules your user can open. **Administration** is for administrators.
@@ -19,7 +20,7 @@ You only see the modules your user can open. **Administration** is for administr
 
 The first tab is the **Overview**:
 
-- Figures of active memories, documents and flows, each one a link to its screen.
+- Figures of active memories, documents, flows and planner projects with their open tasks, each one a link to its screen.
 - **Activity**: a calendar of what happened each day, filtered by module, for the last 12 months or a given year.
 - One chart per module, with its evolution per month or its distribution.
 
@@ -27,7 +28,7 @@ The first tab is the **Overview**:
 
 ## Tabs
 
-Each screen, document and flow opens in its own tab, so you can keep several at hand. The open tabs are remembered for your user in this browser.
+Each screen, document, flow and project opens in its own tab, so you can keep several at hand. The open tabs are remembered for your user in this browser.
 
 A form you have not saved is kept while you move between tabs. Closing its tab, reloading the page or signing out asks first, so nothing is lost by mistake.
 
@@ -35,7 +36,7 @@ A form you have not saved is kept while you move between tabs. Closing its tab, 
 
 Press `Ctrl+K`, or `⌘K` on a Mac, to search. It finds screens and also runs actions:
 
-- Create a record, context, document, category, flow, user, group or token.
+- Create a record, context, document, category, flow, project, task, user, group or token.
 - **Download backup** and **Change password**.
 - Change the theme or the language.
 - Open **My account**, or sign out.

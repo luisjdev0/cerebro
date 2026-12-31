@@ -341,7 +341,7 @@ The planner keeps what a project has to get done: **stages** in order, and in ea
 pending, in progress, blocked (with the reason) or done, with optional start and due dates. Progress is the
 tasks done out of all of them; a stage is done when all its tasks are.
 
-There are no planner screens in the portal yet. Ask your assistant ("how is the website project going?",
+Follow them in the web portal (**Planner**, section 7), ask your assistant ("how is the website project going?",
 "add a task to publish the landing page for Friday", "mark it blocked, we are waiting for the logo") or use the
 command line:
 
@@ -491,7 +491,7 @@ creating a duplicate.
 ## 7. The web portal
 
 Besides the assistant and the CLI, cerebro has a web portal: the same memories,
-documents and flows, in a browser. It is served by the instance itself, at its root
+documents, flows and projects, in a browser. It is served by the instance itself, at its root
 address (for example `https://your-cerebro-host/`). It is available in English and Spanish and in
 light and dark themes. By default both follow your system: the theme of the operating system and the
 language of the browser (English for anything that is not Spanish). The sign-in screen lets you pick
@@ -518,11 +518,11 @@ is allowed to use.
 ### Getting around
 
 The top bar has the search field (`Ctrl+K`, or `⌘K` on a Mac, finds any screen), the theme and
-language buttons and your account menu (name, access level, sign out). The sidebar has three
+language buttons and your account menu (name, access level, sign out). The sidebar has these
 categories, **Memory** (Contexts and Records), **Documents** (Categories and Documents), **Flows**
-(Categories, Flows and Runs) and **Administration** (Users, Groups, Tokens, Logs and Backup;
+(Categories, Flows and Runs), **Planner** (Projects and My tasks) and **Administration** (Users, Groups, Tokens, Logs and Backup;
 administrators only): pick one and then a screen below it. Every screen opens in its own **tab**, once: choosing it again takes you to that tab.
-A document or a flow also opens in a tab of its own. Switching tabs brings back what was open in the screen (a memory, a category, a run), but not
+A document, a flow or a project also opens in a tab of its own. Switching tabs brings back what was open in the screen (a memory, a category, a run), but not
 what you had typed in its filters (the context filter of Records, which is part of the address, is
 kept). **Home** is always the first tab. Each screen keeps its own address,
 so links, the browser's back and forward buttons and reloading work as usual. Open tabs and the
@@ -613,6 +613,17 @@ The master user has no profile to edit: its password is changed in the server's 
 
   The tables of Flows and Runs have resizable and movable columns too, as described above.
 
+- **Planner › Projects** — a card per project with the tasks done, target date and current stage; **View
+  board** opens it in its own tab. **New project** creates one, optionally with its first stages. Picking a
+  card edits it in the panel at the side (name, description, target date, linked memory context and document
+  category), archives or deletes it; its creator or an administrator. **Archived** lists those with **Restore**.
+- **A project** — links to its context and category, its progress, and two views. **Board** has the columns
+  Pending, In progress, Blocked and Done, a filter by stage and **New task**; drag a card with the mouse, or
+  hold it with a finger, or press `Space` and use the arrows. Picking a card opens the task at the side.
+  **Stages** lists them in order with their progress; add, rename, set dates, reorder or delete them.
+- **Planner › My tasks** — the same board across every project you can see, filtered by project and by date
+  (overdue, this week, no date).
+
 Administrators also see an **Administration** category. Its lists work like the others above:
 filters and search on top, **Clear filters** and **Reset columns** next to the main button, and a
 panel at the side to read, create or edit (click the open row again to close it; unsaved changes are
@@ -623,8 +634,8 @@ asked about first). The tables of Users, Groups and Tokens have resizable and mo
   one **Save**, sets or resets the password on its own, and deactivates or reactivates the user.
   Users are deactivated, not deleted, and the last active admin cannot be removed or demoted.
 - **Groups** — cards or a table. The panel sets the name (the slug is fixed once created), the
-  members and, per module, whether the group reaches it and everything in it or only some contexts
-  or categories. Groups can be deleted; their members stay.
+  members and, per module, whether the group reaches it and everything in it or only some contexts,
+  categories or projects. Groups can be deleted; their members stay.
 - **Tokens** — tokens for agents, the CLI and integrations, owned by a user or a service. A new one
   shows its secret **once**, in the panel: copy it then, it is not kept anywhere. The **Active**
   switch in the row turns a token off and on without losing it; **Revoke**, in the panel, removes it

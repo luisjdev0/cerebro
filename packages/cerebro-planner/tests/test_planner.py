@@ -76,8 +76,18 @@ def test_project_shows_progress_and_current_stage(client, root):
     assert now["blocked"] == 1
     assert [s["state"] for s in now["stages"]] == ["done", "in_progress"]
     listed = get(client, root, "/projects", limit=100)
-    assert slug in [p["slug"] for p in listed["items"]]
-    assert "description" not in listed["items"][0]
+    row = next(p for p in listed["items"] if p["slug"] == slug)
+    assert "description" not in row
+    # what a card of the portal shows without asking for each project
+    assert (row["excerpt"], row["stage_count"], row["current_stage"]["position"]) == ("What it is", 2, 1)
+
+
+def test_listing_excerpt_is_short_and_null_without_a_description(client, root):
+    long = make_project(client, root, description="x" * 500)["slug"]
+    bare = make_project(client, root, stages=[])["slug"]
+    rows = {p["slug"]: p for p in get(client, root, "/projects", limit=100)["items"]}
+    assert rows[long]["excerpt"] == "x" * 200
+    assert (rows[bare]["excerpt"], rows[bare]["stage_count"], rows[bare]["current_stage"]) == (None, 0, None)
 
 
 def test_slug_is_unique_and_shaped(client, root):

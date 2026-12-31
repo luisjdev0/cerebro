@@ -42,6 +42,8 @@ flowchart TD
     tabs --> screen["Monta la pantalla de la pestaña activa"]
 ```
 
+El tablero del planner y la lista ordenable de etapas son componentes de Tabdeck UI (`tabdeck-ui/board`). La pestaña de un proyecto guarda en memoria su vista, el filtro por etapa y el panel abierto.
+
 Como las pestañas inactivas se desmontan, el texto sin guardar vive en `lib/drafts.ts`: mapas en memoria, nunca en el almacenamiento, que se vacían al cerrar sesión, con los secretos aparte. Cerrar una pestaña con borrador, salir de la página o cerrar sesión pregunta antes.
 
 El tema y el idioma se eligen como claro, oscuro o sistema e inglés, español o sistema (`lib/preferences.ts`). Un script pequeño, `public/theme.js`, aplica el tema antes de que cargue la aplicación.

@@ -1,21 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AdminUser, ApiToken, Group } from './admin';
-import {
-  emptyScope,
-  filterGroups,
-  filterTokens,
-  filterUsers,
-  hasEmptyRestriction,
-  listChanges,
-  packList,
-  packScope,
-  restrictedModules,
-  scopeFrom,
-  scopesPayload,
-  sortRows,
-  tokenReach,
-  unpackScope,
-} from './adminForms';
+import { emptyScope, filterGroups, filterTokens, filterUsers, hasEmptyRestriction, listChanges, packList, packScope, restrictedModules, scopeFrom, scopesPayload, sortRows, tokenReach, unpackScope } from './adminForms';
 
 const user = (patch: Partial<AdminUser>): AdminUser => ({ id: patch.name ?? 'x', name: 'x', email: null, access_level: 'user', created_at: '2026-01-01', revoked_at: null, has_password: false, groups: [], ...patch });
 const token = (patch: Partial<ApiToken>): ApiToken => ({ id: patch.name ?? 'x', name: 'x', user_id: null, scopes: ['read'], access_level: 'user', allowed_modules: null, module_scopes: {}, created_at: '2026-01-01', revoked_at: null, expires_at: null, disabled_at: null, ...patch });
@@ -77,5 +62,17 @@ describe('lists', () => {
     const read = { name: (u: AdminUser) => u.name };
     expect(sortRows(users, { key: 'name', direction: 'descending' }, read, 'en').map((u) => u.name)).toEqual(['old', 'bob', 'ana']);
     expect(sortRows(users, { key: 'nope', direction: 'ascending' }, read, 'en')).toBe(users);
+  });
+});
+
+describe('planner scopes', () => {
+  // Saving a group's access once dropped its planner grant, and with it the list of projects.
+  it('keeps the planner module and its projects through the form', () => {
+    const scope = scopeFrom(['docs', 'planner'], { planner: { projects: ['web'] } });
+    const saved = unpackScope(packScope(scope));
+    expect(saved.modules).toEqual(['docs', 'planner']);
+    expect(scopesPayload(saved)).toEqual({ planner: { projects: ['web'] } });
+    expect(tokenReach('user', undefined, saved)).toEqual({ allowed_modules: ['docs', 'planner'], module_scopes: { planner: { projects: ['web'] } } });
+    expect(restrictedModules({ planner: { projects: ['web'] } }).planner).toBe(true);
   });
 });

@@ -5,24 +5,26 @@ import type { ScopeValue } from '../lib/adminForms';
 import { listCategories as listDocCategories } from '../lib/documents';
 import { listFlowCategories } from '../lib/flows';
 import { listContexts } from '../lib/memories';
+import { listProjects } from '../lib/planner';
 import { Picker, Switch } from './adminUi';
 
 type Option = { slug: string; name: string };
 
 function useOptions(): Record<ModuleId, Option[] | null> {
-  const [opts, setOpts] = useState<Record<ModuleId, Option[] | null>>({ memory: null, docs: null, flows: null });
+  const [opts, setOpts] = useState<Record<ModuleId, Option[] | null>>({ memory: null, docs: null, flows: null, planner: null });
   useEffect(() => {
     const set = (m: ModuleId) => (o: Option[]) => setOpts((p) => ({ ...p, [m]: o }));
     listContexts().then(set('memory'), () => set('memory')([]));
     listDocCategories().then(set('docs'), () => set('docs')([]));
     listFlowCategories().then(set('flows'), () => set('flows')([]));
+    listProjects().then(set('planner'), () => set('planner')([]));
   }, []);
   return opts;
 }
 
 /**
  * Which modules are enabled and, for each, whether everything in it is reachable or only some
- * contexts/categories. Used for a group's scopes and when creating a token.
+ * contexts/categories/projects. Used for a group's scopes and when creating a token.
  */
 export function ScopeEditor({ value, onChange, disabled }: { value: ScopeValue; onChange: (v: ScopeValue) => void; disabled?: boolean }) {
   const { t } = useTranslation();

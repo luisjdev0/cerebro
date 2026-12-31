@@ -11,6 +11,7 @@ import './index.css';
 import 'tabdeck-ui/styles.css';
 import 'tabdeck-ui/charts.css';
 import 'tabdeck-ui/data.css';
+import 'tabdeck-ui/board.css';
 import './screens.css';
 import './lib/i18n';
 import { startPreferences } from './lib/preferences';
