@@ -209,7 +209,7 @@ function TaskForm({ taskId, task, current, title, picker, defaults, boardLink, o
         </label>
         <label className="cb-field">
           <span>{t('planner.task.status')}</span>
-          <select className="cb-input" disabled={readOnly} value={form.status} onChange={(e) => update({ status: e.target.value as Status })}>
+          <select className="cb-input" data-status={form.status} disabled={readOnly} value={form.status} onChange={(e) => update({ status: e.target.value as Status })}>
             {STATUSES.map((s) => (
               <option key={s} value={s}>{t(`planner.status.${s}`)}</option>
             ))}
