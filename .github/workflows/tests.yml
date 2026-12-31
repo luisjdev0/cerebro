@@ -66,6 +66,7 @@ jobs:
             -e ./packages/cerebro-docs \
             -e ./packages/cerebro-flows \
             -e ./packages/cerebro-planner \
+            -e ./packages/cerebro-hooks \
             -e ./packages/cerebro-cli \
             -e ./packages/cerebro-mcp
           pip check
@@ -95,6 +96,10 @@ jobs:
       - name: cerebro-planner
         if: ${{ !cancelled() }}
         working-directory: packages/cerebro-planner
+        run: python -m pytest -q
+      - name: cerebro-hooks
+        if: ${{ !cancelled() }}
+        working-directory: packages/cerebro-hooks
         run: python -m pytest -q
       - name: cerebro-cli
         if: ${{ !cancelled() }}
