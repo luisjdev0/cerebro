@@ -1032,8 +1032,7 @@
         "description": "Coloca una tarea encima de otra del mismo estado, o al final, en el orden propio de quien llama (`GET /tasks?order=manual`). Es una vista personal: la tarea y el tablero de su proyecto no cambian.",
         "params": {
           "task_id": "Id de la tarea.",
-          "authorization": "`Bearer <token>`: un token de API o de sesión.",
-          "x-agent-name": "Nombre del agente que llama, que queda como autor. Solo se usa con el token raíz; con cualquier otro token se registra su propio nombre."
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
         }
       }
     },
