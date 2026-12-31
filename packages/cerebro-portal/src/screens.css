@@ -531,3 +531,35 @@ textarea.cb-input { line-height: 1.55; resize: vertical; }
 .td-shell[data-phone] .cb-chips { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; }
 .td-shell[data-phone] .cb-chips button { flex: none; max-width: 240px; min-height: 44px; }
 .td-shell[data-phone] :is(.cb-date__value, .cb-menu__list button, .cb-stage__tasks button, .cb-stage__head h2 button) { min-height: 44px; }
+
+/* A status list wears the color of its status, the one its board column has. */
+select[data-status='pending'], select[data-status] option[value='pending'] { --cb-status: #64748b; }
+select[data-status='in_progress'], select[data-status] option[value='in_progress'] { --cb-status: #2563eb; }
+select[data-status='blocked'], select[data-status] option[value='blocked'] { --cb-status: #d97706; }
+select[data-status='done'], select[data-status] option[value='done'] { --cb-status: #16a34a; }
+.td-shell select[data-status] {
+  border: 1px solid color-mix(in srgb, var(--cb-status) 45%, transparent);
+  border-radius: 99px;
+  background: radial-gradient(circle at 15px 50%, var(--cb-status) 4px, transparent 4.5px),
+    color-mix(in srgb, var(--cb-status) 14%, var(--td-background));
+  color: color-mix(in srgb, var(--cb-status) 60%, var(--td-text));
+  font-weight: 600;
+  padding-inline-start: 28px;
+}
+.td-shell select[data-status]:dir(rtl) {
+  background: radial-gradient(circle at calc(100% - 15px) 50%, var(--cb-status) 4px, transparent 4.5px),
+    color-mix(in srgb, var(--cb-status) 14%, var(--td-background));
+}
+.cb-rowselect .td-select::after { border-color: currentColor; }
+/* The open list, where the browser lets it be styled: a dot of each status. */
+.td-shell select[data-status] option { color: var(--td-text); font-weight: 500; }
+.td-shell select[data-status] option::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-inline-end: 8px;
+  border-radius: 99px;
+  background: var(--cb-status);
+}
+.td-shell select[data-status] option::checkmark { order: 1; margin-inline-start: auto; }

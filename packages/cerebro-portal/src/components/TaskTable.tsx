@@ -59,6 +59,7 @@ export function TaskTable({ tasks, total, group, groupLabel, selected, onSelect,
             hideLabel
             placeholder={false}
             value={task.status}
+            data-status={task.status}
             options={STATUSES.map((status) => ({ value: status, label: t(`planner.status.${status}`) }))}
             onChange={(event) => onStatus(task, event.target.value as Status)}
           />
