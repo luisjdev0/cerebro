@@ -32,4 +32,4 @@ Las etapas en orden, cada una con su avance, estado y fecha meta. Abre una para 
 
 ## Mis tareas {#my-tasks}
 
-**Planner › Mis tareas** es el mismo tablero con las tareas de todos los proyectos que ves, cada tarjeta etiquetada con su proyecto. Filtra por **Proyecto** y por **Fecha**: **Vencidas**, **Esta semana** o **Sin fecha**. Las tarjetas se mueven entre columnas; el orden dentro de una columna es por fecha límite.
+**Planner › Mis tareas** es el mismo tablero con las tareas de todos los proyectos que ves, cada tarjeta etiquetada con su proyecto. Filtra por **Proyecto** y por **Fecha**: **Vencidas**, **Esta semana** o **Sin fecha**. Las tarjetas se mueven entre columnas y dentro de una. Una columna empieza ordenada por fecha límite; cuando mueves una tarjeta en ella, conserva tu orden, y las tareas nuevas van después. Ese orden es solo tuyo: no cambia el tablero de un proyecto ni lo que ven los demás.

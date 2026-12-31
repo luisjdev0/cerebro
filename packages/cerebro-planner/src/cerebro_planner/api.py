@@ -156,6 +156,10 @@ class TaskMove(StrictIn):
     blocked_reason: Reason = Field(default=None, description="Why it is blocked. Only when the column is blocked.")
 
 
+class TaskRank(StrictIn):
+    before_id: UUID | None = Field(default=None, description="Place it above this task of its column. At the end when missing.")
+
+
 class Progress(BaseModel):
     done: int
     total: int
@@ -491,6 +495,11 @@ TASK_COLUMNS = f"""
     p.slug AS project_slug, p.name AS project_name, p.archived_at AS project_archived_at, s.name AS stage_name
 """
 TASK_FROM = "tasks t JOIN projects p ON p.id = t.project_id JOIN stages s ON s.id = t.stage_id"
+
+
+def ranker(principal: Principal) -> UUID:
+    """Whose personal order applies. Tokens of no user (root, service) share one."""
+    return principal.user_id or UUID(int=0)
 
 
 def task_out(row: asyncpg.Record) -> dict[str, Any]:
@@ -1235,6 +1244,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         due: Annotated[DueFilter | None, Query(description="`overdue` (past and not done), `this_week` (today to Sunday) or `none` (no due date).")] = None,
         limit: Annotated[int, Query(ge=1, le=100, description="Page size.")] = 50,
         offset: Annotated[int, Query(ge=0, description="Tasks to skip.")] = 0,
+        order: Annotated[
+            Literal["due", "manual"],
+            Query(description="`due`: soonest due date first. `manual`: the caller's own order (`/tasks/{task_id}/rank`), the rest after it by due date."),
+        ] = "due",
         today: Today = None,
     ):
         params: list[Any] = []
@@ -1265,9 +1278,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             filters.append(f"t.due_date BETWEEN ${len(params) - 1} AND ${len(params)}")
         where = " AND ".join(filters)
         total = await pool.fetchval(f"SELECT count(*) FROM {TASK_FROM} WHERE {where}", *params)
+        source, first = TASK_FROM, ""
+        if order == "manual":
+            params.append(ranker(principal))
+            source += f" LEFT JOIN task_ranks r ON r.task_id = t.id AND r.status = t.status AND r.user_id = ${len(params)}"
+            first = "r.position NULLS LAST, "
         rows = await pool.fetch(
-            f"SELECT {TASK_COLUMNS} FROM {TASK_FROM} WHERE {where} "
-            f"ORDER BY t.due_date NULLS LAST, p.name, p.id, {STATUS_RANK}, t.position, t.created_at, t.id "
+            f"SELECT {TASK_COLUMNS} FROM {source} WHERE {where} "
+            f"ORDER BY {first}t.due_date NULLS LAST, p.name, p.id, {STATUS_RANK}, t.position, t.created_at, t.id "
             f"LIMIT ${len(params) + 1} OFFSET ${len(params) + 2}",
             *params,
             limit,
@@ -1334,6 +1352,51 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 if new_status != task["status"]:
                     await record_status(conn, task_id, task["status"], new_status, author)
                 return task_out(await require_task(conn, principal, task_id))
+
+    @app.post(
+        "/tasks/{task_id}/rank",
+        status_code=status.HTTP_204_NO_CONTENT,
+        tags=["Tasks"],
+        summary="Order a task among your own",
+        description=(
+            "Places a task above another of the same status, or at the end, in the caller's own order "
+            "(`GET /tasks?order=manual`). A personal view: the task and its project's board do not change."
+        ),
+    )
+    async def rank_task(task_id: TaskId, body: TaskRank, pool: Pool, principal: Writer):
+        if body.before_id == task_id:
+            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="a task cannot go above itself")
+        user = ranker(principal)
+        async with pool.acquire() as conn:
+            async with conn.transaction():
+                await conn.execute("SELECT pg_advisory_xact_lock(hashtext($1))", f"task_ranks:{user}")
+                task = await require_task(conn, principal, task_id, write=False)
+                params: list[Any] = []
+                filters = scoped_projects(principal, params, False)
+                filters.append(read_condition(principal, params))
+                params.extend([task["status"], user])
+                rows = await conn.fetch(
+                    f"SELECT t.id FROM {TASK_FROM} "
+                    f"LEFT JOIN task_ranks r ON r.task_id = t.id AND r.status = t.status AND r.user_id = ${len(params)} "
+                    f"WHERE {' AND '.join(filters)} AND t.status = ${len(params) - 1} "
+                    f"ORDER BY r.position NULLS LAST, t.due_date NULLS LAST, p.name, p.id, t.position, t.created_at, t.id",
+                    *params,
+                )
+                ids = [r["id"] for r in rows if r["id"] != task_id]
+                if body.before_id is not None and body.before_id not in ids:
+                    raise HTTPException(
+                        status_code=status.HTTP_409_CONFLICT,
+                        detail="the task to place it above is not in that column - read your tasks again",
+                    )
+                ids.insert(len(ids) if body.before_id is None else ids.index(body.before_id), task_id)
+                await conn.execute(
+                    "INSERT INTO task_ranks (user_id, task_id, status, position) "
+                    "SELECT $1, n.id, $2, n.ordinality - 1 FROM unnest($3::uuid[]) WITH ORDINALITY AS n(id, ordinality) "
+                    "ON CONFLICT (user_id, task_id) DO UPDATE SET status = excluded.status, position = excluded.position",
+                    user,
+                    task["status"],
+                    ids,
+                )
 
     @app.post(
         "/tasks/{task_id}/move",

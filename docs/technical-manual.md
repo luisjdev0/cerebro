@@ -792,9 +792,10 @@ activity endpoint.
 | GET | `/projects/{slug}/board` | read | tasks in one column per status (`stage`, `limit` per column) |
 | GET | `/projects/{slug}/stages` | read | stage view with tasks |
 | POST | `/projects/{slug}/tasks` | write | create a task (current stage by default) |
-| GET | `/tasks` | read | tasks across projects (`project`, `stage`, `status`, `due`), soonest due first |
+| GET | `/tasks` | read | tasks across projects (`project`, `stage`, `status`, `due`), soonest due first; `order=manual` for the caller's own order |
 | GET, PATCH, DELETE | `/tasks/{task_id}` | read, write | read, edit, delete |
 | POST | `/tasks/{task_id}/move` | write | move to a column, above `before_id` or at the end |
+| POST | `/tasks/{task_id}/rank` | write | place it among the caller's own tasks of that status; the task itself does not change |
 
 ### 3.4 Logs endpoints (portal)
 

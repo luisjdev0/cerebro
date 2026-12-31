@@ -1,6 +1,6 @@
 # Planner schema {#data-planner}
 
-Owned by `cerebro-planner`. Migrations: `packages/cerebro-planner/db/migrations/` (`001`), applied by `cerebro_planner.db.apply_migrations`.
+Owned by `cerebro-planner`. Migrations: `packages/cerebro-planner/db/migrations/` (`001`, `002`), applied by `cerebro_planner.db.apply_migrations`.
 
 ## Diagram {#diagram}
 
@@ -9,6 +9,7 @@ erDiagram
   projects ||--o{ stages : "has"
   projects ||--o{ tasks : "has"
   stages ||--o{ tasks : "groups"
+  tasks ||--o{ task_ranks : "personal order"
   tasks ||--o{ task_status_history : "status changes"
   projects {
     uuid id PK
@@ -50,6 +51,12 @@ erDiagram
     timestamptz updated_at
     timestamptz started_at
     timestamptz completed_at
+  }
+  task_ranks {
+    uuid user_id PK
+    uuid task_id PK
+    text status
+    integer position
   }
   task_status_history {
     bigint id PK
@@ -166,6 +173,25 @@ Every status a task has had, so that indicators over time can be computed later.
 **Lifecycle.** Append only.
 
 **Code.** Written by `record_status`.
+
+### `cerebro_planner.task_ranks` {#task_ranks}
+
+The order each person gives their own "My tasks" columns. It never changes a task.
+
+| Column | Type | Null | Default | Meaning |
+|---|---|---|---|---|
+| `user_id` | `uuid` | no | none | Whose order it is. Tokens of no user share the nil UUID. |
+| `task_id` | `uuid` | no | none | The task. |
+| `status` | `text` | no | none | The column it was ordered in; ignored once the task leaves it. |
+| `position` | `integer` | no | none | Place among that person's tasks of that status. |
+
+**Constraints and indexes.**
+
+- Primary key `(user_id, task_id)`; `ON DELETE CASCADE` from `tasks`; an index on the task.
+
+**Lifecycle.** A column is renumbered each time a task is placed in it.
+
+**Code.** `api.py` (`rank_task`, `list_tasks`).
 
 ### `cerebro_planner.schema_migrations` {#schema_migrations}
 

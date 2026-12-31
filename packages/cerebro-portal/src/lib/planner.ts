@@ -112,12 +112,16 @@ export async function getTaskColumns(filters: { project?: string; due?: DueFilte
   return Promise.all(
     STATUSES.map(async (status) => {
       const page = await api<{ items: TaskSummary[]; total: number }>(
-        `/planner/tasks${query({ project: filters.project, due: filters.due, status, limit: COLUMN_LIMIT, today: today() })}`,
+        `/planner/tasks${query({ project: filters.project, due: filters.due, status, order: 'manual', limit: COLUMN_LIMIT, today: today() })}`,
       );
       return { status, total: page.total, tasks: page.items };
     }),
   );
 }
+
+/** The place of a task among the caller's own, in "My tasks". */
+export const rankTask = (id: string, beforeId: string | null) =>
+  api<void>(`/planner/tasks/${enc(id)}/rank`, { method: 'POST', body: JSON.stringify(beforeId ? { before_id: beforeId } : {}) });
 
 export type TaskInput = {
   title: string;

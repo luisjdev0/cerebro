@@ -187,6 +187,31 @@ def test_cards_move_between_columns_and_keep_their_order(client, root):
     assert move(c, before_id=elsewhere["id"]).status_code == 409
 
 
+def test_each_caller_orders_their_tasks_without_touching_the_board(client, root):
+    slug = make_project(client, root)["slug"]
+    a, b, c = (make_task(client, root, slug, title) for title in "abc")
+
+    def mine(order="manual"):
+        params = {"project": slug, "status": "pending", "order": order}
+        return [t["title"] for t in client.get("/tasks", headers=root, params=params).json()["items"]]
+
+    def rank(task, **body):
+        return client.post(f"/tasks/{task['id']}/rank", headers=root, json=body)
+
+    assert rank(c, before_id=a["id"]).status_code == 204
+    assert mine() == ["c", "a", "b"]
+    assert mine("due") == ["a", "b", "c"]
+    assert column(client, root, slug) == ["a", "b", "c"]  # the project's board is its own order
+    assert rank(c).status_code == 204
+    assert mine() == ["a", "b", "c"]
+    assert rank(c, before_id=c["id"]).status_code == 422
+    # a task that changes column leaves its old place behind
+    client.post(f"/tasks/{b['id']}/move", headers=root, json={"status": "done"})
+    assert rank(a, before_id=b["id"]).status_code == 409
+    make_task(client, root, slug, "d")
+    assert mine() == ["a", "c", "d"]  # not ordered yet: after the ordered ones
+
+
 def test_blocked_reason_belongs_to_blocked_tasks(client, root):
     slug = make_project(client, root)["slug"]
     assert client.post(f"/projects/{slug}/tasks", headers=root, json={"title": "x", "blocked_reason": "y"}).status_code == 422
