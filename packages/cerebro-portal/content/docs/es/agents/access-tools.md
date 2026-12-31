@@ -9,7 +9,7 @@ Las herramientas `auth_*` administran usuarios, grupos y tokens. Requieren el ni
 | `auth_create_user` | Crea un usuario: `name` y, opcionalmente, `email` y `access_level` |
 | `auth_list_users` | Lista los usuarios |
 | `auth_create_group` | Crea un grupo: `slug` y `name` |
-| `auth_set_group_scopes` | Define los módulos de un grupo y, opcionalmente, sus contextos o categorías. Reemplaza lo que había |
+| `auth_set_group_scopes` | Define los módulos de un grupo y, opcionalmente, sus contextos, categorías o proyectos. Reemplaza lo que había |
 | `auth_add_group_member` | Agrega un usuario a un grupo |
 | `auth_create_token` | Crea un token para un `user`, o un token de servicio con un `access_level` (`owner` o `admin`). El de un administrador no se puede acotar a módulos ni alcances |
 | `auth_list_tokens` | Lista los tokens, sin secretos |

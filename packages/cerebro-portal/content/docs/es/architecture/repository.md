@@ -6,7 +6,7 @@ Un solo repositorio contiene todas las partes. Cada carpeta de `packages/` es un
 
 | Ruta | Qué contiene |
 |---|---|
-| `packages/` | Los ocho paquetes |
+| `packages/` | Los nueve paquetes |
 | `gateway/Caddyfile` | La tabla de rutas del único punto de entrada |
 | `gateway/install/` | Scripts de instalación de la línea de comandos, servidos en `/install/` |
 | `compose.yaml`, `.env.example` | El sistema completo y todos los ajustes |
@@ -26,13 +26,14 @@ flowchart LR
     clients --> memory["cerebro-memory"]
     clients --> docs["cerebro-docs"]
     clients --> flows["cerebro-flows"]
+    clients --> planner["cerebro-planner"]
     clients --> auth["cerebro-auth"]
-    portal["cerebro-portal: TypeScript"] --> memory & docs & flows & auth
+    portal["cerebro-portal: TypeScript"] --> memory & docs & flows & planner & auth
 ```
 
 ## Dónde está cada cosa en un servicio {#service-files}
 
-Los cuatro servicios tienen la misma forma, bajo `packages/<package>/src/<module>/`.
+Los cinco servicios tienen la misma forma, bajo `packages/<package>/src/<module>/`.
 
 | Archivo | Contenido |
 |---|---|
@@ -50,6 +51,7 @@ La lógica de cada módulo vive junto a ellos:
 | `cerebro-memory` | `retrieval.py` (búsqueda híbrida), `context_engine.py`, `graph.py`, `embeddings.py`, `security.py`, `markdown_importer.py` |
 | `cerebro-docs` | `sections.py` (edición por encabezado), `slugs.py` |
 | `cerebro-flows` | `engine.py`, `schema.py` (modelo del YAML), `diagram.py` |
+| `cerebro-planner` | Todas sus reglas están en `api.py` |
 | `cerebro-auth` | `passwords.py`, `oauth.py`, `account.py` |
 
 ## Qué puede hacer cada paquete {#boundaries}
@@ -59,6 +61,7 @@ La lógica de cada módulo vive junto a ellos:
 | `cerebro-memory` | Recuerdos, contextos, relaciones, búsqueda. Dueño de `cerebro_memory` | Escribir en otros esquemas |
 | `cerebro-docs` | Documentos, categorías, versiones, redirecciones. Dueño de `cerebro_docs` | Escribir en otros esquemas |
 | `cerebro-flows` | Valida y ejecuta flujos. Dueño de `cerebro_flows` y de los punteros de ejecución | Ejecutar las herramientas que menciona un paso: eso lo hace quien llama |
+| `cerebro-planner` | Proyectos, etapas y tareas. Dueño de `cerebro_planner` | Leer otros módulos: guarda sus slugs como texto |
 | `cerebro-auth` | Usuarios, grupos, tokens, inicio de sesión, OAuth, respaldo. Dueño de `cerebro_auth` | Estar en el camino de las demás peticiones |
 | `cerebro-clients` | Un método por endpoint y el reporte de errores | Validar o decidir algo |
 | `cerebro-mcp` | Convierte llamadas de herramientas en llamadas del cliente y recorta las respuestas para un modelo | Tener lógica de negocio o manejar contraseñas |

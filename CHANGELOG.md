@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added (planner)
+
+- **New module `cerebro-planner`**: projects with ordered stages and tasks (`pending`, `in_progress`, `blocked`
+  with its reason, `done`), optional target date per project and per stage, optional start and due dates, and a
+  reference to a memory context and a document category. Progress, the current stage and each stage's state are
+  derived from the tasks. API at `/api/planner`: project list with progress, kanban board, stage view and tasks
+  across projects (by project, status and due date). Projects can be archived and restored. Every status change
+  of a task is recorded, with when it started and finished, for reports to come. One new service and schema.
+- **Access**: `planner` is a module of `allowed_modules` and project slugs are its scopes, with the same rules as
+  the others. One new `cerebro-auth` migration, which also adds `planner` to active administrator service tokens
+  that named the three earlier modules. Creating an administrator token that names modules now needs all four.
+  Groups and `owner` service tokens get the planner only when it is granted to them; the portal's access screens
+  do not know the module yet and drop it when a group's access is saved there.
+- MCP: eight `planner_*` tools and `planner` in `content_size`. CLI: `cerebro planner` (`project`, `board`,
+  `stage`, `task`), `--planner-projects` on tokens and groups, and `planner` in `cerebro size`. The skill
+  changed: upload it again.
+- The portal has no planner screens yet; its documentation site and API reference cover the module.
+
 ### Added (exact expiry and temporary contexts)
 
 - **Expiry date and time**: memories accept `expires_at` (with a time zone, in the future) when they are

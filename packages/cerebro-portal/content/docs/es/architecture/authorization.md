@@ -1,12 +1,12 @@
 # Autorización {#authorization}
 
-Lo que puede hacer alguien ya autenticado. Las reglas están en el `auth.py` de cada servicio (`get_principal`) y en los filtros de cada ruta. Se aplican dos barreras, una tras otra: **qué es visible** (módulos, alcances, contextos o categorías) y **de quién es**.
+Lo que puede hacer alguien ya autenticado. Las reglas están en el `auth.py` de cada servicio (`get_principal`) y en los filtros de cada ruta. Se aplican dos barreras, una tras otra: **qué es visible** (módulos, alcances, contextos, categorías o proyectos) y **de quién es**.
 
 ## Niveles {#levels}
 
 Un token de un usuario toma el `access_level` del usuario. Un token sin usuario lleva el suyo.
 
-| Nivel | Contextos y categorías | Propiedad |
+| Nivel | Contextos, categorías y proyectos | Propiedad |
 |---|---|---|
 | `admin` | Todos: cada módulo, contexto y categoría. A un administrador nunca se le acota | Ve y cambia todo |
 | `owner` | Unión de los alcances de sus grupos, reducida por el token | El contenido de quienes comparten un grupo con él, y el suyo |
@@ -37,7 +37,7 @@ flowchart TD
 
 ## Propiedad {#ownership}
 
-`owner_user_id` en recuerdos, documentos y definiciones de flujo registra quién los creó.
+`owner_user_id` en recuerdos, documentos, definiciones de flujo y tareas registra quién los creó.
 
 | Quien llama | `owner_filter` |
 |---|---|
@@ -49,7 +49,7 @@ El contenido sin dueño (creado por el token raíz o uno de servicio) no coincid
 
 ## Leer lo que comparte un grupo {#shared}
 
-Un `user` también **lee** los contextos y categorías que uno de sus grupos nombra uno por uno. Un permiso de grupo sobre un módulo entero no agrega nada aquí, y la lista del propio token sigue limitándolo. `Principal.read_filter` los agrega como condición extra (`or_contexts`, o su equivalente para categorías). Escribir sigue exigiendo ser el dueño.
+Un `user` también **lee** los contextos, categorías y proyectos que uno de sus grupos nombra uno por uno. Un permiso de grupo sobre un módulo entero no agrega nada aquí, y la lista del propio token sigue limitándolo. `Principal.read_filter` los agrega como condición extra (`or_contexts`, o su equivalente para categorías). Escribir sigue exigiendo ser el dueño.
 
 ## Respuestas ante lo prohibido {#responses}
 
@@ -69,7 +69,7 @@ El control de propiedad de un elemento se hace antes que el de contexto, así un
 
 **Slugs reservados.** Un slug nombrado en el `module_scopes` de cualquier grupo solo puede dárselo un admin a un contenedor nuevo o renombrado (`require_unreserved`), y `POST /groups/{slug}/scopes` se niega a agregar un slug que no existe (`cerebro_auth.grants`).
 
-Los contextos y las categorías tienen `created_by_user_id`. Solo ese usuario o un admin pueden modificarlos o borrarlos (`Principal.may_modify`): compartir grupo como `owner` no basta. Uno sin creador es solo para admins. Agregar contenido a un contenedor no es modificarlo.
+Los contextos, las categorías y los proyectos tienen `created_by_user_id`. Solo ese usuario o un admin pueden modificarlos o borrarlos (`Principal.may_modify`): compartir grupo como `owner` no basta. Uno sin creador es solo para admins. Agregar contenido a un contenedor no es modificarlo.
 
 ## Administración {#administration}
 

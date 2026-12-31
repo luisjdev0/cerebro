@@ -17,9 +17,10 @@ Modules (each an independent Python package under `packages/`):
 | `cerebro-memory` | Semantic/episodic/procedural/decision memory, with a Context Engine (automatic scoping) | 8000 |
 | `cerebro-docs` | Complete markdown documents, categories, versioning, redirects | 8000 |
 | `cerebro-flows` | Step-by-step workflow execution engine ("traffic light"), Redis + Postgres | 8000 |
-| `cerebro-auth` | Owns the shared `cerebro_auth` schema (users, groups, tokens); memory/docs/flows validate every request against it directly | 8000 |
-| `cerebro-clients` | Shared thin httpx SDK (`MemoryClient`/`DocsClient`/`FlowsClient`/`AuthClient`) — no business logic | — |
-| `cerebro-mcp` | Single MCP server (`FastMCP`; stdio, and streamable HTTP at the gateway's `/mcp`: OAuth sign-in for connectors or a token header) exposing `memory_*`/`docs_*`/`flow_*`/`auth_*` as tools | — |
+| `cerebro-planner` | Projects, ordered stages and tasks (kanban board); progress and stage state derived from the tasks | 8000 |
+| `cerebro-auth` | Owns the shared `cerebro_auth` schema (users, groups, tokens); memory/docs/flows/planner validate every request against it directly | 8000 |
+| `cerebro-clients` | Shared thin httpx SDK (`MemoryClient`/`DocsClient`/`FlowsClient`/`PlannerClient`/`AuthClient`) — no business logic | — |
+| `cerebro-mcp` | Single MCP server (`FastMCP`; stdio, and streamable HTTP at the gateway's `/mcp`: OAuth sign-in for connectors or a token header) exposing `memory_*`/`docs_*`/`flow_*`/`planner_*`/`auth_*` as tools | — |
 | `cerebro-cli` | CLI (`cerebro <module> <subcommand>`) on top of `cerebro-clients`; interactive layer (`rich` + `questionary`) that walks the argparse tree | — |
 | `cerebro-portal` | Web portal (React + Vite + TS + Tailwind, Ixchel components); static SPA served by nginx behind the gateway, talks to the same APIs and session tokens | 80 (internal, via the gateway) |
 
@@ -32,10 +33,10 @@ never hardcode ports, everything is `${VAR:-default}`).
 Every new feature in a module follows the same path, in this order:
 
 1. **SQL migration** (`packages/<package>/db/migrations/`) — each service has its
-   own Postgres schema (`cerebro_memory`, `cerebro_docs`, `cerebro_flows`), all in
+   own Postgres schema (`cerebro_memory`, `cerebro_docs`, `cerebro_flows`, `cerebro_planner`), all in
    the **same** shared Postgres instance (`pgvector/pgvector:pg17`).
 2. **FastAPI API** (`packages/<package>/src/<package>/api.py`) — token auth
-   (`Authorization: Bearer`). memory/docs/flows validate every request by reading
+   (`Authorization: Bearer`). memory/docs/flows/planner validate every request by reading
    the shared `cerebro_auth` schema directly (cross-schema query, same Postgres,
    no network hop) — see "Auth model" below. `cerebro-auth` itself is the one
    service that owns token/user/group management (`POST /tokens`, `/users`,
@@ -94,14 +95,14 @@ Python dependencies are pinned: after changing those of a `pyproject.toml`, run 
   default) with a database built from the migrations and fails when they differ.
 - **The skill must follow the MCP tools.** `skills/cerebro/` (`SKILL.md` + `references/*.md`) is
   what teaches a model to use the MCP tools, and it is not generated. Whenever you add, remove,
-  rename or change the behavior of a `memory_*`/`docs_*`/`flow_*`/`auth_*` tool, update the skill in the
+  rename or change the behavior of a `memory_*`/`docs_*`/`flow_*`/`planner_*`/`auth_*` tool, update the skill in the
   same change (in English) and mention it in `CHANGELOG.md`. Check that every tool in
   `cerebro-mcp/server.py` is named somewhere in `skills/cerebro/`. The copy the owner uploaded to
   claude.ai is manual: say in the PR when the skill changed so it can be re-uploaded.
 - **The Postman collection must follow the API.** `docs/postman/cerebro.postman_collection.json`
-  is generated from the four services' OpenAPI documents. Whenever you add, remove or change an
+  is generated from the services' OpenAPI documents. Whenever you add, remove or change an
   endpoint or a request/response contract (path, method, parameters, body or auth), run
-  `python scripts/generate_postman.py` and commit the result in the same change (needs the four
+  `python scripts/generate_postman.py` and commit the result in the same change (needs the
   API packages installed; no database). Never edit the JSON by hand. CI runs
   `python scripts/generate_postman.py --check` and fails when it is stale. The API reference of the
   documentation site (`/docs/api`) reads the live OpenAPI, but its texts are written by hand: give every
@@ -131,7 +132,7 @@ Python dependencies are pinned: after changing those of a `pyproject.toml`, run 
 ## Internal gateway (`gateway/`)
 
 `gateway` service in `compose.yaml` (Caddy, `full` profile): routes `/api/memory`,
-`/api/docs`, `/api/flows`, `/api/auth` by prefix (`handle_path`) to each API, redirects `/api/`
+`/api/docs`, `/api/flows`, `/api/planner`, `/api/auth` by prefix (`handle_path`) to each API, redirects `/api/`
 to the API reference of the documentation site (`/docs/api`) and serves the MCP server at `/mcp`
 (`cerebro-mcp` container, token on every request), keeps the old unprefixed `/memory` etc. as
 aliases (under `/docs` only the docs API's own paths, listed in the `@docs_api` matcher: add new top-level
@@ -145,33 +146,33 @@ reverse proxy.
 ## Auth model (`cerebro_auth` schema)
 
 A single shared schema (`packages/cerebro-auth`) backs authentication for all
-three content services. Two gates apply per request, independent of each other:
+content services. Two gates apply per request, independent of each other:
 
-1. **What's visible** — `allowed_modules` (which of memory/docs/flows a token can
-   touch at all) + `module_scopes` (fine-grained contexts/categories within a
+1. **What's visible** — `allowed_modules` (which of memory/docs/flows/planner a token can
+   touch at all) + `module_scopes` (fine-grained contexts/categories/projects within a
    module). `access_level` (`user`/`owner`/`admin`, on `users` if the token has one,
    else a fallback column on the token itself) controls how this resolves: `admin`
    ignores `module_scopes` entirely; `owner` inherits the union of their groups'
    `group_scopes`, narrowed (never widened) by anything the token adds on top;
    `user` uses the token's own values as-is, and NULL `allowed_modules` on a token with a
    `user_id` means every module.
-2. **Who owns it** — `owner_user_id` on `memories`/`documents`/`flow_definitions`
+2. **Who owns it** — `owner_user_id` on `memories`/`documents`/`flow_definitions`/`tasks`
    (who created it). `user` sees only their own; `owner` sees everyone who shares a
    group with them (via `user_groups`); `admin`/root sees everything. This is
    separate from gate 1 and stacks on top of it. One exception widens **reads only** for
-   `user`: the categories/contexts a group of theirs names one by one (a whole-module grant
+   `user`: the categories/contexts/projects a group of theirs names one by one (a whole-module grant
    adds nothing); writing still needs ownership. Every new read endpoint must use the read
    gate (`read_filter`, `apply_read_filter`, `read_condition`), every write one the owner gate. Memory's `disambiguation_log` and
    `context_preferences` follow it too (learning belongs to whoever triggered it).
 
-Contexts and document/flow categories have a `created_by_user_id`: only that user or an
+Contexts, document/flow categories and planner projects have a `created_by_user_id`: only that user or an
 `admin`/root may modify them (`Principal.may_modify`; group `owner` access does not count).
 Adding content to them is not modifying them, and a row with no creator is admin-only.
 
 The root token (`.env`'s `API_TOKEN`) still bypasses both gates with no DB row, same
 as before unification. Token/user/group management (`cerebro token create`,
 `cerebro user create`, `cerebro group ...`, MCP `auth_*` tools) lives exclusively in
-`cerebro-auth` — memory/docs/flows only read the schema, they don't write to it.
+`cerebro-auth` — memory/docs/flows/planner only read the schema, they don't write to it.
 `cerebro login` (`--token`, or `--user` + password) persists credentials to
 `~/.cerebro/config.json`, which `cerebro-clients` reads as a fallback below
 environment variables.
@@ -198,7 +199,7 @@ It gets an `admin` session token with no user row. The root token is not a login
 a fresh deployment gets someone who can sign in to the portal; rotate it by editing `.env` and
 restarting `cerebro-auth`, which also closes the master's sessions and connectors.
 
-Administrators are never limited by module, context or category, and `POST /tokens` refuses to try. A new
+Administrators are never limited by module, context, category or project, and `POST /tokens` refuses to try. A new
 service token (no user) is `owner` or `admin`, never `user`.
 
 **asyncpg does not auto-decode `jsonb` columns** — always `json.loads()` a

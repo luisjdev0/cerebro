@@ -92,13 +92,14 @@ function objects/annotations to build the dependency graph, and the
 ### 1.4 Shared Postgres, one schema per service, Redis only for flows
 
 One Postgres instance (`pgvector/pgvector:pg17`, container `cerebro-postgres`)
-hosts three logical schemas:
+hosts one logical schema per service:
 
 | Schema | Owner service | Extensions it relies on |
 |---|---|---|
 | `cerebro_memory` | `cerebro-memory` | `vector` (pgvector, HNSW index), `pgcrypto` |
 | `cerebro_docs` | `cerebro-docs` | `pgcrypto` |
 | `cerebro_flows` | `cerebro-flows` | `pgcrypto` |
+| `cerebro_planner` | `cerebro-planner` | `pgcrypto` |
 
 `vector`/`pgcrypto` are installed in `public` (shared extensions, not owned by
 any one service) and each service's connection pool sets
@@ -131,20 +132,20 @@ Three ways to run the stack, all supported by the same `compose.yaml`:
   profile), each API run directly with Python
   (`python -m cerebro_memory.main`, etc.) for instant reload.
 - **Full Docker** (`docker compose --profile full up -d`): Postgres, Redis, and
-  all three APIs as containers, each built from its own multi-stage
+  all the APIs as containers, each built from its own multi-stage
   `Dockerfile`. `cerebro-memory`'s image pre-downloads the embeddings model at
   *build* time so the container starts in seconds, not minutes.
   `docker compose up -d` without `--profile full` still only starts
   Postgres+Redis — day-to-day local dev is unaffected by the profile's
   existence.
 - **Gateway-fronted**: the `full` profile also brings up `cerebro-gateway`
-  (Caddy), which exposes all three APIs behind one port via path-prefix
+  (Caddy), which exposes the APIs behind one port via path-prefix
   routing — see §6.
 
 Each internal API listens on port 8000 *inside* its container; `compose.yaml`
 maps each to a different host port via `.env`
-(`CEREBRO_MEMORY_HOST_PORT`/`CEREBRO_DOCS_HOST_PORT`/`CEREBRO_FLOWS_HOST_PORT`,
-defaults 8005/8006/8007) — nothing is ever hardcoded, everything is
+(`CEREBRO_MEMORY_HOST_PORT`/`CEREBRO_DOCS_HOST_PORT`/`CEREBRO_FLOWS_HOST_PORT`/
+`CEREBRO_PLANNER_HOST_PORT`, defaults 8005/8006/8007/8009) — nothing is ever hardcoded, everything is
 `${VAR:-default}`.
 
 ```
@@ -475,8 +476,8 @@ progress past unapproved checkpoints.
 ### 2.4 `cerebro-clients`
 
 **Responsibility**: the *only* code shared between `cerebro-mcp` and
-`cerebro-cli` beyond simple imports — three thin, synchronous `httpx.Client`
-wrappers (`MemoryClient`, `DocsClient`, `FlowsClient`), one method per HTTP
+`cerebro-cli` beyond simple imports — thin, synchronous `httpx.Client`
+wrappers (`MemoryClient`, `DocsClient`, `FlowsClient`, `PlannerClient`, `AuthClient`), one method per HTTP
 endpoint, doing payload translation and nothing else. This is a deliberate,
 narrow exception to "duplicate rather than couple": `cerebro-cli` and
 `cerebro-mcp` are two *transports* over the exact same calls, unlike
@@ -508,8 +509,9 @@ on purpose (see §4).
 | `CEREBRO_MEMORY_URL` | memory | `KNOWLEDGEOS_API_URL` → `http://localhost:8005` |
 | `CEREBRO_DOCS_URL` | docs | → `http://localhost:8006` |
 | `CEREBRO_FLOWS_URL` | flows | → `http://localhost:8007` |
-| `CEREBRO_TOKEN` | all three | `KNOWLEDGEOS_API_TOKEN` (memory only) → empty (no auth) |
-| `CEREBRO_AGENT_NAME` | all three | `KNOWLEDGEOS_AGENT_NAME` (memory only) → `cerebro-client` |
+| `CEREBRO_PLANNER_URL` | planner | → `http://localhost:8009` |
+| `CEREBRO_TOKEN` | all | `KNOWLEDGEOS_API_TOKEN` (memory only) → empty (no auth) |
+| `CEREBRO_AGENT_NAME` | all | `KNOWLEDGEOS_AGENT_NAME` (memory only) → `cerebro-client` |
 
 ### 2.5 `cerebro-mcp`
 
@@ -533,12 +535,13 @@ The full tool list:
 | `memory_*` | `memory_search`, `memory_remember`, `memory_update`, `memory_forget`, `memory_contexts`, `memory_create_context`, `memory_update_context`, `memory_delete_context`, `memory_stats`, `memory_link`, `memory_related`, `memory_timeline`, `memory_compact` |
 | `docs_*` | `docs_create_category`, `docs_categories`, `docs_save`, `docs_get`, `docs_search`, `docs_list`, `docs_update`, `docs_patch_section`, `docs_delete`, `docs_archive`, `docs_unarchive`, `docs_list_archived`, `docs_history` |
 | `flow_*` | `flow_create_category`, `flow_categories`, `flow_validate`, `flow_save`, `flow_get`, `flow_diagram`, `flow_list`, `flow_update`, `flow_delete`, `flow_start`, `flow_next`, `flow_approve_checkpoint`, `flow_reject_checkpoint`, `flow_abort`, `flow_archive` |
+| `planner_*` | `planner_projects`, `planner_tasks`, `planner_create_project`, `planner_update_project`, `planner_stage`, `planner_add_task`, `planner_update_task`, `planner_delete` |
 | (cross-module) | `content_size` |
 
 Notable behavior beyond a pure pass-through:
 
 - **`content_size` is the only tool spanning modules.** `content_size(module?, scope?, top=10)`
-  calls `GET /size` of one module or of all three; `scope` (a context or a category) requires
+  calls `GET /size` of one module or of all of them; `scope` (a context, category or project) requires
   `module`. A module the token cannot access is answered as `{"error": "No access: ..."}` in its
   own key without failing the others, and zero-valued and empty fields are dropped.
 
@@ -764,6 +767,35 @@ the route; `admin` does **not** imply `read`/`write`.
 
 ---
 
+### 3.3.1 `cerebro-planner`
+
+Projects, each with ordered stages, each with tasks. Progress (done/total), the current stage (first not done)
+and a stage's state (`done`: it has tasks and all are done; `in_progress`: some task is in progress, blocked or
+done; `pending` otherwise) are derived on every read from the tasks the caller can see. `memory_context` and
+`docs_category` are slugs kept as text: no cross-schema access. Scope of a token or group:
+`module_scopes.planner.projects`. A project is a container (creator or admin changes it and its stages);
+tasks are content under the owner gate. A project can be archived and restored; while archived, its stages and
+tasks are not created or edited. Dates used by `due` and `overdue` come from the caller's `today` query
+parameter (UTC when missing); `this_week` is today to Sunday. Every status change is kept in
+`task_status_history` with `started_at`/`completed_at`, for later reports; nothing reads it yet. No logs or
+activity endpoint.
+
+| Method | Path | Scope | Purpose |
+|---|---|---|---|
+| GET | `/health` | none | database check |
+| GET | `/stats`, `/size` | read | counts; characters per project and the largest tasks |
+| POST, GET | `/projects` | write, read | create (with optional `stages`); list with progress and current stage (`include_archived`, `limit` up to 100, `offset`) |
+| GET, PATCH, DELETE | `/projects/{slug}` | read, write | read; edit (creator or admin); delete (`force` when it has tasks) |
+| POST | `/projects/{slug}/archive`, `/unarchive` | write | creator or admin |
+| POST | `/projects/{slug}/stages` | write | add a stage (creator or admin) |
+| PATCH, DELETE | `/projects/{slug}/stages/{stage_id}` | write | edit or reorder; delete (`force` when it has tasks) |
+| GET | `/projects/{slug}/board` | read | tasks in one column per status (`stage`, `limit` per column) |
+| GET | `/projects/{slug}/stages` | read | stage view with tasks |
+| POST | `/projects/{slug}/tasks` | write | create a task (current stage by default) |
+| GET | `/tasks` | read | tasks across projects (`project`, `stage`, `status`, `due`), soonest due first |
+| GET, PATCH, DELETE | `/tasks/{task_id}` | read, write | read, edit, delete |
+| POST | `/tasks/{task_id}/move` | write | move to a column, above `before_id` or at the end |
+
 ### 3.4 Logs endpoints (portal)
 
 `GET /memory/logs` (reads `audit_log`) and `GET /flows/logs` (reads `flow_run_events` joined with runs and definitions) are admin-only (`require_admin()`), return `{items, next}` newest first and paginate by keyset: pass the previous `next` as `before`. Memory pages by `id`; flows pages by `seq` (migration `004_run_event_seq.sql`), not by timestamp, because events written in one transaction share `created_at`. The portal's `/admin/logs` screen renders each source as raw lines; its sources live in `packages/cerebro-portal/src/lib/logs.ts`, so covering a new module means adding the endpoint and one entry there. Today `cerebro-docs` (only `document_versions`) and `cerebro-auth` record no logs, so they have no tab. No client/MCP/CLI mirror.
@@ -867,7 +899,7 @@ works against every service without any of them knowing about the others (see
 `cerebro-auth` owns the shared `cerebro_auth` schema (`users`, `groups`,
 `user_groups`, `group_scopes`, `api_tokens`) and all identity management
 (`/users`, `/groups`, `/tokens`, `/login`, `/login/password`, `/logout`,
-`/backup`). memory/docs/flows validate every request by **reading that schema
+`/backup`). memory/docs/flows/planner validate every request by **reading that schema
 directly** (same Postgres, no network hop); they never write to it. Two
 independent gates apply: what is visible (`allowed_modules` + `module_scopes`,
 shaped by `access_level` `user`/`owner`/`admin`) and who owns it
@@ -884,8 +916,8 @@ service token (no `user_id`) always carries its modules (database `CHECK`), and 
 the only service that would read NULL as "every module" without one.
 
 **Read grants for `user`.** For each group of the person whose `group_scopes` allow the
-module *and* name categories (`module_scopes.<docs|flows>.categories`) or contexts
-(`module_scopes.memory.contexts`), those slugs are readable whoever created the content
+module *and* name categories (`module_scopes.<docs|flows>.categories`), projects
+(`module_scopes.planner.projects`) or contexts (`module_scopes.memory.contexts`), those slugs are readable whoever created the content
 (`Principal.shared_categories` / `shared_contexts`, resolved per request, intersected with
 the token's own list). A whole-module grant adds nothing. It widens reads only: get, list,
 search, browse, versions (of someone else's document, only those saved in a shared
@@ -896,7 +928,7 @@ and acting on a run still require ownership: `403` when the caller can read the 
 slug, so renaming a category takes it away until the group is updated.
 
 **Editing a context or category** (`Principal.may_modify`): `contexts`,
-`categories` and `flow_categories` record `created_by_user_id`. Their `PATCH`
+`categories`, `flow_categories` and planner `projects` record `created_by_user_id`. Their `PATCH`
 is allowed to that user and to `access_level = 'admin'` (root included); group
 `owner` access does not count. A caller who can see it but may not edit it gets
 `403`; one whose scope excludes it, or a missing slug, answers as before. Rows
@@ -1134,7 +1166,7 @@ of `cerebro-clients`' `FlowsClient`) must follow:
 ## 6. The internal gateway (`gateway/`)
 
 `gateway/Caddyfile` + the `gateway` service in `compose.yaml` (image
-`caddy:2-alpine`, `full` profile, depends on all three APIs being healthy).
+`caddy:2-alpine`, `full` profile, depends on every API being healthy).
 Its only job is path-prefix routing to a single exposed port
 (`CEREBRO_GATEWAY_HOST_PORT`, default 8080):
 
@@ -1146,6 +1178,7 @@ Its only job is path-prefix routing to a single exposed port
 	handle_path /api/memory/* { reverse_proxy cerebro-memory-api:8000 }
 	handle_path /api/docs/*   { reverse_proxy cerebro-docs-api:8000 }
 	handle_path /api/flows/*  { reverse_proxy cerebro-flows-api:8000 }
+	handle_path /api/planner/* { reverse_proxy cerebro-planner-api:8000 }   # no legacy alias
 	handle_path /api/auth/*   { reverse_proxy cerebro-auth-api:8000 }
 
 	@api_reference path /api /api/
@@ -1277,7 +1310,7 @@ token into `token`. Run it after any endpoint/contract change; CI runs it with `
 ## 7. Testing conventions
 
 Every package with an integration suite (`cerebro-memory`, `cerebro-docs`,
-`cerebro-flows`, `cerebro-cli`, and transitively `cerebro-clients`) isolates
+`cerebro-flows`, `cerebro-planner`, `cerebro-cli`, and transitively `cerebro-clients`) isolates
 its tests against an **ephemeral** `cerebro_test` database, dropped and
 recreated in a `pytest_configure` hook (`tests/conftest.py`) — deliberately
 *not* a fixture, because `api.py` instantiates `app = create_app()` at module
@@ -1390,7 +1423,7 @@ content.
 
 ---
 
-## 8. Extending the ecosystem: adding a 7th module
+## 8. Extending the ecosystem: adding a module
 
 Following the four-layer pattern (§1.3), adding a new service — call it
 `cerebro-widgets` — looks like:

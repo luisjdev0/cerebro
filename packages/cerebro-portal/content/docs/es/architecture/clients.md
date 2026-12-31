@@ -17,7 +17,7 @@ flowchart TD
     s -->|"no"| local["Puerto local por defecto"]
 ```
 
-El token es `CEREBRO_TOKEN` y, si no, el guardado. El nombre del agente es `CEREBRO_AGENT_NAME` y, si no, `cerebro-client`. Las variables antiguas `KNOWLEDGEOS_*` siguen funcionando para memory. Los puertos locales por defecto son los que publica `compose.yaml`: 8005 para memory, 8006 docs, 8007 flows y 8008 auth. Una descarga (`backup`) se escribe aparte y se renombra cuando está completa.
+El token es `CEREBRO_TOKEN` y, si no, el guardado. El nombre del agente es `CEREBRO_AGENT_NAME` y, si no, `cerebro-client`. Las variables antiguas `KNOWLEDGEOS_*` siguen funcionando para memory. Los puertos locales por defecto son los que publica `compose.yaml`: 8005 para memory, 8006 docs, 8007 flows, 8008 auth y 8009 planner. Una descarga (`backup`) se escribe aparte y se renombra cuando está completa.
 
 ## Sesión guardada {#sign-in}
 
@@ -25,7 +25,7 @@ El token es `CEREBRO_TOKEN` y, si no, el guardado. El nombre del agente es `CERE
 
 ## El árbol de comandos {#commands}
 
-`main.py` arma un árbol de `argparse`: `memory`, `docs`, `flows`, los comandos de acceso, `size`, `backup`, `restore` y `token`. Cada hoja define `func` con una función como `memory_commands.cmd_search(args, *, client=None)`; el cliente opcional es la forma en que las pruebas inyectan uno falso. Los errores van a la salida de error con estado 1.
+`main.py` arma un árbol de `argparse`: `memory`, `docs`, `flows`, `planner`, los comandos de acceso, `size`, `backup`, `restore` y `token`. Cada hoja define `func` con una función como `memory_commands.cmd_search(args, *, client=None)`; el cliente opcional es la forma en que las pruebas inyectan uno falso. Los errores van a la salida de error con estado 1.
 
 ## Modo interactivo {#interactive}
 

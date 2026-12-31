@@ -1,6 +1,6 @@
 # Identity schema {#data-access}
 
-Owned by `cerebro-auth`. It is the only service that writes here; `cerebro-memory`, `cerebro-docs` and `cerebro-flows` read `api_tokens`, `users`, `user_groups` and `group_scopes` on every request with a cross-schema query (they use the `cerebro_auth.` prefix). Migrations: `packages/cerebro-auth/db/migrations/` (`001` to `009`), applied by `cerebro_auth.db.apply_migrations`.
+Owned by `cerebro-auth`. It is the only service that writes here; `cerebro-memory`, `cerebro-docs`, `cerebro-flows` and `cerebro-planner` read `api_tokens`, `users`, `user_groups` and `group_scopes` on every request with a cross-schema query (they use the `cerebro_auth.` prefix). Migrations: `packages/cerebro-auth/db/migrations/` (`001` to `010`), applied by `cerebro_auth.db.apply_migrations`.
 
 ## Diagram {#diagram}
 
@@ -122,7 +122,7 @@ A person who can own content and sign in. The master user of the environment (`A
 
 **Lifecycle.** Active (`revoked_at` NULL) and deactivated, switched with `PATCH /users/{name}` (`active`). The last active admin cannot be demoted or deactivated (409). Failed sign-ins are limited in memory (`throttle.py`), not here.
 
-**Code.** Written by `api.py` (`create_user`, `update_user`), `account.py` (own email) and `passwords.py` (`set_user_password`). Read by `get_principal` of all four services.
+**Code.** Written by `api.py` (`create_user`, `update_user`), `account.py` (own email) and `passwords.py` (`set_user_password`). Read by `get_principal` of all the services.
 
 ### `cerebro_auth.groups` {#groups}
 
@@ -167,12 +167,12 @@ What a group opens. At most one row per group.
 | Column | Type | Null | Default | Meaning |
 |---|---|---|---|---|
 | `group_id` | `uuid` | no | none | The group; also the primary key, hence one to one. |
-| `allowed_modules` | `text[]` | no | none | Non-empty subset of `memory`, `docs`, `flows`. |
+| `allowed_modules` | `text[]` | no | none | Non-empty subset of `memory`, `docs`, `flows`, `planner`. |
 | `module_scopes` | `jsonb` | no | `'{}'` | Fine scope per module, such as `{"memory": {"contexts": ["a"]}, "docs": {"categories": ["b"]}}`. A module without a list is unrestricted. |
 
 **Constraints and indexes.**
 
-- `CHECK` that `allowed_modules` is a non-empty subset of the three modules. `ON DELETE CASCADE` from `groups`.
+- `CHECK` that `allowed_modules` is a non-empty subset of the four modules. `ON DELETE CASCADE` from `groups`.
 
 **Lifecycle.** Written whole (upsert) every time the group's access is set.
 
@@ -205,7 +205,7 @@ Every bearer token except the root one: API tokens, password sessions and the ac
 
 **Lifecycle.** A token works while `revoked_at` and `disabled_at` are NULL, `expires_at` is NULL or future and its user (if any) is not deactivated. Active and disabled alternate with `PATCH /tokens/{id}`; revoked is final. `mint_session` deletes sessions that expired more than 7 days ago unless a refresh token still points to them.
 
-**Code.** `auth.py` (`create_api_token`, `revoke_api_token`), `passwords.py` (sessions), `oauth.py` (connector sessions), `account.py` (closing own sessions). Read on every request by all four services.
+**Code.** `auth.py` (`create_api_token`, `revoke_api_token`), `passwords.py` (sessions), `oauth.py` (connector sessions), `account.py` (closing own sessions). Read on every request by all the services.
 
 ### `cerebro_auth.oauth_clients` {#oauth_clients}
 

@@ -1,6 +1,6 @@
 # cerebro-auth (`auth_*`)
 
-Unlike memory/docs/flows, `cerebro-auth` is not a source of knowledge about
+Unlike memory/docs/flows/planner, `cerebro-auth` is not a source of knowledge about
 the user — it manages **access to the ecosystem itself**: who exists
 (`users`), how they are grouped (`groups`), what each group can see
 (`group_scopes`) and which credentials exist (`api_tokens`). Use these tools
@@ -44,7 +44,7 @@ CLI (`cerebro user create --password`, `cerebro user set-password`).
    `{"memory": {"contexts": ["project-x"]}}`). A module outside
    `allowed_modules` is unreachable no matter what `module_scopes` says.
 
-**Administrators are never limited by module, context or category.** For an
+**Administrators are never limited by module, context, category or project.** For an
 admin token (or a token of an admin user) omit `allowed_modules` and
 `module_scopes`; a subset or any scope is rejected. Use an `owner` or `user`
 identity when access has to be limited.
@@ -62,8 +62,8 @@ every module; the person works with what they created.
 
 ## What a group gives a `user`-level member
 
-When a group's `module_scopes` names contexts (memory) or categories
-(documents, flows), its `user`-level members can also **read** everything in
+When a group's `module_scopes` names contexts (memory), categories
+(documents, flows) or projects (planner), its `user`-level members can also **read** everything in
 them, whoever created it. A module granted whole, without naming any, shows
 them nothing of other people's. They cannot edit, delete or archive that
 content, nor start or act on someone else's flow (the API answers that only the

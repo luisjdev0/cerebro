@@ -34,4 +34,4 @@ Cuando una búsqueda sin contexto es [ambigua](/docs/concepts/contexts#searching
 
 ## content_size {#content_size}
 
-`content_size` dice cuánto ocupan las memorias, documentos y flujos, en caracteres, sin cargarlos. Recibe `module` (`memory`, `docs` o `flows`), `scope` (un contexto o categoría, que requiere `module`) y `top`, cuántos de los documentos y flujos más grandes listar (10).
+`content_size` dice cuánto ocupan las memorias, documentos, flujos y tareas del planner, en caracteres, sin cargarlos. Recibe `module` (`memory`, `docs`, `flows` o `planner`), `scope` (un contexto, categoría o proyecto, que requiere `module`) y `top`, cuántos de los documentos y flujos más grandes listar (10).

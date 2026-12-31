@@ -7,6 +7,7 @@ One PostgreSQL 17 instance with pgvector, one database, one schema per service; 
 | `cerebro_memory` | `cerebro-memory` | [Memory](/docs/architecture/data-memory) |
 | `cerebro_docs` | `cerebro-docs` | [Documents](/docs/architecture/data-documents) |
 | `cerebro_flows` | `cerebro-flows` | [Flows](/docs/architecture/data-flows) |
+| `cerebro_planner` | `cerebro-planner` | [Planner](/docs/architecture/data-planner) |
 | `cerebro_auth` | `cerebro-auth` | [Identity](/docs/architecture/data-access) |
 
 ## Across schemas {#across}
@@ -30,12 +31,17 @@ flowchart LR
     f1["flow_definitions.owner_user_id"]
     f2["flow_categories.created_by_user_id"]
   end
+  subgraph planner["cerebro_planner"]
+    p1["tasks.owner_user_id"]
+    p2["projects.created_by_user_id"]
+  end
   U -.-> m1 & m2 & m3 & m4
   U -.-> d1 & d2
   U -.-> f1 & f2
+  U -.-> p1 & p2
 ```
 
-Text references also cross schemas: the `contexts` and `categories` lists inside `group_scopes.module_scopes` and `api_tokens.module_scopes` are slugs, so renaming a category leaves those lists pointing at the old slug.
+Text references also cross schemas: the `contexts`, `categories` and `projects` lists inside `group_scopes.module_scopes` and `api_tokens.module_scopes` are slugs, so renaming a category leaves those lists pointing at the old slug.
 
 ## Conventions {#conventions}
 

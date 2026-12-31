@@ -8,7 +8,7 @@ Un usuario tiene un nombre, un nivel (`user`, `owner` o `admin`) y, opcionalment
 
 ## Grupos {#groups}
 
-Un grupo reúne usuarios e indica qué pueden alcanzar: qué módulos (memoria, documentos, flujos) y, si se quiere, solo algunos contextos o categorías. Los grupos dan acceso a los usuarios de nivel `owner`. Para los usuarios de nivel `user`, los contextos y categorías que un grupo nombra uno por uno pasan a ser legibles; consulta los [roles](/docs/concepts/roles#what-a-group-gives-the-user-level).
+Un grupo reúne usuarios e indica qué pueden alcanzar: qué módulos (memoria, documentos, flujos, planner) y, si se quiere, solo algunos contextos, categorías o proyectos. Los grupos dan acceso a los usuarios de nivel `owner`. Para los usuarios de nivel `user`, los contextos, categorías y proyectos que un grupo nombra uno por uno pasan a ser legibles; consulta los [roles](/docs/concepts/roles#what-a-group-gives-the-user-level).
 
 ## Tokens {#tokens}
 
@@ -39,7 +39,7 @@ En el portal, en **Administración**, o con la línea de comandos como administr
 ```bash
 cerebro user create ana --access-level owner --password
 cerebro group create team
-cerebro group set-scopes team --modules memory,docs,flows
+cerebro group set-scopes team --modules memory,docs,flows,planner
 cerebro group add-member team ana
 cerebro token create ana-agent --scopes read,write --user ana
 ```

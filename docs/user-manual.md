@@ -70,7 +70,7 @@ covered in section 7):
 ### A. Through an AI assistant (MCP)
 
 `cerebro-mcp` is a single MCP server that exposes all three modules
-(`memory_*`, `docs_*`, `flow_*`, `auth_*` — 46 tools total) over stdio. It runs on
+(`memory_*`, `docs_*`, `flow_*`, `planner_*`, `auth_*`) over stdio. It runs on
 **your** machine (e.g. inside Claude Desktop or Claude Code) and talks to the
 remote cerebro APIs over HTTPS. You don't call these tools yourself — you
 just talk to the assistant normally, and it decides when to use them (it
@@ -88,6 +88,7 @@ along these lines (Windows path shown; adjust for your OS) in
     "CEREBRO_MEMORY_URL": "https://your-cerebro-host/api/memory",
     "CEREBRO_DOCS_URL": "https://your-cerebro-host/api/docs",
     "CEREBRO_FLOWS_URL": "https://your-cerebro-host/api/flows",
+        "CEREBRO_PLANNER_URL": "https://your-cerebro-host/api/planner",
     "CEREBRO_TOKEN": "<your personal/agent token, not the root token>",
     "CEREBRO_AGENT_NAME": "claude-desktop"
   }
@@ -136,6 +137,7 @@ reads the same kind of environment variables:
 export CEREBRO_MEMORY_URL=https://your-cerebro-host/api/memory
 export CEREBRO_DOCS_URL=https://your-cerebro-host/api/docs
 export CEREBRO_FLOWS_URL=https://your-cerebro-host/api/flows
+export CEREBRO_PLANNER_URL=https://your-cerebro-host/api/planner
 export CEREBRO_TOKEN=<your token>
 
 cerebro docs list
@@ -333,6 +335,28 @@ cleaner record than just walking away from it.
 
 ---
 
+## 5b. Following projects with the planner
+
+The planner keeps what a project has to get done: **stages** in order, and in each one **tasks** that are
+pending, in progress, blocked (with the reason) or done, with optional start and due dates. Progress is the
+tasks done out of all of them; a stage is done when all its tasks are.
+
+There are no planner screens in the portal yet. Ask your assistant ("how is the website project going?",
+"add a task to publish the landing page for Friday", "mark it blocked, we are waiting for the logo") or use the
+command line:
+
+```bash
+cerebro planner project create web "Website" --stage Design --stage Build --target-date 2027-03-31
+cerebro planner task add web "Draft the home page" --due-date 2027-01-15
+cerebro planner board web
+cerebro planner task list --due overdue
+```
+
+Only the project's creator or an administrator changes the project or its stages. Finished with it? Archive it
+(`cerebro planner project archive web`): nothing is deleted and it can be restored.
+
+---
+
 ## 6. The `cerebro` CLI
 
 The CLI is organized as `cerebro <module> <subcommand>`, plus a few
@@ -400,7 +424,7 @@ and managing definitions.
 
 | Command | What it does |
 |---|---|
-| `cerebro size [--module memory\|docs\|flows] [--scope SLUG] [--top N]` | Tables with the size in characters of your content: per context (memory) or category (docs, flows), with totals and the largest documents and flows (`--top`, default 10, max 50). `--scope` is a context or category and needs `--module`. |
+| `cerebro size [--module memory\|docs\|flows\|planner] [--scope SLUG] [--top N]` | Tables with the size in characters of your content: per context (memory), category (docs, flows) or project (planner), with totals and the largest documents and flows (`--top`, default 10, max 50). `--scope` is a context, category or project and needs `--module`. |
 
 It counts only what you can see in the listings; hidden document categories are left out unless
 named with `--scope`. A module your token cannot access is reported and the others still print.
@@ -618,15 +642,15 @@ asked about first). The tables of Users, Groups and Tokens have resizable and mo
 Cerebro authenticates every request with a **token**, and every token carries
 one or more **scopes**:
 
-- **`read`** — search and fetch memories/docs/flows.
+- **`read`** — search and fetch memories, documents, flows and tasks.
 - **`write`** — create and update them (remember, save, patch, run flow
   steps, etc.).
 - **`admin`** — manage tokens and other administrative operations. Reserve
   this for whoever administers the instance, not for a day-to-day assistant
   connection.
 
-A token can also be scoped to specific **contexts** (for memory) or
-**categories** (for docs) — meaning it can only see/touch that slice of your
+A token can also be scoped to specific **contexts** (for memory),
+**categories** (for docs and flows) or **projects** (for the planner) — meaning it can only see/touch that slice of your
 data, rather than everything. An administrator's token is never scoped this
 way: it reaches everything. This is how you'd set up, say, a
 client-specific integration that shouldn't be able to read your personal
@@ -651,8 +675,8 @@ keep `admin`-scoped tokens (and the root token) for actual administration.
 
 ### What can a person with the `user` level see?
 
-Signing in with a password, they use memory, documents and flows, and see what
-they created. If one of their groups names contexts or categories one by one,
+Signing in with a password, they use memory, documents, flows and the planner, and see what
+they created. If one of their groups names contexts, categories or projects one by one,
 they can also read everything in those, whoever created it: they cannot edit,
 delete or archive it, or run someone else's flow. A group that gives a whole
 module without naming any shows them nothing of other people's.

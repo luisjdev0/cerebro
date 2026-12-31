@@ -1,6 +1,6 @@
 # The cerebro API
 
-Four services behind one address. The sidebar lists every endpoint, and **Try it**, on the right of each one, runs it against this instance.
+Five services behind one address. The sidebar lists every endpoint, and **Try it**, on the right of each one, runs it against this instance.
 
 ## Services
 
@@ -9,6 +9,7 @@ Four services behind one address. The sidebar lists every endpoint, and **Try it
 | Memory | `/api/memory` | Memories and contexts |
 | Documents | `/api/docs` | Markdown documents with their history |
 | Flows | `/api/flows` | Step by step processes |
+| Planner | `/api/planner` | Projects, stages and tasks |
 | Access | `/api/auth` | Users, groups and tokens |
 
 Each service publishes its own OpenAPI document at `/api/<service>/openapi.json`, which is where these pages come from.

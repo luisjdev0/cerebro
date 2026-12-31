@@ -1,9 +1,9 @@
 ---
 name: cerebro
-description: Mandatory protocol for using the "cerebro" ecosystem (MCP with persistent memory, complete documents, workflows and access administration). ALWAYS activate it at the start of a conversation, and whenever the answer depends on who the user is, their preferences, projects, past decisions, saved documents or a step-by-step process — even if they don't say "memory", "document" or "flow". Also activate it when the user shares a rememberable fact/preference/decision/event; wants to save/read/edit/archive a document; wants to run, resume or create a step-by-step process; asks to remember/forget/update something; asks what you know about them; or asks to create/manage a cerebro user, group or token. If you are about to claim that you don't know the user, their context, one of their documents or an ongoing process, this skill applies and requires you to query cerebro first, never to assume.
+description: Mandatory protocol for using the "cerebro" ecosystem (MCP with persistent memory, complete documents, workflows and access administration). ALWAYS activate it at the start of a conversation, and whenever the answer depends on who the user is, their preferences, projects, past decisions, saved documents, pending tasks or a step-by-step process — even if they don't say "memory", "document", "flow" or "task". Also activate it when the user shares a rememberable fact/preference/decision/event; wants to save/read/edit/archive a document; wants to run, resume or create a step-by-step process; asks to remember/forget/update something; asks what you know about them; or asks to create/manage a cerebro user, group or token. If you are about to claim that you don't know the user, their context, one of their documents or an ongoing process, this skill applies and requires you to query cerebro first, never to assume.
 ---
 
-# Cerebro: memory, documents, flows and access administration
+# Cerebro: memory, documents, flows, planner and access administration
 
 "Cerebro" is the user's long-term memory, document repository and process
 engine. Conversations are lost between sessions; cerebro is not. That is why
@@ -11,7 +11,7 @@ the source of truth about the user, their projects, their past decisions,
 their documents and their ongoing processes is cerebro, never your
 conversation context or your assumptions.
 
-Cerebro has three knowledge modules with distinct, complementary purposes,
+Cerebro has four content modules with distinct, complementary purposes,
 loosely coupled to each other (one module can reference another by URI or
 code, but there is never direct cross-access to their data):
 
@@ -29,7 +29,10 @@ code, but there is never direct cross-access to their data):
   real actions with your own tools; cerebro-flows only decides which step is
   next and when. You can also **create** new flows, not just run them.
 
-A fourth module, different in nature from the three above:
+- **cerebro-planner** (`planner_*`) — projects with ordered stages and tasks on a
+  kanban board: what has to be done and where it stands.
+
+A fifth module, different in nature from the four above:
 
 - **cerebro-auth** (`auth_*`) — it does not store knowledge about the user, it
   manages **access to the ecosystem itself** (users, groups, tokens). Use it
@@ -84,6 +87,7 @@ one extra query is cheap; a wrong assumption is not.
 | Wants to define a new process (checklist, runbook with formal steps) to run it later | `flow_validate` → `flow_save` (see `references/flows.md`) |
 | Asks "what do you know about me / this project?" | `memory_search` (and `docs_search` if a relevant document might exist) |
 | Asks "where did the guide/document about X end up?" | `docs_search` or `docs_list` |
+| Asks how a project is going, what is pending or what is due | `planner_projects` / `planner_tasks` (see `references/planner.md`) |
 | Asks "which step did the process for X stop at?" | `flow_get`/state of the `run_id` (see `references/flows.md`) |
 | Wants a fact to point to a document without duplicating its content | `memory_remember` with `cerebro-docs://category/slug` in the `content` |
 | Asks to create/manage a user, group or access token for cerebro itself | `auth_*` (see `references/auth.md`) — different from the rows above: it is not user knowledge, it is access control |
@@ -91,9 +95,9 @@ one extra query is cheap; a wrong assumption is not.
 ## How big is it: `content_size`
 
 `content_size(module?, scope?, top=10)` reports, in characters and without loading
-anything, how big the memories, documents and flows are. `module` is `memory`,
-`docs` or `flows` (all of them if omitted); `scope` is a context or category and
-requires `module`; `top` is how many of the largest documents/flows to list. Use it
+anything, how big the memories, documents, flows and planner tasks are. `module` is
+`memory`, `docs`, `flows` or `planner` (all of them if omitted); `scope` is a context,
+category or project and requires `module`; `top` is how many of the largest documents/flows to list. Use it
 when the user asks what takes up space or what to compact or archive, and before
 loading a lot of content at once. It is not needed before an ordinary search or
 read. Zero fields are omitted; a module the token cannot access comes back with an
@@ -112,6 +116,7 @@ there is no need to load them all at once:
   categories, path redirects (`docs_*`).
 - **`references/flows.md`** — run a flow step by step AND create/edit new
   definitions, including the YAML format (`flow_*`).
+- **`references/planner.md`** — projects, stages and tasks (`planner_*`).
 - **`references/auth.md`** — create/manage users, groups and access tokens for
   the ecosystem itself (`auth_*`), only when the user explicitly asks.
 

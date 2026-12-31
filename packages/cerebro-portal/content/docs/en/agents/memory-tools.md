@@ -34,4 +34,4 @@ When a search without a context is [ambiguous](/docs/concepts/contexts#searching
 
 ## content_size
 
-`content_size` tells how big the memories, documents and flows are, in characters, without loading them. It takes `module` (`memory`, `docs` or `flows`), `scope` (a context or category, which needs `module`) and `top`, how many of the largest documents and flows to list (10).
+`content_size` tells how big the memories, documents, flows and planner tasks are, in characters, without loading them. It takes `module` (`memory`, `docs`, `flows` or `planner`), `scope` (a context, category or project, which needs `module`) and `top`, how many of the largest documents and flows to list (10).

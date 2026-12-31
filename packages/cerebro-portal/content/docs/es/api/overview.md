@@ -1,6 +1,6 @@
 # La API de cerebro {#the-cerebro-api}
 
-Cuatro servicios detrás de una sola dirección. El menú lateral lista todos los endpoints, y **Probar**, a la derecha de cada uno, lo ejecuta contra esta instancia.
+Cinco servicios detrás de una sola dirección. El menú lateral lista todos los endpoints, y **Probar**, a la derecha de cada uno, lo ejecuta contra esta instancia.
 
 ## Servicios {#services}
 
@@ -9,6 +9,7 @@ Cuatro servicios detrás de una sola dirección. El menú lateral lista todos lo
 | Memoria | `/api/memory` | Memorias y contextos |
 | Documentos | `/api/docs` | Documentos Markdown con su historial |
 | Flujos | `/api/flows` | Procesos paso a paso |
+| Planner | `/api/planner` | Proyectos, etapas y tareas |
 | Acceso | `/api/auth` | Usuarios, grupos y tokens |
 
 Cada servicio publica su propio documento OpenAPI en `/api/<service>/openapi.json`, de donde salen estas páginas.

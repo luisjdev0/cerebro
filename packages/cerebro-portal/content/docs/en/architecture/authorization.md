@@ -1,12 +1,12 @@
 # Authorization {#authorization}
 
-What an authenticated caller may do. The rules are in the `auth.py` of each service (`get_principal`) and in the filters of each route. Two gates apply, one after the other: **what is visible** (modules, scopes, contexts or categories) and **who owns it**.
+What an authenticated caller may do. The rules are in the `auth.py` of each service (`get_principal`) and in the filters of each route. Two gates apply, one after the other: **what is visible** (modules, scopes, contexts, categories or projects) and **who owns it**.
 
 ## Levels {#levels}
 
 A token of a user takes the user's `access_level`. A token without a user carries its own.
 
-| Level | Contexts and categories | Ownership |
+| Level | Contexts, categories and projects | Ownership |
 |---|---|---|
 | `admin` | All: every module, context and category. Administrators are never scoped | Sees and changes everything |
 | `owner` | Union of the scopes of their groups, narrowed by the token | Content of everyone who shares a group with them, and their own |
@@ -37,7 +37,7 @@ flowchart TD
 
 ## Ownership {#ownership}
 
-`owner_user_id` on memories, documents and flow definitions records who created them.
+`owner_user_id` on memories, documents, flow definitions and tasks records who created them.
 
 | Caller | `owner_filter` |
 |---|---|
@@ -49,7 +49,7 @@ Content with no owner (created by root or a service token) does not match any ow
 
 ## Reading what a group shares {#shared}
 
-A `user` also **reads** the contexts and categories that one of their groups names one by one. A group grant for a whole module adds nothing here, and the token's own list still narrows it. `Principal.read_filter` adds them as an extra condition (`or_contexts`, or its equivalent for categories). Writing still requires ownership.
+A `user` also **reads** the contexts, categories and projects that one of their groups names one by one. A group grant for a whole module adds nothing here, and the token's own list still narrows it. `Principal.read_filter` adds them as an extra condition (`or_contexts`, or its equivalent for categories). Writing still requires ownership.
 
 ## Answers to what is forbidden {#responses}
 
@@ -69,7 +69,7 @@ The ownership check of a single item runs before the context check, so a 403 nev
 
 **Reserved slugs.** A slug named in any group's `module_scopes` can only be given to a new or renamed container by an admin (`require_unreserved`), and `POST /groups/{slug}/scopes` refuses to add a slug that does not exist (`cerebro_auth.grants`).
 
-Contexts and categories have `created_by_user_id`. Only that user or an admin may modify or delete them (`Principal.may_modify`): being in the same group as an `owner` is not enough. One with no creator is admin only. Adding content to a container is not modifying it.
+Contexts, categories and projects have `created_by_user_id`. Only that user or an admin may modify or delete them (`Principal.may_modify`): being in the same group as an `owner` is not enough. One with no creator is admin only. Adding content to a container is not modifying it.
 
 ## Administration {#administration}
 

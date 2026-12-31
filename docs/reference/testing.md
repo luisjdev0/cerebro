@@ -8,6 +8,7 @@
 cd packages/cerebro-memory && pytest
 cd packages/cerebro-docs && pytest
 cd packages/cerebro-flows && pytest
+cd packages/cerebro-planner && pytest
 cd packages/cerebro-clients && pytest
 cd packages/cerebro-mcp && pytest
 cd packages/cerebro-cli && pytest

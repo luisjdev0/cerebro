@@ -6,7 +6,7 @@
 // A section id is a path segment under /docs, where the gateway also has the legacy alias of the docs
 // API: none may be one of that API's top-level routes (health, stats, documents…).
 export type SectionId = 'getting-started' | 'concepts' | 'web-portal' | 'agents' | 'cli' | 'api' | 'architecture' | 'server';
-export type GroupId = 'memory' | 'documents' | 'flows' | 'access' | 'connecting' | 'tools' | 'system' | 'data' | 'modules' | 'project';
+export type GroupId = 'memory' | 'documents' | 'flows' | 'planner' | 'access' | 'connecting' | 'tools' | 'system' | 'data' | 'modules' | 'project';
 
 export type Section = {
   id: SectionId;
@@ -22,6 +22,7 @@ export const SECTIONS: Section[] = [
       { id: 'memory', slugs: ['memory', 'memory-kinds', 'contexts'] },
       { id: 'documents', slugs: ['documents', 'categories', 'moved-documents'] },
       { id: 'flows', slugs: ['how-a-flow-runs', 'checkpoints', 'yaml-reference'] },
+      { id: 'planner', slugs: ['planner'] },
       { id: 'access', slugs: ['users-groups-tokens', 'roles'] },
     ],
   },
@@ -30,16 +31,16 @@ export const SECTIONS: Section[] = [
     id: 'agents',
     groups: [
       { id: 'connecting', slugs: ['connect', 'skill'] },
-      { id: 'tools', slugs: ['memory-tools', 'document-tools', 'flow-tools', 'access-tools'] },
+      { id: 'tools', slugs: ['memory-tools', 'document-tools', 'flow-tools', 'planner-tools', 'access-tools'] },
     ],
   },
-  { id: 'cli', groups: [{ slugs: ['install', 'memory', 'documents', 'flows', 'access', 'maintenance'] }] },
+  { id: 'cli', groups: [{ slugs: ['install', 'memory', 'documents', 'flows', 'planner', 'access', 'maintenance'] }] },
   { id: 'api', groups: [{ slugs: ['overview'] }] },
   {
     id: 'architecture',
     groups: [
       { id: 'system', slugs: ['overview', 'repository', 'four-layers', 'request-path', 'authentication', 'authorization'] },
-      { id: 'data', slugs: ['data-model', 'data-memory', 'data-documents', 'data-flows', 'data-access'] },
+      { id: 'data', slugs: ['data-model', 'data-memory', 'data-documents', 'data-flows', 'data-planner', 'data-access'] },
       { id: 'modules', slugs: ['memory-retrieval', 'documents', 'flows-engine', 'mcp-server', 'clients', 'portal'] },
       { id: 'project', slugs: ['gateway', 'configuration', 'testing', 'releases', 'extending'] },
     ],
@@ -54,7 +55,7 @@ export const PAGES: Page[] = SECTIONS.flatMap((section) =>
   section.groups.flatMap((group) => group.slugs.map((slug) => ({ id: `${section.id}/${slug}`, section: section.id, group: group.id }))),
 );
 
-const ENDPOINT = /^api\/(memory|docs|flows|auth)\/[A-Za-z0-9_]+$/;
+const ENDPOINT = /^api\/(memory|docs|flows|planner|auth)\/[A-Za-z0-9_]+$/;
 
 /** Whether an id is an endpoint's page. Whether that endpoint exists, only its service knows. */
 export const isEndpoint = (id: string): boolean => ENDPOINT.test(id);

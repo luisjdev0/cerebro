@@ -1,6 +1,6 @@
 # Backups and restore
 
-One PostgreSQL database holds all the content, so one dump covers memory, documents, flows and access. Redis only keeps the current position of runs in progress.
+One PostgreSQL database holds all the content, so one dump covers memory, documents, flows, the planner and access. Redis only keeps the current position of runs in progress.
 
 > A dump contains everything, including password and token hashes. Store it encrypted or in a private place, and keep a copy away from the server.
 

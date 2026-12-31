@@ -6,9 +6,9 @@ Los ajustes vienen del entorno, normalmente un `.env` junto a `compose.yaml` (pa
 
 | Variable | Por defecto | Quién la usa |
 |---|---|---|
-| `DATABASE_URL` | Un PostgreSQL local | Las cuatro API |
-| `API_TOKEN` | Ninguno: obligatorio, mínimo 16 caracteres | Las cuatro API, como token raíz |
-| `APP_HOST`, `APP_PORT` | `0.0.0.0` y 8000 (docs 8010, flows 8020 fuera de Docker) | Las API |
+| `DATABASE_URL` | Un PostgreSQL local | Las API |
+| `API_TOKEN` | Ninguno: obligatorio, mínimo 16 caracteres | Las API, como token raíz |
+| `APP_HOST`, `APP_PORT` | `0.0.0.0` y 8000 (docs 8010, flows 8020, planner 8040 fuera de Docker) | Las API |
 
 ## Por servicio {#per-service}
 
@@ -31,7 +31,7 @@ Los ajustes vienen del entorno, normalmente un `.env` junto a `compose.yaml` (pa
 
 ## Clientes {#clients}
 
-`CEREBRO_MEMORY_URL`, `CEREBRO_DOCS_URL`, `CEREBRO_FLOWS_URL`, `CEREBRO_AUTH_URL`, `CEREBRO_GATEWAY_URL` (se propone al iniciar sesión), `CEREBRO_TOKEN`, `CEREBRO_AGENT_NAME`, `CEREBRO_NO_INTERACTIVE`, y `MCP_HOST`, `MCP_PORT` para el servidor HTTP. Mira [clientes](/docs/architecture/clients#configuration).
+`CEREBRO_MEMORY_URL`, `CEREBRO_DOCS_URL`, `CEREBRO_FLOWS_URL`, `CEREBRO_PLANNER_URL`, `CEREBRO_AUTH_URL`, `CEREBRO_GATEWAY_URL` (se propone al iniciar sesión), `CEREBRO_TOKEN`, `CEREBRO_AGENT_NAME`, `CEREBRO_NO_INTERACTIVE`, y `MCP_HOST`, `MCP_PORT` para el servidor HTTP. Mira [clientes](/docs/architecture/clients#configuration).
 
 ## Datos que persisten {#volumes}
 

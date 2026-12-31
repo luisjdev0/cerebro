@@ -16,8 +16,8 @@ cerebro user set-password <name>
 
 ```bash
 cerebro group create <slug> [--name TEXT]
-cerebro group set-scopes <slug> --modules memory,docs,flows
-                         [--memory-contexts a,b] [--docs-categories c] [--flows-categories d]
+cerebro group set-scopes <slug> --modules memory,docs,flows,planner
+                         [--memory-contexts a,b] [--docs-categories c] [--flows-categories d] [--planner-projects e]
 cerebro group add-member <slug> <user>
 ```
 
@@ -31,7 +31,7 @@ cerebro token create <name> --scopes read --user <user> --modules docs --docs-ca
 cerebro token revoke <name>
 ```
 
-A token belongs to a `--user`, or is a service token with `--access-level owner|admin` (`owner` also needs `--modules`). A user's token can be narrowed with `--modules`, `--memory-contexts`, `--docs-categories` and `--flows-categories`; an administrator's cannot. The scopes are `read` and `write`. The secret is printed once.
+A token belongs to a `--user`, or is a service token with `--access-level owner|admin` (`owner` also needs `--modules`). A user's token can be narrowed with `--modules`, `--memory-contexts`, `--docs-categories`, `--flows-categories` and `--planner-projects`; an administrator's cannot. The scopes are `read` and `write`. The secret is printed once.
 
 To list tokens or switch one off for a while, use the [portal](/docs/web-portal/administration#tokens).
 
