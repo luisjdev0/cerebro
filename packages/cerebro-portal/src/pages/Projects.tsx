@@ -148,7 +148,7 @@ export function Projects() {
             </button>
           );
           return archived ? (
-            <Card key={p.slug} className="cb-card">
+            <Card key={p.slug} className="cb-card" label={t('planner.project.viewBoardOf', { name: p.name })} onSelect={() => board(p)}>
               {body}
               <div className="cb-card__foot">
                 <RestoreButton name={p.name} busy={archiving.busy} onClick={() => archiving.restore(() => unarchiveProject(p.slug))} />
@@ -156,7 +156,7 @@ export function Projects() {
               </div>
             </Card>
           ) : (
-            <Card key={p.slug} className="cb-card" label={t('planner.project.editOf', { name: p.name })} selected={open?.slug === p.slug} onSelect={() => toggle(p.slug)}>
+            <Card key={p.slug} className="cb-card" label={t('planner.project.viewBoardOf', { name: p.name })} onSelect={() => board(p)}>
               {body}
               <div className="cb-card__foot">
                 <Badge>{stage(p)}</Badge>

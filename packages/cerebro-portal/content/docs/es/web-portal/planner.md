@@ -4,11 +4,11 @@ Sigue [proyectos, etapas y tareas](/docs/concepts/planner) en un tablero. La sec
 
 ## Proyectos {#projects}
 
-**Planner › Proyectos** muestra cada proyecto como una tarjeta: las tareas hechas sobre el total, la fecha meta y la etapa actual. **Ver tablero** abre el proyecto en su propia pestaña.
+**Planner › Proyectos** muestra cada proyecto como una tarjeta: las tareas hechas sobre el total, la fecha meta y la etapa actual. Al hacer clic en una tarjeta, el proyecto se abre en su propia pestaña.
 
 **Nuevo proyecto** pide un nombre, un identificador que después no se puede cambiar y, opcionalmente, una descripción, una fecha meta, un contexto de memoria, una categoría de documentos y las primeras etapas, una por línea.
 
-Al seleccionar una tarjeta, el proyecto se abre en un panel lateral para editar esos campos, **Archivarlo** o eliminarlo. Solo pueden quien lo creó o un administrador. **Archivados**, arriba de la lista, muestra los proyectos archivados con **Restaurar**; sus tableros son de solo lectura.
+El lápiz junto al nombre del proyecto abre un panel lateral para editar esos campos, **Archivarlo** o eliminarlo. Solo pueden quien lo creó o un administrador. **Archivados**, arriba de la lista, muestra los proyectos archivados con **Restaurar**; sus tableros son de solo lectura.
 
 ## Un proyecto {#a-project}
 
