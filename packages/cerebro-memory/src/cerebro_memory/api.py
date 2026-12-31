@@ -597,7 +597,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         """For a `user`, what limits the contexts they are told about (`listed_condition`)."""
         if principal.access_level != "user" or principal.user_id is None:
             return None
-        return principal.user_id, sorted(principal.shared_contexts)
+        return principal.user_id, sorted(principal.shared_contexts | principal.space_contexts)
 
     async def require_unreserved(pool: asyncpg.Pool, principal: Principal, slug: str) -> None:
         """A slug that a group's access names can only be given to a context by an admin."""
@@ -659,7 +659,21 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return expires_at is not None and expires_at <= datetime.now(timezone.utc)
 
     def readable(principal: Principal, owner_user_id: UUID | None, ctx_slug: str | None) -> bool:
-        return ctx_slug in principal.shared_contexts or owner_allows(principal, owner_user_id)
+        return ctx_slug in principal.shared_contexts or writable(principal, owner_user_id, ctx_slug)
+
+    def writable(principal: Principal, owner_user_id: UUID | None, ctx_slug: str | None) -> bool:
+        """The ownership gate for changing a memory: its owner's side, or anyone who can use the
+        project that owns its context."""
+        return ctx_slug in principal.space_contexts or owner_allows(principal, owner_user_id)
+
+    def refuse_project_context(slug: str, project: str) -> None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=(
+                f"context '{slug}' belongs to the project '{project}': it is archived, restored and "
+                "deleted with the project, and cannot be given an expiry"
+            ),
+        )
 
     def owner_allows(principal: Principal, owner_user_id: UUID | None) -> bool:
         """True if `principal.owner_filter` (Change 3, ownership gate - separate from
@@ -698,7 +712,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 raise HTTPException(
                     status_code=status.HTTP_404_NOT_FOUND, detail=detail or f"memory '{memory_id}' not found"
                 )
-            read_only = read_only or not owner_allows(principal, row["owner_user_id"])
+            read_only = read_only or not writable(principal, row["owner_user_id"], row["context"])
         if write and read_only:
             raise_read_only()
 
@@ -803,14 +817,20 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         sets = ", ".join(f"{col} = ${i}" for i, col in enumerate(changes, start=2))
         async with pool.acquire() as conn:
             async with conn.transaction():
-                old = await conn.fetchrow("SELECT created_by_user_id FROM contexts WHERE slug = $1 FOR UPDATE", slug)
+                old = await conn.fetchrow(
+                    "SELECT created_by_user_id, project_slug FROM contexts WHERE slug = $1 FOR UPDATE", slug
+                )
                 if old is None:
                     raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"context '{slug}' not found")
-                if not principal.may_modify(old["created_by_user_id"]):
+                # The members of its project may also describe a project's context.
+                member = slug in principal.space_contexts and set(changes) <= {"name", "description"}
+                if not member and not principal.may_modify(old["created_by_user_id"]):
                     raise HTTPException(
                         status_code=status.HTTP_403_FORBIDDEN,
                         detail=f"only the user who created context '{slug}', or an admin, can modify it",
                     )
+                if old["project_slug"] is not None and changes.get("expires_at") is not None:
+                    refuse_project_context(slug, old["project_slug"])
                 row = await conn.fetchrow(
                     f"UPDATE contexts AS c SET {sets} WHERE slug = $1 RETURNING {context_columns}",
                     slug,
@@ -851,9 +871,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             )
         async with pool.acquire() as conn:
             async with conn.transaction():
-                old = await conn.fetchrow("SELECT created_by_user_id FROM contexts WHERE slug = $1 FOR UPDATE", slug)
+                old = await conn.fetchrow(
+                    "SELECT created_by_user_id, project_slug FROM contexts WHERE slug = $1 FOR UPDATE", slug
+                )
                 if old is None:
                     raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"context '{slug}' not found")
+                if old["project_slug"] is not None and (
+                    slug in principal.space_contexts or principal.may_modify(old["created_by_user_id"])
+                ):
+                    refuse_project_context(slug, old["project_slug"])
                 if not principal.may_modify(old["created_by_user_id"]):
                     raise HTTPException(
                         status_code=status.HTTP_403_FORBIDDEN,
@@ -951,7 +977,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         params: list[Any] = [context_id]
         filters = ["m.context_id = $1", "m.status = 'active'", NOT_EXPIRED]
         # Only what can be written: the ownership gate, not the wider read one.
-        owned = owned_memory_condition(principal.owner_filter, params)
+        owned = owned_memory_condition(principal.write_filter, params)
         if owned:
             filters.append(owned)
         base = f"FROM memories m JOIN contexts c ON c.id = m.context_id WHERE {' AND '.join(filters)}"
@@ -989,7 +1015,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if after is None:
             record_params: list[Any] = [context_id]
             record_filters = ["k.context_id = $1", "k.undone_at IS NULL"]
-            mine = owned_memory_condition(principal.owner_filter, record_params)
+            mine = owned_memory_condition(principal.write_filter, record_params)
             if mine:
                 record_filters.append(mine)
             recent = [
@@ -1084,7 +1110,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                         )
                 for memory_id in ids:
                     row = found[memory_id]
-                    if not owner_allows(principal, row["owner_user_id"]):
+                    if not writable(principal, row["owner_user_id"], row["context"]):
                         raise_read_only()
                     if row["context_id"] != context_id:
                         raise HTTPException(
@@ -1278,7 +1304,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 )
                 if any(not readable(principal, s["owner_user_id"], slug) for s in summaries):
                     raise missing
-                if any(not owner_allows(principal, s["owner_user_id"]) for s in summaries):
+                if any(not writable(principal, s["owner_user_id"], slug) for s in summaries):
                     raise_read_only()
                 if record["undone_at"] is not None:
                     raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="this compaction was already undone")
@@ -1339,9 +1365,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             )
         async with pool.acquire() as conn:
             async with conn.transaction():
-                context_id = await conn.fetchval("SELECT id FROM contexts WHERE slug = $1 FOR UPDATE", slug)
-                if context_id is None:
+                context = await conn.fetchrow("SELECT id, project_slug FROM contexts WHERE slug = $1 FOR UPDATE", slug)
+                if context is None:
                     raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"context '{slug}' not found")
+                if context["project_slug"] is not None:
+                    refuse_project_context(slug, context["project_slug"])
+                context_id = context["id"]
 
                 memory_count = await conn.fetchval("SELECT count(*) FROM memories WHERE context_id = $1", context_id)
                 if memory_count > 0 and not force:
@@ -2070,8 +2099,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 old = await conn.fetchrow("SELECT * FROM memories WHERE id = $1 FOR UPDATE", memory_id)
                 if old is None:
                     raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="memory not found")
-                if not owner_allows(principal, old["owner_user_id"]):
-                    slug = await conn.fetchval("SELECT slug FROM contexts WHERE id = $1", old["context_id"])
+                slug = await conn.fetchval("SELECT slug FROM contexts WHERE id = $1", old["context_id"])
+                if not writable(principal, old["owner_user_id"], slug):
                     if slug in principal.shared_contexts:
                         raise_read_only()
                     raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="memory not found")
@@ -2080,13 +2109,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                         status_code=status.HTTP_409_CONFLICT,
                         detail=f"memory {memory_id} is '{old['status']}', not 'active' - cannot update",
                     )
-                if principal.allowed_contexts is not None:
-                    ctx_slug = await conn.fetchval("SELECT slug FROM contexts WHERE id = $1", old["context_id"])
-                    if not principal.context_allowed(ctx_slug):
-                        raise HTTPException(
-                            status_code=status.HTTP_403_FORBIDDEN,
-                            detail=f"token '{principal.name}' is not allowed to write to context '{ctx_slug}'",
-                        )
+                if not principal.context_allowed(slug):
+                    raise HTTPException(
+                        status_code=status.HTTP_403_FORBIDDEN,
+                        detail=f"token '{principal.name}' is not allowed to write to context '{slug}'",
+                    )
 
                 await require_context_active(conn, old["context_id"])
 
@@ -2186,7 +2213,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 memory_id,
             )
             if row is not None:
-                if not owner_allows(principal, row["owner_user_id"]):
+                if not writable(principal, row["owner_user_id"], row["context"]):
                     if row["context"] in principal.shared_contexts:
                         raise_read_only()
                     raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="memory not found")

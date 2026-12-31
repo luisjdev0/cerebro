@@ -27,18 +27,32 @@ When a group of theirs names categories (documents, flows), projects (planner) o
 - A token narrowed to some modules, contexts or categories gains nothing outside them.
 - Removing the user from the group takes the access away at once.
 
+## Project spaces
+
+A planner project [owns a memory context and a document category](/docs/concepts/planner). Inside them, and only there, whoever can use the project has full access: read, add, edit, archive and delete, including what other people wrote, without being granted the context or category. This is a deliberate exception to the rules above.
+
+Who can use the project: its creator, administrators, the members of a group that names the project (and has the planner module), and `owner`-level members of a group the creator is in.
+
+The exception gives nothing else:
+
+- The token still needs the memory or documents module, and `write` to change anything.
+- A token narrowed to some modules, projects, contexts or categories gains nothing outside them. One that cannot use the planner gets no project access.
+- A document can be edited by any member but moved to another category only by its owner.
+- Leaving the group takes the access away at once.
+- A context or category that a project only links to is not part of it.
+
 ## Content and containers
 
 Memories, documents, flows and tasks belong to whoever created them, and the table above applies to them. Content created with the root token or by the master user has no owner, so only administrators see it.
 
-Contexts, categories and projects are different: they are shared by everyone allowed to use them. Only the creator or an administrator can edit one.
+Contexts, categories and projects are different: they are shared by everyone allowed to use them. Only the creator or an administrator can edit one; the members of a project can also edit the name and description of the context and category it owns.
 
 A person with the `user` level is only shown, in lists and as search candidates, the contexts and categories they created, hold content in, or that a group of theirs names one by one, hidden ones included. Using one by its exact slug works as for anyone else. A slug that a group names can only be given to a new or renamed context or category by an administrator, and a group can only be given names that exist.
 
 ## What only administrators do
 
 - Manage users, groups and tokens.
-- Delete contexts and categories. A project is deleted by its creator or an administrator.
+- Delete contexts and categories. A project is deleted by its creator or an administrator, and takes the context and category it owns with it, even if the creator is not an administrator.
 - Read the logs and download a backup.
 
 A service token that belongs to no user is `owner` or `admin`; to limit what an assistant can do, give it a token of a `user` or `owner` account.

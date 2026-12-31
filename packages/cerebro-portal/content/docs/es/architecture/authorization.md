@@ -51,6 +51,16 @@ El contenido sin dueño (creado por el token raíz o uno de servicio) no coincid
 
 Un `user` también **lee** los contextos, categorías y proyectos que uno de sus grupos nombra uno por uno. Un permiso de grupo sobre un módulo entero no agrega nada aquí, y la lista del propio token sigue limitándolo. `Principal.read_filter` los agrega como condición extra (`or_contexts`, o su equivalente para categorías). Escribir sigue exigiendo ser el dueño.
 
+## Espacios de proyecto {#project-spaces}
+
+El único lugar donde quien llama cambia lo que no es suyo. Un contexto o categoría con `project_slug` pertenece a un proyecto del planner; el `get_principal` de memory y docs pone en `space_contexts` / `space_categories` los de los proyectos que puede usar (`_resolve_project_spaces`): los que creó, los que nombra en `planner.projects` un grupo suyo con el módulo planner o, para un `owner`, los creados por alguien con quien comparte un grupo. Escribir sin que nada nombre el proyecto (cualquier usuario del planner puede agregar una tarea a un proyecto por su slug exacto) no cuenta.
+
+El orden importa para acotar. El token debe poder usar el planner y ese proyecto; para un `owner` los espacios se suman a lo que conceden los grupos **antes** de que las listas del token lo acoten; `allowed_contexts` / `allowed_categories` se intersectan al final. `admin` y raíz no necesitan nada de esto.
+
+Memory los agrega a `read_filter` y `write_filter`; docs a su filtro de lectura y al control de propiedad de `require_document`. Lo que aprende el Context Engine sigue usando `owner_filter`. Archivar, eliminar, poner caducidad o cambiar el slug de un contenedor propio responde 409 a todos: lo hace el planner junto con el proyecto, mediante las funciones SQL que publica cada módulo (`project_space_create`, `_archive`, `_count`, `_delete`), dentro de la transacción del planner.
+
+Agregar contenido por slug exacto no está limitado (ver [Contenedores](#containers)), así que alguien ajeno al proyecto aún puede escribir en su contexto o categoría; no puede leer ni cambiar lo que otros escribieron ahí.
+
 ## Respuestas ante lo prohibido {#responses}
 
 | Caso | Respuesta |

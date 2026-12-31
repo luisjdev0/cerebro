@@ -106,14 +106,27 @@ class Principal:
     is_root: bool = False
     # `user` level only: contexts a group names, readable whoever created the memory.
     shared_contexts: frozenset[str] = frozenset()
+    # Contexts owned by planner projects this person can use: full access inside them, whoever
+    # created the memory. Empty for unrestricted callers, who need no exception.
+    space_contexts: frozenset[str] = frozenset()
 
     @property
     def read_filter(self) -> dict[str, Any] | None:
-        """`owner_filter` for reading memories: it adds `or_contexts`, the shared contexts.
-        Changing anything, and what the Context Engine learns, keep using `owner_filter`."""
-        if self.owner_filter is None or not self.shared_contexts:
+        """`owner_filter` for reading memories: it adds `or_contexts`, the shared contexts and
+        those of the caller's projects. What the Context Engine learns keeps using
+        `owner_filter`."""
+        readable = self.shared_contexts | self.space_contexts
+        if self.owner_filter is None or not readable:
             return self.owner_filter
-        return {**self.owner_filter, "or_contexts": sorted(self.shared_contexts)}
+        return {**self.owner_filter, "or_contexts": sorted(readable)}
+
+    @property
+    def write_filter(self) -> dict[str, Any] | None:
+        """`owner_filter` for changing memories: it adds the contexts of the caller's projects
+        only."""
+        if self.owner_filter is None or not self.space_contexts:
+            return self.owner_filter
+        return {**self.owner_filter, "or_contexts": sorted(self.space_contexts)}
 
     def has_scope(self, scope: str) -> bool:
         return scope in self.scopes
@@ -164,6 +177,68 @@ async def _resolve_shared_contexts(pool: asyncpg.Pool, user_id: uuid.UUID) -> fr
         if isinstance(named, list):
             shared.update(s for s in named if isinstance(s, str))
     return frozenset(shared)
+
+
+def _planner_limit(group_rows: list[Any], token_scopes: dict[str, Any] | None) -> list[str] | None:
+    """The projects this token is limited to by the planner's own rules (None = any): the union
+    of what the groups of an `owner` name, narrowed by the token."""
+
+    def named(scopes: Any) -> list[str] | None:
+        if isinstance(scopes, str):
+            scopes = json.loads(scopes)
+        scope = scopes.get("planner") if isinstance(scopes, dict) else None
+        projects = scope.get("projects") if isinstance(scope, dict) else None
+        if projects is None:
+            return None
+        return [p for p in projects if isinstance(p, str)] if isinstance(projects, list) else []
+
+    union: list[str] | None = None
+    for row in group_rows:
+        projects = named(row["module_scopes"])
+        if projects is not None:
+            union = [*(union or []), *projects]
+    own = named(token_scopes)
+    if own is None:
+        return union
+    return own if union is None else [p for p in union if p in own]
+
+
+async def _resolve_project_spaces(
+    pool: asyncpg.Pool, user_id: uuid.UUID, access_level: str, modules: set[str] | None,
+    token_scopes: dict[str, Any] | None,
+) -> frozenset[str]:
+    """The contexts owned by planner projects that this caller can use, where they have full
+    access: the projects they created, those a group of theirs names and, for an `owner`, those
+    of the people they share a group with. A token that cannot use the planner, or that project,
+    gets none."""
+    if modules is not None and "planner" not in modules:
+        return frozenset()
+    group_rows: list[Any] = []
+    if access_level == "owner":
+        group_rows = await pool.fetch(
+            "SELECT gs.module_scopes FROM cerebro_auth.user_groups ug "
+            "JOIN cerebro_auth.group_scopes gs ON gs.group_id = ug.group_id WHERE ug.user_id = $1",
+            user_id,
+        )
+    rows = await pool.fetch(
+        """
+        SELECT c.slug FROM cerebro_memory.contexts c
+        WHERE c.project_slug IS NOT NULL
+          AND ($3::text[] IS NULL OR c.project_slug = ANY($3::text[]))
+          AND (c.created_by_user_id = $1
+               OR EXISTS (SELECT 1 FROM cerebro_auth.user_groups ug
+                          JOIN cerebro_auth.group_scopes gs ON gs.group_id = ug.group_id
+                          WHERE ug.user_id = $1 AND 'planner' = ANY(gs.allowed_modules)
+                            AND gs.module_scopes -> 'planner' -> 'projects' ? c.project_slug)
+               OR ($2 AND EXISTS (SELECT 1 FROM cerebro_auth.user_groups a
+                                  JOIN cerebro_auth.user_groups b ON b.group_id = a.group_id
+                                  WHERE a.user_id = $1 AND b.user_id = c.created_by_user_id)))
+        """,
+        user_id,
+        access_level == "owner",
+        _planner_limit(group_rows, token_scopes),
+    )
+    return frozenset(r["slug"] for r in rows)
 
 
 # --------------------------------------------------------------------------- auth dependency
@@ -330,6 +405,7 @@ async def get_principal(
     token_module_scopes = _decode_jsonb(row["token_module_scopes"])
 
     effective_module_scopes: dict[str, Any] = {}
+    spaces: frozenset[str] = frozenset()
 
     if access_level == "admin":
         # step 4: administrators are never scoped.
@@ -341,12 +417,20 @@ async def get_principal(
             effective_modules = base_modules & set(token_allowed_modules)
         else:
             effective_modules = base_modules
+        spaces = await _resolve_project_spaces(pool, user_id, access_level, effective_modules, token_module_scopes)
+        # A project's context needs no grant of its own: it widens what the groups give, before
+        # the token narrows it.
+        granted = base_module_scopes.get(MODULE)
+        if granted and granted.get("contexts") is not None:
+            base_module_scopes[MODULE] = {**granted, "contexts": [*granted["contexts"], *sorted(spaces)]}
         effective_module_scopes = _narrow_module_scopes(base_module_scopes, token_module_scopes)
     else:  # access_level == "user" (base case, step 6): the token's own values as-is.
         # NULL `allowed_modules` = every module; ownership still limits a person. (A token
         # with no user always has modules: a database CHECK.)
         effective_modules = set(token_allowed_modules) if token_allowed_modules is not None else None
         effective_module_scopes = token_module_scopes or {}
+        if access_level == "user" and user_id is not None:
+            spaces = await _resolve_project_spaces(pool, user_id, access_level, effective_modules, token_module_scopes)
 
     # step 2: module gate, specific to this service.
     if effective_modules is not None and MODULE not in effective_modules:
@@ -378,6 +462,8 @@ async def get_principal(
         shared_contexts = await _resolve_shared_contexts(pool, user_id)
         if allowed_contexts is not None:  # a narrowed token gains nothing outside its list
             shared_contexts &= allowed_contexts
+    if allowed_contexts is not None:
+        spaces &= allowed_contexts
 
     # `api_tokens.scopes` only ever holds 'read'/'write' under the unified schema
     # ('admin' is now an access_level, not a scope) -- synthesize it back into the
@@ -396,6 +482,7 @@ async def get_principal(
         user_id=user_id,
         owner_filter=owner_filter,
         shared_contexts=shared_contexts,
+        space_contexts=spaces,
         is_root=False,
     )
 

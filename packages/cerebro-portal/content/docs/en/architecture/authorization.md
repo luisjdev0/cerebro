@@ -51,6 +51,16 @@ Content with no owner (created by root or a service token) does not match any ow
 
 A `user` also **reads** the contexts, categories and projects that one of their groups names one by one. A group grant for a whole module adds nothing here, and the token's own list still narrows it. `Principal.read_filter` adds them as an extra condition (`or_contexts`, or its equivalent for categories). Writing still requires ownership.
 
+## Project spaces {#project-spaces}
+
+The one place where a caller changes what they do not own. A context or category with `project_slug` belongs to a planner project; `get_principal` of memory and docs puts in `space_contexts` / `space_categories` those of the projects the caller can use (`_resolve_project_spaces`): created by them, named in `planner.projects` by a group of theirs that has the planner module, or, for an `owner`, created by someone who shares a group with them. Writing without naming a project (any planner user can add a task to a project by its exact slug) does not count.
+
+Order matters for narrowing. The token must be able to use the planner and that project; for an `owner` the spaces are added to what the groups grant **before** the token's own lists narrow it; `allowed_contexts` / `allowed_categories` are intersected last. `admin` and root need none of it.
+
+Memory adds them to `read_filter` and `write_filter`; docs to its read filter and to the ownership check of `require_document`. What the Context Engine learns keeps using `owner_filter`. Archiving, deleting, expiring or renaming the slug of an owned container answers 409 for everyone: the planner does it with the project, through the SQL functions each module publishes (`project_space_create`, `_archive`, `_count`, `_delete`), inside the planner's own transaction.
+
+Adding content by exact slug is not limited (see [Containers](#containers)), so someone outside the project can still write into its context or category; they cannot read or change what others wrote there.
+
 ## Answers to what is forbidden {#responses}
 
 | Case | Answer |

@@ -4,9 +4,24 @@ El planner lleva el control del trabajo que dura más que una conversación: qu�
 
 ## Proyectos {#projects}
 
-Un proyecto tiene un slug que nunca cambia, un nombre, una descripción y, opcionalmente, una fecha objetivo. Puede nombrar un contexto de memoria y una categoría de documentos; son solo referencias, así que no se copia nada y el planner no los lee.
+Un proyecto tiene un slug que nunca cambia, un nombre, una descripción y, opcionalmente, una fecha objetivo.
 
 Solo su creador o un administrador pueden editar, archivar o eliminar un proyecto y cambiar sus etapas. Archivarlo lo oculta junto con sus tareas de los listados y los deja en solo lectura, sin eliminar nada; se puede restaurar.
+
+## Su contexto de memoria y su categoría de documentos {#its-memory-context-and-document-category}
+
+Un proyecto se crea con su propio [contexto de memoria](/docs/concepts/contexts) y su propia [categoría de documentos](/docs/concepts/categories), con su nombre, para que sus decisiones y documentos vivan con él. Su slug es el del proyecto, con `-2`, `-3` y así sucesivamente si ya está ocupado: nunca se adopta uno existente.
+
+Al crear un proyecto puedes nombrar en su lugar un contexto o categoría existentes que puedas ver. Eso es solo un enlace: conserva sus propios permisos y no le pasa nada cuando el proyecto se archiva o se elimina.
+
+Los que son propios del proyecto lo siguen:
+
+- **Acceso.** Quien puede usar el proyecto tiene [acceso completo](/docs/concepts/roles#project-spaces) dentro de ellos.
+- **Archivar** el proyecto los archiva, y restaurarlo los restaura.
+- **Eliminar** el proyecto los borra definitivamente, con cada recuerdo, cada documento y su historial, incluido lo que escribieron otras personas. El planner informa cuánto es antes de que confirmes, y se niega a eliminar un proyecto con tareas o contenido si no lo fuerzas.
+- No se pueden archivar ni eliminar por separado, cambiar a otro slug, ponerles caducidad ni reemplazarlos en el proyecto. Su nombre y descripción sí se pueden editar.
+
+Los proyectos que ya existían conservan su contexto y categoría como enlaces.
 
 ## Etapas {#stages}
 

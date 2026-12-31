@@ -17,7 +17,7 @@ import hashlib
 import json
 import secrets
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Annotated, Any
 
 import asyncpg
@@ -59,6 +59,11 @@ class Principal:
     is_root: bool = False
     # `user` level only: projects a group names, readable whoever created the tasks.
     shared_projects: frozenset[str] = frozenset()
+    # The modules this caller reaches, and the limits written on the token itself: what decides
+    # which memory contexts and document categories a project can be linked to or take along.
+    modules: frozenset[str] = frozenset(ALL_MODULES)
+    token_modules: frozenset[str] | None = None
+    token_scopes: dict[str, Any] = field(default_factory=dict)
 
     def has_scope(self, scope: str) -> bool:
         return scope in self.scopes
@@ -327,6 +332,9 @@ async def get_principal(
         allowed_projects=allowed_projects,
         owner_filter=owner_filter,
         shared_projects=shared_projects,
+        modules=frozenset(allowed_modules),
+        token_modules=None if token_allowed_modules is None else frozenset(token_allowed_modules),
+        token_scopes=token_module_scopes or {},
         is_root=False,
     )
 

@@ -37,6 +37,19 @@ TASK = {
 }
 
 
+PREVIEW = {
+    "slug": "web",
+    "memory_context": "web",
+    "docs_category": None,
+    "tasks": 2,
+    "tasks_by_others": 1,
+    "memories": 3,
+    "memories_by_others": 2,
+    "documents": 0,
+    "documents_by_others": 0,
+}
+
+
 def run(*argv: str) -> MagicMock:
     client = MagicMock()
     client.get_project.return_value = client.create_project.return_value = PROJECT
@@ -47,6 +60,7 @@ def run(*argv: str) -> MagicMock:
     client.get_task.return_value = client.create_task.return_value = TASK
     client.update_task.return_value = client.move_task.return_value = TASK
     client.delete_project.return_value = client.delete_stage.return_value = {"tasks_deleted": 0}
+    client.get_deletion_preview.return_value = PREVIEW
     args = build_parser().parse_args(["planner", *argv])
     args.func(args, client=client)
     return client
@@ -97,3 +111,18 @@ def test_api_errors_exit_with_the_reason(capsys):
     with pytest.raises(SystemExit):
         commands.cmd_project_show(args, client=client)
     assert "project 'x' not found" in capsys.readouterr().err
+
+
+def test_delete_preview_lists_what_would_go(capsys):
+    client = run("project", "delete-preview", "web")
+    client.get_deletion_preview.assert_called_once_with("web")
+    out = capsys.readouterr().out
+    assert "3 memories (2 created by other people)" in out and "memory_context: web" in out
+
+
+def test_delete_reports_memories_and_documents(capsys):
+    client = MagicMock()
+    client.delete_project.return_value = {"tasks_deleted": 1, "memories_deleted": 3, "documents_deleted": 0}
+    args = build_parser().parse_args(["planner", "project", "delete", "web", "--force"])
+    args.func(args, client=client)
+    assert "deleted (1 tasks, 3 memories)" in capsys.readouterr().out

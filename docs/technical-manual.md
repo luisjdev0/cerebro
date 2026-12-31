@@ -117,6 +117,16 @@ needs to reference a full document, it does so via a URI in its content
 (`cerebro-docs://category/slug`), never an FK/join — the same convention
 `security.py` already uses for secret references (`secret://env/name`).
 
+There are two narrow exceptions. Every content service reads the shared `cerebro_auth`
+schema (§4). And **project spaces** (§3.3.1): cerebro-memory and cerebro-docs each publish
+SQL functions in their own schema (`project_space_create`, `_archive`, `_count`,
+`_delete`, and `context_access` / `category_access`) that cerebro-planner calls inside its
+own transaction, so that a project and what it owns are created, archived and deleted
+together or not at all. The planner never reads or writes their tables itself, and they
+never read `cerebro_planner`: the only link is `project_slug` on their own rows. Planner
+answers `503` while those functions are missing (the other two services not yet upgraded);
+in `compose.yaml` it starts after both are healthy.
+
 **Redis is used by `cerebro-flows` only.** It stores exclusively the mutable
 *pointer* of an in-progress run (`flow_run:<run_id>` → current step id, pending
 checkpoint state), never the flow's full definition — see §5.4. `compose.yaml`
@@ -772,7 +782,7 @@ the route; `admin` does **not** imply `read`/`write`.
 Projects, each with ordered stages, each with tasks. Progress (done/total), the current stage (first not done)
 and a stage's state (`done`: it has tasks and all are done; `in_progress`: some task is in progress, blocked or
 done; `pending` otherwise) are derived on every read from the tasks the caller can see. `memory_context` and
-`docs_category` are slugs kept as text: no cross-schema access. Scope of a token or group:
+`docs_category` are slugs kept as text. Scope of a token or group:
 `module_scopes.planner.projects`. A project is a container (creator or admin changes it and its stages);
 tasks are content under the owner gate. A project can be archived and restored; while archived, its stages and
 tasks are not created or edited. Dates used by `due` and `overdue` come from the caller's `today` query
@@ -780,12 +790,24 @@ parameter (UTC when missing); `this_week` is today to Sunday. Every status chang
 `task_status_history` with `started_at`/`completed_at`, for later reports; nothing reads it yet. No logs or
 activity endpoint.
 
+**Project spaces.** `POST /projects` without `memory_context` / `docs_category` creates a context and a category
+named after the project (slug = the project's, `-2`, `-3`... if taken; never an existing one, nor one a group
+still names) and records `owns_memory_context` / `owns_docs_category`. A given slug only links an existing one
+that the caller can see (`404` otherwise), and a link has no effect on its permissions or life. Archiving and
+restoring the project does the same to what it owns. `DELETE /projects/{slug}` (creator or admin) permanently
+deletes it with all memories, documents and versions, also for a creator who is not an admin; without `force`
+it is a `409` stating how many tasks, memories and documents would go and how many others created, and
+`GET /projects/{slug}/deletion-preview` returns the same numbers. A token limited by its own modules, contexts
+or categories cannot delete content outside them (`403`). `PATCH` cannot replace or remove an owned one
+(`409`). Projects that existed before keep theirs as links. Access inside is described in §4.
+
 | Method | Path | Scope | Purpose |
 |---|---|---|---|
 | GET | `/health` | none | database check |
 | GET | `/stats`, `/size` | read | counts; characters per project and the largest tasks |
 | POST, GET | `/projects` | write, read | create (with optional `stages`); list with progress and current stage (`include_archived`, `limit` up to 100, `offset`) |
-| GET, PATCH, DELETE | `/projects/{slug}` | read, write | read; edit (creator or admin); delete (`force` when it has tasks) |
+| GET, PATCH, DELETE | `/projects/{slug}` | read, write | read; edit (creator or admin); delete (`force` when it has tasks, memories or documents) |
+| GET | `/projects/{slug}/deletion-preview` | read | what deleting would delete (creator or admin) |
 | POST | `/projects/{slug}/archive`, `/unarchive` | write | creator or admin |
 | POST | `/projects/{slug}/stages` | write | add a stage (creator or admin) |
 | PATCH, DELETE | `/projects/{slug}/stages/{stage_id}` | write | edit or reorder; delete (`force` when it has tasks) |
@@ -928,13 +950,24 @@ and acting on a run still require ownership: `403` when the caller can read the 
 `404` when not. Disambiguations and learned preferences stay personal. The grant is by
 slug, so renaming a category takes it away until the group is updated.
 
+**Project spaces** widen **read and write** inside the context and category a planner project owns
+(`contexts.project_slug`, `categories.project_slug`), for whoever can use that project: its creator, a member
+of a group that has the planner module and names it, or an `owner` sharing a group with the creator
+(admins need no rule). `get_principal` of memory and docs resolves them per request
+(`Principal.space_contexts` / `space_categories`), so leaving the group ends it at once. The token must be able
+to use the planner and that project; its own module, context and category limits still narrow, and `write` is
+still required. Members may change and delete what others created and edit the container's name and
+description; they cannot move someone else's document out, and nobody can archive, delete, expire or rename
+the slug of an owned container through memory or docs (`409`). Nothing outside changes. Not covered: adding
+content by exact slug is open to any account with the module, as for every container.
+
 **Editing a context or category** (`Principal.may_modify`): `contexts`,
 `categories`, `flow_categories` and planner `projects` record `created_by_user_id`. Their `PATCH`
 is allowed to that user and to `access_level = 'admin'` (root included); group
 `owner` access does not count. A caller who can see it but may not edit it gets
 `403`; one whose scope excludes it, or a missing slug, answers as before. Rows
 with no creator (older ones, or made by a token with no user) are admin-only.
-Deleting stays admin-only, and adding content is not editing.
+Deleting stays admin-only (except what goes with a deleted project, above), and adding content is not editing.
 
 **Learned scoping** in cerebro-memory (`disambiguation_log`,
 `context_preferences`) has an `owner_user_id` and goes through the same

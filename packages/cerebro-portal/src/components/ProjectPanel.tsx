@@ -54,13 +54,13 @@ export function ProjectPanel(props: Props) {
 type Option = { slug: string; name: string };
 
 /** A reference to something of another module: its list, keeping what is set but not listed. */
-function Reference({ label, value, options, onChange }: { label: string; value: string; options: Option[]; onChange: (value: string) => void }) {
+function Reference({ label, value, options, empty, owned, onChange }: { label: string; value: string; options: Option[]; empty: string; owned?: boolean; onChange: (value: string) => void }) {
   const { t } = useTranslation();
   return (
     <label className="cb-field">
       <span>{label}</span>
-      <select className="cb-input" value={value} onChange={(e) => onChange(e.target.value)}>
-        <option value="">{t('planner.project.none')}</option>
+      <select className="cb-input" disabled={owned} value={value} onChange={(e) => onChange(e.target.value)}>
+        <option value="">{empty}</option>
         {value && !options.some((o) => o.slug === value) && <option value={value}>{value}</option>}
         {options.map((o) => (
           <option key={o.slug} value={o.slug}>{o.name}</option>
@@ -170,8 +170,8 @@ function ProjectForm({ project, onClose, onCancel, onSaved, onArchived, onDelete
           <textarea rows={8} maxLength={4000} className="cb-input" value={form.description} onChange={(e) => update({ description: e.target.value })} />
         </label>
         <DateField label={t('planner.project.target')} value={form.target} onChange={(target) => update({ target })} />
-        <Reference label={t('planner.project.context')} value={form.context} options={contexts} onChange={(context) => update({ context })} />
-        <Reference label={t('planner.project.category')} value={form.category} options={categories} onChange={(category) => update({ category })} />
+        <Reference label={t('planner.project.context')} value={form.context} options={contexts} empty={t(project ? 'planner.project.none' : 'planner.project.ownSpace')} owned={project?.owns_memory_context} onChange={(context) => update({ context })} />
+        <Reference label={t('planner.project.category')} value={form.category} options={categories} empty={t(project ? 'planner.project.none' : 'planner.project.ownSpace')} owned={project?.owns_docs_category} onChange={(category) => update({ category })} />
         {!project && (
           <label className="cb-field">
             <span>{t('planner.project.stages')}</span>
@@ -206,7 +206,11 @@ function ProjectForm({ project, onClose, onCancel, onSaved, onArchived, onDelete
         open={deleting}
         onOpenChange={setDeleting}
         title={t('planner.project.deleteTitle', { name: project?.name })}
-        description={t('planner.project.deleteDesc', { count: project?.progress.total ?? 0 })}
+        description={[
+          t('planner.project.deleteDesc', { count: project?.progress.total ?? 0 }),
+          project?.owns_memory_context && t('planner.project.deleteMemories', { slug: project.memory_context }),
+          project?.owns_docs_category && t('planner.project.deleteDocuments', { slug: project.docs_category }),
+        ].filter(Boolean).join(' ')}
         confirmLabel={t('planner.project.delete')}
         cancelLabel={t('memory.actions.cancel')}
         isPending={busy}

@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import asyncio
+import importlib
 import logging
 import os
 from urllib.parse import urlsplit, urlunsplit
@@ -52,6 +53,16 @@ async def _apply_auth_schema(test_dsn: str) -> None:
         await apply_auth_migrations(pool, settings)
     finally:
         await pool.close()
+
+    # A project owns a memory context and a document category: their schemas, as deployed.
+    for service in ("cerebro_memory", "cerebro_docs"):
+        other = importlib.import_module(f"{service}.config").Settings(database_url=test_dsn)
+        db = importlib.import_module(f"{service}.db")
+        pool = await db.create_pool(other)
+        try:
+            await db.apply_migrations(pool, other)
+        finally:
+            await pool.close()
 
 
 def pytest_configure(config) -> None:  # noqa: ARG001 - pytest hook signature

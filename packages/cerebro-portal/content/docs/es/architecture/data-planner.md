@@ -1,6 +1,6 @@
 # Esquema del planner {#data-planner}
 
-Pertenece a `cerebro-planner`. Migraciones: `packages/cerebro-planner/db/migrations/` (`001` a `003`), aplicadas por `cerebro_planner.db.apply_migrations`.
+Pertenece a `cerebro-planner`. Migraciones: `packages/cerebro-planner/db/migrations/` (`001` a `004`), aplicadas por `cerebro_planner.db.apply_migrations`.
 
 ## Diagrama {#diagram}
 
@@ -19,6 +19,8 @@ erDiagram
     date target_date
     text memory_context
     text docs_category
+    boolean owns_memory_context
+    boolean owns_docs_category
     uuid created_by_user_id
     timestamptz created_at
     timestamptz updated_at
@@ -82,8 +84,10 @@ Un proyecto: el contenedor de etapas y tareas.
 | `name` | `text` | no | ninguno | Nombre visible. |
 | `description` | `text` | sí | ninguno | De qué trata el proyecto. |
 | `target_date` | `date` | sí | ninguno | Cuándo debería estar terminado. |
-| `memory_context` | `text` | sí | ninguno | Slug de un contexto de memoria. Una simple referencia, que este servicio nunca sigue. |
-| `docs_category` | `text` | sí | ninguno | Slug de una categoría de documentos. También una simple referencia. |
+| `memory_context` | `text` | sí | ninguno | Slug del contexto de memoria del proyecto: el propio o un enlace a uno existente. |
+| `docs_category` | `text` | sí | ninguno | Slug de la categoría de documentos: la propia o un enlace. |
+| `owns_memory_context` | `boolean` | no | `false` | El contexto se creó para el proyecto y se archiva y elimina con él. |
+| `owns_docs_category` | `boolean` | no | `false` | Lo mismo, para la categoría. |
 | `created_by_user_id` | `uuid` | sí | ninguno | Creador (sin FK). Solo él o un administrador cambian el proyecto. |
 | `created_at` | `timestamptz` | no | `now()` | Momento de creación. |
 | `updated_at` | `timestamptz` | no | `now()` | Último cambio de sus propios campos. |
@@ -93,9 +97,9 @@ Un proyecto: el contenedor de etapas y tareas.
 
 - `UNIQUE (slug)`.
 
-**Ciclo de vida.** Archivar fija `archived_at`: el proyecto y sus tareas salen de los listados y no se crea ni edita nada en él. Eliminar arrastra etapas, tareas e historial, y exige `force` mientras haya tareas.
+**Ciclo de vida.** Crear el proyecto crea su contexto y su categoría. Archivar fija `archived_at`: el proyecto y sus tareas salen de los listados, no se crea ni edita nada en él, y su contexto y categoría propios se archivan. Eliminar arrastra etapas, tareas e historial, y también el contexto y la categoría propios con todo su contenido; exige `force` mientras haya tareas, recuerdos o documentos.
 
-**Código.** `api.py` (`create_project`, `update_project`, `set_archived`, `delete_project`, `list_projects`).
+**Código.** `api.py` (`create_project`, `update_project`, `set_archived`, `delete_project`, `list_projects`), `spaces.py`.
 
 ### `cerebro_planner.stages` {#stages}
 

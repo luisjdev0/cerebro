@@ -88,6 +88,7 @@ one extra query is cheap; a wrong assumption is not.
 | Asks "what do you know about me / this project?" | `memory_search` (and `docs_search` if a relevant document might exist) |
 | Asks "where did the guide/document about X end up?" | `docs_search` or `docs_list` |
 | Asks how a project is going, what is pending or what is due | `planner_projects` / `planner_tasks` (see `references/planner.md`) |
+| Works on a project that is in the planner | Search its own `memory_context` and `docs_category` first and save its decisions and documents there (see `references/planner.md`) |
 | Asks "which step did the process for X stop at?" | `flow_get`/state of the `run_id` (see `references/flows.md`) |
 | Wants a fact to point to a document without duplicating its content | `memory_remember` with `cerebro-docs://category/slug` in the `content` |
 | Asks to create/manage a user, group or access token for cerebro itself | `auth_*` (see `references/auth.md`) — different from the rows above: it is not user knowledge, it is access control |
