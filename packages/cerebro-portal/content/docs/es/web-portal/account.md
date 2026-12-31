@@ -18,7 +18,7 @@ Lista dónde está abierta tu cuenta: **Portal**, **CLI** o **Conector MCP**, cu
 
 ## Preferencias {#preferences}
 
-Tema (sistema, claro u oscuro) e idioma. Se guardan solo en este navegador.
+Tema (sistema, claro u oscuro), idioma y el día en que empieza la semana (lunes o domingo). Se guardan solo en este navegador.
 
 ## El usuario maestro {#the-master-user}
 

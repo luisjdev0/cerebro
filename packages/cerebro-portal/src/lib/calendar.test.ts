@@ -54,6 +54,12 @@ describe('days', () => {
     expect(isDay('2028-02-29')).toBe(true);
     expect(isDay('nope')).toBe(false);
   });
+  it('can start weeks on Sunday', () => {
+    expect(weekStart('2027-01-03', 0)).toBe('2027-01-03');
+    expect(weekStart('2027-01-09', 0)).toBe('2027-01-03');
+    expect(viewDays('month', '2027-02-01', 0)[0]).toBe('2027-01-31');
+  });
+
   it('starts weeks on Monday', () => {
     expect(weekStart('2027-01-03')).toBe('2026-12-28');
     expect(weekStart('2027-01-04')).toBe('2027-01-04');

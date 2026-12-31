@@ -5,8 +5,10 @@ import { useTranslation } from 'react-i18next';
 import { DateTimePicker } from 'tabdeck-ui';
 import { today } from '../lib/planner';
 import { useLocale } from '../lib/i18n';
+import { useFirstWeekday } from '../lib/preferences';
 
 export function DateField({ label, value, disabled, required, onChange }: { label: string; value: string; disabled?: boolean; required?: boolean; onChange: (value: string) => void }) {
+  const firstWeekday = useFirstWeekday();
   const { t } = useTranslation();
   const { formatDate } = useLocale();
   const id = useId();
@@ -37,6 +39,7 @@ export function DateField({ label, value, disabled, required, onChange }: { labe
       </span>
       <DateTimePicker
         dateOnly
+        weekStartsOn={firstWeekday}
         open={open}
         anchorRef={anchor}
         value={value ? new Date(year!, month! - 1, day!) : null}

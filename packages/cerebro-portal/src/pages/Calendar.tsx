@@ -10,6 +10,7 @@ import { MonthView, WeekView } from '../components/CalendarGrid';
 import { Dot, SOURCE_COLORS, useCalendarName, useHiddenCalendars } from '../components/calendarParts';
 import { Credits } from '../components/Credits';
 import { useSidePanel } from '../components/SplitView';
+import { useFirstWeekday } from '../lib/preferences';
 import { useAuth } from '../lib/auth';
 import {
   entriesByDay,
@@ -51,7 +52,8 @@ export function Calendar() {
   const view: View = params.get('view') === 'week' ? 'week' : 'month';
   const asked = params.get('date');
   const date = isDay(asked) ? asked : now;
-  const days = useMemo(() => viewDays(view, date), [view, date]);
+  const firstWeekday = useFirstWeekday();
+  const days = useMemo(() => viewDays(view, date, firstWeekday), [view, date, firstWeekday]);
 
   const [calendars, setCalendars] = useState<CalendarRow[]>([]);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
@@ -189,7 +191,7 @@ export function Calendar() {
             </Button>
             <Button onClick={() => patch({ date: now })}>{t('calendar.today')}</Button>
           </div>
-          <h1 tabIndex={-1}>{rangeTitle(view, date, lang)}</h1>
+          <h1 tabIndex={-1}>{rangeTitle(view, date, lang, firstWeekday)}</h1>
           <div className="cb-cal__end">
             <div className="cb-seg" role="group" aria-label={t('calendar.view')}>
               {(['month', 'week'] as const).map((v) => (

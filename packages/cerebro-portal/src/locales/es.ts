@@ -479,7 +479,7 @@ export const es = {
     closeTitle: '¿Cerrar esta sesión?', closeDesc: 'Lo que la usa tendrá que volver a entrar.', closeConfirm: 'Cerrar sesión',
     closeOthersTitle: '¿Cerrar las demás sesiones?', closeOthersDesc: 'La CLI, los conectores y los navegadores que entraron con tu cuenta tendrán que volver a entrar. Esta sigue abierta. Los tokens de API no se tocan.',
     noSessions: 'No hay sesiones abiertas.', sessionsError: 'No se pudieron cargar las sesiones.', closeError: 'No se pudo cerrar. Inténtalo de nuevo.',
-    preferences: 'Preferencias', preferencesHint: 'Solo en este navegador', themes: { system: 'Sistema', light: 'Claro', dark: 'Oscuro' },
+    preferences: 'Preferencias', preferencesHint: 'Solo en este navegador', weekStart: 'La semana empieza en', weekDays: { monday: 'Lunes', sunday: 'Domingo' }, themes: { system: 'Sistema', light: 'Claro', dark: 'Oscuro' },
   },
   admin: {
     cancel: 'Cancelar', create: 'Crear', creating: 'Creando…', save: 'Guardar', saving: 'Guardando…', saved: 'Guardado.',

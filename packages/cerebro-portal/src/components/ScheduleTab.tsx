@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { Button, DateTimePicker, Select } from 'tabdeck-ui';
 import { docDraftKey, useDocTabs } from '../lib/docTabs';
 import { useLocale } from '../lib/i18n';
+import { useFirstWeekday } from '../lib/preferences';
 import { today } from '../lib/planner';
 import {
   createPayload,
@@ -232,6 +233,7 @@ function CommandFields({ form, update }: { form: ScheduleForm; update: Update })
 
 /** When it runs: once or repeating, the zone and the next runs as the server works them out. */
 function When({ form, update }: { form: ScheduleForm; update: Update }) {
+  const firstWeekday = useFirstWeekday();
   const { t } = useTranslation();
   const { lang, formatDate } = useLocale();
   const errMsg = useScheduleError();
@@ -280,6 +282,7 @@ function When({ form, update }: { form: ScheduleForm; update: Update }) {
             </span>
           </button>
           <DateTimePicker
+            weekStartsOn={firstWeekday}
             open={picking}
             anchorRef={anchor}
             value={picked}
@@ -318,7 +321,7 @@ function When({ form, update }: { form: ScheduleForm; update: Update }) {
                   <Pick
                     label={t('schedules.form.weekday')}
                     value={form.weekday}
-                    options={[1, 2, 3, 4, 5, 6, 0].map((d) => [d, weekdayName(d, lang)])}
+                    options={(firstWeekday ? [1, 2, 3, 4, 5, 6, 0] : [0, 1, 2, 3, 4, 5, 6]).map((d) => [d, weekdayName(d, lang)])}
                     onChange={(value) => update({ weekday: Number(value) })}
                   />
                 </div>

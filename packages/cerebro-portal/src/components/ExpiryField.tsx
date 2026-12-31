@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DateTimePicker } from 'tabdeck-ui';
+import { useFirstWeekday } from '../lib/preferences';
 import { EXPIRY_DAYS, MAX_EXPIRY_DAYS, type ExpiryValue } from '../lib/expiry';
 import { useDateTime } from './dates';
 
@@ -9,6 +10,7 @@ const isMoment = (value: ExpiryValue) => value !== '' && !/^\d+$/.test(value);
 
 /** When a memory or a context stops showing: a list of choices, and a calendar for any other moment. */
 export function ExpiryField({ value, onChange }: { value: ExpiryValue; onChange: (value: ExpiryValue) => void }) {
+  const firstWeekday = useFirstWeekday();
   const { t } = useTranslation();
   const format = useDateTime();
   const list = useRef<HTMLSelectElement>(null);
@@ -37,6 +39,7 @@ export function ExpiryField({ value, onChange }: { value: ExpiryValue; onChange:
       </label>
       {/* Outside the label, which would pass the calendar's clicks to the list. */}
       <DateTimePicker
+        weekStartsOn={firstWeekday}
         open={picking !== null}
         anchorRef={list}
         value={isMoment(value) ? new Date(value) : null}

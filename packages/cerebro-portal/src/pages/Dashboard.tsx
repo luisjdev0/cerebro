@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { Button, Select } from 'tabdeck-ui';
 import { ActivityHeatmap, ChartCard, DonutChart, LineChart, SegmentedControl } from 'tabdeck-ui/charts';
 import { SortableBlocks, useBlockOrder } from '../components/SortableBlocks';
+import { useFirstWeekday } from '../lib/preferences';
 import { monthlySeries, topSlices, yearSeries, type Slice } from '../lib/charts';
 import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
@@ -62,6 +63,7 @@ function Tile({ to, icon: Icon, label, value, detail }: { to: string; icon: Luci
 }
 
 export function Dashboard() {
+  const firstWeekday = useFirstWeekday();
   const { t } = useTranslation();
   const { lang } = useLocale();
   const { canSee, session } = useAuth();
@@ -178,6 +180,7 @@ export function Dashboard() {
     >
       {activity ? (
         <ActivityHeatmap
+          weekStartsOn={firstWeekday}
           label={t('dashboard.activity')}
           data={days}
           year={year ?? undefined}
