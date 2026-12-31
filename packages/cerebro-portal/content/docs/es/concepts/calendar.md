@@ -10,17 +10,11 @@ Las repeticiones siguen el formato de reglas de iCalendar (`RRULE`): diaria, sem
 
 ## Quién ve qué {#access}
 
-A los calendarios se les aplican los [niveles](/docs/concepts/roles) de siempre, y los eventos siguen a su calendario:
+**Los calendarios son personales.** Un calendario y sus eventos, propios o importados, solo los lees y escribes tú. Nadie más los ve: ni los miembros de tus grupos, sea cual sea su [nivel](/docs/concepts/roles), ni los administradores. Un grupo no puede compartir un calendario. Un token puede limitarse a algunos de tus calendarios.
 
-| Nivel | Lee | Añade y cambia eventos en |
-|---|---|---|
-| `user` | Sus calendarios y los que un grupo suyo nombra uno a uno | Sus calendarios |
-| `owner` | Los suyos y los de los miembros de sus grupos | Los mismos |
-| `admin` | Todos | Todos |
+Tu calendario se alimenta además del trabajo al que tienes acceso: los vencimientos de tareas y las fechas objetivo de proyectos y etapas siguen las reglas del [planificador](/docs/concepts/planner), así que un `owner` o un administrador ven más que un `user`, y las ejecuciones programadas solo se muestran a los administradores. Puedes pedir únicamente lo tuyo.
 
-Solo quien creó un calendario, o un administrador, puede renombrarlo o eliminarlo. Un grupo comparte un calendario nombrando su id en sus permisos (`calendar.calendars`); para los miembros `owner`, nombrar calendarios además los limita a los nombrados, como en cualquier otro módulo. Un token puede limitarse a algunos calendarios.
-
-Las fechas de tareas, proyectos y etapas siguen las reglas del [planificador](/docs/concepts/planner), y las ejecuciones programadas solo se muestran a los administradores.
+El token raíz no es de nadie, así que sus calendarios van aparte de los de todos.
 
 ## Calendarios importados {#imports}
 
@@ -30,7 +24,7 @@ La dirección es un secreto: se guarda cifrada y no se vuelve a mostrar. El serv
 
 ## Suscribirse desde otra aplicación {#feed}
 
-Cada persona puede activar un enlace al que se suscriben otras aplicaciones de calendario. Tú eliges qué incluye. De forma predeterminada solo lleva lo tuyo, no lo que otros comparten contigo.
+Cada persona puede activar un enlace al que se suscriben otras aplicaciones de calendario. Es tu calendario: tus eventos y las fechas a las que tienes acceso, de los tipos que elijas.
 
 > Quien tenga el enlace puede leer lo que incluye, sin iniciar sesión. Mantenlo en privado y sustitúyelo si se filtra: el anterior deja de funcionar al momento. También deja de funcionar cuando se desactiva tu cuenta.
 

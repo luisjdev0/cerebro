@@ -1,6 +1,6 @@
 # Esquema del calendario {#data-calendar}
 
-Propiedad de `cerebro-calendar`. Migraciones: `packages/cerebro-calendar/db/migrations/` (`001`), aplicadas por `cerebro_calendar.db.apply_migrations`.
+Propiedad de `cerebro-calendar`. Migraciones: `packages/cerebro-calendar/db/migrations/` (`001` y `002`), aplicadas por `cerebro_calendar.db.apply_migrations`.
 
 ## Diagrama {#diagram}
 
@@ -59,7 +59,6 @@ erDiagram
     text token_hash UK
     text token_enc
     text_array sources
-    boolean include_others
     timestamptz created_at
     timestamptz rotated_at
   }
@@ -144,7 +143,6 @@ El enlace de suscripción de una persona.
 | `token_hash` | `text` | no | ninguno | SHA-256 del secreto, para encontrarlo. |
 | `token_enc` | `text` | no | ninguno | El secreto, cifrado, para que su dueño pueda volver a leer el enlace. |
 | `sources` | `text[]` | no | ninguno | Qué incluye. |
-| `include_others` | `boolean` | no | `false` | También lo que es de otros y el dueño puede leer. |
 | `created_at` | `timestamptz` | no | `now()` | Fecha de creación. |
 | `rotated_at` | `timestamptz` | sí | ninguno | Última vez que se sustituyó el enlace. |
 

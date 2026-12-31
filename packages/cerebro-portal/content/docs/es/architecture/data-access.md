@@ -1,6 +1,6 @@
 # Esquema de identidad {#data-access}
 
-Pertenece a `cerebro-auth`, el único servicio que escribe aquí; `cerebro-memory`, `cerebro-docs`, `cerebro-flows`, `cerebro-planner`, `cerebro-hooks` y `cerebro-calendar` leen `api_tokens`, `users`, `user_groups` y `group_scopes` en cada petición con una consulta entre esquemas (usan el prefijo `cerebro_auth.`). Migraciones: `packages/cerebro-auth/db/migrations/` (de `001` a `012`), aplicadas por `cerebro_auth.db.apply_migrations`.
+Pertenece a `cerebro-auth`, el único servicio que escribe aquí; `cerebro-memory`, `cerebro-docs`, `cerebro-flows`, `cerebro-planner`, `cerebro-hooks` y `cerebro-calendar` leen `api_tokens`, `users`, `user_groups` y `group_scopes` en cada petición con una consulta entre esquemas (usan el prefijo `cerebro_auth.`). Migraciones: `packages/cerebro-auth/db/migrations/` (de `001` a `013`), aplicadas por `cerebro_auth.db.apply_migrations`.
 
 ## Diagrama {#diagram}
 

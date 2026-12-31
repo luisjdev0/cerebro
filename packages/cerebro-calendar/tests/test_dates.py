@@ -22,8 +22,8 @@ def whole(slug: str) -> set[tuple[str, str]]:
     return {("task", slug), ("project", slug), ("stage", slug)}
 
 
-def feed_text(client, headers, sources=None, include_others=False) -> str:
-    link = client.put("/feed", headers=headers, json={"sources": sources, "include_others": include_others})
+def feed_text(client, headers, sources=None) -> str:
+    link = client.put("/feed", headers=headers, json={"sources": sources})
     assert link.status_code == 200, link.text
     resp = client.get(link.json()["path"].removeprefix("/api/calendar"))
     assert resp.status_code == 200
@@ -37,20 +37,19 @@ def test_a_user_gets_only_their_own(client):
     his = planner_data(bob_id, title="bob secret")
     assert dated(client, alice) == whole(hers)
     assert dated(client, bob) == whole(his)
-    for include_others in (False, True):
-        text = feed_text(client, bob, include_others=include_others)
-        assert "bob secret" in text and "alice secret" not in text and hers not in text
+    text = feed_text(client, bob)
+    assert "bob secret" in text and "alice secret" not in text and hers not in text
 
 
-def test_a_named_project_is_read_whole_and_stays_out_of_the_feed_unless_asked(client):
+def test_a_named_project_is_read_whole_and_is_in_the_feed(client):
     alice, alice_id = person()
     bob, bob_id = person()
     slug = planner_data(alice_id, title="shared task")
     group(alice_id, bob_id, module_scopes={"planner": {"projects": [slug]}})
     assert dated(client, bob) == whole(slug)
     assert dated(client, bob, mine=True) == set()
-    assert "shared task" not in feed_text(client, bob)
-    assert "shared task" in feed_text(client, bob, include_others=True)
+    assert "shared task" in feed_text(client, bob)
+    assert "shared task" not in feed_text(client, bob, sources=["event"])
     # a token limited to other projects leaves it out
     narrowed = helpers.token_for(bob_id, module_scopes={"planner": {"projects": ["other"]}})
     assert dated(client, narrowed) == set()
@@ -70,6 +69,9 @@ def test_owner_and_admin(client):
     assert whole(slug) | whole(other) <= dated(client, admin)
     assert whole(slug) | whole(other) <= dated(client, ROOT)
     assert dated(client, admin, mine=True) == set()
+    # the feed is the same calendar: what each one can read
+    assert f"stage of {other}" in feed_text(client, admin)
+    assert f"stage of {slug}" in feed_text(client, boss)
     # an owner whose groups do not give the planner gets nothing from it
     lone, lone_id = person("owner")
     group(lone_id, member_id, modules=("calendar",))
@@ -96,6 +98,7 @@ def test_hooks_are_for_administrators_only(client):
     )
     runs = [i["start"] for i in items(client, admin, sources=["hook"]) if i["title"] == name]
     assert runs == [f"2027-03-{d:02}T09:00:00+00:00" for d in (1, 8, 15, 22, 29)]
+    assert items(client, admin, sources=["hook"], mine=True) == []
     assert items(client, owner, sources=["hook"]) == []
     assert items(client, member, sources=["hook"]) == []
     assert items(client, helpers.token_for(admin_id, modules=["calendar"]), sources=["hook"]) == []

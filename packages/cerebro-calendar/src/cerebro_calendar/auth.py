@@ -4,12 +4,12 @@ The resolution algorithm is the one of the other modules (see
 `cerebro_auth.auth.resolve_effective_scope`), with the module `calendar` and its fine scope
 `module_scopes.calendar.calendars` (calendar ids):
 
-- `allowed_calendars` (None = every calendar) is the module/scope gate.
-- `owner_filter` (None = no restriction) is the "whose calendar is it" gate. Events have no owner
-  of their own: they follow their calendar.
-- `shared_calendars` widens reads only, for `user`-level accounts: the calendars a group of theirs
-  names one by one.
-- A calendar itself is changed only by its creator or an administrator (`may_modify`).
+- A calendar is personal: only the user who owns it reads or writes it and its events, whatever
+  their level. No group shares one. The root token and administrator tokens with no user are
+  nobody, so they reach only the calendars that have no owner.
+- `allowed_calendars` (None = every one of them) is what a token narrows that to.
+- The access level and the groups still decide the module gate, and what the other modules
+  publish for the calendar.
 
 The same resolution serves a request (`get_principal`) and a feed, which has no token
 (`load_viewer`).
@@ -45,9 +45,7 @@ class Principal:
     access_level: str
     user_id: uuid.UUID | None
     allowed_calendars: frozenset[str] | None
-    owner_filter: dict[str, Any] | None
     is_root: bool = False
-    shared_calendars: frozenset[str] = frozenset()
     modules: frozenset[str] = frozenset(ALL_MODULES)
     # The limits written on the token itself: what the other modules' date functions narrow by.
     token_modules: tuple[str, ...] | None = None
@@ -59,16 +57,6 @@ class Principal:
 
     def has_scope(self, scope: str) -> bool:
         return scope in self.scopes
-
-    def may_modify(self, created_by_user_id: uuid.UUID | None) -> bool:
-        """True if this principal may change a calendar itself: an admin (root included) or the
-        user who created it. Group `owner` access does not count."""
-        if self.is_admin:
-            return True
-        return self.user_id is not None and self.user_id == created_by_user_id
-
-    def calendar_allowed(self, calendar_id: uuid.UUID | str) -> bool:
-        return self.allowed_calendars is None or str(calendar_id) in self.allowed_calendars
 
     def narrowed(self) -> bool:
         """True if the token itself reaches less than its owner does. Such a token gets no feed
@@ -108,7 +96,7 @@ async def _resolve(
     if user_id is not None and access_level != "admin":
         groups = await pool.fetch(
             """
-            SELECT gs.allowed_modules, gs.module_scopes
+            SELECT gs.allowed_modules
             FROM cerebro_auth.user_groups ug
             JOIN cerebro_auth.group_scopes gs ON gs.group_id = ug.group_id
             WHERE ug.user_id = $1
@@ -116,56 +104,24 @@ async def _resolve(
             user_id,
         )
 
-    allowed: frozenset[str] | None = None
-    shared: set[str] = set()
     if access_level == "admin":
         modules = set(ALL_MODULES)  # administrators are never scoped
     elif access_level == "owner":
         modules = {m for row in groups for m in (row["allowed_modules"] or [])}
         if token_modules is not None:
             modules &= set(token_modules)
-        base: set[str] | None = None
-        for row in groups:
-            named = _named(_json(row["module_scopes"]))
-            if named is not None:
-                base = (base or set()) | set(named)
-        narrow = _named(token_scopes)
-        if narrow is not None:
-            base = set(narrow) if base is None else base & set(narrow)
-        allowed = None if base is None else frozenset(base)
-    else:  # user
-        if token_modules is not None:
-            modules = set(token_modules)
-        else:
-            modules = set(ALL_MODULES) if user_id is not None else set()
-        narrow = _named(token_scopes)
-        allowed = None if narrow is None else frozenset(narrow)
-        for row in groups:
-            if THIS_MODULE in (row["allowed_modules"] or []):
-                shared.update(_named(_json(row["module_scopes"])) or [])
-        if allowed is not None:
-            shared &= allowed
+    elif token_modules is not None:
+        modules = set(token_modules)
+    else:
+        modules = set(ALL_MODULES) if user_id is not None else set()
+    narrow = None if access_level == "admin" else _named(token_scopes)
+    allowed = None if narrow is None else frozenset(narrow)
 
     if THIS_MODULE not in modules:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail=f"token '{name}' is not authorized for the 'calendar' module",
         )
-
-    owner_filter: dict[str, Any] | None = None
-    if access_level == "user" and user_id is not None:
-        owner_filter = {"user_id": user_id}
-    elif access_level == "owner":
-        mates = await pool.fetch(
-            """
-            SELECT DISTINCT ug2.user_id
-            FROM cerebro_auth.user_groups ug1
-            JOIN cerebro_auth.user_groups ug2 ON ug2.group_id = ug1.group_id
-            WHERE ug1.user_id = $1
-            """,
-            user_id,
-        )
-        owner_filter = {"user_id_in": [r["user_id"] for r in mates]}
 
     if access_level == "admin":
         scopes = scopes | {"admin"}
@@ -175,8 +131,6 @@ async def _resolve(
         access_level=access_level,
         user_id=user_id,
         allowed_calendars=allowed,
-        owner_filter=owner_filter,
-        shared_calendars=frozenset(shared),
         modules=frozenset(modules),
         token_modules=None if token_modules is None else tuple(token_modules),
         token_scopes=token_scopes,
@@ -219,7 +173,7 @@ async def get_principal(
         raise unauthorized
     token = authorization[len("Bearer ") :]
     if secrets.compare_digest(token.encode("utf-8"), request.app.state.settings.api_token.encode("utf-8")):
-        return Principal(ROOT_TOKEN_NAME, frozenset(VALID_SCOPES), "admin", None, None, None, is_root=True)
+        return Principal(ROOT_TOKEN_NAME, frozenset(VALID_SCOPES), "admin", None, None, is_root=True)
 
     pool: asyncpg.Pool = request.app.state.pool
     row = await pool.fetchrow(

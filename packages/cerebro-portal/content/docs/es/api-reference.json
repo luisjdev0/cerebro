@@ -1314,9 +1314,8 @@
       },
       "list_calendars_calendars_get": {
         "summary": "Listar calendarios",
-        "description": "Los calendarios que quien llama puede leer: locales e importados. La primera vez crea su \"My events\".",
+        "description": "Los calendarios propios de quien llama, locales e importados: los calendarios son personales. La primera vez crea su \"My events\".",
         "params": {
-          "mine": "Solo los propios.",
           "authorization": "`Bearer <token>`: un token de API o de sesión."
         }
       },
@@ -1344,7 +1343,7 @@
       },
       "update_calendar_calendars__calendar_id__patch": {
         "summary": "Editar un calendario",
-        "description": "Nombre y color; en uno importado también su dirección y cada cuánto se actualiza. Su creador o un administrador.",
+        "description": "Nombre y color; en uno importado también su dirección y cada cuánto se actualiza.",
         "params": {
           "calendar_id": "Id del calendario.",
           "authorization": "`Bearer <token>`: un token de API o de sesión."
@@ -1352,7 +1351,7 @@
       },
       "delete_calendar_calendars__calendar_id__delete": {
         "summary": "Eliminar un calendario",
-        "description": "Lo elimina con todos sus eventos. \"My events\" no se puede eliminar. Su creador o un administrador.",
+        "description": "Lo elimina con todos sus eventos. \"My events\" no se puede eliminar.",
         "params": {
           "calendar_id": "Id del calendario.",
           "authorization": "`Bearer <token>`: un token de API o de sesión."
@@ -1360,7 +1359,7 @@
       },
       "sync_calendar_calendars__calendar_id__sync_post": {
         "summary": "Actualizar ahora un calendario importado",
-        "description": "Vuelve a leer el origen y responde con el resultado. Su creador o un administrador.",
+        "description": "Vuelve a leer el origen y responde con el resultado.",
         "params": {
           "calendar_id": "Id del calendario.",
           "authorization": "`Bearer <token>`: un token de API o de sesión."
@@ -1368,7 +1367,7 @@
       },
       "list_items_items_get": {
         "summary": "Listar lo que cae en un intervalo",
-        "description": "Eventos de calendarios propios e importados (con las series expandidas), vencimientos de tareas del planificador, fechas objetivo de proyectos y etapas y, para administradores, ejecuciones programadas; cada elemento indica su `source`. `unavailable` nombra los orígenes cuyo módulo no está desplegado.",
+        "description": "Eventos de los calendarios propios e importados de quien llama (con las series expandidas), más los vencimientos de tareas y las fechas objetivo de proyectos y etapas a los que tiene acceso y, para administradores, ejecuciones programadas; cada elemento indica su `source`. `unavailable` nombra los orígenes cuyo módulo no está desplegado.",
         "params": {
           "start": "Primer día o instante. Hoy si falta.",
           "end": "Último día (incluido) o instante. 30 días después de `start` si falta.",
@@ -1376,13 +1375,13 @@
           "sources": "Solo estos orígenes; repite el parámetro.",
           "calendar_id": "Solo los eventos de este calendario.",
           "q": "Solo los elementos que contienen este texto.",
-          "mine": "Solo lo que es de quien llama.",
+          "mine": "De las fechas publicadas, solo las tareas, proyectos y etapas propios; sin ejecuciones programadas.",
           "authorization": "`Bearer <token>`: un token de API o de sesión."
         }
       },
       "create_event_events_post": {
         "summary": "Crear un evento",
-        "description": "En un calendario local en el que quien llama puede escribir.",
+        "description": "En un calendario local propio.",
         "params": {
           "authorization": "`Bearer <token>`: un token de API o de sesión."
         }
@@ -1480,8 +1479,7 @@
       "EventUpdate.location": "Lugar nuevo.",
       "EventUpdate.reminder_minutes": "Recordatorios nuevos, la lista completa.",
       "EventUpdate.color": "Color nuevo; null o vacío vuelve al del calendario.",
-      "FeedUpdate.sources": "Qué incluye el enlace. `hook` solo para administradores.",
-      "FeedUpdate.include_others": "También lo que es de otros y puedes leer. Desactivado de forma predeterminada."
+      "FeedUpdate.sources": "Qué incluye el enlace. `hook` solo para administradores."
     }
   },
   "auth": {

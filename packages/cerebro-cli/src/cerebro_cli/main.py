@@ -352,7 +352,7 @@ def _add_shared_subparsers(sub: argparse._SubParsersAction) -> None:
     p_token_create.add_argument("--docs-categories", default=None, help="comma-separated list of slugs (optional)")
     p_token_create.add_argument("--flows-categories", default=None, help="comma-separated list of slugs (optional)")
     p_token_create.add_argument("--planner-projects", default=None, help="comma-separated list of slugs (optional)")
-    p_token_create.add_argument("--calendars", default=None, help="comma-separated list of calendar ids (optional)")
+    p_token_create.add_argument("--calendars", default=None, help="comma-separated ids of the user's own calendars (optional)")
     p_token_create.set_defaults(func=shared_commands.cmd_token_create)
 
     p_token_revoke = token_sub.add_parser("revoke", help="Revoke a token in cerebro-auth")
@@ -449,7 +449,6 @@ def _add_auth_subparsers(sub: argparse._SubParsersAction) -> None:
     p_group_scopes.add_argument("--docs-categories", default=None, help="comma-separated list of slugs (optional)")
     p_group_scopes.add_argument("--flows-categories", default=None, help="comma-separated list of slugs (optional)")
     p_group_scopes.add_argument("--planner-projects", default=None, help="comma-separated list of slugs (optional)")
-    p_group_scopes.add_argument("--calendars", default=None, help="comma-separated list of calendar ids (optional)")
     p_group_scopes.set_defaults(func=auth_commands.cmd_group_set_scopes)
 
     p_group_member = group_sub.add_parser("add-member", help="Add a user to a group")

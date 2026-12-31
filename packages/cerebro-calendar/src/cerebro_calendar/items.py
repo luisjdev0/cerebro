@@ -29,26 +29,19 @@ PLANNER_DATES = "cerebro_planner.calendar_dates(uuid,text,text[],jsonb,date,date
 HOOK_SCHEDULES = "cerebro_hooks.calendar_schedules(uuid,text,text[])"
 
 
-def visible_condition(principal: Principal, params: list[Any], *, write: bool = False) -> str:
-    """Which calendars (`c`) the caller may read, or with `write`, add and change events in: the
-    token's calendars, then whose they are; reading also reaches the ones a group names."""
+def visible_condition(principal: Principal, params: list[Any]) -> str:
+    """Which calendars (`c`) the caller may read and write: their own, among the token's. A caller
+    who is no user has the ownerless ones if they are an administrator, and nothing otherwise."""
     conditions = []
     if principal.allowed_calendars is not None:
         params.append(sorted(principal.allowed_calendars))
         conditions.append(f"c.id::text = ANY(${len(params)}::text[])")
-    owner = principal.owner_filter
-    if owner is not None:
-        if "user_id" in owner:
-            params.append(owner["user_id"])
-            mine = f"c.created_by_user_id = ${len(params)}"
-        else:
-            params.append(owner["user_id_in"])
-            mine = f"c.created_by_user_id = ANY(${len(params)}::uuid[])"
-        if principal.shared_calendars and not write:
-            params.append(sorted(principal.shared_calendars))
-            mine = f"({mine} OR c.id::text = ANY(${len(params)}::text[]))"
-        conditions.append(mine)
-    return " AND ".join(conditions) or "true"
+    if principal.user_id is not None:
+        params.append(principal.user_id)
+        conditions.append(f"c.created_by_user_id = ${len(params)}")
+    else:
+        conditions.append("c.created_by_user_id IS NULL" if principal.is_admin else "false")
+    return " AND ".join(conditions)
 
 
 async def event_rows(
@@ -59,15 +52,11 @@ async def event_rows(
     until: datetime | None,
     calendar_id: uuid.UUID | None = None,
     query: str | None = None,
-    mine: bool = False,
 ) -> tuple[list[asyncpg.Record], dict[tuple[uuid.UUID, str], frozenset[str]]]:
     """The stored events that may reach the range, with their calendar, and for each series the
     instances that other rows replace."""
     params: list[Any] = []
     where = [visible_condition(principal, params)]
-    if mine:
-        params.append(principal.user_id)
-        where.append(f"c.created_by_user_id IS NOT DISTINCT FROM ${len(params)}")
     if calendar_id is not None:
         params.append(calendar_id)
         where.append(f"c.id = ${len(params)}")
@@ -118,7 +107,7 @@ def _expand(
             continue
         event: Event = store.from_row(row)
         skip = frozenset() if event.recurrence_id else replaced.get((row["calendar_id"], event.uid), frozenset())
-        writable = row["kind"] == "local" and principal.has_scope("write") and owns(principal, row["calendar_owner"])
+        writable = row["kind"] == "local" and principal.has_scope("write")
         try:
             for key, start, end in itertools.islice(instances(event, window, skip), MAX_ITEMS - len(found)):
                 found.append(
@@ -137,21 +126,13 @@ def _expand(
                         "color": event.color or row["calendar_color"],
                         "location": event.location,
                         "owner_user_id": row["calendar_owner"],
-                        "mine": row["calendar_owner"] == principal.user_id,
+                        "mine": True,  # calendars are personal
                         "editable": writable,
                     }
                 )
         except (RuleError, ZoneError, OverflowError, ValueError):
             continue  # a row that cannot be expanded does not hide the rest
     return found, len(rows) >= MAX_ROWS
-
-
-def owns(principal: Principal, owner: uuid.UUID | None) -> bool:
-    """The write gate of a calendar already known to be visible."""
-    found = principal.owner_filter
-    if found is None:
-        return True
-    return owner == found["user_id"] if "user_id" in found else owner in found["user_id_in"]
 
 
 async def _published(pool: asyncpg.Pool, signature: str) -> bool:
@@ -242,7 +223,7 @@ async def collect(
     if wanted_events:
         rows, replaced = await event_rows(
             pool, viewer, since=window.start - timedelta(days=1), until=window.end + timedelta(days=1),
-            calendar_id=calendar_id, query=query, mine=mine,
+            calendar_id=calendar_id, query=query,
         )  # fmt: skip
         rows = [r for r in rows if ("event" if r["kind"] == "local" else "external") in wanted_events]
         expanded, truncated = await asyncio.to_thread(_expand, rows, replaced, window, tz, viewer)
@@ -268,7 +249,7 @@ async def collect(
                         owner_user_id=row["owner_user_id"], mine=row["mine"],
                     )  # fmt: skip
                 )
-        if "hook" in sources:
+        if "hook" in sources and not mine:  # a scheduled run is nobody's
             runs = await hook_runs(pool, viewer, window.start, window.end)
             if runs is None:
                 unavailable.append("hook")

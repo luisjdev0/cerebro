@@ -18,7 +18,7 @@ A password session does not name modules of its own. A person with the `user` le
 
 ## What a group gives the `user` level
 
-When a group of theirs names categories (documents, flows), projects (planner), calendars or contexts (memory) one by one, a `user` can also read everything inside them, whoever created it: open, list, search, versions, diagrams, runs and counts.
+When a group of theirs names categories (documents, flows), projects (planner) or contexts (memory) one by one, a `user` can also read everything inside them, whoever created it: open, list, search, versions, diagrams, runs and counts.
 
 - A group that gives a whole module without naming any opens nothing of other people's.
 - It is read only. Editing, deleting, archiving, running a flow and acting on a run still need the content to be theirs.

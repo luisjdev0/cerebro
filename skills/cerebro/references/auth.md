@@ -59,16 +59,16 @@ whole module.
 
 For a token tied to a `user`-level account, omitting `allowed_modules` gives
 every module; the person works with what they created.
-The calendar is narrowed by calendar id:
-`{"calendar": {"calendars": ["<id>"]}}` (ids from `calendar_calendars`). Naming
-calendars also limits `owner` members, their own calendars included, to those.
+Calendars are personal: a group grants the `calendar` module and never names a
+calendar. A token can be narrowed to some of its own user's calendars
+(`{"calendar": {"calendars": ["<id>"]}}`, ids from `calendar_calendars`).
 `hooks` is the exception: only administrators can use it, whatever a token or a
 group lists.
 
 ## What a group gives a `user`-level member
 
 When a group's `module_scopes` names contexts (memory), categories
-(documents, flows), projects (planner) or calendars (by id), its `user`-level members can also **read** everything in
+(documents, flows) or projects (planner), its `user`-level members can also **read** everything in
 them, whoever created it. A module granted whole, without naming any, shows
 them nothing of other people's. They cannot edit, delete or archive that
 content, nor start or act on someone else's flow (the API answers that only the

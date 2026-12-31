@@ -721,6 +721,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         pool: Annotated[asyncpg.Pool, Depends(get_pool)],
     ):
         group_id = await _get_group_id(pool, slug)
+        if "calendar" in (body.module_scopes or {}):
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="calendars are personal: a group grants the calendar module, never calendars",
+            )
         unknown = await unknown_new_grants(pool, group_id, body.module_scopes or {})
         if unknown:
             raise HTTPException(
