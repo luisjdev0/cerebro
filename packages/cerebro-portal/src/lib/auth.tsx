@@ -11,7 +11,7 @@ type AuthContextValue = {
   passwordChanged: boolean;
   endAfterPasswordChange: () => void;
   /** True if the session may see a module (admins and unrestricted tokens see all). */
-  canSee: (module: 'memory' | 'docs' | 'flows') => boolean;
+  canSee: (module: 'memory' | 'docs' | 'flows' | 'planner') => boolean;
   isAdmin: boolean;
 };
 

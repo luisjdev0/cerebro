@@ -4,14 +4,15 @@
 import { defaultShellState, type ShellState, type ShellTab } from 'tabdeck-ui';
 import { docUrl, parseDocParam } from './documents';
 import { flowUrl } from './flows';
+import { projectUrl } from './planner';
 
 // `memory` is the Records panel: the id predates Contexts and is what browsers have stored.
 // `workflows` is the Flows list: the id predates the three flows panels and is what browsers have stored.
-export const PANELS = ['contexts', 'memory', 'categories', 'documents', 'flowCategories', 'workflows', 'runs', 'users', 'groups', 'tokens', 'logs', 'backup', 'account', 'newDocument'] as const;
+export const PANELS = ['contexts', 'memory', 'categories', 'documents', 'flowCategories', 'workflows', 'runs', 'projects', 'myTasks', 'users', 'groups', 'tokens', 'logs', 'backup', 'account', 'newDocument'] as const;
 export type PanelId = (typeof PANELS)[number];
-export const CATEGORIES = ['memory', 'documents', 'flows', 'admin'] as const;
+export const CATEGORIES = ['memory', 'documents', 'flows', 'planner', 'admin'] as const;
 export type CategoryId = (typeof CATEGORIES)[number];
-type Module = 'memory' | 'docs' | 'flows';
+type Module = 'memory' | 'docs' | 'flows' | 'planner';
 
 // Client-side routes must not collide with the gateway's prefixes (/memory, /docs, /flows, /auth, /api, /mcp).
 export const PANEL_PATHS: Record<PanelId, string> = {
@@ -22,6 +23,8 @@ export const PANEL_PATHS: Record<PanelId, string> = {
   flowCategories: '/workflows/categories',
   workflows: '/workflows',
   runs: '/workflows/runs',
+  projects: '/projects',
+  myTasks: '/my-tasks',
   users: '/admin',
   groups: '/admin/groups',
   tokens: '/admin/tokens',
@@ -31,8 +34,8 @@ export const PANEL_PATHS: Record<PanelId, string> = {
   newDocument: '/documents/new',
 };
 
-const MODULE_OF: Partial<Record<PanelId, Module>> = { contexts: 'memory', memory: 'memory', categories: 'docs', documents: 'docs', newDocument: 'docs', flowCategories: 'flows', workflows: 'flows', runs: 'flows' };
-const CATEGORY_OF_MODULE: Record<Module, CategoryId> = { memory: 'memory', docs: 'documents', flows: 'flows' };
+const MODULE_OF: Partial<Record<PanelId, Module>> = { contexts: 'memory', memory: 'memory', categories: 'docs', documents: 'docs', newDocument: 'docs', flowCategories: 'flows', workflows: 'flows', runs: 'flows', projects: 'planner', myTasks: 'planner' };
+const CATEGORY_OF_MODULE: Record<Module, CategoryId> = { memory: 'memory', docs: 'documents', flows: 'flows', planner: 'planner' };
 
 /** Screens with a tab but no entry in the sidebar or the search: opened from somewhere else. */
 export const UNLISTED = ['account', 'newDocument'] as const;
@@ -67,20 +70,20 @@ export const cardId = (panel: PanelId) => `${panel}-page`;
 
 const panelOfView = (id: string): PanelId | undefined => PANELS.find((panel) => panel === id || cardId(panel) === id);
 
-/** A tab is a panel, or one document or flow in a tab of its own (`doc:` and its key). */
+/** A tab is a panel, or one document, flow or project in a tab of its own (`doc:` and its key). */
 export type TabId = PanelId | `doc:${string}`;
-export type ItemKind = 'doc' | 'flow';
+export type ItemKind = 'doc' | 'flow' | 'project';
 /**
- * An open document or flow. The key names its tab and stays; where it is can change. `ref` is
- * `category/slug` for a document and the code for a flow; `kind` is left out for documents.
+ * An open document, flow or project. The key names its tab and stays; where it is can change. `ref` is
+ * `category/slug` for a document, the code for a flow and the slug for a project; `kind` is left out for documents.
  */
-export type DocTab = { ref: string; title?: string; kind?: 'flow' };
+export type DocTab = { ref: string; title?: string; kind?: 'flow' | 'project' };
 
 export const docTabId = (key: string): TabId => `doc:${key}`;
 export const docKeyOf = (tab: TabId): string | null => (tab.startsWith('doc:') ? tab.slice(4) : null);
 export const kindOf = (item: Pick<DocTab, 'kind'>): ItemKind => item.kind ?? 'doc';
 /** The list each kind of item belongs to. */
-const ITEM_PANEL: Record<ItemKind, PanelId> = { doc: 'documents', flow: 'workflows' };
+const ITEM_PANEL: Record<ItemKind, PanelId> = { doc: 'documents', flow: 'workflows', project: 'projects' };
 
 /** The `category/slug` the address shows in a tab of its own, if it does. */
 export function docFromUrl(panel: PanelId | null, search: string): string | null {
@@ -89,12 +92,14 @@ export function docFromUrl(panel: PanelId | null, search: string): string | null
   return ref && `${ref.category}/${ref.slug}`;
 }
 
-/** The document or flow the address shows in a tab of its own, if it does. */
+/** The document, flow or project the address shows in a tab of its own, if it does. */
 export function itemFromUrl(panel: PanelId | null, search: string): { kind: ItemKind; ref: string } | null {
   const doc = docFromUrl(panel, search);
   if (doc) return { kind: 'doc', ref: doc };
   const code = panel === 'workflows' ? new URLSearchParams(search).get('flow') : null;
-  return code ? { kind: 'flow', ref: code } : null;
+  if (code) return { kind: 'flow', ref: code };
+  const project = panel === 'projects' ? new URLSearchParams(search).get('project') : null;
+  return project ? { kind: 'project', ref: project } : null;
 }
 
 /** Where an address of an earlier screen leads now; `null` if it is still good as it is. */
@@ -169,8 +174,9 @@ export function parseShell(raw: string | null): PortalShell {
       const key = entry.slice(4);
       const doc = savedDocs[key] as Partial<DocTab> | undefined;
       if (!key || typeof doc?.ref !== 'string') continue;
-      if (doc.kind === 'flow' ? !doc.ref : !parseDocParam(doc.ref)) continue;
-      docs[key] = { ref: doc.ref, ...(typeof doc.title === 'string' ? { title: doc.title } : {}), ...(doc.kind === 'flow' ? { kind: doc.kind } : {}) };
+      const named = doc.kind === 'flow' || doc.kind === 'project';
+      if (named ? !doc.ref : !parseDocParam(doc.ref)) continue;
+      docs[key] = { ref: doc.ref, ...(typeof doc.title === 'string' ? { title: doc.title } : {}), ...(named ? { kind: doc.kind } : {}) };
       tabs.push(docTabId(key));
     }
   }
@@ -225,11 +231,11 @@ export function visit(shell: PortalShell, panel: PanelId | null, search: string,
   if (item) {
     const { kind, ref } = item;
     if (findItem(shell, kind, ref) !== undefined) return { ...shell, categoryId };
-    const key = `${kind === 'flow' ? 'f' : 'd'}${1 + Math.max(0, ...Object.keys(shell.docs).map((k) => Number(k.slice(1)) || 0))}`;
+    const key = `${kind[0]}${1 + Math.max(0, ...Object.keys(shell.docs).map((k) => Number(k.slice(1)) || 0))}`;
     return {
       ...shell,
       tabs: [...shell.tabs, docTabId(key)],
-      docs: { ...shell.docs, [key]: { ref, ...(title ? { title } : {}), ...(kind === 'flow' ? { kind } : {}) } },
+      docs: { ...shell.docs, [key]: { ref, ...(title ? { title } : {}), ...(kind === 'doc' ? {} : { kind }) } },
       categoryId,
     };
   }
@@ -248,6 +254,7 @@ export function urlFor(shell: PortalShell, tab: TabId | null): string {
   if (key === null) return PANEL_PATHS[tab as PanelId] + (shell.queries[tab as PanelId] ?? '');
   const item = shell.docs[key];
   if (item?.kind === 'flow') return flowUrl(item.ref);
+  if (item?.kind === 'project') return projectUrl(item.ref);
   const ref = parseDocParam(item?.ref ?? null);
   return ref ? docUrl(ref.category, ref.slug) : PANEL_PATHS.documents;
 }

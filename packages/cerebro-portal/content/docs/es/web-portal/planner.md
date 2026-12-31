@@ -1,0 +1,35 @@
+# Pantallas del planner {#planner-screens}
+
+Sigue [proyectos, etapas y tareas](/docs/concepts/planner) en un tablero. La sección **Planner** tiene dos pantallas, **Proyectos** y **Mis tareas**.
+
+## Proyectos {#projects}
+
+**Planner › Proyectos** muestra cada proyecto como una tarjeta: las tareas hechas sobre el total, la fecha meta y la etapa actual. **Ver tablero** abre el proyecto en su propia pestaña.
+
+**Nuevo proyecto** pide un nombre, un identificador que después no se puede cambiar y, opcionalmente, una descripción, una fecha meta, un contexto de memoria, una categoría de documentos y las primeras etapas, una por línea.
+
+Al seleccionar una tarjeta, el proyecto se abre en un panel lateral para editar esos campos, **Archivarlo** o eliminarlo. Solo pueden quien lo creó o un administrador. **Archivados**, arriba de la lista, muestra los proyectos archivados con **Restaurar**; sus tableros son de solo lectura.
+
+## Un proyecto {#a-project}
+
+La pestaña de un proyecto tiene su avance y enlaces a su contexto de memoria y a su categoría de documentos. El lápiz abre el panel de edición. **Tablero** y **Etapas** cambian la vista.
+
+## El tablero {#the-board}
+
+Las tareas en cuatro columnas: **Pendiente**, **En curso**, **Bloqueada** y **Hecha**. Los botones de arriba filtran por etapa. **Nueva tarea**, o el **+** de una columna, crea una.
+
+Mueve una tarjeta a otra columna, o arriba y abajo dentro de la suya:
+
+- Con el ratón, arrástrala.
+- Con el dedo, mantenla pulsada un momento y después arrástrala.
+- Con el teclado, pulsa `Espacio` para cogerla, elige el destino con las flechas y pulsa `Espacio` otra vez. `Escape` cancela.
+
+Al seleccionar una tarjeta, la tarea se abre en un panel lateral: título, descripción, estado, el motivo cuando está bloqueada, etapa, fechas de inicio y límite, y eliminar. Cambiar ahí el estado también mueve la tarjeta. Una tarea con la fecha límite pasada y sin hacer se marca como **Vencida**.
+
+## Etapas {#stages}
+
+Las etapas en orden, cada una con su avance, estado y fecha meta. Abre una para ver sus tareas. **Nueva etapa** agrega una, y el menú de una etapa le cambia el nombre y las fechas, la sube o la baja, o la elimina con sus tareas. También puedes arrastrar una etapa por su asa.
+
+## Mis tareas {#my-tasks}
+
+**Planner › Mis tareas** es el mismo tablero con las tareas de todos los proyectos que ves, cada tarjeta etiquetada con su proyecto. Filtra por **Proyecto** y por **Fecha**: **Vencidas**, **Esta semana** o **Sin fecha**. Las tarjetas se mueven entre columnas; el orden dentro de una columna es por fecha límite.

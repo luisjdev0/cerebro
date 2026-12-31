@@ -355,7 +355,9 @@ def _done_of(progress: dict[str, int]) -> str:
 
 
 def _compact_project(project: dict[str, Any]) -> dict[str, Any]:
-    result = {key: value for key, value in project.items() if key not in ("id", "created_at", "updated_at")}
+    # `excerpt` and `stage_count` are for the portal's cards: the tool keeps its short rows.
+    left_out = ("id", "created_at", "updated_at", "excerpt", "stage_count")
+    result = {key: value for key, value in project.items() if key not in left_out}
     result["progress"] = _done_of(project["progress"])
     current = project.get("current_stage")
     result["current_stage"] = current["name"] if current else None

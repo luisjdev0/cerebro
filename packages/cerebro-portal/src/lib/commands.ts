@@ -9,6 +9,8 @@ export const ACTIONS = [
   { id: 'newDocCategory', panel: 'categories', words: 'create' },
   { id: 'newFlow', panel: 'workflows', words: 'create' },
   { id: 'newFlowCategory', panel: 'flowCategories', words: 'create' },
+  { id: 'newProject', panel: 'projects', words: 'create' },
+  { id: 'newTask', panel: 'myTasks', words: 'create' },
   { id: 'newUser', panel: 'users', words: 'create' },
   { id: 'newGroup', panel: 'groups', words: 'create' },
   { id: 'newToken', panel: 'tokens', words: 'create' },

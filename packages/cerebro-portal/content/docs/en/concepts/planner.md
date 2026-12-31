@@ -35,4 +35,4 @@ Progress is the number of done tasks out of all of them, for a project and for e
 | Stages | The stages of one project, each with its tasks |
 | Tasks | Tasks across projects, filtered by project, status or due date |
 
-The web portal does not have planner screens yet: use an [assistant](/docs/agents/planner-tools) or the [command line](/docs/cli/planner).
+The same views are in the [web portal](/docs/web-portal/planner), for an [assistant](/docs/agents/planner-tools) and on the [command line](/docs/cli/planner).
