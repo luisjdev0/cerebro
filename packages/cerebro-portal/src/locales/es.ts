@@ -699,7 +699,7 @@ export const es = {
       ofTasks_one: 'de {{count}} tarea', ofTasks_other: 'de {{count}} tareas',
       goal: 'meta {{date}}', goalLong: 'Meta {{date}}', noGoal: 'sin fecha',
       stageOf: 'Etapa {{position}} de {{total}}', noStages: 'Sin etapas', completed: 'Completado',
-      viewBoard: 'Ver tablero', viewBoardOf: 'Ver el tablero de {{name}}',
+      viewBoardOf: 'Ver el tablero de {{name}}',
       progress_one: '{{done}} de {{count}} tarea · {{percent}} %', progress_other: '{{done}} de {{count}} tareas · {{percent}} %',
       archiveTitle: '¿Archivar «{{name}}»?', archiveDesc: 'El proyecto y sus tareas salen de las listas y no se pueden editar. No se borra nada: puedes restaurarlo.',
       archivedNote: 'Proyecto archivado: solo lectura.',

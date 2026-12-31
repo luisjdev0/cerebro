@@ -699,7 +699,7 @@ export const en = {
       ofTasks_one: 'of {{count}} task', ofTasks_other: 'of {{count}} tasks',
       goal: 'target {{date}}', goalLong: 'Target {{date}}', noGoal: 'no date',
       stageOf: 'Stage {{position}} of {{total}}', noStages: 'No stages', completed: 'Completed',
-      viewBoard: 'View board', viewBoardOf: 'View the board of {{name}}',
+      viewBoardOf: 'View the board of {{name}}',
       progress_one: '{{done}} of {{count}} task · {{percent}}%', progress_other: '{{done}} of {{count}} tasks · {{percent}}%',
       archiveTitle: 'Archive “{{name}}”?', archiveDesc: 'The project and its tasks leave the lists and cannot be edited. Nothing is deleted: you can restore it.',
       archivedNote: 'Archived project: read only.',
