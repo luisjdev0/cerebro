@@ -3,12 +3,14 @@ import { useTranslation } from 'react-i18next';
 import { Button } from 'tabdeck-ui';
 import { createMemory, MEMORY_TYPES, type Context, type Memory, type MemoryType } from '../lib/memories';
 import { dropDraft } from '../lib/drafts';
+import { newExpiry } from '../lib/expiry';
+import { ExpiryField } from './ExpiryField';
 import { useErrorMessage } from './formUi';
 import { useDraft } from './parts';
 import { PanelFrame } from './SplitView';
 
 export const NEW_MEMORY = 'memory-new';
-export const emptyMemory = { context: '', type: 'semantic' as MemoryType, title: '', content: '', importance: 0.5, occurredAt: '' };
+export const emptyMemory = { context: '', type: 'semantic' as MemoryType, title: '', content: '', importance: 0.5, occurredAt: '', expiry: '' };
 
 /** The form to create a memory. */
 export function NewMemoryPanel({ contexts, defaultContext, onClose, onCancel, onCreated, onNewContext }: {
@@ -38,6 +40,7 @@ export function NewMemoryPanel({ contexts, defaultContext, onClose, onCancel, on
         title: form.title.trim() || undefined,
         importance: form.importance,
         occurred_at: form.occurredAt ? new Date(form.occurredAt).toISOString() : undefined,
+        ...newExpiry(form.expiry),
       });
       dropDraft(NEW_MEMORY);
       onCreated(m);
@@ -90,6 +93,7 @@ export function NewMemoryPanel({ contexts, defaultContext, onClose, onCancel, on
           <input className="cb-input" value={form.title} onChange={(e) => update({ title: e.target.value })} />
           <small>{t('memory.form.titleHint')}</small>
         </label>
+        <ExpiryField value={form.expiry} onChange={(expiry) => update({ expiry })} />
         <label className="cb-field">
           <span>{`${t('memory.form.importance')}: ${form.importance.toFixed(2)}`}</span>
           <input type="range" min={0} max={1} step={0.05} value={form.importance} onChange={(e) => update({ importance: Number(e.target.value) })} />

@@ -24,6 +24,7 @@ erDiagram
     timestamptz created_at
     uuid created_by_user_id
     timestamptz archived_at
+    timestamptz expires_at
   }
   memories {
     uuid id PK
@@ -108,12 +109,13 @@ A project, person, organization or domain that keeps unrelated memories apart. S
 | `created_at` | `timestamptz` | yes | `now()` | Creation time. |
 | `created_by_user_id` | `uuid` | yes | none | Creator (`cerebro_auth.users.id`, no FK). Only they or an admin may change the context; NULL = admin only. |
 | `archived_at` | `timestamptz` | yes | none | Set when the context is archived; NULL = not. |
+| `expires_at` | `timestamptz` | yes | none | Temporary contexts: from this moment on the context counts as archived, computed when read, with this date as its archive date. NULL = permanent. |
 
 **Constraints and indexes.**
 
 - `UNIQUE (slug)`. `memories.context_id` has no cascade, so a context with memories cannot be deleted by the database alone.
 
-**Lifecycle.** `DELETE /contexts/{slug}` needs admin and answers 409 if it still has memories; with `force=true` it first clears `superseded_by`, deletes the memories and then the context. `POST /contexts/{slug}/archive` and `/unarchive` set and clear `archived_at`: an archived context leaves listings, searches without a named context and automatic scoping, and takes no new or edited memories.
+**Lifecycle.** `DELETE /contexts/{slug}` needs admin and answers 409 if it still has memories; with `force=true` it first clears `superseded_by`, deletes the memories and then the context. `POST /contexts/{slug}/archive` and `/unarchive` set and clear `archived_at`: an archived context leaves listings, searches without a named context and automatic scoping, and takes no new or edited memories. A context past its `expires_at` is treated the same way, with no job writing anything; restoring it clears the date.
 
 **Code.** `api.py` (`create_context`, `update_context`, `delete_context`, `list_contexts`); read by `context_engine.py`, `retrieval.py`, `graph.py`.
 

@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added (exact expiry and temporary contexts)
+
+- **Expiry date and time**: memories accept `expires_at` (with a time zone, in the future) when they are
+  created or edited, besides the number of days.
+- **Temporary contexts**: a context can expire (`expires_at` or `expires_in_days` on create and update; creator
+  or admin). From then on it behaves as archived, with that date as its archive date: computed when read, with
+  nothing scheduled and nothing deleted. Restoring it makes it permanent. One new migration.
+- **Portal**: an **Expiry** list in the new and edit forms of memories and contexts (Permanent, 1, 7 or 30
+  days, or a date and time picked in a popup).
+- MCP: `expires_at` in `memory_remember` and `memory_update`; `expires_in_days`/`expires_at` in
+  `memory_create_context` and `memory_update_context` (the latter also `permanent`). CLI: `--expires-at` in
+  `memory update`; the expiry options in `memory context create`/`update`. The skill changed: upload it again.
+- Portal: Escape on an open dropdown list no longer closes the whole side panel or phone sheet.
+
 ### Added (portal: archive, compactions and short-term memories)
 
 - **Archiving in the portal**: the Archived view of contexts, document categories, flow categories and flows,

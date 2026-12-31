@@ -118,10 +118,10 @@
                     "contexts"
                   ]
                 },
-                "description": "Creates a context, the project or area of life that memories are filed under. The slug must be unique.",
+                "description": "Creates a context, the project or area of life that memories are filed under. The slug must be unique. With an expiry it is a temporary context, which counts as archived from that moment on.",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"slug\": \"string\",\n  \"name\": \"string\",\n  \"kind\": \"string\",\n  \"description\": \"string\"\n}",
+                  "raw": "{\n  \"slug\": \"string\",\n  \"name\": \"string\",\n  \"kind\": \"string\",\n  \"description\": \"string\",\n  \"expires_at\": \"2026-01-01T00:00:00Z\",\n  \"expires_in_days\": 1.0\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -159,10 +159,10 @@
                     }
                   ]
                 },
-                "description": "Changes the name, kind or description of a context. Only the user who created it, or an admin, can. The slug never changes.",
+                "description": "Changes the name, kind, description or expiry of a context. Only the user who created it, or an admin, can. The slug never changes. A new expiry, or none, brings an expired context back.",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"name\": \"string\",\n  \"kind\": \"string\",\n  \"description\": \"string\"\n}",
+                  "raw": "{\n  \"name\": \"string\",\n  \"kind\": \"string\",\n  \"description\": \"string\",\n  \"expires_at\": \"2026-01-01T00:00:00Z\",\n  \"expires_in_days\": 1.0\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -441,7 +441,7 @@
                     }
                   ]
                 },
-                "description": "Brings an archived context back. Only its creator or an admin can."
+                "description": "Brings an archived context back. An expired one becomes permanent. Only its creator or an admin can."
               }
             }
           ]
@@ -707,7 +707,7 @@
                 "description": "Saves a fact, event, procedure or decision in a context. Content that looks like a password or secret is rejected.",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"content\": \"string\",\n  \"context\": \"string\",\n  \"type\": \"semantic\",\n  \"title\": \"string\",\n  \"importance\": 0.0,\n  \"source\": \"string\",\n  \"occurred_at\": \"2026-01-01T00:00:00Z\",\n  \"short_term\": false,\n  \"expires_in_days\": 1.0\n}",
+                  "raw": "{\n  \"content\": \"string\",\n  \"context\": \"string\",\n  \"type\": \"semantic\",\n  \"title\": \"string\",\n  \"importance\": 0.0,\n  \"source\": \"string\",\n  \"occurred_at\": \"2026-01-01T00:00:00Z\",\n  \"short_term\": false,\n  \"expires_in_days\": 1.0,\n  \"expires_at\": \"2026-01-01T00:00:00Z\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -856,7 +856,7 @@
                 "description": "Changes an active memory. New content creates a new version and marks the old one as superseded; other fields are edited in place.",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"content\": \"string\",\n  \"title\": \"string\",\n  \"type\": \"semantic\",\n  \"importance\": 0.0,\n  \"confidence\": 0.0,\n  \"occurred_at\": \"2026-01-01T00:00:00Z\",\n  \"expires_in_days\": 1.0\n}",
+                  "raw": "{\n  \"content\": \"string\",\n  \"title\": \"string\",\n  \"type\": \"semantic\",\n  \"importance\": 0.0,\n  \"confidence\": 0.0,\n  \"occurred_at\": \"2026-01-01T00:00:00Z\",\n  \"expires_in_days\": 1.0,\n  \"expires_at\": \"2026-01-01T00:00:00Z\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"

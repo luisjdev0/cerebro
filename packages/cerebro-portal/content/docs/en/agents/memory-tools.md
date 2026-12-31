@@ -18,8 +18,8 @@ When a search without a context is [ambiguous](/docs/concepts/contexts#searching
 
 | Tool | What it does |
 |---|---|
-| `memory_remember` | Saves a memory: `content`, `context`, `type`, and optionally `title` and `importance`. `short_term` (7 days) or `expires_in_days` make it [expire](/docs/concepts/memory#short-term-memories) |
-| `memory_update` | Changes content, title, type, importance, confidence or date. `permanent` or `expires_in_days` change its expiry |
+| `memory_remember` | Saves a memory: `content`, `context`, `type`, and optionally `title` and `importance`. `short_term` (7 days), `expires_in_days` or `expires_at` make it [expire](/docs/concepts/memory#short-term-memories) |
+| `memory_update` | Changes content, title, type, importance, confidence or date. `permanent`, `expires_in_days` or `expires_at` change its expiry |
 | `memory_forget` | Archives a memory. With `hard` it deletes it for good |
 | `memory_link` | Links two memories: `caused_by`, `part_of`, `follows`, `contradicts` or `relates_to` |
 | `memory_compact` | [Replaces many memories of a `context` with summaries](/docs/concepts/memory#compacting-a-context): read, preview, `apply`, `undo` |
@@ -28,8 +28,8 @@ When a search without a context is [ambiguous](/docs/concepts/contexts#searching
 
 | Tool | What it does |
 |---|---|
-| `memory_create_context` | Creates a context: `slug`, `name`, `kind` and optionally `description` |
-| `memory_update_context` | Changes name, kind or description; `archived` archives or restores it. Its creator or an administrator |
+| `memory_create_context` | Creates a context: `slug`, `name`, `kind` and optionally `description`, and `expires_in_days` or `expires_at` for a [temporary context](/docs/concepts/contexts#temporary-contexts) |
+| `memory_update_context` | Changes name, kind, description or expiry (`expires_in_days`, `expires_at`, `permanent`); `archived` archives or restores it. Its creator or an administrator |
 | `memory_delete_context` | Deletes a context. Administrators only; `force` is needed if it holds memories |
 
 ## content_size

@@ -25,7 +25,7 @@ Changing the content of a memory does not overwrite it. A new memory is created 
 
 ## Short-term memories
 
-Something that only matters for a while can be saved as short-term: it expires in 7 days, or after the number of days you give. An expired memory leaves searches, lists, the timeline and relations, but it is not deleted: it can still be searched for on request and made permanent.
+Something that only matters for a while can be saved as short-term: it expires in 7 days, after the number of days you give, or at an exact date and time. An expired memory leaves searches, lists, the timeline and relations, but it is not deleted: it can still be searched for on request and made permanent.
 
 ## Compacting a context
 

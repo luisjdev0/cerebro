@@ -7,11 +7,15 @@
 ```bash
 cerebro memory context list [--include-archived]
 cerebro memory context create <slug> <name> <kind> [--description TEXT]
+                              [--expires-in-days N | --expires-at DATETIME]
 cerebro memory context update <slug> [--name TEXT] [--kind KIND] [--description TEXT]
+                              [--expires-in-days N | --expires-at DATETIME | --permanent]
 cerebro memory context archive <slug>
 cerebro memory context unarchive <slug>
 cerebro memory context delete <slug> [--force]
 ```
+
+`--expires-at` takes an ISO 8601 moment in the future with its time zone, such as `2027-01-06T18:00:00-06:00`; see [temporary contexts](/docs/concepts/contexts#temporary-contexts).
 
 Deleting needs an administrator, and `--force` if the context holds memories.
 
@@ -21,7 +25,7 @@ Deleting needs an administrator, and `--force` if the context holds memories.
 cerebro memory stats
 cerebro memory update <memory_id> [--content TEXT] [--title TEXT] [--type TYPE]
                       [--importance N] [--confidence N] [--occurred-at DATE]
-                      [--expires-in-days N | --permanent]
+                      [--expires-in-days N | --expires-at DATETIME | --permanent]
 ```
 
 Types are `semantic`, `episodic`, `procedural` and `decision`. To search and add memories, use the portal or an assistant.

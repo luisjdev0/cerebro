@@ -24,7 +24,7 @@ from uuid import UUID
 
 import asyncpg
 
-from cerebro_memory.retrieval import NOT_EXPIRED, owned_memory_condition
+from cerebro_memory.retrieval import CONTEXT_LIVE, NOT_EXPIRED, owned_memory_condition
 
 RELATION_VOCAB = ("relates_to", "caused_by", "part_of", "contradicts", "follows")
 
@@ -301,7 +301,7 @@ async def get_timeline(
         if owned:
             filters.append(owned)
         if context is None and not include_archived:
-            filters.append("c.archived_at IS NULL")
+            filters.append(CONTEXT_LIVE)
         if not include_expired:
             filters.append(NOT_EXPIRED)
         if from_date is not None:
@@ -358,7 +358,7 @@ async def get_search_related(
     seen: set[str] = set()
     out: list[dict[str, Any]] = []
     # A search does not bring in memories of archived contexts, unless that context was named.
-    archived = {r["slug"] for r in await pool.fetch("SELECT slug FROM contexts WHERE archived_at IS NOT NULL")}
+    archived = {r["slug"] for r in await pool.fetch(f"SELECT c.slug FROM contexts c WHERE NOT {CONTEXT_LIVE}")}
     archived.discard(decided_context)
 
     for res in top_results[:top_n]:

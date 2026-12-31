@@ -243,6 +243,11 @@ export const es = {
       days_other: 'en {{count}} días',
       expired: 'vencida',
       keep: 'Hacer permanente',
+      field: 'Vencimiento',
+      permanent: 'Permanente',
+      in_one: 'En {{count}} día',
+      in_other: 'En {{count}} días',
+      other: 'Otro…',
     },
     contexts: {
       archivedSummary_one: '{{count}} contexto archivado · no sale en listas ni búsquedas',

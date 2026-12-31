@@ -90,10 +90,21 @@ Writing rules:
 
 ## Short-term memories
 
-Save with `short_term=true` (7 days) or `expires_in_days=N` what only matters for a while: a
-temporary state, an errand, this week's blocker. Preferences, decisions and lasting facts stay
-permanent. An expired memory is hidden, not deleted: `memory_search(include_expired=true)` finds
-it, and `memory_update(memory_id, permanent=true)` keeps it.
+Save with `short_term=true` (7 days), `expires_in_days=N` or `expires_at` what only matters for a
+while: a temporary state, an errand, this week's blocker. `expires_at` is an exact ISO 8601 moment
+in the future with its time zone (`2027-01-06T18:00:00-06:00`), for when the user names a date or an
+hour; give only one of the three. Preferences, decisions and lasting facts stay permanent. An expired
+memory is hidden, not deleted: `memory_search(include_expired=true)` finds it, and
+`memory_update(memory_id, permanent=true)` keeps it.
+
+## Temporary contexts
+
+A context can expire too, for something with an end: an event, a trip, a short engagement. Pass
+`expires_in_days` or `expires_at` to `memory_create_context` or `memory_update_context`
+(`permanent=true` removes it). From that moment it behaves as archived, with that date as its archive
+date: its memories leave searches and lists and nothing can be added or edited, but nothing is
+deleted. `memory_update_context(slug, archived=false)` brings it back as permanent. Only the creator
+or an admin can change it, and do it only when the user asks or clearly says when it ends.
 
 ## Compacting a context: `memory_compact`
 

@@ -243,6 +243,11 @@ export const en = {
       days_other: 'in {{count}} days',
       expired: 'expired',
       keep: 'Make permanent',
+      field: 'Expiry',
+      permanent: 'Permanent',
+      in_one: 'In {{count}} day',
+      in_other: 'In {{count}} days',
+      other: 'Other…',
     },
     contexts: {
       archivedSummary_one: '{{count}} archived context · left out of lists and searches',

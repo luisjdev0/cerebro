@@ -1123,3 +1123,18 @@ def test_short_term_goes_through_the_existing_tools(fake_clients):
     memory.search_memories.return_value = {"results": [], "scope_decision": {"mode": "explicit"}}
     server.memory_search("q", context="a", include_expired=True)
     assert memory.search_memories.call_args.kwargs["include_expired"] is True
+
+
+class TestExpiry:
+    def test_exact_expiry_reaches_the_client(self, fake_clients):
+        fake_memory, _, _, _ = fake_clients
+        at = "2027-01-06T18:00:00-06:00"
+        fake_memory.create_memory.return_value = {"id": "m"}
+        server.memory_remember("c", "ctx", "semantic", expires_at=at)
+        assert fake_memory.create_memory.call_args.kwargs["expires_at"] == at
+        fake_memory.update_context.return_value = {"slug": "ctx", "archived_at": None, "expires_at": None}
+        out = server.memory_update_context("ctx", permanent=True)
+        fake_memory.update_context.assert_called_once_with(
+            "ctx", name=None, kind=None, description=None, permanent=True
+        )
+        assert out == {"context": {"slug": "ctx"}}

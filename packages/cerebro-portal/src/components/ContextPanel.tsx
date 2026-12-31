@@ -6,6 +6,8 @@ import { ApiError } from '../lib/api';
 import { archiveContext, CONTEXT_KINDS, countContextMemories, createContext, deleteContext, slugify, updateContext, type Context } from '../lib/memories';
 import { canonicalKind } from '../lib/contexts';
 import { dropDraft } from '../lib/drafts';
+import { expiryPatch, newExpiry } from '../lib/expiry';
+import { ExpiryField } from './ExpiryField';
 import { Compactions } from './Compactions';
 import { useErrorMessage } from './formUi';
 import { ArchiveButton } from './archive';
@@ -36,12 +38,13 @@ export function ContextPanel({ context, onClose, onCancel, onSaved, onDeleted, o
     slugTouched: false,
     kind: context?.kind ?? 'project',
     description: context?.description ?? '',
+    expiry: context?.expires_at ?? '',
   };
   const [form, update] = useDraft(draftKey, initial);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const [toDelete, setToDelete] = useState<number | null>(null);
-  const unchanged = context !== null && form.name === initial.name && form.kind === initial.kind && form.description === initial.description;
+  const unchanged = context !== null && form.name === initial.name && form.kind === initial.kind && form.description === initial.description && form.expiry === initial.expiry;
 
   const run = async (fn: () => Promise<void>, denied?: string) => {
     setBusy(true);
@@ -61,8 +64,8 @@ export function ContextPanel({ context, onClose, onCancel, onSaved, onDeleted, o
     const description = form.description.trim();
     void run(async () => {
       const saved = context
-        ? await updateContext(context.slug, { name, kind: form.kind, description })
-        : await createContext({ slug: form.slug, name, kind: form.kind, description: description || undefined });
+        ? await updateContext(context.slug, { name, kind: form.kind, description, ...expiryPatch(form.expiry, initial.expiry) })
+        : await createContext({ slug: form.slug, name, kind: form.kind, description: description || undefined, ...newExpiry(form.expiry) });
       dropDraft(draftKey);
       onSaved(saved);
     });
@@ -136,6 +139,7 @@ export function ContextPanel({ context, onClose, onCancel, onSaved, onDeleted, o
           <span>{t('memory.form.description')}</span>
           <textarea rows={7} className="cb-input" value={form.description} onChange={(e) => update({ description: e.target.value })} />
         </label>
+        <ExpiryField value={form.expiry} onChange={(expiry) => update({ expiry })} />
       </form>
       {error && <p role="alert" className="cb-error">{error}</p>}
       {context && (

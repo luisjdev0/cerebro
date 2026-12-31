@@ -39,7 +39,7 @@ import httpx
 
 from cerebro_memory.config import Settings
 from cerebro_memory.embeddings import EmbeddingProvider
-from cerebro_memory.retrieval import UnknownContextError, hybrid_search
+from cerebro_memory.retrieval import CONTEXT_LIVE, UnknownContextError, hybrid_search
 
 logger = logging.getLogger("cerebro_memory.context_engine")
 
@@ -363,7 +363,7 @@ def listed_condition(listed_for: tuple[UUID, list[str]] | None, params: list[Any
 
 async def _fetch_contexts(pool: asyncpg.Pool, listed_for: tuple[UUID, list[str]] | None) -> list[_ContextRow]:
     params: list[Any] = []
-    conditions = ["c.archived_at IS NULL"]
+    conditions = [CONTEXT_LIVE]
     listed = listed_condition(listed_for, params)
     if listed:
         conditions.append(listed)

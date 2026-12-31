@@ -3245,7 +3245,7 @@ packages:
     resolution: {integrity: sha512-dMCuwDUY6Noz3zVKLefBC4wq+aJV20yc7vWmM7uTNGwtQSFF5kX7OUIUsxuVajz/bdt5Xqdah3/0NLjth+cM5A==}
 
   tabdeck-ui@file:vendor/tabdeck-ui-0.1.0.tgz:
-    resolution: {integrity: sha512-BR9FtM0jxYS3aoWHbkqjhDkmNYHqgumukj4a3yWmH4G8D4dlt7S7JyGAZCoHLdUF82JEbzIIsV55av7samDebg==, tarball: file:vendor/tabdeck-ui-0.1.0.tgz}
+    resolution: {integrity: sha512-MrYJuQEhVeRvLQdSzBqRuA993dMOy21be3VWGaJMI9WsR9tQEWD/XBh0rgDU0rSMBzus3wlbuc44XsLc/ZYVuQ==, tarball: file:vendor/tabdeck-ui-0.1.0.tgz}
     version: 0.1.0
     peerDependencies:
       react: ^18.0.0 || ^19.0.0
