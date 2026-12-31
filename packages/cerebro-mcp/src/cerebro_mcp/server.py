@@ -732,7 +732,7 @@ def hooks_save(
         cron: 5 fields; or `run_at`: one run (ISO 8601).
         timezone: IANA (default UTC).
         url: makes a webhook; `command`, or `script` with `args`: a command for the runner.
-        headers: the whole set; null keeps a stored secret one (set secrets in portal or CLI).
+        headers: the whole set; null keeps a stored secret one (set secrets with the CLI).
         retries: 0-3, webhooks.
         test: run this definition once and save nothing.
     """
