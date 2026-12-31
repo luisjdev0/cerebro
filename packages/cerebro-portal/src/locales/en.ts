@@ -750,7 +750,7 @@ export const en = {
     noFailures: 'no failures in the last 24 hours',
     loadError: 'Could not load the schedules.', empty: 'No schedules yet.', activeOf: 'Active: {{name}}',
     runnerOff: 'The command runner is not available: commands will fail until it is.',
-    columns: { name: 'Name', kind: 'Type', schedule: 'Schedule', next: 'Next', last: 'Last', active: 'Active' },
+    columns: { name: 'Name', kind: 'Type', schedule: 'When', next: 'Next', last: 'Last', active: 'Active' },
     kind: { webhook: 'Webhook', command: 'Command' },
     run: { running: 'Running', success: 'Succeeded', failed: 'Failed' },
     describe: {
@@ -760,7 +760,7 @@ export const en = {
       daily: 'Every day {{time}}', weekly: '{{day}} {{time}}', monthly: 'Day {{day}} of the month {{time}}',
     },
     history: {
-      title: 'History', runNow: 'Run now', edit: 'Edit', none: 'It has not run yet.', next: 'next {{when}}',
+      title: 'History', runNow: 'Run now', edit: 'Edit', delete: 'Delete', deleteTitle: 'Delete {{name}}?', deleteDesc: 'The schedule and its history are removed. This cannot be undone.', none: 'It has not run yet.', next: 'next {{when}}',
       exitCode: 'Exit code {{code}}', seconds: '{{value}} s', manual: 'run by hand',
       attempts_one: '{{count}} attempt', attempts_other: '{{count}} attempts',
     },

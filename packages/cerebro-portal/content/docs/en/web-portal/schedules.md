@@ -4,9 +4,9 @@ Run [webhooks and commands](/docs/concepts/hooks) at set times. The **Schedules*
 
 ## Schedules
 
-**Schedules › Schedules** is a table with the name, type, schedule, next run, last result and an **Active** switch. Above it: how many are active and how many runs failed in the last 24 hours. Times are shown in your browser's time zone.
+**Schedules › Schedules** is a table with the name, type, when it runs, next run, last result and an **Active** switch. Above it: how many are active and how many runs failed in the last 24 hours. Times are shown in your browser's time zone.
 
-Selecting a row opens its **History** in a panel at the side: when each run happened, how it ended and what it returned. **Run now** starts a run without changing the schedule, and **Edit** opens it. Selecting the same row again closes the panel.
+Selecting a row opens its **History** in a panel at the side: when each run happened, how it ended and what it returned. **Run now** starts a run without changing the schedule, **Edit** opens it and **Delete** removes it with its history, after a confirmation. Selecting the same row again closes the panel.
 
 ## Creating and editing
 

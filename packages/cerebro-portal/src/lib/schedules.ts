@@ -63,6 +63,7 @@ const BASE = '/hooks';
 export const listSchedules = () => api<{ items: ScheduleSummary[] }>(`${BASE}/hooks`).then((r) => r.items);
 export const getSchedule = (id: string) => api<Schedule>(`${BASE}/hooks/${enc(id)}`);
 export const createSchedule = (body: Payload) => api<Schedule>(`${BASE}/hooks`, { method: 'POST', json: body });
+export const deleteSchedule = (id: string) => api<unknown>(`${BASE}/hooks/${enc(id)}`, { method: 'DELETE' });
 export const updateSchedule = (id: string, body: Payload) => api<Schedule>(`${BASE}/hooks/${enc(id)}`, { method: 'PATCH', json: body });
 export const testSchedule = (body: Payload) => api<TestResult>(`${BASE}/hooks/test`, { method: 'POST', json: body });
 export const runSchedule = (id: string) => api<RunDetail>(`${BASE}/hooks/${enc(id)}/run`, { method: 'POST' });
