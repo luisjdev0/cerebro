@@ -3858,7 +3858,7 @@
                       "key": "order",
                       "value": "due",
                       "disabled": true,
-                      "description": "`due`: soonest due date first. `manual`: the caller's own order (`/tasks/{task_id}/rank`), the rest after it by due date."
+                      "description": "`due`: soonest due date first. `manual`: the caller's own order (`/tasks/{task_id}/rank`), the rest after it by due date. `board`: each project's own order."
                     },
                     {
                       "key": "today",
@@ -4006,7 +4006,7 @@
                     }
                   ]
                 },
-                "description": "Drops a task in a column, above another task or at the end.",
+                "description": "Places a task above another one or at the end, and changes its status when one is given. A project has one order for its tasks; a column is that order narrowed to a status.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"status\": \"pending\",\n  \"before_id\": \"00000000-0000-0000-0000-000000000000\",\n  \"blocked_reason\": \"string\"\n}",
@@ -4048,7 +4048,7 @@
                     }
                   ]
                 },
-                "description": "Places a task above another of the same status, or at the end, in the caller's own order (`GET /tasks?order=manual`). A personal view: the task and its project's board do not change.",
+                "description": "Places a task above another, or at the end, in the caller's own order (`GET /tasks?order=manual`). A personal view: the task and its project's board do not change.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"before_id\": \"00000000-0000-0000-0000-000000000000\"\n}",

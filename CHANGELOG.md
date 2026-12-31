@@ -28,6 +28,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   and the search know the module. Saving a group's access from the portal no longer drops its planner grant.
   The documentation site has a page for these screens.
 - The project list of the API also returns `excerpt`, `stage_count` and `current_stage.position`.
+- **List view**: a project's tasks and **My tasks** as a table whose rows are reordered and change status in
+  place, and **Projects** as cards or table. A project now has one order for its tasks (a board column is that
+  order narrowed to a status), so a task keeps its place when its status changes. One new migration.
 - **My tasks** can be reordered inside a column. The order is personal and does not change a project's
   board (`POST /tasks/{id}/rank`, `GET /tasks?order=manual`).
 

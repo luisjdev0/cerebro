@@ -1,6 +1,6 @@
 # Esquema del planner {#data-planner}
 
-Pertenece a `cerebro-planner`. Migraciones: `packages/cerebro-planner/db/migrations/` (`001`, `002`), aplicadas por `cerebro_planner.db.apply_migrations`.
+Pertenece a `cerebro-planner`. Migraciones: `packages/cerebro-planner/db/migrations/` (`001` a `003`), aplicadas por `cerebro_planner.db.apply_migrations`.
 
 ## Diagrama {#diagram}
 
@@ -55,7 +55,6 @@ erDiagram
   task_ranks {
     uuid user_id PK
     uuid task_id PK
-    text status
     integer position
   }
   task_status_history {
@@ -149,7 +148,7 @@ Una unidad de trabajo, en una etapa y en una columna del tablero.
 - `CHECK` sobre `status`; `CHECK (start_date <= due_date)`; `blocked_reason` solo con `blocked`. `FOREIGN KEY (project_id, stage_id)` hacia `stages`, `ON DELETE CASCADE`, igual que desde `projects`.
 - `tasks_column_idx` para el tablero, `tasks_stage_idx`, `tasks_owner_idx` y `tasks_due_idx`, parcial sobre `due_date` no nula.
 
-**Ciclo de vida.** Se crea al final de su columna; moverla cambia `status` y `position`. Eliminarla es definitivo.
+**Ciclo de vida.** Se crea al final de su proyecto; `position` es un solo orden por proyecto, que un cambio de estado conserva. Eliminarla es definitivo.
 
 **Código.** `api.py` (`create_task`, `update_task`, `move_task`, `delete_task`, `list_tasks`, `record_status`).
 
@@ -182,14 +181,13 @@ El orden que cada persona da a sus columnas de «Mis tareas». No modifica ningu
 |---|---|---|---|---|
 | `user_id` | `uuid` | no | ninguno | De quién es el orden. Los tokens sin usuario comparten el UUID nulo. |
 | `task_id` | `uuid` | no | ninguno | La tarea. |
-| `status` | `text` | no | ninguno | La columna en la que se ordenó; se ignora cuando la tarea sale de ella. |
-| `position` | `integer` | no | ninguno | Lugar entre las tareas de esa persona en ese estado. |
+| `position` | `integer` | no | ninguno | Lugar entre las tareas de esa persona. |
 
 **Restricciones e índices.**
 
 - Clave primaria `(user_id, task_id)`; `ON DELETE CASCADE` desde `tasks`; un índice por tarea.
 
-**Ciclo de vida.** Una columna se renumera cada vez que se coloca una tarea en ella.
+**Ciclo de vida.** Se renumera cada vez que se coloca una tarea.
 
 **Código.** `api.py` (`rank_task`, `list_tasks`).
 

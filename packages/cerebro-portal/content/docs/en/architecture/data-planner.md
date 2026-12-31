@@ -1,6 +1,6 @@
 # Planner schema {#data-planner}
 
-Owned by `cerebro-planner`. Migrations: `packages/cerebro-planner/db/migrations/` (`001`, `002`), applied by `cerebro_planner.db.apply_migrations`.
+Owned by `cerebro-planner`. Migrations: `packages/cerebro-planner/db/migrations/` (`001` to `003`), applied by `cerebro_planner.db.apply_migrations`.
 
 ## Diagram {#diagram}
 
@@ -55,7 +55,6 @@ erDiagram
   task_ranks {
     uuid user_id PK
     uuid task_id PK
-    text status
     integer position
   }
   task_status_history {
@@ -149,7 +148,7 @@ A unit of work, in one stage and one column of the board.
 - `CHECK` on `status`; `CHECK (start_date <= due_date)`; `blocked_reason` only with `blocked`. `FOREIGN KEY (project_id, stage_id)` to `stages`, `ON DELETE CASCADE`, as from `projects`.
 - `tasks_column_idx` for the board, `tasks_stage_idx`, `tasks_owner_idx`, and `tasks_due_idx`, partial on a set `due_date`.
 
-**Lifecycle.** Created at the end of its column; moving it changes `status` and `position`. Deleting is permanent.
+**Lifecycle.** Created at the end of its project; `position` is one order per project, that a status change keeps. Deleting is permanent.
 
 **Code.** `api.py` (`create_task`, `update_task`, `move_task`, `delete_task`, `list_tasks`, `record_status`).
 
@@ -182,14 +181,13 @@ The order each person gives their own "My tasks" columns. It never changes a tas
 |---|---|---|---|---|
 | `user_id` | `uuid` | no | none | Whose order it is. Tokens of no user share the nil UUID. |
 | `task_id` | `uuid` | no | none | The task. |
-| `status` | `text` | no | none | The column it was ordered in; ignored once the task leaves it. |
-| `position` | `integer` | no | none | Place among that person's tasks of that status. |
+| `position` | `integer` | no | none | Place among that person's tasks. |
 
 **Constraints and indexes.**
 
 - Primary key `(user_id, task_id)`; `ON DELETE CASCADE` from `tasks`; an index on the task.
 
-**Lifecycle.** A column is renumbered each time a task is placed in it.
+**Lifecycle.** Renumbered each time a task is placed.
 
 **Code.** `api.py` (`rank_task`, `list_tasks`).
 

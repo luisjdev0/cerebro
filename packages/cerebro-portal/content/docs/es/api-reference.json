@@ -990,7 +990,7 @@
           "offset": "Tareas a saltar.",
           "today": "Fecha actual de quien llama, que decide qué está vencido. Si falta, la de hoy en UTC.",
           "authorization": "`Bearer <token>`: un token de API o de sesión.",
-          "order": "`due`: primero la fecha límite más próxima. `manual`: el orden propio de quien llama (`/tasks/{task_id}/rank`) y después el resto por fecha límite."
+          "order": "`due`: primero la fecha límite más próxima. `manual`: el orden propio de quien llama (`/tasks/{task_id}/rank`) y después el resto por fecha límite. `board`: el orden propio de cada proyecto."
         }
       },
       "get_task_tasks__task_id__get": {
@@ -1020,7 +1020,7 @@
       },
       "move_task_tasks__task_id__move_post": {
         "summary": "Mover una tarea en el tablero",
-        "description": "Deja una tarea en una columna, encima de otra tarea o al final.",
+        "description": "Coloca una tarea encima de otra o al final, y le cambia el estado cuando se indica uno. Un proyecto tiene un solo orden para sus tareas; una columna es ese orden limitado a un estado.",
         "params": {
           "task_id": "Id de la tarea.",
           "authorization": "`Bearer <token>`: un token de API o de sesión.",
@@ -1029,7 +1029,7 @@
       },
       "rank_task_tasks__task_id__rank_post": {
         "summary": "Ordenar una tarea entre las propias",
-        "description": "Coloca una tarea encima de otra del mismo estado, o al final, en el orden propio de quien llama (`GET /tasks?order=manual`). Es una vista personal: la tarea y el tablero de su proyecto no cambian.",
+        "description": "Coloca una tarea encima de otra, o al final, en el orden propio de quien llama (`GET /tasks?order=manual`). Es una vista personal: la tarea y el tablero de su proyecto no cambian.",
         "params": {
           "task_id": "Id de la tarea.",
           "authorization": "`Bearer <token>`: un token de API o de sesión."
@@ -1071,10 +1071,10 @@
       "TaskUpdate.blocked_reason": "Por qué está bloqueada. Solo para una tarea bloqueada.",
       "TaskUpdate.start_date": "Nueva fecha de inicio; null o una cadena vacía la borra.",
       "TaskUpdate.due_date": "Nueva fecha límite; null o una cadena vacía la borra.",
-      "TaskMove.status": "Columna en la que se deja. Si falta, la actual.",
-      "TaskMove.before_id": "Ubicarla encima de esta tarea de esa columna. Si falta, al final.",
+      "TaskMove.status": "Columna en la que se deja: `before_id` debe estar en ella. Si falta, el estado actual, y entonces `before_id` puede tener cualquiera.",
+      "TaskMove.before_id": "Ubicarla encima de esta tarea. Si falta, al final.",
       "TaskMove.blocked_reason": "Por qué está bloqueada. Solo cuando la columna es la de bloqueadas.",
-      "TaskRank.before_id": "Ubicarla encima de esta tarea de su columna. Si falta, al final."
+      "TaskRank.before_id": "Ubicarla encima de esta tarea, de cualquier estado. Si falta, al final."
     }
   },
   "auth": {

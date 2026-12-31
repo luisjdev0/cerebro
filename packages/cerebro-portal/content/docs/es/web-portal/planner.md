@@ -32,4 +32,10 @@ Las etapas en orden, cada una con su avance, estado y fecha meta. Abre una para 
 
 ## Mis tareas {#my-tasks}
 
+## Vista de lista {#list}
+
+Un proyecto tiene la vista **Lista** junto a su tablero, **Mis tareas** cambia entre **Tablero** y **Lista**, y **Proyectos** entre tarjetas y tabla.
+
+En una lista de tareas, el estado se cambia en la misma fila y una fila se mueve con el asa de la izquierda, o con Espacio y las flechas. Dentro de un proyecto ese orden es el del proyecto, el mismo que siguen las columnas del tablero; en **Mis tareas** es solo tuyo. El encabezado de una columna ordena la tabla; un tercer clic, o **Volver al orden manual**, regresa a tu orden. En el celular las filas se ven como tarjetas, sin el asa.
+
 **Planner › Mis tareas** es el mismo tablero con las tareas de todos los proyectos que ves, cada tarjeta etiquetada con su proyecto. Filtra por **Proyecto** y por **Fecha**: **Vencidas**, **Esta semana** o **Sin fecha**. Las tarjetas se mueven entre columnas y dentro de una. Una columna empieza ordenada por fecha límite; cuando mueves una tarjeta en ella, conserva tu orden, y las tareas nuevas van después. Ese orden es solo tuyo: no cambia el tablero de un proyecto ni lo que ven los demás.

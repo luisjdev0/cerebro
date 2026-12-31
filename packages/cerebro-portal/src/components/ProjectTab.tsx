@@ -14,13 +14,17 @@ import {
   deleteStage,
   getBoard,
   getStageView,
+  getTaskList,
   moveTask,
+  placeBefore,
   share,
   unarchiveProject,
   updateStage,
+  updateTask,
   type Board,
   type StageWithTasks,
   type Status,
+  type TaskSummary,
 } from '../lib/planner';
 import { Skeleton } from './listParts';
 import { Bar, Confirm, useDiscardGuard } from './parts';
@@ -31,10 +35,11 @@ import { StageList } from './StageList';
 import { StagePanel, stageDraftKey } from './StagePanel';
 import { TaskBoard } from './TaskBoard';
 import { TaskPanel, taskDraftKey } from './TaskPanel';
+import { TaskTable } from './TaskTable';
 
 type Open = { kind: 'task'; id: string | null; status?: Status } | { kind: 'stage'; id: string | null } | { kind: 'project' };
 type State = {
-  view: 'board' | 'stages';
+  view: 'board' | 'list' | 'stages';
   /** The stage the board is narrowed to. */
   stage: string | null;
   /** Expanded stages; `null` until one is toggled, when the current one is open. */
@@ -65,6 +70,7 @@ function ProjectView({ slug, onTitle, onGone }: { slug: string; onTitle: (title:
     });
   const [board, setBoard] = useState<Board | null>(null);
   const [stages, setStages] = useState<StageWithTasks[] | null>(null);
+  const [list, setList] = useState<{ items: TaskSummary[]; total: number } | null>(null);
   const [problem, setProblem] = useState<'missing' | 'load' | null>(null);
   const [error, setError] = useState<string>();
   const [deleting, setDeleting] = useState<StageWithTasks | null>(null);
@@ -74,10 +80,15 @@ function ProjectView({ slug, onTitle, onGone }: { slug: string; onTitle: (title:
   const reload = useCallback(async () => {
     const mine = ++asked.current;
     try {
-      const [next, list] = await Promise.all([getBoard(slug, stage ?? undefined), view === 'stages' ? getStageView(slug) : null]);
+      const [next, staged, rows] = await Promise.all([
+        getBoard(slug, stage ?? undefined),
+        view === 'stages' ? getStageView(slug) : null,
+        view === 'list' ? getTaskList({ project: slug, stage: stage ?? undefined, order: 'board' }) : null,
+      ]);
       if (mine !== asked.current) return;
       setBoard(next);
-      if (list) setStages(list.stages);
+      if (staged) setStages(staged.stages);
+      if (rows) setList(rows);
       setProblem(null);
       onTitle(next.project.name);
     } catch (e) {
@@ -124,6 +135,14 @@ function ProjectView({ slug, onTitle, onGone }: { slug: string; onTitle: (title:
   const move = (id: string, status: Status, before: string | null) => {
     setBoard((current) => current && { ...current, columns: applyMove(current.columns, id, status, before) });
     void attempt(() => moveTask(id, { status, ...(before ? { before_id: before } : {}) }));
+  };
+  const moveRow = (id: string, before: string | null) => {
+    setList((current) => current && { ...current, items: placeBefore(current.items, id, before) });
+    void attempt(() => moveTask(id, before ? { before_id: before } : {}));
+  };
+  const setStatus = (task: TaskSummary, status: Status) => {
+    setList((current) => current && { ...current, items: current.items.map((row) => (row.id === task.id ? { ...row, status } : row)) });
+    void attempt(() => updateTask(task.id, { status }));
   };
   const reorder = (id: string, position: number) => {
     setStages((current) => {
@@ -206,15 +225,15 @@ function ProjectView({ slug, onTitle, onGone }: { slug: string; onTitle: (title:
         </div>
         <div className="cb-head__end">
           <div className="cb-seg" role="group" aria-label={t('planner.view')}>
-            {(['board', 'stages'] as const).map((value) => (
+            {(['board', 'list', 'stages'] as const).map((value) => (
               <button key={value} type="button" aria-pressed={view === value} onClick={() => value !== view && guard(draftKey, () => patch({ view: value, open: null }))}>
-                {t(value === 'board' ? 'planner.board' : 'planner.stages')}
+                {t(`planner.${value}`)}
               </button>
             ))}
           </div>
           {!readOnly && (
-            <Button variant="primary" onClick={() => toggle(view === 'board' ? { kind: 'task', id: null } : { kind: 'stage', id: null })}>
-              <Plus size={15} aria-hidden /> {t(view === 'board' ? 'planner.task.new' : 'planner.stage.new')}
+            <Button variant="primary" onClick={() => toggle(view === 'stages' ? { kind: 'stage', id: null } : { kind: 'task', id: null })}>
+              <Plus size={15} aria-hidden /> {t(view === 'stages' ? 'planner.stage.new' : 'planner.task.new')}
             </Button>
           )}
         </div>
@@ -236,7 +255,7 @@ function ProjectView({ slug, onTitle, onGone }: { slug: string; onTitle: (title:
       {error && <p role="alert" className="cb-error">{error}</p>}
       {project.stages.length === 0 && <p className="cb-muted">{t('planner.task.noStages')}</p>}
 
-      {view === 'board' ? (
+      {view !== 'stages' ? (
         <>
           {project.stages.length > 0 && (
             <div className="cb-chips" role="group" aria-label={t('planner.stage.filter')}>
@@ -246,6 +265,22 @@ function ProjectView({ slug, onTitle, onGone }: { slug: string; onTitle: (title:
               ))}
             </div>
           )}
+          {view === 'list' ? (
+            list ? (
+              <TaskTable
+                tasks={list.items}
+                total={list.total}
+                groupLabel={t('planner.task.stage')}
+                group={(task) => task.stage.name}
+                selected={open?.kind === 'task' ? open.id : null}
+                onSelect={(task) => toggle({ kind: 'task', id: task.id })}
+                onReorder={readOnly ? undefined : moveRow}
+                onStatus={readOnly ? undefined : setStatus}
+              />
+            ) : (
+              <Skeleton rows={4} />
+            )
+          ) : (
           <TaskBoard
             columns={board.columns}
             tag={(task) => {
@@ -257,6 +292,7 @@ function ProjectView({ slug, onTitle, onGone }: { slug: string; onTitle: (title:
             onMove={readOnly ? undefined : (task, status, before) => move(task.id, status, before)}
             onAdd={readOnly ? undefined : (status) => toggle({ kind: 'task', id: null, status })}
           />
+          )}
         </>
       ) : stages ? (
         <StageList

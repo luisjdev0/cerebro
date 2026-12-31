@@ -3,10 +3,12 @@ import { useNavigate } from 'react-router-dom';
 import { ArrowRight, Plus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Button } from 'tabdeck-ui';
-import { Card, CardGrid } from 'tabdeck-ui/data';
+import { Card, CardGrid, Table, ViewSwitch, type TableColumn, type TableSort } from 'tabdeck-ui/data';
 import { ArchiveSwitch, RestoreButton, useArchiving } from '../components/archive';
 import { ProjectPanel, projectDraftKey } from '../components/ProjectPanel';
+import { useDataView } from '../components/listParts';
 import { Badge, Bar, useDiscardGuard } from '../components/parts';
+import { useColumnLayout } from '../components/useColumnLayout';
 import { focusHeading, SplitView } from '../components/SplitView';
 import { dropDraft, getOpen, setOpen } from '../lib/drafts';
 import { useIntent } from '../lib/intents';
@@ -21,6 +23,9 @@ export function Projects() {
   const [open_, setOpenTasks] = useState<number | null>(null);
   const [archived, setArchived] = useState(false);
   const [error, setError] = useState(false);
+  const [view, setView] = useDataView('cerebro.planner.projectsView');
+  const [sort, setSort] = useState<TableSort>({ key: 'name', direction: 'ascending' });
+  const layout = useColumnLayout('cerebro.planner.projectColumns');
   const [open, setOpenState] = useState(() => getOpen<{ slug: string | null }>('projects'));
   const { guard, dialog } = useDiscardGuard();
 
@@ -95,6 +100,45 @@ export function Projects() {
   const stage = (p: ProjectSummary) =>
     p.current_stage ? t('planner.project.stageOf', { position: p.current_stage.position + 1, total: p.stage_count }) : t(p.stage_count ? 'planner.project.completed' : 'planner.project.noStages');
 
+  const value: Record<string, (p: ProjectSummary) => string | number> = {
+    name: (p) => p.name.toLocaleLowerCase(lang),
+    stage: (p) => p.current_stage?.position ?? p.stage_count,
+    progress: (p) => share(p.progress),
+    goal: (p) => p.target_date ?? '9999',
+  };
+  const sorted = [...shown].sort((a, b) => {
+    const [x, y] = [value[sort.key]!(a), value[sort.key]!(b)];
+    return (x < y ? -1 : x > y ? 1 : 0) * (sort.direction === 'ascending' ? 1 : -1);
+  });
+  const columns: TableColumn<ProjectSummary>[] = [
+    { key: 'name', header: t('planner.project.name'), flexible: true, sortable: true, card: 'title', render: (p) => p.name },
+    { key: 'stage', header: t('planner.project.currentStage'), sortable: true, render: (p) => p.current_stage?.name ?? stage(p) },
+    {
+      key: 'progress',
+      header: t('planner.project.progressColumn'),
+      sortable: true,
+      width: 200,
+      render: (p) => (
+        <span className="cb-rowbar">
+          <Bar value={share(p.progress)} />
+          <span>{`${p.progress.done}/${p.progress.total}`}</span>
+        </span>
+      ),
+    },
+    { key: 'goal', header: t('planner.project.goalColumn'), sortable: true, render: (p) => (p.target_date ? shortDay(p.target_date, lang) : '—') },
+    ...(archived
+      ? [
+          {
+            key: 'actions',
+            header: <span className="td-sr-only">{t('archive.restore')}</span>,
+            label: t('archive.restore'),
+            card: 'actions' as const,
+            render: (p: ProjectSummary) => <RestoreButton name={p.name} busy={archiving.busy} onClick={() => archiving.restore(() => unarchiveProject(p.slug))} />,
+          },
+        ]
+      : []),
+  ];
+
   return (
     <SplitView panel={panel} onClose={close}>
       <header className="cb-head">
@@ -122,6 +166,7 @@ export function Projects() {
             activeLabel={t('planner.project.showActive')}
             archivedLabel={t('planner.project.showArchived')}
           />
+          <ViewSwitch value={view} onChange={setView} />
           <Button variant="primary" onClick={() => toggle(null)}>
             <Plus size={15} aria-hidden /> {t('planner.project.new')}
           </Button>
@@ -132,6 +177,24 @@ export function Projects() {
       {archiving.error && <p role="alert" className="cb-error">{archiving.error}</p>}
       {shown.length === 0 && !error && <p className="cb-muted">{all === null ? '…' : t(archived ? 'planner.project.noArchived' : 'planner.project.empty')}</p>}
 
+      {view === 'table' ? (
+        shown.length > 0 && (
+          <>
+            <div className="cb-tablebar">{layout.resetButton}</div>
+            <Table
+              className="cb-table"
+              label={t('nav.projects')}
+              rows={sorted}
+              getRowKey={(p) => p.slug}
+              onRowSelect={board}
+              sort={sort}
+              onSortChange={setSort}
+              columns={columns}
+              {...layout.tableProps(columns.map((column) => column.key))}
+            />
+          </>
+        )
+      ) : (
       <CardGrid aria-label={t('nav.projects')} minColumnWidth={270}>
         {shown.map((p) => {
           const body = (
@@ -166,6 +229,7 @@ export function Projects() {
           );
         })}
       </CardGrid>
+      )}
       {dialog}
       {archiving.dialog}
     </SplitView>

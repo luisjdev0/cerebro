@@ -10,18 +10,19 @@ import { usePlannerError } from '../components/plannerUi';
 import { focusHeading, SplitView } from '../components/SplitView';
 import { TaskBoard } from '../components/TaskBoard';
 import { TaskPanel, taskDraftKey } from '../components/TaskPanel';
+import { TaskTable } from '../components/TaskTable';
 import { dropDraft, getOpen, setOpen } from '../lib/drafts';
 import { useIntent } from '../lib/intents';
-import { applyMove, getPlannerStats, getTaskColumns, listProjects, moveTask, rankTask, type Column, type DueFilter, type PlannerStats, type ProjectSummary, type Status } from '../lib/planner';
+import { applyMove, getPlannerStats, getTaskColumns, getTaskList, listProjects, placeBefore, moveTask, rankTask, updateTask, type Column, type DueFilter, type PlannerStats, type ProjectSummary, type Status, type TaskSummary } from '../lib/planner';
 
 type Open = { id: string | null; status?: Status };
-type State = { project: string; due: DueFilter; open: Open | null };
+type State = { project: string; due: DueFilter; open: Open | null; view?: 'board' | 'list' };
 
 export function MyTasks() {
   const { t } = useTranslation();
   const errMsg = usePlannerError();
   const [state, setState] = useState<State>(() => getOpen<State>('myTasks') ?? { project: '', due: '', open: null });
-  const { project, due, open } = state;
+  const { project, due, open, view = 'board' } = state;
   const patch = (next: Partial<State>) =>
     setState((current) => {
       const value = { ...current, ...next };
@@ -29,6 +30,7 @@ export function MyTasks() {
       return value;
     });
   const [columns, setColumns] = useState<Column[] | null>(null);
+  const [list, setList] = useState<{ items: TaskSummary[]; total: number } | null>(null);
   const [projects, setProjects] = useState<ProjectSummary[]>([]);
   const [stats, setStats] = useState<PlannerStats | null>(null);
   const [error, setError] = useState<string>();
@@ -39,15 +41,21 @@ export function MyTasks() {
   const reload = useCallback(async () => {
     const mine = ++asked.current;
     try {
-      const [next, list, figures] = await Promise.all([getTaskColumns({ project, due }), listProjects(), getPlannerStats()]);
+      const [next, rows, all, figures] = await Promise.all([
+        view === 'board' ? getTaskColumns({ project, due }) : null,
+        view === 'list' ? getTaskList({ project, due, order: 'manual' }) : null,
+        listProjects(),
+        getPlannerStats(),
+      ]);
       if (mine !== asked.current) return;
-      setColumns(next);
-      setProjects(list);
+      if (next) setColumns(next);
+      if (rows) setList(rows);
+      setProjects(all);
       setStats(figures);
     } catch (e) {
       if (mine === asked.current) setError(errMsg(e));
     }
-  }, [project, due]);
+  }, [project, due, view]);
   useEffect(() => void reload(), [reload]);
 
   const show = (next: Open | null) => patch({ open: next });
@@ -75,6 +83,24 @@ export function MyTasks() {
       setError(errMsg(e));
     }
     await reload();
+  };
+
+  const attempt = async (action: () => Promise<unknown>) => {
+    setError(undefined);
+    try {
+      await action();
+    } catch (e) {
+      setError(errMsg(e));
+    }
+    await reload();
+  };
+  const moveRow = (id: string, before: string | null) => {
+    setList((current) => current && { ...current, items: placeBefore(current.items, id, before) });
+    void attempt(() => rankTask(id, before));
+  };
+  const setStatus = (task: TaskSummary, status: Status) => {
+    setList((current) => current && { ...current, items: current.items.map((row) => (row.id === task.id ? { ...row, status } : row)) });
+    void attempt(() => updateTask(task.id, { status }));
   };
 
   const panel = open
@@ -123,6 +149,13 @@ export function MyTasks() {
           </p>
         </div>
         <div className="cb-head__end">
+          <div className="cb-seg" role="group" aria-label={t('planner.view')}>
+            {(['board', 'list'] as const).map((value) => (
+              <button key={value} type="button" aria-pressed={view === value} onClick={() => patch({ view: value })}>
+                {t(`planner.${value}`)}
+              </button>
+            ))}
+          </div>
           <Button variant="primary" onClick={() => add()}>
             <Plus size={15} aria-hidden /> {t('planner.task.new')}
           </Button>
@@ -147,7 +180,22 @@ export function MyTasks() {
       </div>
 
       {error && <p role="alert" className="cb-error">{error}</p>}
-      {columns ? (
+      {view === 'list' ? (
+        list ? (
+          <TaskTable
+            tasks={list.items}
+            total={list.total}
+            groupLabel={t('planner.mine.project')}
+            group={(task) => task.project.name}
+            selected={open?.id ?? null}
+            onSelect={(task) => toggle(task.id)}
+            onReorder={moveRow}
+            onStatus={setStatus}
+          />
+        ) : (
+          !error && <p className="cb-muted">…</p>
+        )
+      ) : columns ? (
         <TaskBoard
           columns={columns}
           tag={(task) => task.project.name}

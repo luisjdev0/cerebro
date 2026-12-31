@@ -676,7 +676,7 @@ export const es = {
     events: { step_entered: 'Paso iniciado', decision_taken: 'Decisión tomada', checkpoint_approved: 'Punto de control aprobado', checkpoint_rejected: 'Punto de control rechazado', completed: 'Completada', aborted: 'Abortada' },
   },
   planner: {
-    board: 'Tablero', stages: 'Etapas', view: 'Vista', noDate: 'Sin fecha', clearDate: 'Quitar {{name}}',
+    board: 'Tablero', list: 'Lista', stages: 'Etapas', view: 'Vista', noDate: 'Sin fecha', clearDate: 'Quitar {{name}}',
     status: { pending: 'Pendiente', in_progress: 'En curso', blocked: 'Bloqueada', done: 'Hecha' },
     errors: {
       denied: 'No puedes hacer este cambio. Un proyecto y sus etapas solo los cambia quien lo creó o un administrador; una tarea, quien puede escribirla.',
@@ -703,6 +703,7 @@ export const es = {
       progress_one: '{{done}} de {{count}} tarea · {{percent}} %', progress_other: '{{done}} de {{count}} tareas · {{percent}} %',
       archiveTitle: '¿Archivar «{{name}}»?', archiveDesc: 'El proyecto y sus tareas salen de las listas y no se pueden editar. No se borra nada: puedes restaurarlo.',
       archivedNote: 'Proyecto archivado: solo lectura.',
+      currentStage: 'Etapa actual', progressColumn: 'Avance', goalColumn: 'Meta',
       delete: 'Eliminar proyecto', deleteTitle: '¿Eliminar «{{name}}»?',
       deleteDesc_one: 'Se eliminan el proyecto, sus etapas y sus tareas (al menos {{count}}). No se puede deshacer.',
       deleteDesc_other: 'Se eliminan el proyecto, sus etapas y sus tareas (al menos {{count}}). No se puede deshacer.',
@@ -721,6 +722,7 @@ export const es = {
       start: 'Fecha de inicio', due: 'Fecha límite', project: 'Proyecto', chooseProject: 'Elige un proyecto',
       openBoard: 'Ver el tablero de {{name}}', overdue: 'Vencida', missing: 'La tarea no existe o no tienes acceso.',
       noStages: 'El proyecto no tiene etapas: añade una en la vista Etapas para poder crear tareas.',
+      list: 'Tareas', statusOf: 'Estado de {{name}}', shownOf: 'Se muestran {{shown}} de {{total}}', ownOrder: 'Volver al orden manual', none: 'No hay tareas.',
       delete: 'Eliminar tarea', deleteTitle: '¿Eliminar «{{name}}»?', deleteDesc: 'No se puede deshacer.',
     },
     mine: {

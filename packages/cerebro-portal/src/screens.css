@@ -480,6 +480,10 @@ textarea.cb-input { line-height: 1.55; resize: vertical; }
 .cb-date__value { flex: 1; min-width: 0; text-align: start; cursor: pointer; }
 .cb-date__value:disabled { cursor: default; }
 
+.cb-tablebar { display: flex; justify-content: flex-end; gap: 12px; min-height: 20px; }
+.cb-rowselect { margin: 0; min-width: 140px; }
+.cb-rowbar { display: flex; align-items: center; gap: 8px; }
+.cb-rowbar > :first-child { flex: 1; }
 .cb-state { display: inline-block; padding: 1px 10px; border: 1px solid; border-radius: 99px; font-size: 11px; white-space: nowrap; color: var(--td-muted-text); }
 .cb-state[data-state='in_progress'] { color: color-mix(in srgb, #2563eb 70%, var(--td-text)); }
 .cb-state[data-state='blocked'] { color: color-mix(in srgb, #d97706 85%, var(--td-text)); }
