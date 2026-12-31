@@ -100,6 +100,7 @@ hosts one logical schema per service:
 | `cerebro_docs` | `cerebro-docs` | `pgcrypto` |
 | `cerebro_flows` | `cerebro-flows` | `pgcrypto` |
 | `cerebro_planner` | `cerebro-planner` | `pgcrypto` |
+| `cerebro_hooks` | `cerebro-hooks` | `pgcrypto` |
 
 `vector`/`pgcrypto` are installed in `public` (shared extensions, not owned by
 any one service) and each service's connection pool sets
@@ -155,7 +156,7 @@ Three ways to run the stack, all supported by the same `compose.yaml`:
 Each internal API listens on port 8000 *inside* its container; `compose.yaml`
 maps each to a different host port via `.env`
 (`CEREBRO_MEMORY_HOST_PORT`/`CEREBRO_DOCS_HOST_PORT`/`CEREBRO_FLOWS_HOST_PORT`/
-`CEREBRO_PLANNER_HOST_PORT`, defaults 8005/8006/8007/8009) — nothing is ever hardcoded, everything is
+`CEREBRO_PLANNER_HOST_PORT`/`CEREBRO_HOOKS_HOST_PORT`, defaults 8005/8006/8007/8009/8011) — nothing is ever hardcoded, everything is
 `${VAR:-default}`.
 
 ```
@@ -487,7 +488,7 @@ progress past unapproved checkpoints.
 
 **Responsibility**: the *only* code shared between `cerebro-mcp` and
 `cerebro-cli` beyond simple imports — thin, synchronous `httpx.Client`
-wrappers (`MemoryClient`, `DocsClient`, `FlowsClient`, `PlannerClient`, `AuthClient`), one method per HTTP
+wrappers (`MemoryClient`, `DocsClient`, `FlowsClient`, `PlannerClient`, `HooksClient`, `AuthClient`), one method per HTTP
 endpoint, doing payload translation and nothing else. This is a deliberate,
 narrow exception to "duplicate rather than couple": `cerebro-cli` and
 `cerebro-mcp` are two *transports* over the exact same calls, unlike
@@ -520,6 +521,7 @@ on purpose (see §4).
 | `CEREBRO_DOCS_URL` | docs | → `http://localhost:8006` |
 | `CEREBRO_FLOWS_URL` | flows | → `http://localhost:8007` |
 | `CEREBRO_PLANNER_URL` | planner | → `http://localhost:8009` |
+| `CEREBRO_HOOKS_URL` | hooks | → `http://localhost:8011` |
 | `CEREBRO_TOKEN` | all | `KNOWLEDGEOS_API_TOKEN` (memory only) → empty (no auth) |
 | `CEREBRO_AGENT_NAME` | all | `KNOWLEDGEOS_AGENT_NAME` (memory only) → `cerebro-client` |
 
@@ -546,6 +548,7 @@ The full tool list:
 | `docs_*` | `docs_create_category`, `docs_categories`, `docs_save`, `docs_get`, `docs_search`, `docs_list`, `docs_update`, `docs_patch_section`, `docs_delete`, `docs_archive`, `docs_unarchive`, `docs_list_archived`, `docs_history` |
 | `flow_*` | `flow_create_category`, `flow_categories`, `flow_validate`, `flow_save`, `flow_get`, `flow_diagram`, `flow_list`, `flow_update`, `flow_delete`, `flow_start`, `flow_next`, `flow_approve_checkpoint`, `flow_reject_checkpoint`, `flow_abort`, `flow_archive` |
 | `planner_*` | `planner_projects`, `planner_tasks`, `planner_create_project`, `planner_update_project`, `planner_stage`, `planner_add_task`, `planner_update_task`, `planner_delete` |
+| `hooks_*` | `hooks_list`, `hooks_save`, `hooks_run`, `hooks_delete`, `hooks_script` |
 | (cross-module) | `content_size` |
 
 Notable behavior beyond a pure pass-through:
@@ -819,6 +822,42 @@ or categories cannot delete content outside them (`403`). `PATCH` cannot replace
 | POST | `/tasks/{task_id}/move` | write | place above `before_id` or at the end, changing the status when one is given |
 | POST | `/tasks/{task_id}/rank` | write | place it among the caller's own tasks; the task itself does not change |
 
+### 3.3.2 `cerebro-hooks`
+
+A server-side scheduler. A hook is a webhook (method, URL, headers, body, timeout, 0-3 retries) or a command (a
+command line, or a stored `.sh` script with arguments), with either `run_at` (once) or a 5-field `cron`, in an IANA
+time zone. Administrators only, reads included; writes, tests and runs need `write`.
+
+**Scheduling.** Each API process runs a scheduler (`scheduler.py`). A due hook is claimed with `FOR UPDATE SKIP
+LOCKED` and its `next_run_at` moved in the same transaction; a partial unique index allows one running run per hook.
+The next time is computed from now, so after downtime an overdue hook runs once. Runs are background tasks, at most
+`HOOKS_MAX_CONCURRENT` per process, with a heartbeat: a run that stops sending it is marked failed. DST follows cron
+(`cron.py`): a fixed-hour schedule moves a skipped time past the jump and runs a repeated time once; a schedule whose
+hour field starts with `*` follows real time.
+
+**Secrets.** Header values marked secret are encrypted with Fernet (key derived from `HOOKS_SECRET_KEY`), never
+returned or logged, redacted from stored answers, and dropped on a redirect to another origin.
+
+**Runner.** `runner/` is a separate image with no cerebro code, in the compose profile `hooks-runner`. It shares
+the network `hooks-runner` with the hooks API only, takes jobs over HTTP with `HOOKS_RUNNER_SECRET`, runs as uid
+10001 with a read-only root, a tmpfs work directory, no capabilities, `no-new-privileges` and memory, pid and CPU
+limits. Each job gets its own process group and directory and a clean environment; the group is killed at the time
+limit and when the caller hangs up. Limits: jobs share one uid, and the runner has outbound network access, the LAN
+included.
+
+| Method | Path | Scope | Purpose |
+|---|---|---|---|
+| GET | `/health` | none | database check |
+| GET | `/stats`, `/runner` | read | counts and failures of the last 24 h; whether commands can run |
+| POST | `/schedule/preview` | read | the next run times of a schedule |
+| GET, POST | `/hooks` | read, write | list; create |
+| POST | `/hooks/test` | write | run a definition once, saving nothing |
+| GET, PATCH, DELETE | `/hooks/{hook}` | read, write | by name or id |
+| POST | `/hooks/{hook}/run` | write | run now (`202`; `409` while running, `429` when busy) |
+| GET | `/hooks/{hook}/runs`, `/hooks/{hook}/runs/{run_id}` | read | history; one run with its output |
+| GET, POST | `/scripts` | read, write | list; upload |
+| GET, PUT, DELETE | `/scripts/{script}` | read, write | read; replace; delete (`409` while a hook uses it) |
+
 ### 3.4 Logs endpoints (portal)
 
 `GET /memory/logs` (reads `audit_log`) and `GET /flows/logs` (reads `flow_run_events` joined with runs and definitions) are admin-only (`require_admin()`), return `{items, next}` newest first and paginate by keyset: pass the previous `next` as `before`. Memory pages by `id`; flows pages by `seq` (migration `004_run_event_seq.sql`), not by timestamp, because events written in one transaction share `created_at`. The portal's `/admin/logs` screen renders each source as raw lines; its sources live in `packages/cerebro-portal/src/lib/logs.ts`, so covering a new module means adding the endpoint and one entry there. Today `cerebro-docs` (only `document_versions`) and `cerebro-auth` record no logs, so they have no tab. No client/MCP/CLI mirror.
@@ -949,6 +988,9 @@ stats, size and activity. Changing, deleting, archiving, linking memories, start
 and acting on a run still require ownership: `403` when the caller can read the thing,
 `404` when not. Disambiguations and learned preferences stay personal. The grant is by
 slug, so renaming a category takes it away until the group is updated.
+
+**Hooks** are for administrators only (§3.3.2): no owner filter and no group grants, and a token whose module list
+leaves out `hooks` is refused.
 
 **Project spaces** widen **read and write** inside the context and category a planner project owns
 (`contexts.project_slug`, `categories.project_slug`), for whoever can use that project: its creator, a member
@@ -1213,6 +1255,7 @@ Its only job is path-prefix routing to a single exposed port
 	handle_path /api/docs/*   { reverse_proxy cerebro-docs-api:8000 }
 	handle_path /api/flows/*  { reverse_proxy cerebro-flows-api:8000 }
 	handle_path /api/planner/* { reverse_proxy cerebro-planner-api:8000 }   # no legacy alias
+	handle_path /api/hooks/*   { reverse_proxy cerebro-hooks-api:8000 }     # no legacy alias
 	handle_path /api/auth/*   { reverse_proxy cerebro-auth-api:8000 }
 
 	@api_reference path /api /api/
@@ -1344,7 +1387,7 @@ token into `token`. Run it after any endpoint/contract change; CI runs it with `
 ## 7. Testing conventions
 
 Every package with an integration suite (`cerebro-memory`, `cerebro-docs`,
-`cerebro-flows`, `cerebro-planner`, `cerebro-cli`, and transitively `cerebro-clients`) isolates
+`cerebro-flows`, `cerebro-planner`, `cerebro-hooks`, `cerebro-cli`, and transitively `cerebro-clients`) isolates
 its tests against an **ephemeral** `cerebro_test` database, dropped and
 recreated in a `pytest_configure` hook (`tests/conftest.py`) — deliberately
 *not* a fixture, because `api.py` instantiates `app = create_app()` at module

@@ -1,9 +1,9 @@
 ---
 name: cerebro
-description: Mandatory protocol for using the "cerebro" ecosystem (MCP with persistent memory, complete documents, workflows and access administration). ALWAYS activate it at the start of a conversation, and whenever the answer depends on who the user is, their preferences, projects, past decisions, saved documents, pending tasks or a step-by-step process — even if they don't say "memory", "document", "flow" or "task". Also activate it when the user shares a rememberable fact/preference/decision/event; wants to save/read/edit/archive a document; wants to run, resume or create a step-by-step process; asks to remember/forget/update something; asks what you know about them; or asks to create/manage a cerebro user, group or token. If you are about to claim that you don't know the user, their context, one of their documents or an ongoing process, this skill applies and requires you to query cerebro first, never to assume.
+description: Mandatory protocol for using the "cerebro" ecosystem (MCP with persistent memory, complete documents, workflows and access administration). ALWAYS activate it at the start of a conversation, and whenever the answer depends on who the user is, their preferences, projects, past decisions, saved documents, pending tasks, scheduled webhooks or commands, or a step-by-step process — even if they don't say "memory", "document", "flow" or "task". Also activate it when the user shares a rememberable fact/preference/decision/event; wants to save/read/edit/archive a document; wants to run, resume or create a step-by-step process; asks to remember/forget/update something; asks what you know about them; or asks to create/manage a cerebro user, group or token. If you are about to claim that you don't know the user, their context, one of their documents or an ongoing process, this skill applies and requires you to query cerebro first, never to assume.
 ---
 
-# Cerebro: memory, documents, flows, planner and access administration
+# Cerebro: memory, documents, flows, planner, hooks and access administration
 
 "Cerebro" is the user's long-term memory, document repository and process
 engine. Conversations are lost between sessions; cerebro is not. That is why
@@ -32,7 +32,12 @@ code, but there is never direct cross-access to their data):
 - **cerebro-planner** (`planner_*`) — projects with ordered stages and tasks on a
   kanban board: what has to be done and where it stands.
 
-A fifth module, different in nature from the four above:
+A fifth one only administrators have:
+
+- **cerebro-hooks** (`hooks_*`) — webhooks and commands that the server runs on a
+  schedule, with nobody present.
+
+A sixth module, different in nature from the rest:
 
 - **cerebro-auth** (`auth_*`) — it does not store knowledge about the user, it
   manages **access to the ecosystem itself** (users, groups, tokens). Use it
@@ -87,6 +92,7 @@ one extra query is cheap; a wrong assumption is not.
 | Wants to define a new process (checklist, runbook with formal steps) to run it later | `flow_validate` → `flow_save` (see `references/flows.md`) |
 | Asks "what do you know about me / this project?" | `memory_search` (and `docs_search` if a relevant document might exist) |
 | Asks "where did the guide/document about X end up?" | `docs_search` or `docs_list` |
+| Wants the server to call something or run a command at a set time | `hooks_save` (administrators; see `references/hooks.md`) |
 | Asks how a project is going, what is pending or what is due | `planner_projects` / `planner_tasks` (see `references/planner.md`) |
 | Works on a project that is in the planner | Search its own `memory_context` and `docs_category` first and save its decisions and documents there (see `references/planner.md`) |
 | Asks "which step did the process for X stop at?" | `flow_get`/state of the `run_id` (see `references/flows.md`) |
@@ -118,6 +124,8 @@ there is no need to load them all at once:
 - **`references/flows.md`** — run a flow step by step AND create/edit new
   definitions, including the YAML format (`flow_*`).
 - **`references/planner.md`** — projects, stages and tasks (`planner_*`).
+- **`references/hooks.md`** — scheduled webhooks and commands (`hooks_*`), for
+  administrators.
 - **`references/auth.md`** — create/manage users, groups and access tokens for
   the ecosystem itself (`auth_*`), only when the user explicitly asks.
 

@@ -1,6 +1,6 @@
 # cerebro-auth (`auth_*`)
 
-Unlike memory/docs/flows/planner, `cerebro-auth` is not a source of knowledge about
+Unlike memory/docs/flows/planner/hooks, `cerebro-auth` is not a source of knowledge about
 the user — it manages **access to the ecosystem itself**: who exists
 (`users`), how they are grouped (`groups`), what each group can see
 (`group_scopes`) and which credentials exist (`api_tokens`). Use these tools
@@ -59,6 +59,8 @@ whole module.
 
 For a token tied to a `user`-level account, omitting `allowed_modules` gives
 every module; the person works with what they created.
+`hooks` is the exception: only administrators can use it, whatever a token or a
+group lists.
 
 ## What a group gives a `user`-level member
 

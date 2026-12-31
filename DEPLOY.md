@@ -116,7 +116,7 @@ change to the day-to-day flow if you run the APIs outside Docker.
 
 **Recommended: a single subdomain, via the internal gateway.** `compose.yaml` already
 includes a `gateway` container (Caddy, `full` profile, see `gateway/Caddyfile`) that
-routes `/api/<service>` (memory, docs, flows, planner, auth) by prefix to each internal API and exposes
+routes `/api/<service>` (memory, docs, flows, planner, hooks, auth) by prefix to each internal API and exposes
 everything on a single port (`CEREBRO_GATEWAY_HOST_PORT`, default `8080`) -- so your
 VPS's Caddy only needs one block, no matter how many modules the ecosystem has:
 
@@ -387,6 +387,17 @@ applies `010_planner_module.sql`: active administrator service tokens that named
 `planner` too. Give `planner` to the groups and `owner` service tokens that should use it. Until the portal
 knows the module, set it with the CLI or MCP, and do not save the access of a group that has it from the portal:
 saving drops it. A script that creates an administrator token naming modules must now name all four.
+
+**Upgrading to hooks.** A new service, `cerebro-hooks-api` (schema `cerebro_hooks`, created on startup), and a
+new gateway route: rebuild everything and recreate the gateway. `cerebro-auth` applies `011_hooks_module.sql`:
+active administrator service tokens that named the four earlier modules get `hooks` too. Be aware that every
+administrator token, including the one of an administrator's connected assistant, can then manage hooks. To use
+secret headers set `HOOKS_SECRET_KEY` in `.env` and keep a copy outside the server: the database dump does not
+include it. Commands stay off until you set `HOOKS_RUNNER_SECRET` and add the `hooks-runner` profile to every
+`docker compose` command (`docker compose --profile full --profile hooks-runner up -d --build`). With Docker
+installed as a snap the runner fails to start with "operation not permitted"; only then set
+`HOOKS_RUNNER_NO_NEW_PRIVILEGES=false`. A script that creates an administrator token naming modules must now name
+all five.
 
 ## Final security checklist
 

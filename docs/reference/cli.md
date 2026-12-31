@@ -163,6 +163,24 @@ cerebro planner project archive web
 
 `project show|update|unarchive|delete`, `stage update|delete` and `task show|move|delete` complete the set.
 
+### `cerebro hooks ...`
+
+Administrators only.
+
+```bash
+cerebro hooks list
+cerebro hooks show <name>
+cerebro hooks create --help          # `create`, `update` and `test` take the definition
+cerebro hooks enable|disable <name>
+cerebro hooks run <name> --wait
+cerebro hooks runs <name>
+cerebro hooks log <name> <run-id>
+cerebro hooks preview --cron "*/15 * * * *" --timezone Europe/Madrid
+cerebro hooks status                 # counts, and whether the command runner is available
+cerebro hooks script list|show|upload|delete
+cerebro hooks delete <name>
+```
+
 ### Cross-cutting commands (no prefix)
 
 ```bash

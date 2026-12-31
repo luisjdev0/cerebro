@@ -11,6 +11,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 - **Portal.** The Planner section is "Planificador" in Spanish and has its own icon (a schedule chart).
 
+### Added (hooks)
+
+- **New module, `cerebro-hooks`: scheduled webhooks and commands**, for administrators only. A hook runs once or by a
+  cron expression in an IANA time zone, calls a webhook (with secret headers stored encrypted, timeout and retries) or
+  runs a command or an uploaded `.sh` script, and keeps the history of its last runs. It can be previewed, tested
+  before saving and run by hand. API under `/api/hooks`, `cerebro hooks ...`, and the MCP tools `hooks_list`,
+  `hooks_save`, `hooks_run`, `hooks_delete` and `hooks_script`. No portal screens yet.
+- **Command runner**, a separate container with no credentials, on its own network, off by default: compose profile
+  `hooks-runner` and `HOOKS_RUNNER_SECRET`.
+- **New settings** `HOOKS_SECRET_KEY`, `HOOKS_RUNNER_SECRET`, `HOOKS_RUNNER_MEMORY`, `HOOKS_RUNNER_CPUS`,
+  `HOOKS_RUNNER_NO_NEW_PRIVILEGES`, `HOOKS_MAX_CONCURRENT`, `HOOKS_KEEP_RUNS` and `CEREBRO_HOOKS_HOST_PORT`.
+- **Auth.** `hooks` is a module name. `cerebro-auth` applies `011_hooks_module.sql`: active administrator service
+  tokens that named the four earlier modules get it too. A script that creates an administrator token naming modules
+  must now name all five.
+- **Skill.** New `references/hooks.md` (re-upload the skill to claude.ai). Several MCP tool descriptions were
+  shortened to fit the new tools.
+
 ### Added (project status)
 
 - **A project has a status** (`active` by default, `paused`, `done`, `cancelled`): `PATCH /projects/{slug}`,
