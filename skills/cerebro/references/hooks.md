@@ -36,7 +36,8 @@ that it is not allowed, so report that and stop.
 4. **Secrets:** do not put keys in `body`, `url` or a script, and do not ask the
    user to paste them into the chat. Headers with secrets are set with the CLI
    (`cerebro hooks`). In `hooks_save`, a `null` header value keeps the stored
-   secret, and `headers` replaces the whole set.
+   secret, and `headers` replaces the whole set. Moving `url` to another server asks
+   for the secret values again.
 5. **Commands** need the runner, which is off by default. If a run says it is not
    running or not configured, tell the user; you cannot turn it on from here. It
    has bash, curl, wget, jq, git, rsync, ssh, zip and python3, no access to

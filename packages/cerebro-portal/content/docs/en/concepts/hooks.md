@@ -23,7 +23,7 @@ A disabled hook does not run on its schedule. A one-off hook disables itself aft
 
 A webhook hook sends one HTTP request: a method, a URL, headers and a body. It succeeds when the answer is a 2xx. It can be retried up to three times after a connection error, a timeout, a 429 or a 5xx. Addresses inside your network are allowed.
 
-A header marked **secret** is stored encrypted and never returned or written to a log. When you edit a hook, a secret header sent without a value keeps the stored one. If a redirect leads to another host, port or scheme, the secret and credential headers are not sent there.
+A header marked **secret** is stored encrypted and never returned or written to a log. When you edit a hook, a secret header sent without a value keeps the stored one, unless the URL moves to another host, port or scheme: then its value has to be sent again. If a redirect leads to another host, port or scheme, the secret and credential headers are not sent there.
 
 > A secret is sent to whatever URL the hook has. Whoever can edit a hook can point it elsewhere and receive it, and only administrators can. The URL and the body are not encrypted: put keys in secret headers.
 

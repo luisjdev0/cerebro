@@ -129,6 +129,17 @@ def test_a_validation_error_does_not_echo_the_input(client, root):
     assert bad.status_code == 422 and "s3cr3t" not in bad.text
 
 
+def test_moving_the_url_to_another_server_asks_for_the_secrets_again(client, root, net):
+    hook = make(client, root, webhook(headers=[secret_header()]))
+    path = f"/hooks/{hook['id']}"
+    elsewhere = {"url": "http://elsewhere.test/in"}
+    assert client.patch(path, headers=root, json=elsewhere).status_code == 422
+    assert client.patch(path, headers=root, json={**elsewhere, "headers": [secret_header(None)]}).status_code == 422
+    assert client.patch(path, headers=root, json={**elsewhere, "headers": [secret_header()]}).status_code == 200
+    # Another path of the same server keeps them.
+    assert client.patch(path, headers=root, json={"url": "http://elsewhere.test/other"}).status_code == 200
+
+
 def test_secret_headers_need_the_key(client, root, monkeypatch):
     monkeypatch.setattr(client.app.state.settings, "hooks_secret_key", "")
     bad = client.post("/hooks", headers=root, json=webhook(headers=[secret_header()]))

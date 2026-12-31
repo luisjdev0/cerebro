@@ -23,7 +23,7 @@ Un hook deshabilitado no se ejecuta según su programación. Un hook de una sola
 
 Un hook de webhook envía una petición HTTP: método, URL, cabeceras y cuerpo. Tiene éxito cuando la respuesta es un 2xx. Se puede reintentar hasta tres veces tras un error de conexión, un tiempo agotado, un 429 o un 5xx. Se permiten direcciones internas de tu red.
 
-Una cabecera marcada como **secreta** se guarda cifrada y nunca se devuelve ni se escribe en un log. Al editar un hook, una cabecera secreta enviada sin valor conserva el guardado. Si una redirección lleva a otro host, puerto o esquema, las cabeceras secretas y de credenciales no se envían allí.
+Una cabecera marcada como **secreta** se guarda cifrada y nunca se devuelve ni se escribe en un log. Al editar un hook, una cabecera secreta enviada sin valor conserva el guardado, salvo que la URL pase a otro host, puerto o esquema: entonces hay que enviar su valor otra vez. Si una redirección lleva a otro host, puerto o esquema, las cabeceras secretas y de credenciales no se envían allí.
 
 > Un secreto se envía a la URL que tenga el hook. Quien puede editar un hook puede apuntarlo a otro sitio y recibirlo, y solo pueden los administradores. La URL y el cuerpo no se cifran: pon las claves en cabeceras secretas.
 

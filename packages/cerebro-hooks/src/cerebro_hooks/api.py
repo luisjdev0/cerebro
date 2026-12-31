@@ -398,6 +398,21 @@ def build_headers(given: list[HeaderIn], stored: list[dict[str, Any]], settings:
     return built
 
 
+def check_kept_secrets(current: dict[str, Any], url: str | None, headers: list[HeaderIn] | None) -> None:
+    """A stored secret stays with the server it was saved for: moving the URL to another scheme, host
+    or port asks for the value again."""
+    if not url or url == current["url"]:
+        return
+    if execute.origin(parse_url(url)) == execute.origin(httpx.URL(current["url"])):
+        return
+    if headers is None:
+        kept = any(h["secret"] for h in current["headers"])
+    else:
+        kept = any(h.secret and h.value is None for h in headers)
+    if kept:
+        raise invalid("the url points to another server: send the values of the secret headers again")
+
+
 WEBHOOK_FIELDS = ("method", "url", "headers", "body", "retries")
 COMMAND_FIELDS = ("command", "script", "args")
 
@@ -798,6 +813,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 values.update(script=None, args=None)
                 if "headers" in given and body.headers is None:
                     values["headers"] = []
+                check_kept_secrets(current, values["url"], values["headers"])
             else:
                 values.update(method=None, url=None, body=None, retries=None)
             columns = await definition(conn, settings, kind, values, current["headers"])
