@@ -27,9 +27,10 @@ PAGES = {
     "cerebro_flows": "data-flows",
     "cerebro_planner": "data-planner",
     "cerebro_hooks": "data-hooks",
+    "cerebro_calendar": "data-calendar",
 }
 # The order matters only to read the schema, not to apply it: no migration crosses schemas.
-SERVICES = ("cerebro_auth", "cerebro_memory", "cerebro_docs", "cerebro_flows", "cerebro_planner", "cerebro_hooks")
+SERVICES = ("cerebro_auth", "cerebro_memory", "cerebro_docs", "cerebro_flows", "cerebro_planner", "cerebro_hooks", "cerebro_calendar")
 DATABASE = "cerebro_schema_docs_test"
 WORDS = {
     "en": {"yes": True, "no": False, "none": "none", "generated": "generated", "sequence": "sequence"},

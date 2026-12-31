@@ -5,9 +5,9 @@
     python scripts/generate_postman.py --check    # exit 1 if the committed file is out of date (CI)
 
 The collection is derived, never edited by hand: every request comes from the live FastAPI
-schema of cerebro-memory/docs/flows/planner/hooks/auth, so it cannot drift from the code as long as it is
+schema of cerebro-memory/docs/flows/planner/hooks/calendar/auth, so it cannot drift from the code as long as it is
 regenerated (and CI fails when it is not). It needs those packages installed
-(`pip install -e packages/cerebro-{auth,memory,docs,flows,planner,hooks}`); no database is contacted.
+(`pip install -e packages/cerebro-{auth,memory,docs,flows,planner,hooks,calendar}`); no database is contacted.
 
 Conventions of the collection: `{{baseUrl}}` is the gateway (default http://localhost:8080),
 every service lives under `{{baseUrl}}/api/<service>`, and a collection-level Bearer auth sends
@@ -33,6 +33,7 @@ SERVICES = [
     ("flows", "Flows", "cerebro_flows.api"),
     ("planner", "Planner", "cerebro_planner.api"),
     ("hooks", "Hooks", "cerebro_hooks.api"),
+    ("calendar", "Calendar", "cerebro_calendar.api"),
     ("auth", "Auth", "cerebro_auth.api"),
 ]
 METHODS = ("get", "post", "put", "patch", "delete")

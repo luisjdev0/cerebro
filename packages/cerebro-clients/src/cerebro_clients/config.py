@@ -1,9 +1,9 @@
 """Configuration resolution via environment variables, shared by `MemoryClient`,
-`DocsClient`, `FlowsClient`, `HooksClient`, and `AuthClient` (ecosistema-cerebro.md SS4 and SS13
+`DocsClient`, `FlowsClient`, `HooksClient`, `CalendarClient`, and `AuthClient` (ecosistema-cerebro.md SS4 and SS13
 "cross-cutting tokens").
 
 Precedence:
-    URL    -- CEREBRO_MEMORY_URL / CEREBRO_DOCS_URL / CEREBRO_FLOWS_URL / CEREBRO_AUTH_URL / CEREBRO_PLANNER_URL / CEREBRO_HOOKS_URL
+    URL    -- CEREBRO_MEMORY_URL / CEREBRO_DOCS_URL / CEREBRO_FLOWS_URL / CEREBRO_AUTH_URL / CEREBRO_PLANNER_URL / CEREBRO_HOOKS_URL / CEREBRO_CALENDAR_URL
               >  (memory only) KNOWLEDGEOS_API_URL
               >  ~/.cerebro/config.json's "url" (the gateway base saved by `cerebro login`) + "/api/<module>"
               >  local default
@@ -19,7 +19,7 @@ cerebro-docs, cerebro-flows, and cerebro-auth are newer services, with no legacy
 variables to preserve.
 
 The default URLs are the ports `compose.yaml` publishes (memory 8005, docs 8006, flows 8007,
-auth 8008, planner 8009, hooks 8011). A service started by hand (`python -m cerebro_<x>.main`) listens on its own
+auth 8008, planner 8009, hooks 8011, calendar 8012). A service started by hand (`python -m cerebro_<x>.main`) listens on its own
 `app_port`: set `CEREBRO_<X>_URL` for it.
 
 `~/.cerebro/config.json` is written by `cerebro login` (`cerebro_cli.tokens`), never
@@ -45,6 +45,7 @@ DEFAULT_FLOWS_URL = "http://localhost:8007"
 DEFAULT_AUTH_URL = "http://localhost:8008"
 DEFAULT_PLANNER_URL = "http://localhost:8009"
 DEFAULT_HOOKS_URL = "http://localhost:8011"
+DEFAULT_CALENDAR_URL = "http://localhost:8012"
 DEFAULT_AGENT_NAME = "cerebro-client"
 
 _CONFIG_PATH = Path.home() / ".cerebro" / "config.json"
@@ -129,6 +130,14 @@ def hooks_base_url() -> str:
 
 
 def hooks_token() -> str:
+    return os.environ.get("CEREBRO_TOKEN") or _saved_token() or ""
+
+
+def calendar_base_url() -> str:
+    return os.environ.get("CEREBRO_CALENDAR_URL") or _saved_module_url("calendar") or DEFAULT_CALENDAR_URL
+
+
+def calendar_token() -> str:
     return os.environ.get("CEREBRO_TOKEN") or _saved_token() or ""
 
 

@@ -8,7 +8,7 @@ needing the live APIs or a real MCP client.
 from __future__ import annotations
 
 import asyncio
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 import pytest
 from cerebro_clients import CerebroAPIError, CerebroConnectionError
@@ -1327,3 +1327,15 @@ def test_hooks_script_and_delete(hooks):
     assert "error" in server.hooks_script(delete=True)
     hooks.delete_hook.side_effect = _api_error(403, "hooks are for administrators only")
     assert server.hooks_delete("a") == {"error": "hooks are for administrators only"}
+
+
+def test_calendar_tools_are_thin():
+    with patch.object(server, "_calendar") as calendar:
+        calendar.create_event.return_value = {"id": "e", "title": "t", "location": None}
+        assert server.calendar_save(title="t", start="2027-01-01") == {"event": {"id": "e", "title": "t"}}
+        calendar.create_event.assert_called_once_with(title="t", start="2027-01-01")
+        calendar.list_items.return_value = {
+            "items": [{"id": "e", "title": "t", "color": "#000000", "editable": False}], "truncated": False, "unavailable": [],
+        }  # fmt: skip
+        assert server.calendar_items(start="2027-01-01") == {"items": [{"id": "e", "title": "t", "editable": False}]}
+        assert "required" in server.calendar_save(title="t")["error"]

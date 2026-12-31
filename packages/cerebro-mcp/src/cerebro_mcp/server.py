@@ -17,7 +17,7 @@ content only (no `structuredContent`/`outputSchema`, which would repeat it) and 
 reads drop empty and bookkeeping fields.
 
 Config via environment variables -- see `cerebro_clients.config` (SS4/SS13):
-    CEREBRO_<MODULE>_URL                     base URL of each API (MEMORY, DOCS, FLOWS, PLANNER, HOOKS, AUTH)
+    CEREBRO_<MODULE>_URL                     base URL of each API (MEMORY, DOCS, FLOWS, PLANNER, HOOKS, CALENDAR, AUTH)
     CEREBRO_TOKEN                            single token shared between both
     CEREBRO_AGENT_NAME                       identity of this MCP client
     KNOWLEDGEOS_API_URL / KNOWLEDGEOS_API_TOKEN / KNOWLEDGEOS_AGENT_NAME
@@ -38,6 +38,7 @@ from typing import Any, Literal
 
 from cerebro_clients import (
     AuthClient,
+    CalendarClient,
     CerebroAPIError,
     CerebroConnectionError,
     DocsClient,
@@ -172,6 +173,7 @@ _flows = _ClientProxy(FlowsClient)
 _auth = _ClientProxy(AuthClient)
 _planner = _ClientProxy(PlannerClient)
 _hooks = _ClientProxy(HooksClient)
+_calendar = _ClientProxy(CalendarClient)
 
 # Process-memory of the last *unresolved* disambiguation (Phase 2 Context Engine,
 # plan_v2.md SS7). If the NEXT memory_search passes an explicit `context`, that is taken as
@@ -210,7 +212,7 @@ mcp = FastMCP(
         "and tasks: planner_projects shows where each one stands. A project has its own memory context and "
         "document category (memory_context, docs_category): when working on a project, search them first and "
         "save its decisions and documents there. hooks_* schedule webhooks and commands on the server "
-        "(administrators only). Use auth_* to manage identities, groups and "
+        "(administrators only). calendar_* are the user's calendars and dates. Use auth_* to manage identities, groups and "
         "tokens in cerebro-auth -- these tools grant real access to other "
         "identities, so read each one's docstring in full before calling it, "
         "especially auth_create_token."
@@ -723,8 +725,8 @@ def hooks_save(
     timeout_seconds: int | None = None,
     test: bool = False,
 ) -> dict[str, Any]:
-    """Creates a hook, or changes the given fields of `hook`. It runs unattended on a server:
-    confirm with the user what it will do and when.
+    """Creates a hook, or changes the fields of `hook`. It runs unattended: confirm with the user
+    what and when.
 
     Args:
         hook: name or id to change.
@@ -828,6 +830,136 @@ def hooks_script(name: str | None = None, content: str | None = None, delete: bo
     return {"script": _present(_without_body(saved, "content"))}
 
 
+# =============================================================================== calendar_*
+
+
+def _calendar_error(exc: Exception) -> dict[str, Any]:
+    if isinstance(exc, CerebroConnectionError):
+        return {"error": _connection_error_message("cerebro-calendar", exc)}
+    assert isinstance(exc, CerebroAPIError)
+    if exc.status_code == 401:
+        return {"error": _auth_error_message("cerebro-calendar", exc)}
+    if exc.status_code in (403, 404, 409, 422, 429):
+        return {"error": str(exc.detail)}
+    return {"error": _http_error_message("cerebro-calendar", exc)}
+
+
+@_tool
+def calendar_items(
+    start: str | None = None,
+    end: str | None = None,
+    timezone: str | None = None,
+    q: str | None = None,
+    calendar_id: str | None = None,
+    sources: list[str] | None = None,
+    mine: bool = False,
+    event_id: str | None = None,
+) -> dict[str, Any]:
+    """Events (own and imported) and task, project and stage dates in a range (hook runs for
+    admins). With `event_id`, that event in full.
+
+    Args:
+        start: YYYY-MM-DD (default today); end: default 30 days later.
+        timezone: the user's IANA zone.
+        q: text to search.
+        sources: event, external, task, project, stage, hook.
+    """
+    try:
+        if event_id is not None:
+            return {"event": _present(_calendar.get_event(event_id))}
+        found = _calendar.list_items(
+            start=start, end=end, timezone=timezone, q=q, calendar_id=calendar_id, sources=sources, mine=mine
+        )
+    except (CerebroConnectionError, CerebroAPIError) as exc:
+        return _calendar_error(exc)
+    unused = ("owner_user_id", "color", "calendar_id", "occurrence")
+    result: dict[str, Any] = {
+        "items": [_present({k: v for k, v in item.items() if k not in unused}) for item in found["items"]]
+    }
+    result.update({key: found[key] for key in ("truncated", "unavailable") if found.get(key)})
+    return result
+
+
+@_tool
+def calendar_save(
+    event_id: str | None = None,
+    title: str | None = None,
+    start: str | None = None,
+    end: str | None = None,
+    timezone: str | None = None,
+    rrule: str | None = None,
+    calendar_id: str | None = None,
+    description: str | None = None,
+    location: str | None = None,
+    reminder_minutes: list[int] | None = None,
+) -> dict[str, Any]:
+    """Creates an event, or changes the given fields of `event_id` (a series changes whole; ""
+    clears a field). Imported calendars are read-only.
+
+    Args:
+        title, start: required to create. YYYY-MM-DD = all day; else ISO 8601.
+        end: last day included, or end time.
+        timezone: the user's IANA zone (default UTC).
+        rrule: e.g. FREQ=WEEKLY;BYDAY=MO.
+        calendar_id: default "My events".
+    """
+    fields = _set_fields(
+        title=title, start=start, end=end, timezone=timezone, rrule=rrule, calendar_id=calendar_id,
+        description=description, location=location, reminder_minutes=reminder_minutes,
+    )  # fmt: skip
+    try:
+        if event_id is not None:
+            return {"event": _present(_calendar.update_event(event_id, **fields))}
+        if not title or not start:
+            return {"error": "title and start are required to create an event."}
+        return {"event": _present(_calendar.create_event(**fields))}
+    except (CerebroConnectionError, CerebroAPIError) as exc:
+        return _calendar_error(exc)
+
+
+@_tool
+def calendar_delete(event_id: str) -> dict[str, Any]:
+    """Deletes an event, the whole series if it repeats. IRREVERSIBLE: confirm with the user."""
+    try:
+        return _calendar.delete_event(event_id)
+    except (CerebroConnectionError, CerebroAPIError) as exc:
+        return _calendar_error(exc)
+
+
+@_tool
+def calendar_calendars(
+    calendar_id: str | None = None,
+    name: str | None = None,
+    color: str | None = None,
+    delete: bool = False,
+    sync: bool = False,
+) -> dict[str, Any]:
+    """No arguments lists calendars; `name` creates one; with `calendar_id`: rename, recolour,
+    `sync` an imported one, or `delete` it with its events (IRREVERSIBLE: confirm). Importing and
+    the feed link: CLI or portal.
+
+    Args:
+        color: #rrggbb.
+    """
+    fields = _set_fields(name=name, color=color)
+    try:
+        if calendar_id is None:
+            if delete or sync:
+                return {"error": "give the calendar_id."}
+            if name is None:
+                return {"calendars": [_present(c) for c in _calendar.list_calendars()["items"]]}
+            return {"calendar": _present(_calendar.create_calendar(**fields))}
+        if delete:
+            return _calendar.delete_calendar(calendar_id)
+        if sync:
+            return {"calendar": _present(_calendar.sync_calendar(calendar_id))}
+        if not fields:
+            return {"calendar": _present(_calendar.get_calendar(calendar_id))}
+        return {"calendar": _present(_calendar.update_calendar(calendar_id, **fields))}
+    except (CerebroConnectionError, CerebroAPIError) as exc:
+        return _calendar_error(exc)
+
+
 # =============================================================================== memory_*
 
 
@@ -847,8 +979,8 @@ def memory_search(
     Without `context` the server picks one if it clearly dominates. If not, it returns
     `ambiguous: true`, empty `results` and candidate contexts with short evidence in
     `scope_decision`: choose from the conversation or ask the user, then repeat with
-    `context=<slug>`. Side effect: the NEXT call that passes `context` records it as the answer to
-    that ambiguity, a lasting preference for similar queries.
+    `context=<slug>`. The NEXT call that passes `context` records it as the answer, a lasting
+    preference for similar queries.
 
     Args:
         query: natural-language question or text.
@@ -856,9 +988,9 @@ def memory_search(
         type: "semantic" (stable facts/preferences), "episodic" (one-off events), "procedural"
             (how-to) or "decision" (decision and its reason).
         limit: maximum results (default 5).
-        expand: also return `related`, the 1-hop neighbors of the top results: linked memories, NOT
-            search matches (`cross_context: true` = from another context).
-        include_expired: also return expired short-term memories.
+        expand: also return `related`, memories linked to the top results, NOT search matches
+            (`cross_context: true` = from another context).
+        include_expired: also expired short-term ones.
     """
     caller = _caller_key()
 
@@ -925,12 +1057,11 @@ def memory_remember(
     expires_in_days: int | None = None,
     expires_at: str | None = None,
 ) -> dict[str, Any]:
-    """Saves a memory: a fact, preference, decision (with its reason) or event worth keeping, not
-    passing details of the conversation. Full documents go in docs_save; a stored fact that changed
-    goes in memory_update.
+    """Saves a fact, preference, decision (with its reason) or event worth keeping, not passing
+    details. Documents go in docs_save; a changed fact goes in memory_update.
 
-    NEVER put secrets (passwords, API keys, tokens) in `content`: the API rejects them; save a
-    reference like `secret://environment/name`.
+    NEVER put secrets in `content` (the API rejects them): save a reference like
+    `secret://environment/name`.
 
     Args:
         content: 1-3 self-contained sentences.
@@ -938,7 +1069,7 @@ def memory_remember(
         type: "semantic", "episodic", "procedural" or "decision".
         title: short title (default: from content).
         importance: 0.0-1.0 (default 0.5).
-        short_term: matters only for a while; expires in 7 days.
+        short_term: expires in 7 days.
         expires_in_days: expire after these days instead. Expired ones are hidden, not deleted.
         expires_at: or at this ISO 8601 moment, with time zone.
     """
@@ -990,9 +1121,9 @@ def memory_update(
     expires_in_days: int | None = None,
     expires_at: str | None = None,
 ) -> dict[str, Any]:
-    """Updates a memory that is no longer true, or its metadata (instead of saving a competing one).
-    Changing `content` creates a new version with a new `id` and marks the old one "superseded"
-    (history kept); other fields edit in place. Give at least one field.
+    """Updates an outdated memory or its metadata (instead of saving a competing one). New
+    `content` creates a new version with a new `id` (the old one is kept as "superseded"); other
+    fields edit in place. Give at least one field.
 
     Args:
         memory_id: UUID of an active memory.
@@ -1061,8 +1192,8 @@ def memory_link(
     relation: str,
     note: str | None = None,
 ) -> dict[str, Any]:
-    """Creates a directed relation between two current memories, so memory_related and
-    memory_search(expand=True) retrieve them together. To replace an outdated one use memory_update.
+    """Relates two current memories, so memory_related and memory_search(expand=True) find them
+    together. To replace an outdated one use memory_update.
 
     Args:
         from_memory_id: UUID of the source memory.
@@ -1216,9 +1347,9 @@ def memory_update_context(
     permanent: bool = False,
 ) -> dict[str, Any]:
     """Edits, archives or restores a context (the slug never changes); give at least one field.
-    Descriptions guide automatic scoping. Archiving (only when the user asks) hides it from lists,
-    searches and auto-scoping and blocks new or edited memories; nothing is deleted and naming it
-    still returns them. Creator or admin only; on that error, tell the user and don't work around it.
+    Descriptions guide automatic scoping. Archiving (only when the user asks) hides it and blocks
+    new or edited memories; nothing is deleted and naming it still returns them. Creator or admin
+    only: on that error, tell the user.
 
     Args:
         slug: existing context.
@@ -1295,10 +1426,10 @@ def memory_compact(
     undo: str | None = None,
     after: str | None = None,
 ) -> dict[str, Any]:
-    """Compacts a context: you write a few summary memories that replace many. ONLY when the user
-    asks. Call with just `context` to read the active memories you may change, in batches; call
-    with `summaries` for a preview; show the user before/after and, after they confirm, repeat
-    with `apply=true`. Replaced memories are kept as superseded; `undo` reverts one compaction.
+    """Replaces many memories of a context with a few summaries you write. ONLY when the user asks.
+    With just `context`, reads the memories you may change, in batches; with `summaries`, previews;
+    show before/after and, once confirmed, repeat with `apply=true`. Replaced ones are kept as
+    superseded; `undo` reverts.
 
     Args:
         context: context slug.
@@ -1585,13 +1716,13 @@ def docs_patch_section(
     create_if_missing: bool = False,
     new_heading_level: int = 2,
 ) -> dict[str, Any]:
-    """Edits one section of a document without resending the rest. A section runs from a heading to
-    the next of the same or higher level (subsections included). docs_history keeps the old version.
+    """Edits one section (a heading with its subsections) without resending the rest of the
+    document. docs_history keeps the old version.
 
     Args:
         document_id: UUID of the document.
-        heading: exact heading text, without `#`. A duplicated heading always fails; a missing one
-            fails unless `create_if_missing`.
+        heading: exact text, without `#`. A duplicated one fails; so does a missing one without
+            `create_if_missing`.
         operation: "replace" (section body; the heading stays), "append" (end of the body),
             "insert_after" / "insert_before" (`body` as a sibling block around the whole section),
             "delete" (whole section with its heading; `body` ignored).
@@ -2010,14 +2141,14 @@ def flow_delete(code: str) -> dict[str, Any]:
 
 @_tool
 def flow_start(code: str) -> dict[str, Any]:
-    """Starts a run of a flow. Always execute flows this way, never by reading flow_get: steps are
-    revealed one at a time so no checkpoint is skipped.
+    """Starts a run of a flow. Always run flows this way, never by reading flow_get, so no
+    checkpoint is skipped.
 
     1. Keep the returned `run_id`; every following call needs it.
-    2. The first `step` is usually "__prerequisites__" with `tools_required`: check you have those
-       tools (ToolSearch if deferred). If one is missing, tell the user and do NOT continue.
+    2. The first `step` is usually "__prerequisites__": check you have its `tools_required`
+       (ToolSearch if deferred). If one is missing, tell the user and do NOT continue.
     3. Advance with flow_next; after a "decision" step, pass `decision`.
-    4. A step with a `checkpoint` blocks until flow_approve_checkpoint or flow_reject_checkpoint.
+    4. A `checkpoint` blocks until flow_approve_checkpoint or flow_reject_checkpoint.
     5. `status: "completed"` is success; its `step` closes the flow: do what it says.
 
     Args:
@@ -2199,17 +2330,16 @@ def auth_set_group_scopes(
     allowed_modules: list[str],
     module_scopes: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Sets what a group's owner-level members access by default. It also lets user-level members
-    READ (never change), whoever created it, what is in the contexts or categories named in
-    `module_scopes`; a module granted whole shows them nothing of others. REPLACES the current
-    scopes, immediately; an existing owner token keeps what it was created with unless it fully
-    inherits (auth_create_token).
+    """Sets what a group's owner-level members access, and lets user-level members READ (never
+    change), whoever created it, what `module_scopes` names; a module granted whole shows them
+    nothing of others. REPLACES the current scopes at once; an owner token keeps what it was
+    created with unless it fully inherits.
 
     Args:
         group_slug: existing group.
-        allowed_modules: coarse gate, any of "memory", "docs", "flows", "planner", "hooks".
-        module_scopes: optional fine gate by module, e.g. {"memory": {"contexts": ["project-x"]}}
-            or {"planner": {"projects": ["web"]}}. Every slug it adds must already exist.
+        allowed_modules: any of "memory", "docs", "flows", "planner", "hooks", "calendar".
+        module_scopes: e.g. {"memory": {"contexts": ["project-x"]}}, {"planner": {"projects":
+            ["web"]}} or {"calendar": {"calendars": [id]}}. What it adds must exist.
     """
     try:
         group = _auth.set_group_scopes(group_slug, allowed_modules, module_scopes=module_scopes)
@@ -2261,35 +2391,31 @@ def auth_create_token(
     user: str | None = None,
     access_level: str | None = None,
 ) -> dict[str, Any]:
-    """Issues a new API token: a live credential with real access for a person, agent or service.
-    Read all of this first: wrong scoping under- or over-grants access.
+    """Issues a new API token, a live credential: wrong scoping under- or over-grants access.
 
     Pass EXACTLY ONE of `user` or `access_level`:
     - `access_level`: token with NO user (service), "owner" or "admin" (never "user": pass `user`
       for that). "owner" requires `allowed_modules`.
-    - `user`: token for an existing user, with that user's tier. "owner" user: omit
-      `allowed_modules`/`module_scopes` to inherit what their groups grant now (the usual case);
-      given, they may only NARROW it (the API rejects widening). "user" user: omitting
-      `allowed_modules` gives every module: their own content, plus reading what their groups name.
+    - `user`: an existing user, with their tier. "owner": omit `allowed_modules`/`module_scopes`
+      to inherit what their groups grant now (usual); given, they may only NARROW it. "user":
+      omitting `allowed_modules` gives every module: their own content, plus reading what their
+      groups name.
 
-    Administrators (`access_level` "admin", or an admin `user`) are never limited: omit
-    `allowed_modules` and `module_scopes`, or the API rejects the call.
+    Administrators (level or user "admin") are never limited: omit `allowed_modules` and
+    `module_scopes`, or the API rejects the call.
 
-    `allowed_modules` is the coarse gate ("memory", "docs", "flows", "planner", "hooks"; hooks still
-    needs an administrator): a module left out is inaccessible whatever `module_scopes` says.
+    `allowed_modules`, the coarse gate: "memory", "docs", "flows", "planner", "calendar", "hooks"
+    (administrators only); one left out is inaccessible whatever `module_scopes` says.
     `module_scopes` is the fine gate inside allowed modules, e.g.
     {"memory": {"contexts": ["project-x"]}}. `scopes`: the operations allowed within cerebro-auth.
 
-    The secret (`token.value`) is shown ONLY in this response; nobody, not even an admin, can read
-    it again. If it is for someone else, hand it over now; if lost, revoke it and create another.
+    The secret (`token.value`) is shown ONLY in this response, never again: if it is for someone
+    else, hand it over now; if lost, revoke it and create another.
 
     Args:
         name: unique token name.
         scopes: action-level scopes.
-        allowed_modules: coarse gate.
-        module_scopes: fine gate.
-        user: existing user; excludes `access_level`.
-        access_level: tier of a token without user; excludes `user`.
+        user: excludes `access_level`.
     """
     try:
         token = _auth.create_token(
