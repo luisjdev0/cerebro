@@ -1,0 +1,42 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cerebro-calendar"
+version = "0.1.0"
+description = "cerebro-calendar - calendars, events, .ics feeds and imports (part of the cerebro ecosystem)"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.30",
+    "asyncpg>=0.29",
+    "pydantic>=2.7",
+    "pydantic-settings>=2.3",
+    "httpx>=0.27",
+    "cryptography>=42",
+    "tzdata>=2024.1",
+    "icalendar>=6.1,<8",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+    "pytest-asyncio>=0.23",
+    # only for tests: applies the shared `cerebro_auth` schema to the ephemeral test database
+    # (tests/conftest.py). At runtime this service only reads those tables (auth.py).
+    "cerebro-auth",
+    # only for tests: the dates calendar reads are published by these modules' migrations
+    "cerebro-planner",
+    "cerebro-hooks",
+]
+
+[project.scripts]
+cerebro-calendar = "cerebro_calendar.main:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]

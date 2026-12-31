@@ -9,5 +9,6 @@
 -e ./packages/cerebro-flows[dev]
 -e ./packages/cerebro-planner[dev]
 -e ./packages/cerebro-hooks[dev]
+-e ./packages/cerebro-calendar[dev]
 -e ./packages/cerebro-cli[dev]
 -e ./packages/cerebro-mcp[dev]
