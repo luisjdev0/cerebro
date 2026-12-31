@@ -482,6 +482,8 @@ textarea.cb-input { line-height: 1.55; resize: vertical; }
 
 .cb-tablebar { display: flex; justify-content: flex-end; gap: 12px; min-height: 20px; }
 .cb-rowselect { margin: 0; min-width: 140px; }
+.cb-rowselect .td-input { min-height: 30px; height: 30px; padding-block: 2px; font-size: 13px; }
+.td-shell[data-phone] .cb-rowselect .td-input { min-height: 44px; height: 44px; }
 .cb-rowbar { display: flex; align-items: center; gap: 8px; }
 .cb-rowbar > :first-child { flex: 1; }
 .cb-state { display: inline-block; padding: 1px 10px; border: 1px solid; border-radius: 99px; font-size: 11px; white-space: nowrap; color: var(--td-muted-text); }
