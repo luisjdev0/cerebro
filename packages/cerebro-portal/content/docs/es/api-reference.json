@@ -871,13 +871,14 @@
       },
       "list_projects_projects_get": {
         "summary": "Listar proyectos y en qué va cada uno",
-        "description": "Los proyectos que el token puede ver, del más antiguo al más nuevo, cada uno con su avance, etapa actual y tareas bloqueadas y vencidas.",
+        "description": "Los proyectos que el token puede ver, en el orden propio de quien llama (`/projects/{slug}/rank`) y después del más antiguo al más nuevo, cada uno con su avance, etapa actual y tareas bloqueadas y vencidas.",
         "params": {
           "include_archived": "Listar también los proyectos archivados.",
           "limit": "Tamaño de la página.",
           "offset": "Proyectos a saltar.",
           "today": "Fecha actual de quien llama, que decide qué está vencido. Si falta, la de hoy en UTC.",
-          "authorization": "`Bearer <token>`: un token de API o de sesión."
+          "authorization": "`Bearer <token>`: un token de API o de sesión.",
+          "status": "Solo los proyectos con este estado."
         }
       },
       "get_project_projects__slug__get": {
@@ -1046,6 +1047,14 @@
           "slug": "Slug del proyecto.",
           "authorization": "`Bearer <token>`: un token de API o de sesión."
         }
+      },
+      "rank_project_projects__slug__rank_post": {
+        "summary": "Ordenar un proyecto entre los propios",
+        "description": "Coloca un proyecto encima de otro, o al final, en el orden propio de quien llama en `GET /projects`. Es una vista personal: no cambia el proyecto ni lo que ven los demás.",
+        "params": {
+          "slug": "Slug del proyecto.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
       }
     },
     "fields": {
@@ -1086,7 +1095,9 @@
       "TaskMove.status": "Columna en la que se deja: `before_id` debe estar en ella. Si falta, el estado actual, y entonces `before_id` puede tener cualquiera.",
       "TaskMove.before_id": "Ubicarla encima de esta tarea. Si falta, al final.",
       "TaskMove.blocked_reason": "Por qué está bloqueada. Solo cuando la columna es la de bloqueadas.",
-      "TaskRank.before_id": "Ubicarla encima de esta tarea, de cualquier estado. Si falta, al final."
+      "TaskRank.before_id": "Ubicarla encima de esta tarea, de cualquier estado. Si falta, al final.",
+      "ProjectUpdate.status": "En qué va. No oculta ni bloquea nada: eso lo hace archivar.",
+      "ProjectRank.before_slug": "El proyecto encima del cual ubicarlo; nulo o ausente lo pone al final."
     }
   },
   "auth": {

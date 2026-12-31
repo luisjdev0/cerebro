@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added (project status)
+
+- **A project has a status** (`active` by default, `paused`, `done`, `cancelled`): `PATCH /projects/{slug}`,
+  `GET /projects?status=`, `planner_update_project`, CLI `planner project update --status`. It hides and locks nothing.
+- **Each person orders their own list of projects** with `POST /projects/{slug}/rank`.
+
 ### Added (project spaces)
 
 - **A project has its own memory context and document category.** Creating one without `memory_context` or

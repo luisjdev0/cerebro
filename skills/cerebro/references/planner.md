@@ -32,7 +32,7 @@ project's slug). It may instead be linked to an existing one.
 | `planner_projects` | See where every project stands (cheap); with `project`, its stages and their ids. Start here. |
 | `planner_tasks` | Open tasks of one project or all of them (`due="overdue"`, `"this_week"`, `"none"`); `task_id` for one with its description. |
 | `planner_create_project` | Create a project (with its own context and category), with `stages` in order. Only when none fits. |
-| `planner_update_project` | Rename, set dates or references, archive or restore. |
+| `planner_update_project` | Rename, set dates or references, set `status` (`active`, `paused`, `done`, `cancelled`), archive or restore. A status only says where it stands; archiving is what hides and locks a project. |
 | `planner_stage` | Add, edit, reorder or delete a stage. |
 | `planner_add_task` | Add a task (the current stage if you give none). |
 | `planner_update_task` | Change status, texts, dates or stage; `before_id` reorders the column. |

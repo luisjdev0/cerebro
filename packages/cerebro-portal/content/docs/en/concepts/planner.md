@@ -8,6 +8,8 @@ A project has a slug that never changes, a name, a description and, optionally, 
 
 Only its creator or an administrator can edit, archive or delete a project and change its stages. Archiving hides it and its tasks from lists and makes them read only, without deleting anything; it can be restored.
 
+A project also has a **status**: active (the default), paused, done or cancelled. It says where the project stands and hides or locks nothing. Only who can edit the project changes it. Each person can also order their own list of projects, without changing what others see.
+
 ## Its memory context and document category
 
 A project is created with its own [memory context](/docs/concepts/contexts) and [document category](/docs/concepts/categories), named after it, so its decisions and documents live with it. Their slug is the project's, with `-2`, `-3` and so on if that one is taken: an existing one is never adopted.

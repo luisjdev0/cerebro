@@ -1,6 +1,6 @@
 # Planner schema {#data-planner}
 
-Owned by `cerebro-planner`. Migrations: `packages/cerebro-planner/db/migrations/` (`001` to `004`), applied by `cerebro_planner.db.apply_migrations`.
+Owned by `cerebro-planner`. Migrations: `packages/cerebro-planner/db/migrations/` (`001` to `005`), applied by `cerebro_planner.db.apply_migrations`.
 
 ## Diagram {#diagram}
 
@@ -10,12 +10,14 @@ erDiagram
   projects ||--o{ tasks : "has"
   stages ||--o{ tasks : "groups"
   tasks ||--o{ task_ranks : "personal order"
+  projects ||--o{ project_ranks : "personal order"
   tasks ||--o{ task_status_history : "status changes"
   projects {
     uuid id PK
     text slug UK
     text name
     text description
+    text status
     date target_date
     text memory_context
     text docs_category
@@ -59,6 +61,11 @@ erDiagram
     uuid task_id PK
     integer position
   }
+  project_ranks {
+    uuid user_id PK
+    uuid project_id PK
+    integer position
+  }
   task_status_history {
     bigint id PK
     uuid task_id FK
@@ -72,6 +79,24 @@ erDiagram
 Every schema also has `schema_migrations` (below). The diagram leaves it out.
 
 ## Tables {#tables}
+
+### `cerebro_planner.project_ranks` {#project_ranks}
+
+The order each person gives their own list of projects. It never changes a project.
+
+| Column | Type | Null | Default | Meaning |
+|---|---|---|---|---|
+| `user_id` | `uuid` | no | none | Whose order it is. Tokens of no user share the nil UUID. |
+| `project_id` | `uuid` | no | none | The project. |
+| `position` | `integer` | no | none | Place in that person's list. |
+
+**Constraints and indexes.**
+
+- Primary key `(user_id, project_id)`; `ON DELETE CASCADE` from `projects`; an index on the project.
+
+**Lifecycle.** Renumbered each time a project is placed.
+
+**Code.** `api.py` (`rank_project`, `list_projects`).
 
 ### `cerebro_planner.projects` {#projects}
 
@@ -92,6 +117,7 @@ A project: the container of stages and tasks.
 | `created_at` | `timestamptz` | no | `now()` | Creation time. |
 | `updated_at` | `timestamptz` | no | `now()` | Last change of its own fields. |
 | `archived_at` | `timestamptz` | yes | none | Set when the project is archived; NULL = not. |
+| `status` | `text` | no | `'active'` | `active`, `paused`, `done` or `cancelled`; informative. |
 
 **Constraints and indexes.**
 

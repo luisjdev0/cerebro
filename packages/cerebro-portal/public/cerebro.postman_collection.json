@@ -3224,6 +3224,12 @@
                       "description": "Also list archived projects."
                     },
                     {
+                      "key": "status",
+                      "value": "active",
+                      "disabled": true,
+                      "description": "Only projects with this status."
+                    },
+                    {
                       "key": "limit",
                       "value": "50",
                       "disabled": true,
@@ -3243,7 +3249,7 @@
                     }
                   ]
                 },
-                "description": "The projects the token can see, oldest first, each with its progress, current stage and blocked and overdue tasks."
+                "description": "The projects the token can see, in the caller's own order (`/projects/{slug}/rank`) and then oldest first, each with its progress, current stage and blocked and overdue tasks."
               }
             },
             {
@@ -3351,7 +3357,7 @@
                 "description": "Changes the fields that are sent. Only its creator or an admin can.",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"name\": \"string\",\n  \"description\": \"string\",\n  \"target_date\": \"2026-01-01\",\n  \"memory_context\": \"string\",\n  \"docs_category\": \"string\"\n}",
+                  "raw": "{\n  \"status\": \"active\",\n  \"name\": \"string\",\n  \"description\": \"string\",\n  \"target_date\": \"2026-01-01\",\n  \"memory_context\": \"string\",\n  \"docs_category\": \"string\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -3509,6 +3515,48 @@
                   ]
                 },
                 "description": "Counts the tasks of a project and the memories and documents of the context and category it owns, and how many of each someone else than the caller created. Only its creator or an admin can."
+              }
+            },
+            {
+              "name": "Order a project among your own",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/planner/projects/:slug/rank",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "planner",
+                    "projects",
+                    ":slug",
+                    "rank"
+                  ],
+                  "variable": [
+                    {
+                      "key": "slug",
+                      "value": "",
+                      "description": "path parameter"
+                    }
+                  ]
+                },
+                "description": "Places a project above another, or at the end, in the caller's own order of `GET /projects`. A personal view: the project and what other people see do not change.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"before_slug\": \"string\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
               }
             },
             {
