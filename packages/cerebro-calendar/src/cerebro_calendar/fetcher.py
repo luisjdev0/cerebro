@@ -107,15 +107,10 @@ class Answer:
 
 
 def _same_domain(first: str, other: str) -> bool:
-    """The same host, or a sibling under the same two last labels (iCloud answers from p01-caldav...)."""
-    if first == other:
-        return True
-    try:
-        ipaddress.ip_address(first)
-        return False
-    except ValueError:
-        parent = first.split(".")[-2:]
-        return len(parent) == 2 and other.split(".")[-2:] == parent
+    """Whether the password may follow a redirect from `first` to `other`: the same host, one under
+    it, or both iCloud's (which answers from p01-caldav and the like). Never a mere sibling: under a
+    suffix such as co.uk that is somebody else."""
+    return first == other or other.endswith(f".{first}") or (first.endswith(".icloud.com") and other.endswith(".icloud.com"))
 
 
 class Fetcher:
