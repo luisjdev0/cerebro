@@ -1,6 +1,6 @@
 # Administration screens
 
-Users, groups, tokens, logs and backups. Only administrators see them.
+Users, groups, tokens, logs, integrations and backups. Only administrators see them.
 
 ## Users
 
@@ -28,6 +28,10 @@ Sign-in sessions are hidden unless you ask to see them.
 ## Logs
 
 **Administration › Logs** shows what the memory and flows services have recorded, newest first. You can filter the lines, load older ones, turn on **Live** to refresh every five seconds, and copy or download them. Times are in UTC.
+
+## Integrations {#integrations}
+
+**Administration › Integrations** sets up Google and Microsoft so that people can [connect their calendars](/docs/server/calendar-sync). It shows how many accounts are connected, never whose. Secrets are stored encrypted and never shown again; removing an integration keeps the accounts, which stop synchronizing until it is set up again.
 
 ## Backup
 

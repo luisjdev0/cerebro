@@ -1,6 +1,8 @@
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { ConnectReturn } from './components/ConnectReturn';
 import { Shell } from './components/Shell';
 import { useAuth } from './lib/auth';
+import { RETURN_PATH } from './lib/calendarSync';
 import { PANEL_PATHS } from './lib/shell';
 import { Login } from './pages/Login';
 
@@ -17,6 +19,7 @@ export function App() {
   return (
     <Routes>
       <Route path="/login" element={<Login />} />
+      <Route path={RETURN_PATH} element={<ConnectReturn />} />
       {/* The shell draws the screens itself, as tabs: the routes only say which URLs exist. */}
       <Route element={<SignedIn />}>
         <Route index element={null} />

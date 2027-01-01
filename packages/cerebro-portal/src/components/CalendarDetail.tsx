@@ -5,10 +5,10 @@ import { ExternalLink, Pencil, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Button } from 'tabdeck-ui';
 import { useAuth } from '../lib/auth';
-import { browserZone, clock, deleteEvent, getEvent, isGroup, longDay, parseRepetition, type CalendarEvent, type Entry } from '../lib/calendar';
+import { browserZone, clock, deleteEvent, getEvent, isConnected, isGroup, longDay, parseRepetition, type CalendarEvent, type CalendarRow, type Entry } from '../lib/calendar';
 import { useLocale } from '../lib/i18n';
 import { projectUrl } from '../lib/planner';
-import { Dot, itemColor, useCalendarError, useItemTitle } from './calendarParts';
+import { Dot, itemColor, useCalendarError, useCalendarName, useItemTitle } from './calendarParts';
 import { Confirm } from './parts';
 import { PanelFrame } from './SplitView';
 
@@ -49,10 +49,10 @@ export function useReminderText() {
   };
 }
 
-export function EntryDetail({ entry, capped, calendarName, onClose, onEdit, onDeleted }: {
+export function EntryDetail({ entry, capped, calendar, onClose, onEdit, onDeleted }: {
   entry: Entry;
   capped: boolean;
-  calendarName: string | null;
+  calendar: CalendarRow | undefined;
   onClose: () => void;
   onEdit: () => void;
   onDeleted: () => void;
@@ -64,6 +64,7 @@ export function EntryDetail({ entry, capped, calendarName, onClose, onEdit, onDe
   const repeatText = useRepeatText();
   const reminderText = useReminderText();
   const itemTitle = useItemTitle();
+  const calendarName = useCalendarName();
   const { lang } = useLocale();
   const { item } = entry;
   const own = item.source === 'event' || item.source === 'external';
@@ -98,6 +99,19 @@ export function EntryDetail({ entry, capped, calendarName, onClose, onEdit, onDe
 
   const planner = item.source === 'task' || item.source === 'project' || item.source === 'stage';
   const location = item.location ?? event?.location;
+  const connected = isConnected(calendar?.kind);
+  const provider = connected ? t(`calendar.provider.${calendar!.kind}`) : '';
+  // Why one of the person's own events has no Edit: the event itself, or its calendar.
+  const readOnly =
+    !own || item.editable
+      ? null
+      : event?.read_only_reason
+        ? t(`calendar.reason.${event.read_only_reason}`, { defaultValue: event.read_only_detail ?? '' })
+        : calendar?.kind === 'ics'
+          ? t('calendar.readOnlyImported')
+          : calendar?.read_only
+            ? t('calendar.readOnlyCalendar')
+            : null;
 
   return (
     <PanelFrame title={itemTitle(item)} onClose={onClose}>
@@ -107,7 +121,7 @@ export function EntryDetail({ entry, capped, calendarName, onClose, onEdit, onDe
         {entry.times && <p className="cb-muted">{t('calendar.runs', { count: entry.times.length })}{capped ? ` · ${t('calendar.moreRuns')}` : ''}</p>}
       </div>
       <p className="cb-detail__cal">
-        <Dot color={itemColor(item)} /> {own ? (calendarName ?? item.calendar_name) : t(`calendar.source.${item.source}`)}
+        <Dot color={itemColor(item)} /> {own ? (calendar ? calendarName(calendar) : item.calendar_name) : t(`calendar.source.${item.source}`)}
       </p>
       {item.project_name && item.source !== 'project' && <p className="cb-muted">{t('calendar.inProject', { name: item.project_name })}</p>}
       {item.status && <p className="cb-muted">{t(`calendar.status.${item.status}`, { defaultValue: item.status })}</p>}
@@ -118,7 +132,8 @@ export function EntryDetail({ entry, capped, calendarName, onClose, onEdit, onDe
         </div>
       )}
       {!!event?.reminder_minutes.length && <p className="cb-muted">{t('calendar.reminders', { list: event.reminder_minutes.map(reminderText).join(', ') })}</p>}
-      {item.source === 'external' && <p className="cb-muted">{t('calendar.readOnlyImported')}</p>}
+      {readOnly && <p className="cb-muted">{readOnly}</p>}
+      {event?.sync_pending && <p className="cb-muted">{t('calendar.syncPending', { provider })}</p>}
       {entry.times && (
         <ul className="cb-times" aria-label={t('calendar.times')}>
           {entry.times.map((time, i) => (
@@ -127,7 +142,7 @@ export function EntryDetail({ entry, capped, calendarName, onClose, onEdit, onDe
         </ul>
       )}
       {error && <p role="alert" className="cb-error">{error}</p>}
-      {item.source === 'event' && item.editable && (
+      {own && item.editable && (
         <div className="cb-buttons">
           <Button onClick={onEdit}>
             <Pencil size={15} aria-hidden /> {t('calendar.edit')}
@@ -151,7 +166,7 @@ export function EntryDetail({ entry, capped, calendarName, onClose, onEdit, onDe
         open={asking}
         onOpenChange={setAsking}
         title={t('calendar.deleteTitle', { name: item.title })}
-        description={item.recurring ? t('calendar.deleteSeries') : t('calendar.deleteDesc')}
+        description={`${item.recurring ? t('calendar.deleteSeries') : t('calendar.deleteDesc')}${connected ? ` ${t('calendar.deleteAlsoAt', { provider })}` : ''}`}
         confirmLabel={t('calendar.delete')}
         cancelLabel={t('calendar.cancel')}
         isPending={deleting}

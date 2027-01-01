@@ -1,6 +1,6 @@
 # Pantallas de administración {#administration-screens}
 
-Usuarios, grupos, tokens, logs y respaldos. Solo los ven los administradores.
+Usuarios, grupos, tokens, logs, integraciones y respaldos. Solo los ven los administradores.
 
 ## Usuarios {#users}
 
@@ -28,6 +28,10 @@ Las sesiones de ingreso se ocultan a menos que pidas verlas.
 ## Logs {#logs}
 
 **Administración › Logs** muestra lo que han registrado los servicios de memoria y de flujos, de lo más reciente a lo más antiguo. Puedes filtrar las líneas, cargar más antiguas, activar **En vivo** para actualizar cada cinco segundos, y copiarlas o descargarlas. Las horas están en UTC.
+
+## Integraciones {#integrations}
+
+**Administración › Integraciones** configura Google y Microsoft para que cada persona pueda [conectar sus calendarios](/docs/server/calendar-sync). Muestra cuántas cuentas hay conectadas, nunca de quién. Los secretos se guardan cifrados y no se vuelven a mostrar; al quitar una integración las cuentas se conservan y dejan de sincronizar hasta que se configure de nuevo.
 
 ## Respaldo {#backup}
 

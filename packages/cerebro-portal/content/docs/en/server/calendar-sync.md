@@ -29,7 +29,7 @@ Change them in the provider's application. Outlook keeps one reminder per event 
 2. Set `CEREBRO_PUBLIC_URL`. With an `https://` address (or `localhost`), the provider sends the browser back to cerebro and the connection finishes by itself.
 3. Without HTTPS, the address to register is `http://localhost:53682/cerebro/oauth`. After giving access, the browser lands on a page that does not load: copy its whole address and paste it into cerebro.
 
-The portal and the API show the exact redirect address to register, the state of each integration and a warning 30 days before a credential expires. From the command line: `cerebro calendar integrations`.
+In the portal, administrators set the integrations up under **Administration › Integrations**, which shows the exact redirect address to register, the state of each one and a warning 30 days before a credential expires; for Microsoft it also downloads, renews and activates the certificate. The API gives the same, and so does `cerebro calendar integrations` on the command line.
 
 ## Google Calendar {#google}
 
@@ -64,7 +64,7 @@ The address must be `https://` and public. To reach a server of your own network
 
 ## Connecting your account {#connect}
 
-In the portal, or on the command line:
+In the portal, under **Calendar › Connections › Connect calendar** (see [calendar screens](/docs/web-portal/calendar#connections)), or on the command line:
 
 ```bash
 cerebro calendar connect google              # or microsoft, or caldav

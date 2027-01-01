@@ -29,7 +29,7 @@ Cámbialos en la aplicación del proveedor. Outlook guarda un solo recordatorio 
 2. Define `CEREBRO_PUBLIC_URL`. Con una dirección `https://` (o `localhost`), el proveedor devuelve el navegador a cerebro y la conexión termina sola.
 3. Sin HTTPS, la dirección que se registra es `http://localhost:53682/cerebro/oauth`. Después de dar acceso, el navegador llega a una página que no carga: copia su dirección completa y pégala en cerebro.
 
-El portal y la API muestran la dirección de retorno exacta que hay que registrar, el estado de cada integración y un aviso 30 días antes de que caduque una credencial. Desde la línea de comandos: `cerebro calendar integrations`.
+En el portal, los administradores configuran las integraciones en **Administración › Integraciones**, que muestra la dirección de retorno exacta que hay que registrar, el estado de cada una y un aviso 30 días antes de que caduque una credencial; para Microsoft además descarga, renueva y activa el certificado. La API da lo mismo, y también `cerebro calendar integrations` desde la línea de comandos.
 
 ## Google Calendar {#google}
 
@@ -64,7 +64,7 @@ La dirección tiene que ser `https://` y pública. Para llegar a un servidor de 
 
 ## Conectar tu cuenta {#connect}
 
-En el portal o en la línea de comandos:
+En el portal, en **Calendario › Conexiones › Conectar calendario** (ver [pantallas del calendario](/docs/web-portal/calendar#connections)), o en la línea de comandos:
 
 ```bash
 cerebro calendar connect google              # o microsoft, o caldav

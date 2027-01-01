@@ -10,7 +10,7 @@ import { scheduleUrl } from './schedules';
 
 // `memory` is the Records panel: the id predates Contexts and is what browsers have stored.
 // `workflows` is the Flows list: the id predates the three flows panels and is what browsers have stored.
-export const PANELS = ['contexts', 'memory', 'categories', 'documents', 'flowCategories', 'workflows', 'runs', 'projects', 'myTasks', 'calendar', 'connections', 'schedules', 'scripts', 'users', 'groups', 'tokens', 'logs', 'backup', 'account', 'newDocument'] as const;
+export const PANELS = ['contexts', 'memory', 'categories', 'documents', 'flowCategories', 'workflows', 'runs', 'projects', 'myTasks', 'calendar', 'connections', 'schedules', 'scripts', 'users', 'groups', 'tokens', 'logs', 'integrations', 'backup', 'account', 'newDocument'] as const;
 export type PanelId = (typeof PANELS)[number];
 export const CATEGORIES = ['memory', 'documents', 'flows', 'planner', 'calendar', 'schedules', 'admin'] as const;
 export type CategoryId = (typeof CATEGORIES)[number];
@@ -35,6 +35,7 @@ export const PANEL_PATHS: Record<PanelId, string> = {
   groups: '/admin/groups',
   tokens: '/admin/tokens',
   logs: '/admin/logs',
+  integrations: '/admin/integrations',
   backup: '/admin/backup',
   account: '/account',
   newDocument: '/documents/new',
@@ -87,7 +88,8 @@ const NAMED_KINDS: readonly string[] = ['flow', 'project', 'schedule', 'event', 
 /**
  * An open document, flow, project, schedule or calendar form. The key names its tab and stays; where it is
  * can change. `ref` is `category/slug` for a document, the code for a flow, the slug for a project, the id
- * (or `new`) for a schedule or an event and `new` for a connection; `kind` is left out for documents.
+ * (or `new`) for a schedule or an event; for a connection, `new` or the account whose calendars are chosen.
+ * `kind` is left out for documents.
  */
 export type DocTab = { ref: string; title?: string; kind?: Exclude<ItemKind, 'doc'> };
 

@@ -14,10 +14,13 @@ import 'tabdeck-ui/data.css';
 import 'tabdeck-ui/board.css';
 import './screens.css';
 import './lib/i18n';
+import { captureReturn } from './lib/calendarSync';
 import { startPreferences } from './lib/preferences';
 import { AuthProvider } from './lib/auth';
 import { App } from './App';
 
+// Before anything renders: the code of a provider sign-in leaves the address at once.
+captureReturn();
 startPreferences();
 
 createRoot(document.getElementById('root')!).render(
