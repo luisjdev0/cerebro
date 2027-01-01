@@ -1,6 +1,6 @@
 # Calendario {#calendar}
 
-El calendario reúne tus propios eventos, los calendarios que importas de otros sitios y las fechas de tu trabajo: vencimientos de tareas, fechas objetivo de proyectos y etapas y, para los administradores, las ejecuciones de las [programaciones](/docs/concepts/hooks).
+El calendario reúne tus propios eventos, los calendarios que conectas o importas de otros sitios y las fechas de tu trabajo: vencimientos de tareas, fechas objetivo de proyectos y etapas y, para los administradores, las ejecuciones de las [programaciones](/docs/concepts/hooks).
 
 ## Calendarios y eventos {#events}
 
@@ -10,11 +10,15 @@ Las repeticiones siguen el formato de reglas de iCalendar (`RRULE`): diaria, sem
 
 ## Quién ve qué {#access}
 
-**Los calendarios son personales.** Un calendario y sus eventos, propios o importados, solo los lees y escribes tú. Nadie más los ve: ni los miembros de tus grupos, sea cual sea su [nivel](/docs/concepts/roles), ni los administradores. Un grupo no puede compartir un calendario. Un token puede limitarse a algunos de tus calendarios.
+**Los calendarios son personales.** Un calendario y sus eventos, propios, importados o conectados, solo los lees y escribes tú. Nadie más los ve: ni los miembros de tus grupos, sea cual sea su [nivel](/docs/concepts/roles), ni los administradores. Un grupo no puede compartir un calendario. Un token puede limitarse a algunos de tus calendarios.
 
 Tu calendario se alimenta además del trabajo al que tienes acceso: los vencimientos de tareas y las fechas objetivo de proyectos y etapas siguen las reglas del [planificador](/docs/concepts/planner), así que un `owner` o un administrador ven más que un `user`, y las ejecuciones programadas solo se muestran a los administradores. Puedes pedir únicamente lo tuyo.
 
 El token raíz no es de nadie, así que sus calendarios van aparte de los de todos.
+
+## Calendarios conectados {#connected}
+
+Se pueden conectar cuentas de Google Calendar, Outlook y CalDAV (como iCloud) para sincronizar sus eventos, en doble vía o solo lectura según elijas en cada calendario. Consulta [calendarios conectados](/docs/server/calendar-sync).
 
 ## Calendarios importados {#imports}
 

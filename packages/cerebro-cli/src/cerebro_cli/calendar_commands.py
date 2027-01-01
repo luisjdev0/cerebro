@@ -52,8 +52,16 @@ def _calendar_line(calendar: dict[str, Any]) -> str:
 def _print_calendar(calendar: dict[str, Any]) -> None:
     print(_calendar_line(calendar))
     print(f"  events: {calendar['events']}")
-    if calendar["kind"] != "local":
+    if calendar["kind"] == "ics":
         print(f"  source: {calendar['source_host']}, every {calendar['refresh_minutes']} min, read-only")
+    elif calendar["kind"] != "local":
+        mode = "two-way" if calendar["sync_mode"] == "two_way" else "read-only"
+        print(f"  account: {calendar['account']}, every {calendar['refresh_minutes']} min, {mode}")
+        if calendar["pending_changes"]:
+            print(f"  changes not sent yet: {calendar['pending_changes']}")
+        if calendar["needs_reconnect"]:
+            print("  the account has to be connected again")
+    if calendar["kind"] != "local":
         print(f"  last sync: {calendar['last_sync_at'] or 'never'}")
         if calendar["sync_error"]:
             print(f"  problem: {calendar['sync_error']}")
@@ -124,6 +132,10 @@ def cmd_edit_calendar(args: argparse.Namespace, *, client: CalendarClient | None
     fields = {k: v for k, v in given.items() if v is not None}
     if args.new_url:
         fields["url"] = _ask_url(None)
+    if args.mode:
+        fields["sync_mode"] = args.mode.replace("-", "_")
+    if args.discard_pending:
+        fields["discard_pending"] = True
     if not fields:
         _fail("nothing to change")
     with _errors():
@@ -221,6 +233,148 @@ def cmd_feed(args: argparse.Namespace, *, client: CalendarClient | None = None) 
             print("Feed turned off: the link no longer works.")
 
 
+# --------------------------------------------------------------------------- connected accounts
+
+
+def _connection_line(connection: dict[str, Any]) -> str:
+    host = f" at {connection['server_host']}" if connection["server_host"] else ""
+    problem = "  (connect it again)" if connection["status"] == "reauth" else ""
+    return (
+        f"{connection['id']}  {connection['provider']:<9} {connection['account']}{host}"
+        f"  {connection['calendars']} calendars{problem}"
+    )
+
+
+def cmd_accounts(args: argparse.Namespace, *, client: CalendarClient | None = None) -> None:
+    client = client or _client()
+    with _errors():
+        page = client.list_connections()
+    for connection in page["items"]:
+        print(_connection_line(connection))
+    print(f"({page['total']} accounts)")
+
+
+def cmd_connect(args: argparse.Namespace, *, client: CalendarClient | None = None) -> None:
+    client = client or _client()
+    if args.provider == "caldav":
+        server = args.server or input("Server address (e.g. https://caldav.icloud.com): ").strip()
+        username = args.username or input("User name: ").strip()
+        password = getpass.getpass("App password: ")
+        if not (server and username and password):
+            _fail("the server address, user name and app password are all required")
+        with _errors():
+            print(_connection_line(client.connect_caldav(server, username, password)))
+        return
+    with _errors():
+        started = client.start_connection(args.provider)
+    print("Open this address in your browser and give access:")
+    print(started["authorization_url"])
+    if started["mode"] == "paste":
+        print("The browser will end on a localhost page that does not load. Copy its address.")
+    else:
+        print("The browser will come back to cerebro. If the portal does not finish, copy the address it is on.")
+    pasted = input("Paste that address here (empty if the portal finished it): ").strip()
+    if not pasted:
+        print("Nothing sent. Check with `cerebro calendar accounts`.")
+        return
+    with _errors():
+        print(_connection_line(client.complete_connection(callback_url=pasted)))
+
+
+def cmd_account_calendars(args: argparse.Namespace, *, client: CalendarClient | None = None) -> None:
+    client = client or _client()
+    with _errors():
+        page = client.list_account_calendars(args.connection_id)
+    for remote in page["items"]:
+        access = "" if remote["writable"] else "  (read-only at the provider)"
+        added = f"  synchronized as {remote['calendar_id']}" if remote["calendar_id"] else ""
+        print(f"{remote['name']}{access}{added}\n  {remote['remote_id']}")
+
+
+def cmd_link(args: argparse.Namespace, *, client: CalendarClient | None = None) -> None:
+    client = client or _client()
+    fields: dict[str, Any] = {"color": args.color} if args.color else {}
+    if args.name:
+        fields["name"] = args.name
+    if args.read_only:
+        fields["sync_mode"] = "read_only"
+    with _errors():
+        _print_calendar(client.add_account_calendar(args.connection_id, args.remote_id, **fields))
+
+
+def cmd_account_sync(args: argparse.Namespace, *, client: CalendarClient | None = None) -> None:
+    client = client or _client()
+    with _errors():
+        print(_connection_line(client.sync_connection(args.connection_id)))
+
+
+def cmd_disconnect(args: argparse.Namespace, *, client: CalendarClient | None = None) -> None:
+    client = client or _client()
+    with _errors():
+        client.delete_connection(args.connection_id)
+    print("Account disconnected. Its copy here is gone; nothing was deleted at the provider.")
+
+
+# --------------------------------------------------------------------------- integrations
+
+
+def _print_integration(found: dict[str, Any]) -> None:
+    print(f"{found['provider']:<9} {found['state']}  ({found['connected_accounts']} accounts connected)")
+    if found["client_id"]:
+        print(f"  client id: {found['client_id']}  credential: {found['credential_type']}")
+    if found["redirect_uri"]:
+        print(f"  redirect address to register: {found['redirect_uri']}")
+    for key, label in (("certificate", "certificate"), ("pending_certificate", "pending certificate")):
+        if found[key]:
+            print(f"  {label}: {found[key]['fingerprint']}, expires {found[key]['expires_on']}")
+    if found["warning"]:
+        print(f"  warning: {found['warning']}")
+
+
+def cmd_integrations(args: argparse.Namespace, *, client: CalendarClient | None = None) -> None:
+    client = client or _client()
+    with _errors():
+        page = client.list_integrations()
+    for found in page["items"]:
+        _print_integration(found)
+
+
+def cmd_integration_set(args: argparse.Namespace, *, client: CalendarClient | None = None) -> None:
+    client = client or _client()
+    fields: dict[str, Any] = {}
+    if args.tenant:
+        fields["tenant"] = args.tenant
+    if args.credential:
+        fields["credential_type"] = args.credential
+    if args.secret_expires_on is not None:
+        fields["secret_expires_on"] = args.secret_expires_on or None
+    # Asked without echo, never an argument: arguments stay in the shell history.
+    if args.provider == "google" or args.credential == "secret":
+        secret = getpass.getpass("Client secret (empty keeps the stored one): ")
+        if secret:
+            fields["client_secret"] = secret
+    with _errors():
+        _print_integration(client.set_integration(args.provider, args.client_id, **fields))
+
+
+def cmd_integration_remove(args: argparse.Namespace, *, client: CalendarClient | None = None) -> None:
+    client = client or _client()
+    with _errors():
+        client.delete_integration(args.provider)
+    print("Integration removed.")
+
+
+def cmd_certificate(args: argparse.Namespace, *, client: CalendarClient | None = None) -> None:
+    client = client or _client()
+    with _errors():
+        if args.action == "show":
+            print(client.get_certificate(pending=args.pending), end="")
+        elif args.action == "new":
+            _print_integration(client.create_certificate())
+        else:
+            _print_integration(client.activate_certificate())
+
+
 # --------------------------------------------------------------------------- parser
 
 
@@ -291,13 +445,15 @@ def add_subparser(sub: argparse._SubParsersAction) -> None:
     p.add_argument("--color", default=None, help="#rrggbb")
     p.add_argument("--refresh-minutes", type=int, default=None)
     p.add_argument("--new-url", action="store_true", help="ask for a new address (imported calendars)")
+    p.add_argument("--mode", choices=["two-way", "read-only"], default=None, help="connected calendars")
+    p.add_argument("--discard-pending", action="store_true", help="with read-only: drop the changes not sent yet")
     p.set_defaults(func=cmd_edit_calendar)
 
     p = commands.add_parser("remove", help="Delete a calendar with its events")
     p.add_argument("calendar_id")
     p.set_defaults(func=cmd_delete_calendar)
 
-    p = commands.add_parser("sync", help="Refresh an imported calendar now")
+    p = commands.add_parser("sync", help="Synchronize or refresh a calendar now")
     p.add_argument("calendar_id")
     p.set_defaults(func=cmd_sync)
 
@@ -305,3 +461,52 @@ def add_subparser(sub: argparse._SubParsersAction) -> None:
     p.add_argument("action", choices=["show", "on", "rotate", "off"])
     p.add_argument("--source", action="append", choices=SOURCES, default=None, help="with 'on'; repeatable")
     p.set_defaults(func=cmd_feed)
+
+    p = commands.add_parser("accounts", help="Your connected Google, Microsoft and CalDAV accounts")
+    p.set_defaults(func=cmd_accounts)
+
+    p = commands.add_parser("connect", help="Connect an account")
+    p.add_argument("provider", choices=["google", "microsoft", "caldav"])
+    p.add_argument("--server", default=None, help="caldav: server address")
+    p.add_argument("--username", default=None, help="caldav: user name (the app password is asked without echo)")
+    p.set_defaults(func=cmd_connect)
+
+    p = commands.add_parser("account-calendars", help="The calendars of a connected account")
+    p.add_argument("connection_id")
+    p.set_defaults(func=cmd_account_calendars)
+
+    p = commands.add_parser("link", help="Synchronize one calendar of an account")
+    p.add_argument("connection_id")
+    p.add_argument("remote_id", help="as shown by account-calendars")
+    p.add_argument("--read-only", action="store_true", help="never send changes to the provider")
+    p.add_argument("--name", default=None)
+    p.add_argument("--color", default=None, help="#rrggbb")
+    p.set_defaults(func=cmd_link)
+
+    p = commands.add_parser("account-sync", help="Synchronize every calendar of an account now")
+    p.add_argument("connection_id")
+    p.set_defaults(func=cmd_account_sync)
+
+    p = commands.add_parser("disconnect", help="Remove an account; nothing is deleted at the provider")
+    p.add_argument("connection_id")
+    p.set_defaults(func=cmd_disconnect)
+
+    p = commands.add_parser("integrations", help="State of the provider integrations (administrators)")
+    p.set_defaults(func=cmd_integrations)
+
+    p = commands.add_parser("integration-set", help="Set up Google or Microsoft (administrators)")
+    p.add_argument("provider", choices=["google", "microsoft"])
+    p.add_argument("--client-id", required=True)
+    p.add_argument("--credential", choices=["certificate", "secret"], default=None, help="microsoft")
+    p.add_argument("--tenant", default=None, help="microsoft (default: common)")
+    p.add_argument("--secret-expires-on", default=None, help="YYYY-MM-DD; empty forgets it")
+    p.set_defaults(func=cmd_integration_set)
+
+    p = commands.add_parser("integration-remove", help="Forget an integration (administrators)")
+    p.add_argument("provider", choices=["google", "microsoft"])
+    p.set_defaults(func=cmd_integration_remove)
+
+    p = commands.add_parser("certificate", help="The Microsoft certificate (administrators)")
+    p.add_argument("action", choices=["show", "new", "activate"])
+    p.add_argument("--pending", action="store_true", help="with 'show': the one waiting to be activated")
+    p.set_defaults(func=cmd_certificate)

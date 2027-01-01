@@ -65,18 +65,19 @@ Usa los mismos dos perfiles al actualizar, o el ejecutor se queda con la imagen 
 
 ## Calendario {#calendar}
 
-Los eventos propios del [calendario](/docs/concepts/calendar) no necesitan nada. Importar calendarios y los enlaces de suscripción necesitan una clave.
+Los eventos propios del [calendario](/docs/concepts/calendar) no necesitan nada. Importar calendarios, los enlaces de suscripción y los [calendarios conectados](/docs/server/calendar-sync) necesitan una clave.
 
 | Variable | Significado | Valor por defecto |
 |---|---|---|
-| `CALENDAR_SECRET_KEY` | Cifra las direcciones importadas y los enlaces. Al menos 32 caracteres aleatorios | vacío: no se puede importar ni crear enlaces |
-| `CEREBRO_PUBLIC_URL` | Con ella se construye el enlace completo | vacío: solo se muestra la ruta |
-| `CALENDAR_ALLOW_PRIVATE_URLS` | Permite importar desde redes privadas | `false` |
+| `CALENDAR_SECRET_KEY` | Cifra las direcciones importadas, los enlaces y las credenciales de los calendarios conectados. Al menos 32 caracteres aleatorios | vacío: no se puede importar, crear enlaces ni conectar |
+| `CEREBRO_PUBLIC_URL` | Con ella se construye el enlace completo y, si es `https`, los proveedores vuelven a ella | vacío: solo se muestra la ruta; al conectar hay que pegar una dirección |
+| `CALENDAR_ALLOW_PRIVATE_URLS` | Permite importar calendarios y llegar a servidores CalDAV en redes privadas | `false` |
 | `CALENDAR_MAX_BYTES`, `CALENDAR_MAX_EVENTS` | Límites de un archivo importado | 5000000 y 5000 |
+| `CALENDAR_SYNC_MAX_EVENTS` | Eventos que se leen de un calendario conectado | 20000 |
 
 Genera la clave con `openssl rand -hex 32` y guarda una copia: la copia de la base de datos no la incluye.
 
-> Con `CALENDAR_ALLOW_PRIVATE_URLS=true`, cualquiera que pueda importar un calendario puede hacer que el servidor pida direcciones de tu red. Las direcciones de enlace local se rechazan siempre.
+> Con `CALENDAR_ALLOW_PRIVATE_URLS=true`, cualquiera que pueda importar un calendario o conectar una cuenta CalDAV puede hacer que el servidor pida direcciones de tu red. Las direcciones de enlace local se rechazan siempre.
 
 Si pones otro proxy delante, ten en cuenta que el secreto del enlace va en la ruta: no la registres.
 

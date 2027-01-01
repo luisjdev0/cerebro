@@ -116,3 +116,60 @@ class CalendarClient(BaseClient):
 
     def delete_feed(self) -> dict[str, Any]:
         return self._request("DELETE", "/feed").json()
+
+    # --------------------------------------------------------------------- connected accounts
+
+    def list_providers(self) -> dict[str, Any]:
+        return self._request("GET", "/providers").json()
+
+    def list_connections(self) -> dict[str, Any]:
+        return self._request("GET", "/connections").json()
+
+    def start_connection(self, provider: str) -> dict[str, Any]:
+        return self._request("POST", "/connections/oauth/start", json={"provider": provider}).json()
+
+    def complete_connection(self, **fields: Any) -> dict[str, Any]:
+        """`callback_url`, or `code` and `state`."""
+        return self._request("POST", "/connections/oauth/complete", json=fields, timeout=SYNC_TIMEOUT_SECONDS).json()
+
+    def connect_caldav(self, server_url: str, username: str, password: str) -> dict[str, Any]:
+        body = {"server_url": server_url, "username": username, "password": password}
+        return self._request("POST", "/connections/caldav", json=body, timeout=SYNC_TIMEOUT_SECONDS).json()
+
+    def list_account_calendars(self, connection_id: str) -> dict[str, Any]:
+        path = f"/connections/{_ref(connection_id)}/calendars"
+        return self._request("GET", path, timeout=SYNC_TIMEOUT_SECONDS).json()
+
+    def add_account_calendar(self, connection_id: str, remote_id: str, **fields: Any) -> dict[str, Any]:
+        body = {"remote_id": remote_id, **fields}
+        path = f"/connections/{_ref(connection_id)}/calendars"
+        return self._request("POST", path, json=body, timeout=SYNC_TIMEOUT_SECONDS).json()
+
+    def sync_connection(self, connection_id: str) -> dict[str, Any]:
+        path = f"/connections/{_ref(connection_id)}/sync"
+        return self._request("POST", path, timeout=SYNC_TIMEOUT_SECONDS).json()
+
+    def delete_connection(self, connection_id: str) -> dict[str, Any]:
+        return self._request("DELETE", f"/connections/{_ref(connection_id)}", timeout=SYNC_TIMEOUT_SECONDS).json()
+
+    # --------------------------------------------------------------------- integrations (administrators)
+
+    def list_integrations(self) -> dict[str, Any]:
+        return self._request("GET", "/integrations").json()
+
+    def set_integration(self, provider: str, client_id: str, **fields: Any) -> dict[str, Any]:
+        body = {"client_id": client_id, **fields}
+        return self._request("PUT", f"/integrations/{_ref(provider)}", json=body).json()
+
+    def delete_integration(self, provider: str) -> dict[str, Any]:
+        return self._request("DELETE", f"/integrations/{_ref(provider)}").json()
+
+    def create_certificate(self) -> dict[str, Any]:
+        return self._request("POST", "/integrations/microsoft/certificate").json()
+
+    def get_certificate(self, *, pending: bool = False) -> str:
+        params = {"pending": "true"} if pending else {}
+        return self._request("GET", "/integrations/microsoft/certificate", params=params).text
+
+    def activate_certificate(self) -> dict[str, Any]:
+        return self._request("POST", "/integrations/microsoft/certificate/activate").json()

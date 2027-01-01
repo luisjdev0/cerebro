@@ -21,7 +21,7 @@ Settings come from the environment, usually a `.env` next to `compose.yaml` (sta
 | `FLOW_RUN_TTL_HOURS` | 72 | flows |
 | `HOOKS_SECRET_KEY`, `HOOKS_RUNNER_SECRET` | Empty: no secret headers, no commands | hooks (the runner gets only the second) |
 | `HOOKS_RUNNER_URL`, `HOOKS_MAX_CONCURRENT`, `HOOKS_KEEP_RUNS`, `HOOKS_SCHEDULER` | Set by compose, 10, 50, `true` | hooks |
-| `CALENDAR_SECRET_KEY`, `CALENDAR_ALLOW_PRIVATE_URLS`, `CALENDAR_MAX_BYTES`, `CALENDAR_MAX_EVENTS` | Empty, `false`, 5000000, 5000 | calendar |
+| `CALENDAR_SECRET_KEY`, `CALENDAR_ALLOW_PRIVATE_URLS`, `CALENDAR_MAX_BYTES`, `CALENDAR_MAX_EVENTS`, `CALENDAR_SYNC_MAX_EVENTS` | Empty, `false`, 5000000, 5000, 20000 | calendar |
 | `CALENDAR_SCHEDULER`, `CALENDAR_TICK_SECONDS`, `CALENDAR_FETCH_TIMEOUT`, `CALENDAR_MANUAL_SYNC_SECONDS` | `true`, 30, 30, 30 | calendar |
 | `ADMIN_USER`, `ADMIN_PASSWORD` | Empty: no master user | auth |
 | `SESSION_TTL_HOURS` | 12 | auth |

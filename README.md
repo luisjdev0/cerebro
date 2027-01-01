@@ -27,7 +27,7 @@ clone it, deploy your own instance, change it.
 | [`cerebro-flows`](packages/cerebro-flows) | Flow engine: YAML workflows, runs, checkpoints, diagrams (Postgres + Redis) |
 | [`cerebro-planner`](packages/cerebro-planner) | Planner API: projects, ordered stages and tasks on a kanban board |
 | [`cerebro-hooks`](packages/cerebro-hooks) | Scheduled webhooks and commands, for administrators; commands run in an isolated runner that is off by default |
-| [`cerebro-calendar`](packages/cerebro-calendar) | Events, imported `.ics` calendars and subscription feeds, with task, project and schedule dates |
+| [`cerebro-calendar`](packages/cerebro-calendar) | Events, two-way sync with Google, Microsoft and CalDAV, imported `.ics` calendars and subscription feeds, with task, project and schedule dates |
 | [`cerebro-auth`](packages/cerebro-auth) | Users, groups, tokens, password login and the OAuth 2.1 server for MCP connectors |
 | [`cerebro-mcp`](packages/cerebro-mcp) | MCP server (`memory_*`, `docs_*`, `flow_*`, `planner_*`, `hooks_*`, `calendar_*`, `auth_*` tools): stdio, or HTTP at `/mcp` |
 | [`cerebro-cli`](packages/cerebro-cli) | The `cerebro` command (interactive menu or plain subcommands) |

@@ -1,4 +1,4 @@
-"""Downloads an imported calendar from an address a user typed, without letting it reach anything
+"""Downloads an imported calendar, or talks to a CalDAV server, at an address a user typed, without letting it reach anything
 the server can reach and the user cannot (SSRF).
 
 - http and https only, no credentials in the address.
@@ -98,6 +98,26 @@ async def resolve(host: str, port: int) -> list[str]:
     return [info[4][0] for info in infos]
 
 
+@dataclass(frozen=True)
+class Answer:
+    status: int
+    headers: dict[str, str]
+    content: bytes
+    url: str  # after redirects
+
+
+def _same_domain(first: str, other: str) -> bool:
+    """The same host, or a sibling under the same two last labels (iCloud answers from p01-caldav...)."""
+    if first == other:
+        return True
+    try:
+        ipaddress.ip_address(first)
+        return False
+    except ValueError:
+        parent = first.split(".")[-2:]
+        return len(parent) == 2 and other.split(".")[-2:] == parent
+
+
 class Fetcher:
     def __init__(
         self,
@@ -129,6 +149,78 @@ class Fetcher:
             raise FetchError("could not connect to the server (or its certificate is not valid)") from None
         except (httpx.HTTPError, httpx.InvalidURL, zlib.error, UnicodeError, ValueError, OSError):
             raise FetchError("the download failed") from None
+
+    async def request(
+        self,
+        method: str,
+        url: str,
+        *,
+        headers: dict[str, str] | None = None,
+        content: bytes | None = None,
+        authorization: str | None = None,
+        max_bytes: int | None = None,
+    ) -> Answer:
+        """Any method against an address a user typed (CalDAV), with the checks of `fetch` on every hop.
+
+        The method and body survive a redirect. `authorization` only follows a redirect inside the
+        same domain, and is sent without TLS only when private addresses are allowed."""
+        try:
+            async with asyncio.timeout(self.timeout):
+                return await self._send(method, url, headers or {}, content, authorization, max_bytes or self.max_bytes)
+        except FetchError:
+            raise
+        except TimeoutError as exc:
+            raise FetchError("the server took too long to answer") from exc
+        except httpx.TimeoutException:
+            raise FetchError("the server took too long to answer") from None
+        except httpx.ConnectError:
+            raise FetchError("could not connect to the server (or its certificate is not valid)") from None
+        except (httpx.HTTPError, httpx.InvalidURL, zlib.error, UnicodeError, ValueError, OSError):
+            raise FetchError("the request failed") from None
+
+    async def _send(self, method, url, headers, content, authorization, max_bytes) -> Answer:
+        first = None
+        for _ in range(MAX_REDIRECTS + 1):
+            url = normalize_url(url)
+            original = httpx.URL(url)
+            host = original.raw_host.decode("ascii")
+            port = original.port or (443 if original.scheme == "https" else 80)
+            address = await self._address(host, port)
+            first = first or (original.scheme, host)
+            if first[0] == "https" and original.scheme != "https":
+                raise FetchError("the server redirected to an address without TLS")
+            sent = {
+                "Host": original.netloc.decode("ascii"),
+                "User-Agent": USER_AGENT,
+                "Accept-Encoding": "gzip",
+                **headers,
+            }
+            if authorization and _same_domain(first[1], host):
+                if original.scheme != "https" and not self.allow_private:
+                    raise FetchError("the address must be https: the password would travel unprotected")
+                sent["Authorization"] = authorization
+            async with httpx.AsyncClient(
+                transport=self.transport, timeout=self.timeout, follow_redirects=False, trust_env=False
+            ) as client:
+                request = client.build_request(
+                    method, original.copy_with(host=address), headers=sent, content=content,
+                    extensions={"sni_hostname": host},
+                )  # fmt: skip
+                response = await client.send(request, stream=True)
+                try:
+                    if response.status_code in (301, 302, 303, 307, 308):
+                        location = response.headers.get("location")
+                        if not location:
+                            raise FetchError("the server redirected without saying where")
+                        url = urljoin(url, location)
+                        if response.status_code == 303:
+                            method, content = "GET", None
+                        continue
+                    body = await self._read(response, max_bytes)
+                    return Answer(response.status_code, dict(response.headers), body, url)
+                finally:
+                    await response.aclose()
+        raise FetchError("too many redirects")
 
     async def _address(self, host: str, port: int) -> str:
         try:
@@ -184,23 +276,24 @@ class Fetcher:
                     await response.aclose()
         raise FetchError("too many redirects")
 
-    async def _read(self, response: httpx.Response) -> bytes:
+    async def _read(self, response: httpx.Response, max_bytes: int | None = None) -> bytes:
         """The body, decompressed here so that a small answer cannot expand past the limit."""
         encoding = response.headers.get("content-encoding", "identity").strip().lower()
         if encoding not in ("identity", "", "gzip"):
             raise FetchError("the server used a compression that is not supported")
         unzip = zlib.decompressobj(16 + zlib.MAX_WBITS) if encoding == "gzip" else None
-        too_big = FetchError(f"the calendar is larger than {self.max_bytes} bytes")
+        max_bytes = max_bytes or self.max_bytes
+        too_big = FetchError(f"the calendar is larger than {max_bytes} bytes")
         body = bytearray()
         received = 0
         async for chunk in response.aiter_raw():
             received += len(chunk)
             if unzip is not None:
-                chunk = unzip.decompress(chunk, self.max_bytes + 1 - len(body))
+                chunk = unzip.decompress(chunk, max_bytes + 1 - len(body))
                 if unzip.unconsumed_tail:
                     raise too_big
             body += chunk
-            if len(body) > self.max_bytes or received > self.max_bytes:
+            if len(body) > max_bytes or received > max_bytes:
                 raise too_big
         return bytes(body)
 

@@ -4,7 +4,7 @@ Una sola base de datos PostgreSQL guarda todo el contenido, así que un volcado 
 
 > Las cabeceras secretas de las programaciones se guardan cifradas con `HOOKS_SECRET_KEY`, que está en `.env` y no en el volcado. Guarda también una copia.
 >
-> Lo mismo vale para `CALENDAR_SECRET_KEY`: cifra las direcciones de los calendarios importados y los enlaces de suscripción.
+> Lo mismo vale para `CALENDAR_SECRET_KEY`: cifra las direcciones de los calendarios importados, los enlaces de suscripción y las credenciales de los calendarios conectados.
 
 > Un volcado contiene todo, incluidos los hashes de contraseñas y tokens. Guárdalo cifrado o en un lugar privado, y conserva una copia fuera del servidor.
 

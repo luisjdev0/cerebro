@@ -1,11 +1,13 @@
 # Calendar schema {#data-calendar}
 
-Owned by `cerebro-calendar`. Migrations: `packages/cerebro-calendar/db/migrations/` (`001` and `002`), applied by `cerebro_calendar.db.apply_migrations`.
+Owned by `cerebro-calendar`. Migrations: `packages/cerebro-calendar/db/migrations/` (`001` to `003`), applied by `cerebro_calendar.db.apply_migrations`.
 
 ## Diagram {#diagram}
 
 ```mermaid
 erDiagram
+  connections ||--o{ calendars : "provides"
+  calendars ||--o{ deletions : "has pending"
   calendars ||--o{ events : "holds"
   calendars {
     uuid id PK
@@ -27,6 +29,11 @@ erDiagram
     timestamptz syncing_until
     text etag
     text last_modified
+    uuid connection_id FK
+    text remote_id
+    text sync_mode
+    boolean remote_writable
+    text sync_token
   }
   events {
     uuid id PK
@@ -53,6 +60,14 @@ erDiagram
     uuid created_by_user_id
     timestamptz created_at
     timestamptz updated_at
+    text remote_id
+    text remote_etag
+    text remote_ref
+    jsonb remote_base
+    text remote_raw
+    text read_only_reason
+    boolean dirty
+    timestamptz local_changed_at
   }
   feeds {
     uuid user_id PK
@@ -61,6 +76,48 @@ erDiagram
     text_array sources
     timestamptz created_at
     timestamptz rotated_at
+  }
+  integrations {
+    text provider PK
+    text client_id
+    text tenant
+    text credential_type
+    text secret_enc
+    date secret_expires_on
+    text private_key_enc
+    text certificate_pem
+    date certificate_expires_on
+    text next_private_key_enc
+    text next_certificate_pem
+    date next_certificate_expires_on
+    timestamptz updated_at
+    text updated_by
+  }
+  connections {
+    uuid id PK
+    uuid user_id
+    text provider
+    text account
+    text server_host
+    text credentials_enc
+    text status
+    text error
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  oauth_states {
+    text state_hash PK
+    uuid user_id
+    text provider
+    text verifier_enc
+    text redirect_uri
+    timestamptz expires_at
+  }
+  deletions {
+    uuid calendar_id PK
+    text remote_id PK
+    text etag
+    timestamptz deleted_at
   }
 ```
 
@@ -74,14 +131,14 @@ Calendar does not read other modules' tables: it calls `cerebro_planner.calendar
 
 ### `cerebro_calendar.calendars` {#calendars}
 
-A calendar of one person: local, or an imported subscription.
+A calendar of one person: local, an imported subscription, or one of a connected account.
 
 | Column | Type | Null | Default | Meaning |
 |---|---|---|---|---|
 | `id` | `uuid` | no | `gen_random_uuid()` | Primary key. |
 | `name` | `text` | no | none | Display name. |
 | `color` | `text` | no | none | `#rrggbb`. |
-| `kind` | `text` | no | `'local'` | `local` or `ics` (an imported subscription). |
+| `kind` | `text` | no | `'local'` | `local`, `ics` (an imported subscription), `google`, `microsoft` or `caldav`. |
 | `is_default` | `boolean` | no | `false` | The built-in "My events" of a person. |
 | `created_by` | `text` | yes | none | Name recorded as author. |
 | `created_by_user_id` | `uuid` | yes | none | The person it belongs to (no FK). |
@@ -97,12 +154,17 @@ A calendar of one person: local, or an imported subscription.
 | `syncing_until` | `timestamptz` | yes | none | Set while a read is under way. |
 | `etag` | `text` | yes | none | Sent back to the source to skip unchanged files. |
 | `last_modified` | `text` | yes | none | The same, by date. |
+| `connection_id` | `uuid` | yes | none | Connected: the account it comes from. |
+| `remote_id` | `text` | yes | none | Connected: the calendar at the provider. |
+| `sync_mode` | `text` | yes | none | Connected: `two_way` or `read_only`. |
+| `remote_writable` | `boolean` | no | `false` | Connected: whether the account may write it at the provider. |
+| `sync_token` | `text` | yes | none | Connected: where the next read continues from, when the provider offers it. |
 
-**Constraints and indexes.** `CHECK` on `color`, `kind`, `refresh_minutes`; only an imported calendar has an address. One default calendar per person (`calendars_default_idx`).
+**Constraints and indexes.** `CHECK` on `color`, `kind`, `refresh_minutes`, `sync_mode`; only an imported calendar has an address, and a connected one has its account, `remote_id` and `sync_mode`. One row per account and remote calendar (`calendars_remote_idx`). Deleted with its account. One default calendar per person (`calendars_default_idx`).
 
 ### `cerebro_calendar.events` {#events}
 
-One event or series, local or imported.
+One event or series: local, imported or connected.
 
 | Column | Type | Null | Default | Meaning |
 |---|---|---|---|---|
@@ -130,6 +192,14 @@ One event or series, local or imported.
 | `created_by_user_id` | `uuid` | yes | none | Who added it (no FK). |
 | `created_at` | `timestamptz` | no | `now()` | Creation time. |
 | `updated_at` | `timestamptz` | no | `now()` | Last change. |
+| `remote_id` | `text` | yes | none | Its identifier at the provider; NULL while it is not there. |
+| `remote_etag` | `text` | yes | none | The version last seen, so that a change made meanwhile is not overwritten. |
+| `remote_ref` | `text` | yes | none | Identifier sent when creating it, so that a retry does not duplicate it. |
+| `remote_base` | `jsonb` | yes | none | The fields as last seen at the provider. |
+| `remote_raw` | `text` | yes | none | The resource as the provider gave it, to keep what cerebro does not model. |
+| `read_only_reason` | `text` | yes | none | Why it cannot be changed here: `recurrence`, `exceptions`, `guests`, `not_organizer`, `online_meeting`, `special` or `too_long`. |
+| `dirty` | `boolean` | no | `false` | It has a change not sent to the provider yet. |
+| `local_changed_at` | `timestamptz` | yes | none | When that change was made; the most recent change wins a conflict. |
 
 **Constraints and indexes.** `UNIQUE (calendar_id, uid, recurrence_id)`. Either instants or dates, according to `all_day`. Deleted with its calendar.
 
@@ -147,6 +217,76 @@ The subscription link of a person.
 | `rotated_at` | `timestamptz` | yes | none | Last time the link was replaced. |
 
 **Constraints and indexes.** `UNIQUE (token_hash)`.
+
+### `cerebro_calendar.integrations` {#integrations}
+
+What an administrator set up for Google or Microsoft.
+
+| Column | Type | Null | Default | Meaning |
+|---|---|---|---|---|
+| `provider` | `text` | no | none | `google` or `microsoft`. Primary key. |
+| `client_id` | `text` | no | none | Client or application id. |
+| `tenant` | `text` | yes | none | Microsoft: which accounts may sign in. |
+| `credential_type` | `text` | no | none | `secret` or `certificate`. |
+| `secret_enc` | `text` | yes | none | Client secret, encrypted. |
+| `secret_expires_on` | `date` | yes | none | When the secret expires, if the administrator said. |
+| `private_key_enc` | `text` | yes | none | Private key of the certificate in use, encrypted. |
+| `certificate_pem` | `text` | yes | none | Public certificate in use. |
+| `certificate_expires_on` | `date` | yes | none | When it expires. |
+| `next_private_key_enc` | `text` | yes | none | Private key of the certificate waiting to be activated, encrypted. |
+| `next_certificate_pem` | `text` | yes | none | Public certificate waiting to be activated. |
+| `next_certificate_expires_on` | `date` | yes | none | When that one expires. |
+| `updated_at` | `timestamptz` | no | `now()` | Last change. |
+| `updated_by` | `text` | yes | none | Name of who made it. |
+
+**Constraints and indexes.** `CHECK` on `provider` and `credential_type`.
+
+### `cerebro_calendar.connections` {#connections}
+
+One account of a person at a provider.
+
+| Column | Type | Null | Default | Meaning |
+|---|---|---|---|---|
+| `id` | `uuid` | no | `gen_random_uuid()` | Primary key. |
+| `user_id` | `uuid` | no | none | The person it belongs to (no FK). |
+| `provider` | `text` | no | none | `google`, `microsoft` or `caldav`. |
+| `account` | `text` | no | none | Address or user name of the account. |
+| `server_host` | `text` | yes | none | CalDAV: the server, to show. |
+| `credentials_enc` | `text` | no | none | Tokens, or CalDAV address and app password, encrypted. |
+| `status` | `text` | no | `'ok'` | `ok`, or `reauth` when it has to be connected again. |
+| `error` | `text` | yes | none | Why it has to be connected again. |
+| `created_at` | `timestamptz` | no | `now()` | When it was connected. |
+| `updated_at` | `timestamptz` | no | `now()` | Last renewal of the credential. |
+
+**Constraints and indexes.** One row per person, provider, account and server (`connections_account_idx`).
+
+### `cerebro_calendar.oauth_states` {#oauth_states}
+
+A sign-in that was started and not finished. Single use, ten minutes.
+
+| Column | Type | Null | Default | Meaning |
+|---|---|---|---|---|
+| `state_hash` | `text` | no | none | SHA-256 of the `state`. Primary key. |
+| `user_id` | `uuid` | no | none | Who started it; only they can finish it. |
+| `provider` | `text` | no | none | `google` or `microsoft`. |
+| `verifier_enc` | `text` | no | none | PKCE verifier, encrypted. |
+| `redirect_uri` | `text` | no | none | Return address used. |
+| `expires_at` | `timestamptz` | no | none | Until when it is good. |
+
+**Constraints and indexes.** `CHECK` on `provider`.
+
+### `cerebro_calendar.deletions` {#deletions}
+
+Events deleted here that the provider still has. Only an explicit deletion writes a row.
+
+| Column | Type | Null | Default | Meaning |
+|---|---|---|---|---|
+| `calendar_id` | `uuid` | no | none | Its calendar. |
+| `remote_id` | `text` | no | none | The event at the provider. |
+| `etag` | `text` | yes | none | The version that was deleted. |
+| `deleted_at` | `timestamptz` | no | `now()` | When. |
+
+**Constraints and indexes.** `PRIMARY KEY (calendar_id, remote_id)`. Deleted with its calendar.
 
 ### `cerebro_calendar.schema_migrations` {#schema_migrations}
 

@@ -895,7 +895,7 @@ def calendar_save(
     reminder_minutes: list[int] | None = None,
 ) -> dict[str, Any]:
     """Creates an event, or changes the given fields of `event_id` (a series changes whole; ""
-    clears a field). Imported calendars are read-only.
+    clears a field). Events not `editable` are read-only.
 
     Args:
         title, start: required to create. YYYY-MM-DD = all day; else ISO 8601.
@@ -920,7 +920,7 @@ def calendar_save(
 
 @_tool
 def calendar_delete(event_id: str) -> dict[str, Any]:
-    """Deletes an event, the whole series if it repeats. IRREVERSIBLE: confirm with the user."""
+    """Deletes an event or its whole series, also at a two-way provider. IRREVERSIBLE: confirm."""
     try:
         return _calendar.delete_event(event_id)
     except (CerebroConnectionError, CerebroAPIError) as exc:
@@ -936,7 +936,7 @@ def calendar_calendars(
     sync: bool = False,
 ) -> dict[str, Any]:
     """Lists calendars; `name` creates one; with `calendar_id`: rename, recolour, `sync` an
-    imported one, or `delete` it with its events (IRREVERSIBLE: confirm). Import, feed: CLI or portal.
+    external one, or `delete` it here with its events (IRREVERSIBLE: confirm). Import, feed: CLI.
 
     Args:
         color: #rrggbb.

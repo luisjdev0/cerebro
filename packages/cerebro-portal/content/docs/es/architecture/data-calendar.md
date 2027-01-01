@@ -1,11 +1,13 @@
 # Esquema del calendario {#data-calendar}
 
-Propiedad de `cerebro-calendar`. Migraciones: `packages/cerebro-calendar/db/migrations/` (`001` y `002`), aplicadas por `cerebro_calendar.db.apply_migrations`.
+Propiedad de `cerebro-calendar`. Migraciones: `packages/cerebro-calendar/db/migrations/` (`001` a `003`), aplicadas por `cerebro_calendar.db.apply_migrations`.
 
 ## Diagrama {#diagram}
 
 ```mermaid
 erDiagram
+  connections ||--o{ calendars : "aporta"
+  calendars ||--o{ deletions : "tiene pendientes"
   calendars ||--o{ events : "contiene"
   calendars {
     uuid id PK
@@ -27,6 +29,11 @@ erDiagram
     timestamptz syncing_until
     text etag
     text last_modified
+    uuid connection_id FK
+    text remote_id
+    text sync_mode
+    boolean remote_writable
+    text sync_token
   }
   events {
     uuid id PK
@@ -53,6 +60,14 @@ erDiagram
     uuid created_by_user_id
     timestamptz created_at
     timestamptz updated_at
+    text remote_id
+    text remote_etag
+    text remote_ref
+    jsonb remote_base
+    text remote_raw
+    text read_only_reason
+    boolean dirty
+    timestamptz local_changed_at
   }
   feeds {
     uuid user_id PK
@@ -61,6 +76,48 @@ erDiagram
     text_array sources
     timestamptz created_at
     timestamptz rotated_at
+  }
+  integrations {
+    text provider PK
+    text client_id
+    text tenant
+    text credential_type
+    text secret_enc
+    date secret_expires_on
+    text private_key_enc
+    text certificate_pem
+    date certificate_expires_on
+    text next_private_key_enc
+    text next_certificate_pem
+    date next_certificate_expires_on
+    timestamptz updated_at
+    text updated_by
+  }
+  connections {
+    uuid id PK
+    uuid user_id
+    text provider
+    text account
+    text server_host
+    text credentials_enc
+    text status
+    text error
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  oauth_states {
+    text state_hash PK
+    uuid user_id
+    text provider
+    text verifier_enc
+    text redirect_uri
+    timestamptz expires_at
+  }
+  deletions {
+    uuid calendar_id PK
+    text remote_id PK
+    text etag
+    timestamptz deleted_at
   }
 ```
 
@@ -74,14 +131,14 @@ El calendario no lee las tablas de otros módulos: llama a `cerebro_planner.cale
 
 ### `cerebro_calendar.calendars` {#calendars}
 
-Un calendario de una persona: local, o una suscripción importada.
+Un calendario de una persona: local, una suscripción importada o uno de una cuenta conectada.
 
 | Columna | Tipo | Nulo | Valor por defecto | Significado |
 |---|---|---|---|---|
 | `id` | `uuid` | no | `gen_random_uuid()` | Clave primaria. |
 | `name` | `text` | no | ninguno | Nombre visible. |
 | `color` | `text` | no | ninguno | `#rrggbb`. |
-| `kind` | `text` | no | `'local'` | `local` o `ics` (una suscripción importada). |
+| `kind` | `text` | no | `'local'` | `local`, `ics` (una suscripción importada), `google`, `microsoft` o `caldav`. |
 | `is_default` | `boolean` | no | `false` | El "My events" incorporado de una persona. |
 | `created_by` | `text` | sí | ninguno | Nombre registrado como autor. |
 | `created_by_user_id` | `uuid` | sí | ninguno | La persona a quien pertenece (sin FK). |
@@ -97,12 +154,17 @@ Un calendario de una persona: local, o una suscripción importada.
 | `syncing_until` | `timestamptz` | sí | ninguno | Marcado mientras hay una lectura en curso. |
 | `etag` | `text` | sí | ninguno | Se devuelve al origen para omitir archivos sin cambios. |
 | `last_modified` | `text` | sí | ninguno | Lo mismo, por fecha. |
+| `connection_id` | `uuid` | sí | ninguno | Conectado: la cuenta de la que procede. |
+| `remote_id` | `text` | sí | ninguno | Conectado: el calendario en el proveedor. |
+| `sync_mode` | `text` | sí | ninguno | Conectado: `two_way` (doble vía) o `read_only` (solo lectura). |
+| `remote_writable` | `boolean` | no | `false` | Conectado: si la cuenta puede escribirlo en el proveedor. |
+| `sync_token` | `text` | sí | ninguno | Conectado: desde dónde sigue la próxima lectura, cuando el proveedor lo ofrece. |
 
-**Restricciones e índices.** `CHECK` en `color`, `kind`, `refresh_minutes`; solo un calendario importado tiene dirección. Un calendario predeterminado por persona (`calendars_default_idx`).
+**Restricciones e índices.** `CHECK` en `color`, `kind`, `refresh_minutes`, `sync_mode`; solo un calendario importado tiene dirección, y uno conectado tiene su cuenta, `remote_id` y `sync_mode`. Una fila por cuenta y calendario remoto (`calendars_remote_idx`). Se elimina con su cuenta. Un calendario predeterminado por persona (`calendars_default_idx`).
 
 ### `cerebro_calendar.events` {#events}
 
-Un evento o una serie, local o importado.
+Un evento o una serie: local, importado o conectado.
 
 | Columna | Tipo | Nulo | Valor por defecto | Significado |
 |---|---|---|---|---|
@@ -130,6 +192,14 @@ Un evento o una serie, local o importado.
 | `created_by_user_id` | `uuid` | sí | ninguno | Quién lo añadió (sin FK). |
 | `created_at` | `timestamptz` | no | `now()` | Fecha de creación. |
 | `updated_at` | `timestamptz` | no | `now()` | Último cambio. |
+| `remote_id` | `text` | sí | ninguno | Su identificador en el proveedor; NULL mientras no está allí. |
+| `remote_etag` | `text` | sí | ninguno | La última versión vista, para no sobrescribir un cambio hecho entretanto. |
+| `remote_ref` | `text` | sí | ninguno | Identificador enviado al crearlo, para que un reintento no lo duplique. |
+| `remote_base` | `jsonb` | sí | ninguno | Los campos tal como se vieron por última vez en el proveedor. |
+| `remote_raw` | `text` | sí | ninguno | El recurso tal como lo dio el proveedor, para conservar lo que cerebro no representa. |
+| `read_only_reason` | `text` | sí | ninguno | Por qué no se puede cambiar aquí: `recurrence`, `exceptions`, `guests`, `not_organizer`, `online_meeting`, `special` o `too_long`. |
+| `dirty` | `boolean` | no | `false` | Tiene un cambio que aún no se ha enviado al proveedor. |
+| `local_changed_at` | `timestamptz` | sí | ninguno | Cuándo se hizo ese cambio; en un conflicto gana el cambio más reciente. |
 
 **Restricciones e índices.** `UNIQUE (calendar_id, uid, recurrence_id)`. O instantes o fechas, según `all_day`. Se elimina con su calendario.
 
@@ -147,6 +217,76 @@ El enlace de suscripción de una persona.
 | `rotated_at` | `timestamptz` | sí | ninguno | Última vez que se sustituyó el enlace. |
 
 **Restricciones e índices.** `UNIQUE (token_hash)`.
+
+### `cerebro_calendar.integrations` {#integrations}
+
+Lo que un administrador configuró para Google o Microsoft.
+
+| Columna | Tipo | Nulo | Valor por defecto | Significado |
+|---|---|---|---|---|
+| `provider` | `text` | no | ninguno | `google` o `microsoft`. Clave primaria. |
+| `client_id` | `text` | no | ninguno | Id de cliente o de aplicación. |
+| `tenant` | `text` | sí | ninguno | Microsoft: qué cuentas pueden iniciar sesión. |
+| `credential_type` | `text` | no | ninguno | `secret` o `certificate`. |
+| `secret_enc` | `text` | sí | ninguno | Secreto de cliente, cifrado. |
+| `secret_expires_on` | `date` | sí | ninguno | Cuándo caduca el secreto, si el administrador lo indicó. |
+| `private_key_enc` | `text` | sí | ninguno | Clave privada del certificado en uso, cifrada. |
+| `certificate_pem` | `text` | sí | ninguno | Certificado público en uso. |
+| `certificate_expires_on` | `date` | sí | ninguno | Cuándo caduca. |
+| `next_private_key_enc` | `text` | sí | ninguno | Clave privada del certificado pendiente de activar, cifrada. |
+| `next_certificate_pem` | `text` | sí | ninguno | Certificado público pendiente de activar. |
+| `next_certificate_expires_on` | `date` | sí | ninguno | Cuándo caduca ese. |
+| `updated_at` | `timestamptz` | no | `now()` | Último cambio. |
+| `updated_by` | `text` | sí | ninguno | Nombre de quien lo hizo. |
+
+**Restricciones e índices.** `CHECK` en `provider` y `credential_type`.
+
+### `cerebro_calendar.connections` {#connections}
+
+Una cuenta de una persona en un proveedor.
+
+| Columna | Tipo | Nulo | Valor por defecto | Significado |
+|---|---|---|---|---|
+| `id` | `uuid` | no | `gen_random_uuid()` | Clave primaria. |
+| `user_id` | `uuid` | no | ninguno | La persona a quien pertenece (sin FK). |
+| `provider` | `text` | no | ninguno | `google`, `microsoft` o `caldav`. |
+| `account` | `text` | no | ninguno | Dirección o usuario de la cuenta. |
+| `server_host` | `text` | sí | ninguno | CalDAV: el servidor, para mostrarlo. |
+| `credentials_enc` | `text` | no | ninguno | Tokens, o dirección y contraseña de aplicación de CalDAV, cifrados. |
+| `status` | `text` | no | `'ok'` | `ok`, o `reauth` cuando hay que volver a conectarla. |
+| `error` | `text` | sí | ninguno | Por qué hay que volver a conectarla. |
+| `created_at` | `timestamptz` | no | `now()` | Cuándo se conectó. |
+| `updated_at` | `timestamptz` | no | `now()` | Última renovación de la credencial. |
+
+**Restricciones e índices.** Una fila por persona, proveedor, cuenta y servidor (`connections_account_idx`).
+
+### `cerebro_calendar.oauth_states` {#oauth_states}
+
+Un inicio de sesión empezado y sin terminar. Un solo uso, diez minutos.
+
+| Columna | Tipo | Nulo | Valor por defecto | Significado |
+|---|---|---|---|---|
+| `state_hash` | `text` | no | ninguno | SHA-256 del `state`. Clave primaria. |
+| `user_id` | `uuid` | no | ninguno | Quién lo empezó; solo esa persona puede terminarlo. |
+| `provider` | `text` | no | ninguno | `google` o `microsoft`. |
+| `verifier_enc` | `text` | no | ninguno | Verificador PKCE, cifrado. |
+| `redirect_uri` | `text` | no | ninguno | Dirección de retorno usada. |
+| `expires_at` | `timestamptz` | no | ninguno | Hasta cuándo sirve. |
+
+**Restricciones e índices.** `CHECK` en `provider`.
+
+### `cerebro_calendar.deletions` {#deletions}
+
+Eventos eliminados aquí que el proveedor aún tiene. Solo una eliminación explícita escribe una fila.
+
+| Columna | Tipo | Nulo | Valor por defecto | Significado |
+|---|---|---|---|---|
+| `calendar_id` | `uuid` | no | ninguno | Su calendario. |
+| `remote_id` | `text` | no | ninguno | El evento en el proveedor. |
+| `etag` | `text` | sí | ninguno | La versión que se eliminó. |
+| `deleted_at` | `timestamptz` | no | `now()` | Cuándo. |
+
+**Restricciones e índices.** `PRIMARY KEY (calendar_id, remote_id)`. Se elimina con su calendario.
 
 ### `cerebro_calendar.schema_migrations` {#schema_migrations}
 

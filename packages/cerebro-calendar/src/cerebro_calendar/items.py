@@ -13,7 +13,7 @@ from typing import Any
 
 import asyncpg
 
-from cerebro_calendar import cron, store
+from cerebro_calendar import cron, providers, store
 from cerebro_calendar.auth import Principal
 from cerebro_calendar.events import Event, Window, ZoneError, instances
 from cerebro_calendar.recurrence import RuleError
@@ -44,6 +44,26 @@ def visible_condition(principal: Principal, params: list[Any]) -> str:
     return " AND ".join(conditions)
 
 
+# A series with occurrences changed on their own is not rewritten from here.
+HAS_EXCEPTIONS = (
+    "(e.rrule IS NOT NULL AND EXISTS (SELECT 1 FROM events o WHERE o.calendar_id = e.calendar_id "
+    "AND o.uid = e.uid AND o.recurrence_id <> '' AND NOT o.cancelled))"
+)
+
+
+def read_only_reason(row: asyncpg.Record) -> str | None:
+    """Why this event of a writable calendar cannot be changed (a code of remote/base.py REASONS)."""
+    if row["kind"] not in providers.CONNECTED:
+        return None
+    if row["read_only_reason"]:
+        return row["read_only_reason"]
+    return "exceptions" if row["has_exceptions"] or row["recurrence_id"] else None
+
+
+def editable(row: asyncpg.Record, principal: Principal) -> bool:
+    return providers.writable(row) and read_only_reason(row) is None and principal.has_scope("write")
+
+
 async def event_rows(
     pool: asyncpg.Pool,
     principal: Principal,
@@ -72,8 +92,8 @@ async def event_rows(
     params.append(MAX_ROWS)
     rows = await pool.fetch(
         f"""
-        SELECT e.*, c.name AS calendar_name, c.color AS calendar_color, c.kind,
-               c.created_by_user_id AS calendar_owner
+        SELECT e.*, c.name AS calendar_name, c.color AS calendar_color, c.kind, c.sync_mode, c.remote_writable,
+               c.created_by_user_id AS calendar_owner, {HAS_EXCEPTIONS} AS has_exceptions
         FROM events e JOIN calendars c ON c.id = e.calendar_id
         WHERE {" AND ".join(where)}
         ORDER BY e.span_start, e.id LIMIT ${len(params)}
@@ -107,7 +127,7 @@ def _expand(
             continue
         event: Event = store.from_row(row)
         skip = frozenset() if event.recurrence_id else replaced.get((row["calendar_id"], event.uid), frozenset())
-        writable = row["kind"] == "local" and principal.has_scope("write")
+        writable = editable(row, principal)
         try:
             for key, start, end in itertools.islice(instances(event, window, skip), MAX_ITEMS - len(found)):
                 found.append(
@@ -128,6 +148,8 @@ def _expand(
                         "owner_user_id": row["calendar_owner"],
                         "mine": True,  # calendars are personal
                         "editable": writable,
+                        "read_only_reason": read_only_reason(row),
+                        "sync_pending": row["dirty"],
                     }
                 )
         except (RuleError, ZoneError, OverflowError, ValueError):
