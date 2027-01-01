@@ -388,6 +388,16 @@ it before saving, and **Scripts** to upload `.sh` files. Only administrators see
 
 ---
 
+## 5d. Connected calendars
+
+Your calendar can synchronize events both ways with Google Calendar, Outlook and CalDAV accounts such as iCloud.
+An administrator sets up Google and Microsoft once; you connect your own account (`cerebro calendar connect
+google|microsoft|caldav`), pick its calendars (`account-calendars`, then `link`, with `--read-only` if you do not
+want changes sent) and that is all. The most recent change wins, only what you delete is deleted at the provider,
+and disconnecting deletes nothing there. Meetings with guests and a few things cerebro cannot rewrite stay
+read-only. Your accounts are yours alone. Details, including what an administrator does at each provider:
+`/docs/server/calendar-sync` on your server.
+
 ## 6. The `cerebro` CLI
 
 The CLI is organized as `cerebro <module> <subcommand>`, plus a few

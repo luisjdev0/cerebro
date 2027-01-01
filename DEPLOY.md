@@ -395,6 +395,12 @@ each apply one migration with the function the calendar reads. To import calenda
 `CALENDAR_SECRET_KEY` (`openssl rand -hex 32`) to `.env` and keep a copy of it. If another reverse proxy sits in
 front, keep the path of `/api/calendar/feed/...` out of its access log.
 
+**Upgrading to connected calendars.** `cerebro-calendar` applies `003_calendar_sync.sql` at start; rebuild the
+gateway too, whose log filter now also covers `/api/calendar/oauth/callback`. It needs `CALENDAR_SECRET_KEY`.
+The calendar service must be able to reach Google, Microsoft and the CalDAV servers over HTTPS. Setting up each
+provider is described in `/docs/server/calendar-sync`. If another reverse proxy sits in front, keep the query of
+that callback path out of its access log.
+
 **Upgrading to hooks.** A new service, `cerebro-hooks-api` (schema `cerebro_hooks`, created on startup), and a
 new gateway route: rebuild everything and recreate the gateway. `cerebro-auth` applies `011_hooks_module.sql`:
 active administrator service tokens that named the four earlier modules get `hooks` too. Be aware that every

@@ -1563,3 +1563,12 @@ If the new module's auth needs turn out to require cross-service knowledge
 (e.g. "can this token see widgets *and* docs"), that's exactly the gap §4.2's
 planned `cerebro_auth` unification is meant to close — don't build a one-off
 bridge for it in the meantime without checking the living design doc first.
+
+## Calendar synchronization
+
+`cerebro-calendar` keeps two-way copies of events from Google, Microsoft and CalDAV. `engine.py` does the exchange
+(pull, then push) under a per-calendar lease; `remote/` holds one client per provider; `oauth.py` the PKCE sign-in,
+token refresh and the Microsoft certificate assertion; `connections.py` the endpoints. Deletions are sent only from
+the `deletions` table, written by an explicit delete, and rows are removed locally only after a complete listing.
+Credentials are encrypted with `CALENDAR_SECRET_KEY`; CalDAV addresses go through the importer's SSRF guard
+(`fetcher.py`). Providers are faked in `tests/fakes.py`: no test reaches them.

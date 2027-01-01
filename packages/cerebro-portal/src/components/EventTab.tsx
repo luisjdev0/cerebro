@@ -14,6 +14,7 @@ import {
   formFromEvent,
   FREQUENCIES,
   getEvent,
+  isConnected,
   isDay,
   listCalendars,
   MAX_REMINDERS,
@@ -207,6 +208,9 @@ function Editor({ docKey, original, calendars }: { docKey: string; original: Cal
     }
   };
   const title = original ? t('calendar.editEvent') : t('calendar.newEvent');
+  const kept = calendars.find((c) => c.id === form.calendarId);
+  // An event that is at a provider stays in its calendar.
+  const fixed = !!original && isConnected(calendars.find((c) => c.id === original.calendar_id)?.kind);
 
   return (
     <div ref={setRoot} className="cb-split cb-reader" data-overlay={overlay || undefined}>
@@ -265,7 +269,12 @@ function Editor({ docKey, original, calendars }: { docKey: string; original: Cal
           <div className="cb-docside__scroll">
             <section>
               <h3>{t('calendar.form.saveIn')}</h3>
-              <Pick label={t('calendar.form.calendar')} value={form.calendarId} options={writable.map((c) => [c.id, calendarName(c)])} onChange={(calendarId) => update({ calendarId })} />
+              <Pick label={t('calendar.form.calendar')} disabled={fixed} value={form.calendarId} options={writable.map((c) => [c.id, calendarName(c)])} onChange={(calendarId) => update({ calendarId })} />
+              {kept && isConnected(kept.kind) && (
+                <p className="cb-muted">
+                  {t(fixed ? 'calendar.form.cannotMove' : 'calendar.form.alsoAt', { provider: t(`calendar.provider.${kept.kind}`) })}
+                </p>
+              )}
             </section>
             <Repetition form={form} update={update} />
             {problem === 'repeat' && <p role="alert" className="cb-error cb-sideerror">{t('calendar.form.repeatProblem')}</p>}
@@ -317,7 +326,7 @@ export function EventTab({ docKey }: { docKey: string }) {
       <div className="cb-reader__notice">
         {problem || readOnly ? (
           <>
-            <h1>{problem ?? t('calendar.readOnlyImported')}</h1>
+            <h1>{problem ?? (data?.event?.read_only_reason ? t(`calendar.reason.${data.event.read_only_reason}`, { defaultValue: data.event.read_only_detail ?? '' }) : t('calendar.readOnlyCalendar'))}</h1>
             <div className="cb-reader__actions">
               {problem && <Button onClick={load}>{t('calendar.retry')}</Button>}
               <Button onClick={() => close(docKey)}>{t('calendar.closeTab')}</Button>

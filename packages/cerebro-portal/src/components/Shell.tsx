@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentType } from 'react';
-import { AlarmClock, Brain, CalendarDays, Link2, FileTerminal, MonitorSmartphone, DatabaseBackup, FileText, Folder, FolderOpen, History, KeyRound, List, ScrollText, ShieldCheck, ChartGantt, ListTodo, User, Users as UsersIcon, Workflow, type LucideIcon } from 'lucide-react';
+import { AlarmClock, Brain, CalendarDays, Link2, FileTerminal, MonitorSmartphone, DatabaseBackup, FileText, Folder, FolderOpen, History, KeyRound, List, ScrollText, ShieldCheck, Plug, ChartGantt, ListTodo, User, Users as UsersIcon, Workflow, type LucideIcon } from 'lucide-react';
 import { LogOut, Undo2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
@@ -24,6 +24,7 @@ import { Documents } from '../pages/Documents';
 import { FlowCategories } from '../pages/FlowCategories';
 import { Flows } from '../pages/Flows';
 import { Groups } from '../pages/Groups';
+import { Integrations } from '../pages/Integrations';
 import { Logs } from '../pages/Logs';
 import { MyTasks } from '../pages/MyTasks';
 import { Projects } from '../pages/Projects';
@@ -67,6 +68,7 @@ const PANEL_UI: Record<Exclude<PanelId, UnlistedPanel>, { label: string; icon: L
   groups: { label: 'nav.groups', icon: UsersIcon, page: Groups, flush: true },
   tokens: { label: 'nav.tokens', icon: KeyRound, page: ApiTokens, flush: true },
   logs: { label: 'nav.logs', icon: ScrollText, page: Logs, flush: true },
+  integrations: { label: 'nav.integrations', icon: Plug, page: Integrations, flush: true },
   backup: { label: 'nav.backup', icon: DatabaseBackup, page: Backup, flush: true },
 };
 const CATEGORY_UI: Record<CategoryId, { label: string; icon: LucideIcon }> = {

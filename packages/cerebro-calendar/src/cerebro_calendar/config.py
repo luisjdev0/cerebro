@@ -34,10 +34,10 @@ class Settings(BaseSettings):
 
     migrations_dir: str = "db/migrations"
 
-    # Encrypts the address of imported calendars and the feed links. Empty: local events work,
-    # imports and feeds do not.
+    # Encrypts the address of imported calendars, the feed links and everything connections keep
+    # (tokens, passwords, client secrets, private keys). Empty: local events work, the rest does not.
     calendar_secret_key: str = ""
-    # External address of the deployment, to build the whole feed link.
+    # External address of the deployment, to build the whole feed link and the sign-in return address.
     cerebro_public_url: str = ""
 
     # Imports
@@ -48,6 +48,8 @@ class Settings(BaseSettings):
     calendar_max_events: int = 5000
     calendar_fetch_timeout: float = 30.0
     calendar_manual_sync_seconds: int = 30  # between two syncs asked for by hand
+    # Connected calendars (Google, Microsoft, CalDAV)
+    calendar_sync_max_events: int = 20_000  # per calendar
 
 
 @lru_cache

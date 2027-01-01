@@ -31,7 +31,7 @@ code, but there is never direct cross-access to their data):
 
 - **cerebro-planner** (`planner_*`) — projects with ordered stages and tasks on a
   kanban board: what has to be done and where it stands.
-- **cerebro-calendar** (`calendar_*`) — events, imported calendars and the dates
+- **cerebro-calendar** (`calendar_*`) — events, imported and connected calendars and the dates
   of tasks, projects and stages: what happens when.
 
 A sixth one only administrators have:

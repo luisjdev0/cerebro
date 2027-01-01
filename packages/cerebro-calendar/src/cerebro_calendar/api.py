@@ -1,16 +1,20 @@
-"""FastAPI app: calendars (local ones and imported .ics subscriptions), events, the range query that
-also brings the dates of other modules, each person's subscription feed, and health.
+"""FastAPI app: calendars (local ones, imported .ics subscriptions and connected ones), events, the range
+query that also brings the dates of other modules, each person's subscription feed, and health. The
+endpoints of connected accounts and integrations are in connections.py.
 
 Who can do what:
 
 - Calendars are personal: a calendar and its events are read and written only by the user who owns
   it. Administrators, group `owner` accounts and groups reach nobody else's (404, as if absent).
 - Imported calendars are read-only, and read like any other.
+- Connected calendars (Google, Microsoft, CalDAV) take changes when they are two-way; some of their
+  events stay read-only (`read_only_reason`).
 - Dates of other modules follow those modules' own rules.
 - A token narrows: its scopes, its modules and `module_scopes.calendar.calendars`.
 """
 
 import hashlib
+import json
 import logging
 import re
 import secrets
@@ -26,7 +30,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
-from cerebro_calendar import feed, items, logsafe, providers, recurrence, secretbox, store
+from cerebro_calendar import connections, feed, items, logsafe, providers, recurrence, secretbox, store
 from cerebro_calendar.auth import Principal, load_viewer, require_read, require_write
 from cerebro_calendar.config import Settings, get_settings, require_api_token
 from cerebro_calendar.db import apply_migrations, check_health, create_pool
@@ -43,6 +47,7 @@ from cerebro_calendar.events import (
     zone,
 )
 from cerebro_calendar.fetcher import MAX_URL_CHARS, FetchError, normalize_url
+from cerebro_calendar.remote.base import REASONS, changed
 from cerebro_calendar.sync import Busy, Syncer
 
 logger = logging.getLogger("cerebro_calendar.api")
@@ -55,6 +60,7 @@ MAX_NAME_CHARS = 100
 MAX_QUERY_CHARS = 200
 MAX_LOCAL_CALENDARS = 50
 MAX_IMPORTED_CALENDARS = 30
+MAX_SYNCED_CALENDARS = 50
 MAX_RANGE_DAYS = 732
 DEFAULT_RANGE_DAYS = 30
 MIN_YEAR = 1900
@@ -106,7 +112,9 @@ class CalendarUpdate(StrictIn):
     name: Name | None = Field(default=None, description="New name.")
     color: Color | None = Field(default=None, description="New colour as `#rrggbb`.")
     url: Url | None = Field(default=None, description="Imported calendars: new address. Its events are replaced.")
-    refresh_minutes: int | None = Field(default=None, ge=15, le=1440, description="Imported calendars: how often it is read again.")
+    refresh_minutes: int | None = Field(default=None, ge=15, le=1440, description="Imported and connected calendars: how often it is read again.")
+    sync_mode: Literal["two_way", "read_only"] | None = Field(default=None, description="Connected calendars: whether changes made here are sent to the provider.")
+    discard_pending: bool = Field(default=False, description="With `sync_mode` `read_only`: drop the changes not sent yet, instead of refusing.")
 
 
 class EventCreate(StrictIn):
@@ -147,8 +155,14 @@ class CalendarOut(BaseModel):
     id: UUID
     name: str
     color: str
-    kind: Literal["local", "ics"]
+    kind: Literal["local", "ics", "google", "microsoft", "caldav"]
     is_default: bool
+    connection_id: UUID | None
+    account: str | None
+    sync_mode: Literal["two_way", "read_only"] | None
+    remote_writable: bool | None  # connected: the account may write it at the provider
+    pending_changes: int
+    needs_reconnect: bool
     read_only: bool
     mine: bool
     editable: bool  # the caller may add and change its events
@@ -195,6 +209,9 @@ class EventOut(BaseModel):
     cancelled: bool
     read_only: bool
     editable: bool
+    read_only_reason: str | None
+    read_only_detail: str | None
+    sync_pending: bool
     owner_user_id: UUID | None
     created_by: str | None
     created_at: datetime
@@ -221,6 +238,8 @@ class Item(BaseModel):
     project: str | None = None
     project_name: str | None = None
     status: str | None = None
+    read_only_reason: str | None = None
+    sync_pending: bool = False
 
 
 class ItemList(BaseModel):
@@ -339,14 +358,20 @@ def calendar_out(row: asyncpg.Record, principal: Principal) -> dict[str, Any]:
         "color": row["color"],
         "kind": row["kind"],
         "is_default": row["is_default"],
-        "read_only": not providers.writable(row["kind"]),
+        "read_only": not providers.writable(row),
         "mine": owner == principal.user_id,
-        "editable": providers.writable(row["kind"]) and principal.has_scope("write"),
+        "editable": providers.writable(row) and principal.has_scope("write"),
+        "connection_id": row["connection_id"],
+        "account": row["account"],
+        "sync_mode": row["sync_mode"],
+        "remote_writable": row["remote_writable"] if row["kind"] in providers.CONNECTED else None,
+        "pending_changes": row["pending_changes"],
+        "needs_reconnect": row["connection_status"] == "reauth",
         "manageable": principal.has_scope("write"),
         "owner_user_id": owner,
         "owner_name": row["owner_name"],
         "events": row["events"],
-        "source_host": row["source_host"],
+        "source_host": row["source_host"] or row["server_host"],
         "refresh_minutes": None if local else row["refresh_minutes"],
         "last_sync_at": row["last_sync_at"],
         "last_attempt_at": row["last_attempt_at"],
@@ -357,9 +382,12 @@ def calendar_out(row: asyncpg.Record, principal: Principal) -> dict[str, Any]:
 
 
 CALENDAR_SELECT = """
-    SELECT c.*, u.name AS owner_name,
-           (SELECT count(*)::int FROM events e WHERE e.calendar_id = c.id) AS events
+    SELECT c.*, u.name AS owner_name, k.account, k.server_host, k.status AS connection_status,
+           (SELECT count(*)::int FROM events e WHERE e.calendar_id = c.id) AS events,
+           (SELECT count(*)::int FROM events e WHERE e.calendar_id = c.id AND e.dirty)
+           + (SELECT count(*)::int FROM deletions d WHERE d.calendar_id = c.id) AS pending_changes
     FROM calendars c LEFT JOIN cerebro_auth.users u ON u.id = c.created_by_user_id
+    LEFT JOIN connections k ON k.id = c.connection_id
 """
 
 
@@ -375,9 +403,27 @@ async def find_calendar(db: asyncpg.Pool | asyncpg.Connection, principal: Princi
 async def writable_calendar(db: asyncpg.Pool, principal: Principal, calendar_id: UUID) -> asyncpg.Record:
     """A calendar whose events the caller may change. Every event write goes through here."""
     row = await find_calendar(db, principal, calendar_id)
-    if not providers.writable(row["kind"]):
-        raise HTTPException(status.HTTP_409_CONFLICT, detail="an imported calendar is read-only")
+    if not providers.writable(row):
+        detail = "an imported calendar is read-only" if row["kind"] == providers.IMPORT else "this calendar is read-only"
+        raise HTTPException(status.HTTP_409_CONFLICT, detail=detail)
     return row
+
+
+def check_event_writable(row: asyncpg.Record) -> None:
+    reason = items.read_only_reason(row)
+    if reason:
+        raise HTTPException(status.HTTP_409_CONFLICT, detail=f"this event is read-only: {REASONS[reason]}")
+
+
+def check_provider_takes(kind: str, event: Event) -> None:
+    problem = providers.why_not_writable(kind, event)
+    if problem:
+        raise invalid(problem)
+
+
+async def push_soon(db: asyncpg.Pool | asyncpg.Connection, calendar_id: UUID) -> None:
+    """The next round of the scheduler sends what changed."""
+    await db.execute("UPDATE calendars SET next_sync_at = now() WHERE id = $1", calendar_id)
 
 
 async def ensure_default(pool: asyncpg.Pool, principal: Principal) -> UUID | None:
@@ -400,23 +446,24 @@ async def ensure_default(pool: asyncpg.Pool, principal: Principal) -> UUID | Non
     )
 
 
-async def check_may_create(pool: asyncpg.Pool, principal: Principal, *, local: bool) -> None:
+async def check_may_create(pool: asyncpg.Pool, principal: Principal, kind: str) -> None:
     if principal.allowed_calendars is not None:
         raise HTTPException(status.HTTP_403_FORBIDDEN, detail="a token limited to some calendars cannot create one")
     if principal.user_id is None and not principal.is_admin:
         raise HTTPException(status.HTTP_403_FORBIDDEN, detail="a calendar needs a user, or the root token")
     count = await pool.fetchval(
-        "SELECT count(*) FROM calendars WHERE created_by_user_id IS NOT DISTINCT FROM $1 AND (kind = 'local') = $2",
+        "SELECT count(*) FROM calendars WHERE created_by_user_id IS NOT DISTINCT FROM $1 AND kind = ANY($2::text[])",
         principal.user_id,
-        local,
+        list(providers.CONNECTED) if kind in providers.CONNECTED else [kind],
     )
-    limit = MAX_LOCAL_CALENDARS if local else MAX_IMPORTED_CALENDARS
+    limit = {providers.LOCAL: MAX_LOCAL_CALENDARS, providers.IMPORT: MAX_IMPORTED_CALENDARS}.get(kind, MAX_SYNCED_CALENDARS)
     if count >= limit:
         raise HTTPException(status.HTTP_409_CONFLICT, detail=f"you already have {limit} calendars of this kind")
 
 
-EVENT_SELECT = """
-    SELECT e.*, c.name AS calendar_name, c.color AS calendar_color, c.kind, c.created_by_user_id AS calendar_owner
+EVENT_SELECT = f"""
+    SELECT e.*, c.name AS calendar_name, c.color AS calendar_color, c.kind, c.sync_mode, c.remote_writable,
+           c.created_by_user_id AS calendar_owner, {items.HAS_EXCEPTIONS} AS has_exceptions
     FROM events e JOIN calendars c ON c.id = e.calendar_id
 """
 
@@ -440,6 +487,7 @@ def event_out(row: asyncpg.Record, principal: Principal) -> dict[str, Any]:
         except ZoneError:
             tz = UTC
         start, end = row["start_at"].astimezone(tz).isoformat(), row["end_at"].astimezone(tz).isoformat()
+    reason = items.read_only_reason(row)
     return {
         **{key: row[key] for key in ("id", "calendar_id", "calendar_name", "title", "all_day", "rrule", "description")},
         **{key: row[key] for key in ("location", "cancelled", "created_by", "created_at", "updated_at")},
@@ -451,8 +499,11 @@ def event_out(row: asyncpg.Record, principal: Principal) -> dict[str, Any]:
         "recurrence_id": row["recurrence_id"] or None,
         "reminder_minutes": list(row["reminder_minutes"]),
         "color": row["color"] or row["calendar_color"],
-        "read_only": not providers.writable(row["kind"]),
-        "editable": providers.writable(row["kind"]) and principal.has_scope("write"),
+        "read_only": not providers.writable(row) or reason is not None,
+        "editable": items.editable(row, principal),
+        "read_only_reason": reason,
+        "read_only_detail": REASONS.get(reason),
+        "sync_pending": row["dirty"],
         "owner_user_id": row["calendar_owner"],
     }
 
@@ -582,7 +633,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         response_model=CalendarList,
         tags=["Calendars"],
         summary="List calendars",
-        description="The caller's own calendars, local and imported: calendars are personal. Creates \"My events\" the first time.",
+        description="The caller's own calendars, local, imported and connected: calendars are personal. Creates \"My events\" the first time.",
     )
     async def list_calendars(pool: Pool, principal: Reader):
         await ensure_default(pool, principal)
@@ -600,7 +651,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         description="A local calendar of the caller's own.",
     )
     async def create_calendar(body: CalendarCreate, pool: Pool, principal: Writer):
-        await check_may_create(pool, principal, local=True)
+        await check_may_create(pool, principal, providers.LOCAL)
         calendar_id = await pool.fetchval(
             "INSERT INTO calendars (name, color, created_by, created_by_user_id) VALUES ($1, $2, $3, $4) RETURNING id",
             body.name,
@@ -622,7 +673,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         ),
     )
     async def import_calendar(body: CalendarImport, pool: Pool, syncer: Sync, principal: Writer):
-        await check_may_create(pool, principal, local=False)
+        await check_may_create(pool, principal, providers.IMPORT)
         encrypted, host = import_source(settings, body.url)
         calendar_id = await pool.fetchval(
             "INSERT INTO calendars (name, color, kind, created_by, created_by_user_id, source_url_enc, source_host, "
@@ -656,14 +707,22 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         response_model=CalendarOut,
         tags=["Calendars"],
         summary="Change a calendar",
-        description="Name and colour; for an imported one also its address and refresh interval.",
+        description=(
+            "Name and colour; for an imported one also its address and refresh interval; for a connected one its "
+            "refresh interval and `sync_mode`."
+        ),
     )
     async def update_calendar(calendar_id: CalendarId, body: CalendarUpdate, pool: Pool, syncer: Sync, principal: Writer):
         row = await find_calendar(pool, principal, calendar_id)
-        local = row["kind"] == providers.LOCAL
-        if local and (body.url is not None or body.refresh_minutes is not None):
-            raise invalid("only an imported calendar has an address and a refresh interval")
-        changes: dict[str, Any] = {k: v for k, v in body.model_dump(exclude={"url"}).items() if v is not None}
+        if body.url is not None and row["kind"] != providers.IMPORT:
+            raise invalid("only an imported calendar has an address")
+        if row["kind"] == providers.LOCAL and body.refresh_minutes is not None:
+            raise invalid("a local calendar has nothing to refresh")
+        if body.sync_mode is not None:
+            await change_mode(pool, syncer, row, body.sync_mode, body.discard_pending)
+        changes: dict[str, Any] = {
+            k: v for k, v in body.model_dump(exclude={"url", "sync_mode", "discard_pending"}).items() if v is not None
+        }
         source = import_source(settings, body.url) if body.url is not None else None
         if source:
             changes.update(source_url_enc=source[0], source_host=source[1], etag=None, last_modified=None,
@@ -681,12 +740,50 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 await pool.execute("UPDATE calendars SET next_sync_at = now() WHERE id = $1", calendar_id)
         return calendar_out(await find_calendar(pool, principal, calendar_id), principal)
 
+    async def change_mode(pool: asyncpg.Pool, syncer: Syncer, row: asyncpg.Record, mode: str, discard: bool) -> None:
+        if row["kind"] not in providers.CONNECTED:
+            raise invalid("only a connected calendar has a sync mode")
+        if mode == row["sync_mode"]:
+            return
+        if mode == "two_way":
+            if not row["remote_writable"]:
+                raise invalid("the account cannot write this calendar at the provider")
+            await pool.execute("UPDATE calendars SET sync_mode = $2, updated_at = now() WHERE id = $1", row["id"], mode)
+            return
+        async with pool.acquire() as conn, conn.transaction():
+            current = await conn.fetchrow(
+                f"{CALENDAR_SELECT} WHERE c.id = $1 FOR UPDATE OF c", row["id"]
+            )
+            if current["syncing_until"] is not None and current["syncing_until"] > datetime.now(UTC):
+                raise HTTPException(status.HTTP_409_CONFLICT, detail="it is being synchronized; try again shortly")
+            if current["pending_changes"] and not discard:
+                raise HTTPException(
+                    status.HTTP_409_CONFLICT,
+                    detail=f"{current['pending_changes']} changes are not sent yet: synchronize first, or set discard_pending",
+                )
+            # The provider's version comes back whole on the next read.
+            if current["pending_changes"]:
+                await conn.execute("DELETE FROM events WHERE calendar_id = $1 AND dirty AND remote_id IS NULL", row["id"])
+                await conn.execute(
+                    "UPDATE events SET dirty = false, remote_etag = NULL WHERE calendar_id = $1 AND dirty", row["id"]
+                )
+                await conn.execute("DELETE FROM deletions WHERE calendar_id = $1", row["id"])
+                await conn.execute("UPDATE calendars SET sync_token = NULL WHERE id = $1", row["id"])
+            await conn.execute(
+                "UPDATE calendars SET sync_mode = $2, next_sync_at = now(), updated_at = now() WHERE id = $1",
+                row["id"],
+                mode,
+            )
+
     @app.delete(
         "/calendars/{calendar_id}",
         response_model=DeleteOut,
         tags=["Calendars"],
         summary="Delete a calendar",
-        description="Deletes it with all its events. \"My events\" cannot be deleted.",
+        description=(
+            "Deletes it with all its events. \"My events\" cannot be deleted. A connected calendar stops being "
+            "synchronized: only the copy here is removed, nothing at the provider."
+        ),
     )
     async def delete_calendar(calendar_id: CalendarId, pool: Pool, principal: Writer):
         row = await find_calendar(pool, principal, calendar_id)
@@ -699,8 +796,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         "/calendars/{calendar_id}/sync",
         response_model=CalendarOut,
         tags=["Calendars"],
-        summary="Refresh an imported calendar now",
-        description="Reads the source again and answers with the outcome.",
+        summary="Refresh an imported or connected calendar now",
+        description="Reads the source again, sends the pending changes of a two-way one, and answers with the outcome.",
     )
     async def sync_calendar(calendar_id: CalendarId, pool: Pool, syncer: Sync, principal: Writer):
         row = await find_calendar(pool, principal, calendar_id)
@@ -715,6 +812,61 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             raise HTTPException(status.HTTP_409_CONFLICT, detail="it is being refreshed already") from None
         return calendar_out(await find_calendar(pool, principal, calendar_id), principal)
 
+    @app.post(
+        "/connections/{connection_id}/calendars",
+        response_model=CalendarOut,
+        status_code=status.HTTP_201_CREATED,
+        tags=["Connections"],
+        summary="Synchronize a calendar of an account",
+        description="Adds it as a calendar, two-way or read-only, and reads it once before answering.",
+    )
+    async def add_remote_calendar(
+        connection_id: Annotated[UUID, Path(description="Connection id.")],
+        body: connections.RemoteCalendarIn,
+        pool: Pool,
+        syncer: Sync,
+        principal: Writer,
+    ):
+        user_id = connections.owner(principal)
+        connection = await pool.fetchrow(
+            "SELECT * FROM connections WHERE id = $1 AND user_id = $2", connection_id, user_id
+        )
+        if connection is None:
+            raise not_found("connection")
+        await check_may_create(pool, principal, connection["provider"])
+        client = providers.client(pool, settings, connection, transport=syncer.transport, dav=syncer.dav)
+        remote = next((c for c in await client.calendars() if c.remote_id == body.remote_id), None)
+        if remote is None:
+            raise not_found("calendar of the account")
+        mode = body.sync_mode or ("two_way" if remote.writable else "read_only")
+        if mode == "two_way" and not remote.writable:
+            raise invalid("the account cannot write this calendar at the provider")
+        color = body.color or (remote.color.lower() if remote.color and re.fullmatch(r"#[0-9a-fA-F]{6}", remote.color) else None)
+        try:
+            calendar_id = await pool.fetchval(
+                "INSERT INTO calendars (name, color, kind, created_by, created_by_user_id, connection_id, remote_id, "
+                "sync_mode, remote_writable, refresh_minutes, next_sync_at) "
+                "VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 15, now()) RETURNING id",
+                body.name or remote.name.strip()[:MAX_NAME_CHARS] or "Calendar",
+                color or IMPORT_COLOR,
+                connection["provider"],
+                principal.name,
+                user_id,
+                connection_id,
+                remote.remote_id,
+                mode,
+                remote.writable,
+            )
+        except asyncpg.UniqueViolationError:
+            raise HTTPException(status.HTTP_409_CONFLICT, detail="that calendar is synchronized already") from None
+        try:
+            await syncer.sync(calendar_id)
+        except Busy:
+            pass
+        return calendar_out(await find_calendar(pool, principal, calendar_id), principal)
+
+    connections.register(app, settings)
+
     # ---------------------------------------------------------------- range query
 
     @app.get(
@@ -723,7 +875,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         tags=["Items"],
         summary="List what falls in a range",
         description=(
-            "Events of the caller's own and imported calendars (series expanded), plus the planner task due dates and "
+            "Events of the caller's own, imported and connected calendars (series expanded), plus the planner task due dates and "
             "project and stage target dates they have access to and, for administrators, scheduled hook runs; each "
             "item says its `source`. "
             "`unavailable` names sources whose module is not deployed."
@@ -773,14 +925,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         status_code=status.HTTP_201_CREATED,
         tags=["Events"],
         summary="Create an event",
-        description="In a local calendar of the caller's own.",
+        description="In a local or two-way calendar of the caller's own. Connected ones are sent shortly after.",
     )
     async def create_event(body: EventCreate, pool: Pool, principal: Writer):
         calendar_id = body.calendar_id or await ensure_default(pool, principal)
         if calendar_id is None:
             raise invalid("give the calendar_id")
-        await writable_calendar(pool, principal, calendar_id)
+        calendar = await writable_calendar(pool, principal, calendar_id)
         event = build_event(uid=f"{secrets.token_hex(16)}@cerebro", **body.model_dump(exclude={"calendar_id"}))
+        synced = calendar["kind"] in providers.CONNECTED
+        if synced:
+            check_provider_takes(calendar["kind"], event)
         names = ", ".join(store.COLUMNS)
         marks = ", ".join(f"${n}" for n in range(4, len(store.COLUMNS) + 4))
         event_id = await pool.fetchval(
@@ -790,6 +945,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             principal.user_id,
             *store.values(event),
         )
+        if synced:
+            await pool.execute("UPDATE events SET dirty = true, local_changed_at = now() WHERE id = $1", event_id)
+            await push_soon(pool, calendar_id)
         return event_out(await find_event(pool, principal, event_id), principal)
 
     @app.get(
@@ -797,7 +955,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         response_model=EventOut,
         tags=["Events"],
         summary="Read an event",
-        description="One event or series, local or imported.",
+        description="One event or series of any calendar.",
     )
     async def get_event(event_id: EventId, pool: Pool, principal: Reader):
         return event_out(await find_event(pool, principal, event_id), principal)
@@ -807,15 +965,24 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         response_model=EventOut,
         tags=["Events"],
         summary="Change an event",
-        description="A series changes as a whole. Events of imported calendars are read-only.",
+        description=(
+            "A series changes as a whole. Events of imported and read-only calendars, and those with a "
+            "`read_only_reason`, cannot change. An event already at a provider cannot move to another calendar."
+        ),
     )
     async def update_event(event_id: EventId, body: EventUpdate, pool: Pool, principal: Writer):
         row = await find_event(pool, principal, event_id)
-        await writable_calendar(pool, principal, row["calendar_id"])
+        calendar = await writable_calendar(pool, principal, row["calendar_id"])
+        check_event_writable(row)
         given = body.model_dump(exclude_unset=True)
         target = given.pop("calendar_id", None) or row["calendar_id"]
         if target != row["calendar_id"]:
-            await writable_calendar(pool, principal, target)
+            calendar = await writable_calendar(pool, principal, target)
+            if row["remote_id"] is not None:
+                raise HTTPException(
+                    status.HTTP_409_CONFLICT,
+                    detail="an event at a provider cannot move to another calendar: create it there and delete this one",
+                )
 
         old = store.from_row(row)
         current: dict[str, Any] = {
@@ -846,13 +1013,28 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             old.start_at, old.start_date, old.rrule, old.all_day
         )  # fmt: skip
         event.exdates = [] if moved else old.exdates
+        synced = calendar["kind"] in providers.CONNECTED
+        if synced:
+            check_provider_takes(calendar["kind"], event)
+        base = row["remote_base"]
+        base = json.loads(base) if isinstance(base, str) else base
+        # The colour is cerebro's own: changing only it sends nothing.
+        pending = synced and bool(changed(base, event))
         names = ", ".join(f"{name} = ${n}" for n, name in enumerate(store.COLUMNS, start=3))
-        await pool.execute(
-            f"UPDATE events SET calendar_id = $2, {names}, updated_at = now() WHERE id = $1",
-            event_id,
-            target,
-            *store.values(event),
-        )
+        async with pool.acquire() as conn, conn.transaction():
+            updated = await conn.fetchval(
+                f"UPDATE events SET calendar_id = $2, {names}, updated_at = now() WHERE id = $1 RETURNING id",
+                event_id,
+                target,
+                *store.values(event),
+            )
+            if updated is None:
+                raise not_found("event")
+            if pending:
+                await conn.execute("UPDATE events SET dirty = true, local_changed_at = now() WHERE id = $1", event_id)
+                await push_soon(conn, target)
+            elif not synced:
+                await conn.execute("UPDATE events SET dirty = false, remote_ref = NULL WHERE id = $1", event_id)
         return event_out(await find_event(pool, principal, event_id), principal)
 
     @app.delete(
@@ -860,12 +1042,36 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         response_model=DeleteOut,
         tags=["Events"],
         summary="Delete an event",
-        description="A series is deleted as a whole. Events of imported calendars are read-only.",
+        description=(
+            "A series is deleted as a whole. In a two-way calendar it is deleted at the provider too. Read-only "
+            "events cannot be deleted."
+        ),
     )
     async def delete_event(event_id: EventId, pool: Pool, principal: Writer):
         row = await find_event(pool, principal, event_id)
-        await writable_calendar(pool, principal, row["calendar_id"])
-        await pool.execute("DELETE FROM events WHERE id = $1", event_id)
+        calendar = await writable_calendar(pool, principal, row["calendar_id"])
+        check_event_writable(row)
+        async with pool.acquire() as conn, conn.transaction():
+            held = await conn.fetchrow("SELECT * FROM events WHERE id = $1 FOR UPDATE", event_id)
+            if held is None:
+                raise not_found("event")
+            await conn.execute("DELETE FROM events WHERE id = $1", event_id)
+            if calendar["kind"] in providers.CONNECTED:
+                await conn.execute(
+                    "DELETE FROM events WHERE calendar_id = $1 AND uid = $2 AND recurrence_id <> ''",
+                    held["calendar_id"],
+                    held["uid"],
+                )
+                if held["remote_id"] is not None:
+                    # The only place a deletion bound for a provider is written.
+                    await conn.execute(
+                        "INSERT INTO deletions (calendar_id, remote_id, etag) VALUES ($1, $2, $3) "
+                        "ON CONFLICT (calendar_id, remote_id) DO UPDATE SET etag = excluded.etag, deleted_at = now()",
+                        held["calendar_id"],
+                        held["remote_id"],
+                        held["remote_etag"],
+                    )
+                    await push_soon(conn, held["calendar_id"])
         return {"id": event_id, "status": "deleted"}
 
     # ---------------------------------------------------------------- feed

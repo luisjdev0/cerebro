@@ -107,6 +107,7 @@ const DESTRUCTIVE = new Set([
   'auth POST /users/{name}/password',
   'auth POST /groups/{slug}/scopes',
   'calendar POST /feed/rotate',
+  'calendar POST /integrations/microsoft/certificate/activate',
   'flows POST /runs/{run_id}/abort',
   'hooks POST /hooks/test',
   'hooks POST /hooks/{hook}/run',

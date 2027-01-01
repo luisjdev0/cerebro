@@ -4763,7 +4763,7 @@
                     "calendars"
                   ]
                 },
-                "description": "The caller's own calendars, local and imported: calendars are personal. Creates \"My events\" the first time."
+                "description": "The caller's own calendars, local, imported and connected: calendars are personal. Creates \"My events\" the first time."
               }
             },
             {
@@ -4889,10 +4889,10 @@
                     }
                   ]
                 },
-                "description": "Name and colour; for an imported one also its address and refresh interval.",
+                "description": "Name and colour; for an imported one also its address and refresh interval; for a connected one its refresh interval and `sync_mode`.",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"name\": \"string\",\n  \"color\": \"string\",\n  \"url\": \"string\",\n  \"refresh_minutes\": 15.0\n}",
+                  "raw": "{\n  \"name\": \"string\",\n  \"color\": \"string\",\n  \"url\": \"string\",\n  \"refresh_minutes\": 15.0,\n  \"sync_mode\": \"two_way\",\n  \"discard_pending\": false\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -4925,11 +4925,11 @@
                     }
                   ]
                 },
-                "description": "Deletes it with all its events. \"My events\" cannot be deleted."
+                "description": "Deletes it with all its events. \"My events\" cannot be deleted. A connected calendar stops being synchronized: only the copy here is removed, nothing at the provider."
               }
             },
             {
-              "name": "Refresh an imported calendar now",
+              "name": "Refresh an imported or connected calendar now",
               "request": {
                 "method": "POST",
                 "header": [],
@@ -4953,7 +4953,260 @@
                     }
                   ]
                 },
-                "description": "Reads the source again and answers with the outcome."
+                "description": "Reads the source again, sends the pending changes of a two-way one, and answers with the outcome."
+              }
+            }
+          ]
+        },
+        {
+          "name": "connections",
+          "item": [
+            {
+              "name": "List your connected accounts",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/calendar/connections",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "calendar",
+                    "connections"
+                  ]
+                },
+                "description": "The caller's own accounts. `status` is `reauth` when the account has to be connected again."
+              }
+            },
+            {
+              "name": "Connect a CalDAV account",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/calendar/connections/caldav",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "calendar",
+                    "connections",
+                    "caldav"
+                  ]
+                },
+                "description": "Server address, user name and app password, checked before they are stored. The same account again renews its password. Only public https addresses unless the operator allows private ones.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"server_url\": \"string\",\n  \"username\": \"string\",\n  \"password\": \"string\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Finish connecting an account",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/calendar/connections/oauth/complete",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "calendar",
+                    "connections",
+                    "oauth",
+                    "complete"
+                  ]
+                },
+                "description": "Give `code` and `state`, or paste the whole landing address as `callback_url`. The signed-in user must be the one who started.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"callback_url\": \"string\",\n  \"code\": \"string\",\n  \"state\": \"string\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Start connecting a Google or Microsoft account",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/calendar/connections/oauth/start",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "calendar",
+                    "connections",
+                    "oauth",
+                    "start"
+                  ]
+                },
+                "description": "Gives the address to open at the provider. The `state` works once, for ten minutes, and only for the user who asked. With `mode` `paste` the browser lands on an http://localhost address that does not load: the person copies it into `POST /connections/oauth/complete`.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"provider\": \"google\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Disconnect an account",
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/calendar/connections/:connection_id",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "calendar",
+                    "connections",
+                    ":connection_id"
+                  ],
+                  "variable": [
+                    {
+                      "key": "connection_id",
+                      "value": "",
+                      "description": "path parameter"
+                    }
+                  ]
+                },
+                "description": "Removes the account and the local copy of its calendars, with the changes not sent yet. Nothing is deleted at the provider."
+              }
+            },
+            {
+              "name": "List the calendars of an account",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/calendar/connections/:connection_id/calendars",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "calendar",
+                    "connections",
+                    ":connection_id",
+                    "calendars"
+                  ],
+                  "variable": [
+                    {
+                      "key": "connection_id",
+                      "value": "",
+                      "description": "path parameter"
+                    }
+                  ]
+                },
+                "description": "Asks the provider. `calendar_id` names the ones synchronized already."
+              }
+            },
+            {
+              "name": "Synchronize a calendar of an account",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/calendar/connections/:connection_id/calendars",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "calendar",
+                    "connections",
+                    ":connection_id",
+                    "calendars"
+                  ],
+                  "variable": [
+                    {
+                      "key": "connection_id",
+                      "value": "",
+                      "description": "path parameter"
+                    }
+                  ]
+                },
+                "description": "Adds it as a calendar, two-way or read-only, and reads it once before answering.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"remote_id\": \"string\",\n  \"sync_mode\": \"two_way\",\n  \"name\": \"string\",\n  \"color\": \"string\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Synchronize an account now",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/calendar/connections/:connection_id/sync",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "calendar",
+                    "connections",
+                    ":connection_id",
+                    "sync"
+                  ],
+                  "variable": [
+                    {
+                      "key": "connection_id",
+                      "value": "",
+                      "description": "path parameter"
+                    }
+                  ]
+                },
+                "description": "Every calendar synchronized from it. Each one says its outcome in `sync_error`."
               }
             }
           ]
@@ -4982,7 +5235,7 @@
                     "events"
                   ]
                 },
-                "description": "In a local calendar of the caller's own.",
+                "description": "In a local or two-way calendar of the caller's own. Connected ones are sent shortly after.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"calendar_id\": \"00000000-0000-0000-0000-000000000000\",\n  \"title\": \"string\",\n  \"start\": \"string\",\n  \"end\": \"string\",\n  \"all_day\": false,\n  \"timezone\": \"UTC\",\n  \"rrule\": \"string\",\n  \"description\": \"string\",\n  \"location\": \"string\",\n  \"reminder_minutes\": [\n    0.0\n  ],\n  \"color\": \"string\"\n}",
@@ -5018,7 +5271,7 @@
                     }
                   ]
                 },
-                "description": "One event or series, local or imported."
+                "description": "One event or series of any calendar."
               }
             },
             {
@@ -5050,7 +5303,7 @@
                     }
                   ]
                 },
-                "description": "A series changes as a whole. Events of imported calendars are read-only.",
+                "description": "A series changes as a whole. Events of imported and read-only calendars, and those with a `read_only_reason`, cannot change. An event already at a provider cannot move to another calendar.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"calendar_id\": \"00000000-0000-0000-0000-000000000000\",\n  \"title\": \"string\",\n  \"start\": \"string\",\n  \"end\": \"string\",\n  \"all_day\": false,\n  \"timezone\": \"string\",\n  \"rrule\": \"string\",\n  \"description\": \"string\",\n  \"location\": \"string\",\n  \"reminder_minutes\": [\n    0.0\n  ],\n  \"color\": \"string\"\n}",
@@ -5086,7 +5339,7 @@
                     }
                   ]
                 },
-                "description": "A series is deleted as a whole. Events of imported calendars are read-only."
+                "description": "A series is deleted as a whole. In a two-way calendar it is deleted at the provider too. Read-only events cannot be deleted."
               }
             }
           ]
@@ -5239,6 +5492,170 @@
           ]
         },
         {
+          "name": "integrations",
+          "item": [
+            {
+              "name": "List the integrations",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/calendar/integrations",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "calendar",
+                    "integrations"
+                  ]
+                },
+                "description": "Administrators only. Each provider with its state, the number of connected accounts (never whose, nor what they hold), the redirect address to register and when the credential expires."
+              }
+            },
+            {
+              "name": "Download the public certificate",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/calendar/integrations/microsoft/certificate",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "calendar",
+                    "integrations",
+                    "microsoft",
+                    "certificate"
+                  ],
+                  "query": [
+                    {
+                      "key": "pending",
+                      "value": "false",
+                      "disabled": true,
+                      "description": "The one waiting to be activated, not the one in use."
+                    }
+                  ]
+                },
+                "description": "Administrators only. The PEM file to upload to Entra. The private key never leaves the server."
+              }
+            },
+            {
+              "name": "Generate a certificate",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/calendar/integrations/microsoft/certificate",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "calendar",
+                    "integrations",
+                    "microsoft",
+                    "certificate"
+                  ]
+                },
+                "description": "Administrators only. A new key pair. When there is a certificate in use the new one waits as `pending_certificate` until it is uploaded to Entra and activated."
+              }
+            },
+            {
+              "name": "Start using the pending certificate",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/calendar/integrations/microsoft/certificate/activate",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "calendar",
+                    "integrations",
+                    "microsoft",
+                    "certificate",
+                    "activate"
+                  ]
+                },
+                "description": "Administrators only. After uploading it to Entra. The previous private key is discarded."
+              }
+            },
+            {
+              "name": "Set up an integration",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/calendar/integrations/:provider",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "calendar",
+                    "integrations",
+                    ":provider"
+                  ],
+                  "variable": [
+                    {
+                      "key": "provider",
+                      "value": "",
+                      "description": "path parameter"
+                    }
+                  ]
+                },
+                "description": "Administrators only. Stores the client id and the credential. Microsoft uses a certificate unless `credential_type` is `secret`; the first one is generated here.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"client_id\": \"string\",\n  \"client_secret\": \"string\",\n  \"secret_expires_on\": \"2026-01-01\",\n  \"tenant\": \"string\",\n  \"credential_type\": \"secret\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Remove an integration",
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/calendar/integrations/:provider",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "calendar",
+                    "integrations",
+                    ":provider"
+                  ],
+                  "variable": [
+                    {
+                      "key": "provider",
+                      "value": "",
+                      "description": "path parameter"
+                    }
+                  ]
+                },
+                "description": "Administrators only. Forgets the client id, the secret and the certificate. Connected accounts stay, and stop synchronizing until it is set up again."
+              }
+            }
+          ]
+        },
+        {
           "name": "items",
           "item": [
             {
@@ -5301,7 +5718,76 @@
                     }
                   ]
                 },
-                "description": "Events of the caller's own and imported calendars (series expanded), plus the planner task due dates and project and stage target dates they have access to and, for administrators, scheduled hook runs; each item says its `source`. `unavailable` names sources whose module is not deployed."
+                "description": "Events of the caller's own, imported and connected calendars (series expanded), plus the planner task due dates and project and stage target dates they have access to and, for administrators, scheduled hook runs; each item says its `source`. `unavailable` names sources whose module is not deployed."
+              }
+            }
+          ]
+        },
+        {
+          "name": "oauth",
+          "item": [
+            {
+              "name": "Return address of a provider sign-in",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/calendar/oauth/callback",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "calendar",
+                    "oauth",
+                    "callback"
+                  ],
+                  "query": [
+                    {
+                      "key": "code",
+                      "value": "string",
+                      "disabled": true,
+                      "description": "Authorization code."
+                    },
+                    {
+                      "key": "state",
+                      "value": "string",
+                      "disabled": true,
+                      "description": "The state of the sign-in."
+                    },
+                    {
+                      "key": "error",
+                      "value": "string",
+                      "disabled": true,
+                      "description": "Why the provider refused."
+                    }
+                  ]
+                },
+                "description": "Where the provider sends the browser. It attaches nothing: it only hands `code` and `state` to the portal, in the fragment of `/calendar/connect`. Needs no token."
+              }
+            }
+          ]
+        },
+        {
+          "name": "providers",
+          "item": [
+            {
+              "name": "List what can be connected",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/calendar/providers",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "calendar",
+                    "providers"
+                  ]
+                },
+                "description": "Which providers this server offers, and how each one is connected."
               }
             }
           ]

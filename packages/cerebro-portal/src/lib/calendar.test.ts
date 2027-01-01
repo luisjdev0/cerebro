@@ -199,6 +199,9 @@ describe('the event form', () => {
     reminder_minutes: [10],
     read_only: false,
     editable: true,
+    read_only_reason: null,
+    read_only_detail: null,
+    sync_pending: false,
   };
 
   it("edits the wall clock of the event's zone and sends only what changed", () => {

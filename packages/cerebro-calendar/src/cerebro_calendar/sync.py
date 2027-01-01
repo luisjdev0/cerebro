@@ -1,20 +1,25 @@
-"""Refreshes imported calendars: on a schedule inside the API process, and when asked."""
+"""Refreshes imported and connected calendars: on a schedule inside the API process, and when asked."""
 
 from __future__ import annotations
 
 import asyncio
 import logging
+import time
 import uuid
 
 import asyncpg
+import httpx
 
-from cerebro_calendar import ics, providers, secretbox, store
+from cerebro_calendar import engine, ics, integrations, providers, secretbox, store
 from cerebro_calendar.config import Settings
 from cerebro_calendar.fetcher import FetchError, Fetcher
+from cerebro_calendar.remote.base import AuthError, ProviderError
 
 logger = logging.getLogger("cerebro_calendar.sync")
 
-LEASE_SECONDS = 180
+LEASE_SECONDS = 600
+SYNC_SECONDS = 480  # one connected calendar, within its lease
+WARN_EVERY = 86400
 BATCH = 20
 
 
@@ -31,6 +36,10 @@ class Syncer:
             max_bytes=settings.calendar_max_bytes,
             timeout=settings.calendar_fetch_timeout,
         )
+        # How connected calendars reach their provider.
+        self.transport: httpx.AsyncBaseTransport | None = None  # tests
+        self.dav = Fetcher(allow_private=settings.calendar_allow_private_urls, timeout=settings.calendar_fetch_timeout)
+        self._warned = 0.0
         # Parsing a file takes memory: two at a time, whoever asks.
         self._slots = asyncio.Semaphore(2)
         self._task: asyncio.Task | None = None
@@ -49,16 +58,23 @@ class Syncer:
                 await self.tick()
             except Exception as exc:  # noqa: BLE001
                 # The kind only: a traceback could carry an address.
-                logger.error("the refresh of imported calendars failed: %s", type(exc).__name__)
+                logger.error("the refresh of calendars failed: %s", type(exc).__name__)
             await asyncio.sleep(self.settings.calendar_tick_seconds)
 
     async def tick(self) -> int:
         """Refreshes the calendars that are due; those of revoked users are left alone."""
+        await self.pool.execute("DELETE FROM oauth_states WHERE expires_at < now()")
+        if time.monotonic() - self._warned > WARN_EVERY or not self._warned:
+            self._warned = time.monotonic()
+            for warning in await integrations.warnings(self.pool):
+                logger.warning("%s", warning)
         due = await self.pool.fetch(
             """
             SELECT c.id FROM calendars c
             LEFT JOIN cerebro_auth.users u ON u.id = c.created_by_user_id
+            LEFT JOIN connections k ON k.id = c.connection_id
             WHERE c.kind <> 'local' AND c.next_sync_at <= now() AND u.revoked_at IS NULL
+              AND k.status IS DISTINCT FROM 'reauth'
               AND (c.syncing_until IS NULL OR c.syncing_until < now())
             ORDER BY c.next_sync_at LIMIT $1
             """,
@@ -73,6 +89,7 @@ class Syncer:
 
     async def sync(self, calendar_id: uuid.UUID) -> None:
         """One refresh. A failure is recorded on the calendar and keeps the events it had."""
+        started = await self.pool.fetchval("SELECT now()")
         calendar = await self.pool.fetchrow(
             """
             UPDATE calendars SET syncing_until = now() + make_interval(secs => $2)
@@ -87,26 +104,60 @@ class Syncer:
         error: str | None = None
         try:
             async with self._slots:
-                error = await self._pull(calendar)
-        except (FetchError, ics.IcsError, secretbox.SecretError) as exc:
+                if calendar["kind"] == providers.IMPORT:
+                    error = await self._pull(calendar)
+                else:
+                    async with asyncio.timeout(SYNC_SECONDS):
+                        error = await self._exchange(calendar)
+        except (FetchError, ics.IcsError, secretbox.SecretError, ProviderError) as exc:
             error = str(exc)
+            if isinstance(exc, AuthError) and calendar["connection_id"] is not None:
+                await self.pool.execute(
+                    "UPDATE connections SET status = 'reauth', error = $2, updated_at = now() WHERE id = $1",
+                    calendar["connection_id"],
+                    error,
+                )
+        except TimeoutError:
+            error = "the synchronization took too long"
         except Exception as exc:  # noqa: BLE001
             logger.error("calendar %s: refresh failed: %s", calendar_id, type(exc).__name__)
             error = "the refresh failed"
         finally:
             await self.pool.execute(
                 """
-                UPDATE calendars SET syncing_until = NULL, last_attempt_at = now(), sync_error = $2,
-                       next_sync_at = now() + make_interval(mins => refresh_minutes)
+                UPDATE calendars c SET syncing_until = NULL, last_attempt_at = now(), sync_error = $2,
+                       next_sync_at = CASE
+                           -- changed here while it ran: send it at once
+                           WHEN EXISTS (SELECT 1 FROM events e WHERE e.calendar_id = c.id AND e.dirty AND e.local_changed_at > $3)
+                             OR EXISTS (SELECT 1 FROM deletions d WHERE d.calendar_id = c.id AND d.deleted_at > $3)
+                           THEN now() ELSE now() + make_interval(mins => refresh_minutes) END
                 WHERE id = $1
                 """,
                 calendar_id,
                 error,
+                started,
             )
+
+    async def _exchange(self, calendar: asyncpg.Record) -> str | None:
+        """A connected calendar: read and apply, then send."""
+        connection = await self.pool.fetchrow("SELECT * FROM connections WHERE id = $1", calendar["connection_id"])
+        if connection is None:
+            return None
+        if connection["status"] == "reauth":
+            return connection["error"] or "connect the account again"
+        client = providers.client(self.pool, self.settings, connection, transport=self.transport, dav=self.dav)
+        skipped = await engine.pull(self.pool, client, calendar, self.settings.calendar_sync_max_events)
+        current = await self.pool.fetchrow("SELECT * FROM calendars WHERE id = $1", calendar["id"])
+        if current is None:
+            return None
+        notes = [await engine.push(self.pool, client, current)]
+        if skipped:
+            notes.append(f"{skipped} events could not be read")
+        return "; ".join(n for n in notes if n) or None
 
     async def _pull(self, calendar: asyncpg.Record) -> str | None:
         url = secretbox.decrypt(self.settings.calendar_secret_key, calendar["source_url_enc"])
-        fetched = await providers.PROVIDERS[calendar["kind"]].pull(
+        fetched = await providers.ICS.pull(
             self.fetcher, url, etag=calendar["etag"], last_modified=calendar["last_modified"]
         )
         if fetched.content is None:

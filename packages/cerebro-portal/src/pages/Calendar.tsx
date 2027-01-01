@@ -1,7 +1,7 @@
 // Month and week of the person's calendar. The side bar holds the calendars and, when something is
 // tapped, what it is; tapping it again closes it.
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Button, Sheet, usePhone } from 'tabdeck-ui';
@@ -13,6 +13,7 @@ import { useSidePanel } from '../components/SplitView';
 import { useFirstWeekday } from '../lib/preferences';
 import { useAuth } from '../lib/auth';
 import {
+  CONNECTIONS_PATH,
   entriesByDay,
   eventUrl,
   isDay,
@@ -135,17 +136,12 @@ export function Calendar() {
   // After the search's own navigation to this screen, which would otherwise take over the new tab.
   useIntent('calendar', () => setTimeout(create));
 
-  const nameOf = (id: string | null | undefined) => {
-    const found = calendars.find((c) => c.id === id);
-    return found ? calendarName(found) : null;
-  };
-
   const detail = entry ? (
     <EntryDetail
       key={entry.key}
       entry={entry}
       capped={capped.has(entry.day)}
-      calendarName={nameOf(entry.item.calendar_id)}
+      calendar={calendars.find((c) => c.id === entry.item.calendar_id)}
       onClose={close}
       onEdit={() => navigate(eventUrl(entry.item.id), { state: { docTitle: entry.item.title } })}
       onDeleted={() => {
@@ -209,6 +205,11 @@ export function Calendar() {
         {error && (
           <p role="alert" className="cb-error cb-cal__note">
             {t('calendar.errors.load')} <button type="button" className="cb-link" onClick={() => void reload()}>{t('calendar.retry')}</button>
+          </p>
+        )}
+        {calendars.some((c) => c.needs_reconnect) && (
+          <p className="cb-muted cb-cal__note">
+            {t('calendar.needsReconnect')} <Link className="cb-link" to={CONNECTIONS_PATH}>{t('nav.connections')}</Link>
           </p>
         )}
         {loaded?.truncated && <p className="cb-muted cb-cal__note">{t('calendar.truncated')}</p>}

@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added (connected calendars)
+
+- Two-way synchronization of events with Google Calendar, Microsoft (Outlook) and CalDAV (Apple and others),
+  chosen per calendar as two-way or read-only; the most recent change wins. Tasks, project dates and schedules
+  are never sent. Removing or disconnecting deletes nothing at the provider.
+- Administrators set up Google and Microsoft (certificate or secret, with expiry warnings); each person connects
+  their own accounts, which nobody else reaches. API under `/integrations`, `/providers` and `/connections`,
+  `cerebro calendar connect|accounts|link|integrations|...`, and `CalendarClient`.
+- **Portal.** **Calendar › Connections** connects Google, Outlook and CalDAV accounts (also where the sign-in
+  address has to be pasted), chooses their calendars as two-way or read-only, and manages the accounts.
+  **Administration › Integrations** sets up Google and Microsoft. Events of two-way calendars can be edited and
+  deleted, and those that cannot say why.
+- **`cerebro-calendar`** `003_calendar_sync.sql`. `CALENDAR_SECRET_KEY` is required for it; new
+  `CALENDAR_SYNC_MAX_EVENTS`. The gateway keeps the sign-in return out of its log.
+- **Skill.** `references/calendar.md` changed; re-install the skill to get it.
+
 ### Changed (calendar day)
 
 - In the month view the whole day opens its detail, not only its number.

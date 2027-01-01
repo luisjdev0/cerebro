@@ -43,12 +43,13 @@
 # cerebro-mcp, so that OAuth discovery announces https behind a TLS proxy without any setting.
 # It only shapes the URLs in the answer to whoever sent it.
 {
-	# A calendar feed carries its only credential in the path: kept out of anything Caddy logs.
+	# A calendar feed carries its only credential in the path, and the return of a provider sign-in its
+	# code in the query: both kept out of anything Caddy logs.
 	log {
 		format filter {
 			wrap console
 			fields {
-				request>uri regexp "/feed/[A-Za-z0-9_%-]+" "/feed/redacted"
+				request>uri regexp "(/feed/)[A-Za-z0-9_%-]+|(/oauth/callback\?).*" "$1$2[redacted]"
 			}
 		}
 	}

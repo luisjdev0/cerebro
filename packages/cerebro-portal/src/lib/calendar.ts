@@ -13,11 +13,23 @@ export const connectUrl = (ref = 'new') => `${CONNECTIONS_PATH}?connect=${enc(re
 
 export type Source = 'event' | 'external' | 'task' | 'project' | 'stage' | 'hook';
 
+/** The kinds that are synchronized with an account of the person's at a provider. */
+export type ConnectedKind = 'google' | 'microsoft' | 'caldav';
+export type CalendarKind = 'local' | 'ics' | ConnectedKind;
+export type SyncMode = 'two_way' | 'read_only';
+
 export type CalendarRow = {
   id: string;
   name: string;
   color: string;
-  kind: 'local' | 'ics';
+  kind: CalendarKind;
+  /** Only connected calendars have these. */
+  connection_id: string | null;
+  account: string | null;
+  sync_mode: SyncMode | null;
+  remote_writable: boolean | null;
+  pending_changes: number;
+  needs_reconnect: boolean;
   is_default: boolean;
   read_only: boolean;
   mine: boolean;
@@ -69,6 +81,11 @@ export type CalendarEvent = {
   reminder_minutes: number[];
   read_only: boolean;
   editable: boolean;
+  /** Why an event of a two-way calendar cannot be changed here. */
+  read_only_reason: string | null;
+  read_only_detail: string | null;
+  /** Changed here and not sent to the provider yet. */
+  sync_pending: boolean;
 };
 
 export type Feed = {
@@ -84,7 +101,7 @@ export const browserZone = (): string => Intl.DateTimeFormat().resolvedOptions()
 export const listCalendars = () => api<{ items: CalendarRow[] }>(`${BASE}/calendars`).then((r) => r.items);
 export const importCalendar = (body: { name: string; url: string; color: string; refresh_minutes: number }) =>
   api<CalendarRow>(`${BASE}/calendars/import`, { method: 'POST', json: body });
-export const updateCalendar = (id: string, patch: { name?: string; color?: string; refresh_minutes?: number }) =>
+export const updateCalendar = (id: string, patch: { name?: string; color?: string; refresh_minutes?: number; sync_mode?: SyncMode; discard_pending?: boolean }) =>
   api<CalendarRow>(`${BASE}/calendars/${enc(id)}`, { method: 'PATCH', json: patch });
 export const deleteCalendar = (id: string) => api<unknown>(`${BASE}/calendars/${enc(id)}`, { method: 'DELETE' });
 export const syncCalendar = (id: string) => api<CalendarRow>(`${BASE}/calendars/${enc(id)}/sync`, { method: 'POST' });
@@ -519,8 +536,11 @@ export function updateBody(form: EventForm, initial: EventForm): Record<string, 
 export const COLORS = ['#3b82f6', '#d97706', '#7c3aed', '#64748b', '#16a34a', '#0d9488', '#db2777', '#dc2626'];
 export const REFRESH_CHOICES = [15, 30, 60, 180, 360, 720, 1440];
 
-export type SyncState = 'ok' | 'error' | 'pending';
-export const syncState = (c: Pick<CalendarRow, 'sync_error' | 'last_sync_at'>): SyncState => (c.sync_error ? 'error' : c.last_sync_at ? 'ok' : 'pending');
+export const isConnected = (kind: CalendarKind | undefined): kind is ConnectedKind => kind === 'google' || kind === 'microsoft' || kind === 'caldav';
+
+export type SyncState = 'ok' | 'error' | 'pending' | 'reauth';
+export const syncState = (c: Pick<CalendarRow, 'sync_error' | 'last_sync_at'> & { needs_reconnect?: boolean }): SyncState =>
+  c.needs_reconnect ? 'reauth' : c.sync_error ? 'error' : c.last_sync_at ? 'ok' : 'pending';
 
 export function ago(iso: string, lang: string, now = Date.now()): string {
   const seconds = Math.round((new Date(iso).getTime() - now) / 1000);

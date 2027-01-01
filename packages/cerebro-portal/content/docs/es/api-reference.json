@@ -1305,7 +1305,9 @@
       "Calendars": "Calendarios",
       "Items": "Elementos",
       "Events": "Eventos",
-      "Feed": "Suscripción"
+      "Feed": "Suscripción",
+      "Integrations": "Integraciones",
+      "Connections": "Cuentas conectadas"
     },
     "operations": {
       "health_health_get": {
@@ -1314,7 +1316,7 @@
       },
       "list_calendars_calendars_get": {
         "summary": "Listar calendarios",
-        "description": "Los calendarios propios de quien llama, locales e importados: los calendarios son personales. La primera vez crea su \"My events\".",
+        "description": "Los calendarios propios de quien llama, locales, importados y conectados: los calendarios son personales. La primera vez crea su \"My events\".",
         "params": {
           "authorization": "`Bearer <token>`: un token de API o de sesión."
         }
@@ -1343,7 +1345,7 @@
       },
       "update_calendar_calendars__calendar_id__patch": {
         "summary": "Editar un calendario",
-        "description": "Nombre y color; en uno importado también su dirección y cada cuánto se actualiza.",
+        "description": "Nombre y color; en uno importado también su dirección y cada cuánto se actualiza; en uno conectado, cada cuánto se actualiza y su `sync_mode`.",
         "params": {
           "calendar_id": "Id del calendario.",
           "authorization": "`Bearer <token>`: un token de API o de sesión."
@@ -1351,7 +1353,7 @@
       },
       "delete_calendar_calendars__calendar_id__delete": {
         "summary": "Eliminar un calendario",
-        "description": "Lo elimina con todos sus eventos. \"My events\" no se puede eliminar.",
+        "description": "Lo elimina con todos sus eventos. \"My events\" no se puede eliminar. Un calendario conectado deja de sincronizarse: solo se quita la copia de aquí, nada en el proveedor.",
         "params": {
           "calendar_id": "Id del calendario.",
           "authorization": "`Bearer <token>`: un token de API o de sesión."
@@ -1359,7 +1361,7 @@
       },
       "sync_calendar_calendars__calendar_id__sync_post": {
         "summary": "Actualizar ahora un calendario importado",
-        "description": "Vuelve a leer el origen y responde con el resultado.",
+        "description": "Vuelve a leer el origen, envía los cambios pendientes de uno de doble vía y responde con el resultado.",
         "params": {
           "calendar_id": "Id del calendario.",
           "authorization": "`Bearer <token>`: un token de API o de sesión."
@@ -1367,7 +1369,7 @@
       },
       "list_items_items_get": {
         "summary": "Listar lo que cae en un intervalo",
-        "description": "Eventos de los calendarios propios e importados de quien llama (con las series expandidas), más los vencimientos de tareas y las fechas objetivo de proyectos y etapas a los que tiene acceso y, para administradores, ejecuciones programadas; cada elemento indica su `source`. `unavailable` nombra los orígenes cuyo módulo no está desplegado.",
+        "description": "Eventos de los calendarios propios, importados y conectados de quien llama (con las series expandidas), más los vencimientos de tareas y las fechas objetivo de proyectos y etapas a los que tiene acceso y, para administradores, ejecuciones programadas; cada elemento indica su `source`. `unavailable` nombra los orígenes cuyo módulo no está desplegado.",
         "params": {
           "start": "Primer día o instante. Hoy si falta.",
           "end": "Último día (incluido) o instante. 30 días después de `start` si falta.",
@@ -1396,7 +1398,7 @@
       },
       "update_event_events__event_id__patch": {
         "summary": "Editar un evento",
-        "description": "Una serie cambia entera. Los eventos de calendarios importados son de solo lectura.",
+        "description": "Una serie cambia entera. Los eventos de calendarios importados o de solo lectura, y los que tienen `read_only_reason`, no se pueden cambiar. Un evento que ya está en un proveedor no puede pasar a otro calendario.",
         "params": {
           "event_id": "Id del evento.",
           "authorization": "`Bearer <token>`: un token de API o de sesión."
@@ -1404,7 +1406,7 @@
       },
       "delete_event_events__event_id__delete": {
         "summary": "Eliminar un evento",
-        "description": "Una serie se elimina entera. Los eventos de calendarios importados son de solo lectura.",
+        "description": "Una serie se elimina entera. En un calendario de doble vía se elimina también en el proveedor. Los eventos de solo lectura no se pueden eliminar.",
         "params": {
           "event_id": "Id del evento.",
           "authorization": "`Bearer <token>`: un token de API o de sesión."
@@ -1444,6 +1446,127 @@
         "params": {
           "token": "El secreto del enlace."
         }
+      },
+      "add_remote_calendar_connections__connection_id__calendars_post": {
+        "summary": "Sincronizar un calendario de una cuenta",
+        "description": "Añade a cerebro uno de los calendarios de la cuenta, en doble vía o solo lectura, y lo sincroniza una vez antes de responder.",
+        "params": {
+          "connection_id": "Id de la conexión.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "list_remote_calendars_connections__connection_id__calendars_get": {
+        "summary": "Listar los calendarios de una cuenta",
+        "description": "Pregunta al proveedor. `calendar_id` señala los que ya se sincronizan.",
+        "params": {
+          "connection_id": "Id de la conexión.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "list_integrations_integrations_get": {
+        "summary": "Listar las integraciones",
+        "description": "Solo administradores. Cada proveedor con su estado, el número de cuentas conectadas (nunca de quién ni qué contienen), la dirección de retorno que hay que registrar y cuándo caduca la credencial.",
+        "params": {
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "save_integration_integrations__provider__put": {
+        "summary": "Configurar una integración",
+        "description": "Solo administradores. Guarda el id de cliente y la credencial. Microsoft usa un certificado salvo que `credential_type` sea `secret`; el primero se genera aquí.",
+        "params": {
+          "provider": "`google` o `microsoft`.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "delete_integration_integrations__provider__delete": {
+        "summary": "Quitar una integración",
+        "description": "Solo administradores. Olvida el id de cliente, el secreto y el certificado. Las cuentas conectadas se conservan y dejan de sincronizarse hasta que se vuelva a configurar.",
+        "params": {
+          "provider": "`google` o `microsoft`.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "create_certificate_integrations_microsoft_certificate_post": {
+        "summary": "Generar un certificado",
+        "description": "Solo administradores. Un par de claves nuevo. Si ya hay un certificado en uso, el nuevo queda como `pending_certificate` hasta que se suba a Entra y se active.",
+        "params": {
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "download_certificate_integrations_microsoft_certificate_get": {
+        "summary": "Descargar el certificado público",
+        "description": "Solo administradores. El archivo PEM que se sube a Entra. La clave privada nunca sale del servidor.",
+        "params": {
+          "pending": "El que espera ser activado, no el que está en uso.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "activate_certificate_integrations_microsoft_certificate_activate_post": {
+        "summary": "Empezar a usar el certificado pendiente",
+        "description": "Solo administradores. Después de subirlo a Entra. La clave privada anterior se descarta.",
+        "params": {
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "list_providers_providers_get": {
+        "summary": "Listar lo que se puede conectar",
+        "description": "Qué proveedores ofrece este servidor y cómo se conecta cada uno.",
+        "params": {
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "list_connections_connections_get": {
+        "summary": "Listar tus cuentas conectadas",
+        "description": "Las cuentas propias de quien llama. `status` es `reauth` cuando hay que volver a conectar la cuenta.",
+        "params": {
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "start_connection_connections_oauth_start_post": {
+        "summary": "Empezar a conectar una cuenta de Google o Microsoft",
+        "description": "Da la dirección que hay que abrir en el proveedor. El `state` sirve una sola vez, durante diez minutos y solo para quien lo pidió. Con `mode` `paste` el navegador termina en una dirección http://localhost que no carga: la persona la copia en `POST /connections/oauth/complete`.",
+        "params": {
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "oauth_callback_oauth_callback_get": {
+        "summary": "Dirección de retorno del inicio de sesión",
+        "description": "Adonde el proveedor envía el navegador. No conecta nada: solo entrega `code` y `state` al portal, en el fragmento de `/calendar/connect`. No necesita token.",
+        "params": {
+          "code": "Código de autorización.",
+          "state": "El state del inicio de sesión.",
+          "error": "Por qué se negó el proveedor."
+        }
+      },
+      "complete_connection_connections_oauth_complete_post": {
+        "summary": "Terminar de conectar una cuenta",
+        "description": "Envía `code` y `state`, o pega la dirección completa de llegada en `callback_url`. Quien ha iniciado sesión tiene que ser quien empezó.",
+        "params": {
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "connect_caldav_connections_caldav_post": {
+        "summary": "Conectar una cuenta CalDAV",
+        "description": "Dirección del servidor, usuario y contraseña de aplicación, comprobados antes de guardarlos. La misma cuenta otra vez renueva su contraseña. Solo direcciones https públicas, salvo que el operador permita las privadas.",
+        "params": {
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "sync_connection_connections__connection_id__sync_post": {
+        "summary": "Sincronizar una cuenta ahora",
+        "description": "Todos los calendarios sincronizados desde ella. Cada uno dice su resultado en `sync_error`.",
+        "params": {
+          "connection_id": "Id de la conexión.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "delete_connection_connections__connection_id__delete": {
+        "summary": "Desconectar una cuenta",
+        "description": "Quita la cuenta y la copia local de sus calendarios, con los cambios aún no enviados. Nada se elimina en el proveedor.",
+        "params": {
+          "connection_id": "Id de la conexión.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
       }
     },
     "fields": {
@@ -1456,7 +1579,7 @@
       "CalendarUpdate.name": "Nombre nuevo.",
       "CalendarUpdate.color": "Color nuevo como `#rrggbb`.",
       "CalendarUpdate.url": "Calendarios importados: dirección nueva. Sus eventos se sustituyen.",
-      "CalendarUpdate.refresh_minutes": "Calendarios importados: cada cuánto se vuelve a leer.",
+      "CalendarUpdate.refresh_minutes": "Calendarios importados y conectados: cada cuánto se vuelve a leer.",
       "EventCreate.calendar_id": "Calendario al que se añade. \"My events\" de quien llama si falta.",
       "EventCreate.title": "Qué es.",
       "EventCreate.start": "`YYYY-MM-DD` en un evento de día completo; si no, fecha y hora ISO 8601; sin desfase se lee en `timezone`.",
@@ -1479,7 +1602,25 @@
       "EventUpdate.location": "Lugar nuevo.",
       "EventUpdate.reminder_minutes": "Recordatorios nuevos, la lista completa.",
       "EventUpdate.color": "Color nuevo; null o vacío vuelve al del calendario.",
-      "FeedUpdate.sources": "Qué incluye el enlace. `hook` solo para administradores."
+      "FeedUpdate.sources": "Qué incluye el enlace. `hook` solo para administradores.",
+      "CalDavIn.server_url": "Dirección del servidor, como https://caldav.icloud.com.",
+      "CalDavIn.username": "Usuario (en iCloud, la dirección de la cuenta de Apple).",
+      "CalDavIn.password": "Contraseña de aplicación. Se guarda cifrada y nunca se devuelve.",
+      "CalendarUpdate.sync_mode": "Calendarios conectados: si los cambios hechos aquí se envían al proveedor.",
+      "CalendarUpdate.discard_pending": "Con `sync_mode` `read_only`: descarta los cambios aún sin enviar, en vez de negarse.",
+      "CompleteIn.callback_url": "La dirección completa en la que terminó el navegador, pegada. En lugar de `code` y `state`.",
+      "CompleteIn.code": "El `code` que devolvió el proveedor.",
+      "CompleteIn.state": "El `state` que devolvió el proveedor.",
+      "IntegrationIn.client_id": "Id de cliente (Google) o id de aplicación (Microsoft).",
+      "IntegrationIn.client_secret": "Secreto de cliente. Se guarda cifrado y nunca se devuelve; si no se envía, se conserva.",
+      "IntegrationIn.secret_expires_on": "Cuándo caduca el secreto, para avisar antes. Con null se olvida.",
+      "IntegrationIn.tenant": "Microsoft: `common` (por defecto), `organizations`, `consumers` o el id del directorio.",
+      "IntegrationIn.credential_type": "Microsoft: `certificate` (por defecto) o `secret`. Google usa un secreto.",
+      "RemoteCalendarIn.remote_id": "`remote_id` de uno de los calendarios de la cuenta.",
+      "RemoteCalendarIn.sync_mode": "`two_way` o `read_only`. Si no se envía, doble vía cuando la cuenta puede escribirlo.",
+      "RemoteCalendarIn.name": "Nombre en cerebro; el del proveedor si falta.",
+      "RemoteCalendarIn.color": "Color como `#rrggbb`; el del proveedor si falta.",
+      "StartIn.provider": "Qué cuenta conectar."
     }
   },
   "auth": {

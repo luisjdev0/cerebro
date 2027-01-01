@@ -8,19 +8,27 @@ Tu [calendario](/docs/concepts/calendar) en el portal. La sección **Calendario*
 
 A la derecha, una casilla muestra u oculta cada origen: tus calendarios, **Tareas**, **Proyectos y etapas**, **Programaciones** (solo administradores, ocultas hasta que las pidas) y los calendarios que conectaste. La elección se guarda en este navegador.
 
-Al seleccionar algo, su detalle aparece en ese mismo lugar; seleccionarlo otra vez, o `Escape`, lo cierra. Tus eventos tienen **Editar** y **Eliminar**. Todo lo demás es de solo lectura: las tareas y las fechas enlazan al [planificador](/docs/web-portal/planner) y las ejecuciones a su [programación](/docs/web-portal/schedules). Las ejecuciones de una programación en un mismo día aparecen como una sola entrada con su número, y el detalle lista las horas. Al seleccionar un día en la vista de mes, en cualquier punto fuera de sus entradas, se lista todo lo que hay en él.
+Al seleccionar algo, su detalle aparece en ese mismo lugar; seleccionarlo otra vez, o `Escape`, lo cierra. Tus eventos tienen **Editar** y **Eliminar**, también los de un [calendario conectado](/docs/server/calendar-sync) en dos sentidos: al eliminar uno de esos se elimina también en el proveedor. Un evento que no se puede cambiar dice por qué (por ejemplo, porque tiene invitados). Todo lo demás es de solo lectura: las tareas y las fechas enlazan al [planificador](/docs/web-portal/planner) y las ejecuciones a su [programación](/docs/web-portal/schedules). Las ejecuciones de una programación en un mismo día aparecen como una sola entrada con su número, y el detalle lista las horas. Al seleccionar un día en la vista de mes, en cualquier punto fuera de sus entradas, se lista todo lo que hay en él.
 
 ## Nuevo evento {#event}
 
-**Nuevo evento** abre una pestaña con el título, el inicio y el fin (o **Todo el día**, con el último día incluido), el lugar y la descripción. A la derecha, el calendario donde se **guarda**, su **repetición** y hasta cinco **avisos**. cerebro no envía notificaciones: los avisos viajan en tu enlace de suscripción y los muestra la otra aplicación.
+**Nuevo evento** abre una pestaña con el título, el inicio y el fin (o **Todo el día**, con el último día incluido), el lugar y la descripción. A la derecha, el calendario donde se **guarda**, su **repetición** y hasta cinco **avisos**. cerebro no envía notificaciones: los avisos viajan en tu enlace de suscripción y los muestra la otra aplicación. Se ofrecen los calendarios en los que puedes escribir, incluidos los conectados en dos sentidos; un evento que ya está en un proveedor no puede pasar a otro calendario.
 
 Editar un evento que se repite cambia toda la serie, y eliminarlo también.
 
 ## Conexiones {#connections}
 
-**Calendario › Conexiones** lista los calendarios que conectaste, con su proveedor, el sentido de la sincronización, la última lectura y su estado. Al seleccionar uno se abre un panel para volver a leerlo ahora, cambiar su nombre, color o intervalo, o quitarlo.
+**Calendario › Conexiones** lista los calendarios que conectaste o importaste, con su proveedor, el sentido de la sincronización, la última lectura y su estado. Al seleccionar uno se abre un panel para sincronizarlo ahora, cambiar su nombre, color, intervalo o sentido (dos sentidos o solo lectura), o quitarlo. Pasar a solo lectura con cambios sin enviar pregunta antes de descartarlos. Quitarlo no borra nada en su origen.
 
-**Conectar calendario** acepta un calendario publicado como dirección `.ics`: un nombre, la dirección, un color y cada cuánto leerlo. Es de solo lectura. Las cuentas de Google, Outlook y CalDAV todavía no se conectan.
+Debajo, **Cuentas conectadas** lista tus cuentas. Al seleccionar una puedes elegir más calendarios suyos, sincronizarlos, volver a conectarla cuando el proveedor deja de aceptar la autorización, o desconectarla.
+
+**Conectar calendario** pregunta de dónde es el calendario:
+
+- **Google** u **Outlook / Microsoft 365**: cuando un [administrador los ha configurado](/docs/server/calendar-sync), autorizas a cerebro en el proveedor. En un servidor sin dirección HTTPS el proveedor se abre en otra ventana y termina en una página de `localhost` que no carga; es lo esperado: copia su dirección completa y pégala en cerebro.
+- **Apple, Nextcloud u otro (CalDAV)**: la dirección del servidor, tu usuario y una contraseña de aplicación.
+- **Enlace de calendario (.ics)**: un nombre, la dirección, un color y cada cuánto leerlo. Es de solo lectura.
+
+Después de conectar una cuenta, pulsa **Agregar** en cada calendario que quieras, en dos sentidos o solo lectura. Un calendario que tu cuenta no puede escribir se agrega en solo lectura. El usuario maestro y el token raíz no pueden conectar cuentas.
 
 ## Tu calendario en otra aplicación {#feed}
 

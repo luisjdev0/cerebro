@@ -1,6 +1,6 @@
 # Calendar
 
-The calendar brings together your own events, calendars you import from elsewhere and the dates of your work: task due dates, project and stage target dates and, for administrators, the runs of [scheduled hooks](/docs/concepts/hooks).
+The calendar brings together your own events, calendars you connect or import from elsewhere and the dates of your work: task due dates, project and stage target dates and, for administrators, the runs of [scheduled hooks](/docs/concepts/hooks).
 
 ## Calendars and events {#events}
 
@@ -10,11 +10,15 @@ Repetitions follow the iCalendar rule format (`RRULE`): daily, weekly, monthly o
 
 ## Who sees what {#access}
 
-**Calendars are personal.** A calendar and its events, your own or imported, are read and written only by you. Nobody else sees them: not the members of your groups, whatever their [level](/docs/concepts/roles), and not administrators. Groups cannot share a calendar. A token can be limited to some of your calendars.
+**Calendars are personal.** A calendar and its events, your own, imported or connected, are read and written only by you. Nobody else sees them: not the members of your groups, whatever their [level](/docs/concepts/roles), and not administrators. Groups cannot share a calendar. A token can be limited to some of your calendars.
 
 Your calendar is also fed by the work you have access to: task due dates and project and stage target dates follow the rules of the [planner](/docs/concepts/planner), so an `owner` or an administrator sees more of them than a `user`, and hook runs are shown to administrators only. You can ask for only your own.
 
 The root token belongs to nobody, so its calendars are apart from everyone's.
+
+## Connected calendars {#connected}
+
+Google Calendar, Outlook and CalDAV accounts (such as iCloud) can be connected to synchronize their events, both ways or read-only as you choose for each calendar. See [connected calendars](/docs/server/calendar-sync).
 
 ## Imported calendars {#imports}
 
