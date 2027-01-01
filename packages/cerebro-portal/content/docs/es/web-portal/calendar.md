@@ -8,7 +8,7 @@ Tu [calendario](/docs/concepts/calendar) en el portal. La sección **Calendario*
 
 A la derecha, una casilla muestra u oculta cada origen: tus calendarios, **Tareas**, **Proyectos y etapas**, **Programaciones** (solo administradores, ocultas hasta que las pidas) y los calendarios que conectaste. La elección se guarda en este navegador.
 
-Al seleccionar algo, su detalle aparece en ese mismo lugar; seleccionarlo otra vez, o `Escape`, lo cierra. Tus eventos tienen **Editar** y **Eliminar**. Todo lo demás es de solo lectura: las tareas y las fechas enlazan al [planificador](/docs/web-portal/planner) y las ejecuciones a su [programación](/docs/web-portal/schedules). Las ejecuciones de una programación en un mismo día aparecen como una sola entrada con su número, y el detalle lista las horas. Al seleccionar el número de un día, o **+ más**, se lista todo lo que hay en él.
+Al seleccionar algo, su detalle aparece en ese mismo lugar; seleccionarlo otra vez, o `Escape`, lo cierra. Tus eventos tienen **Editar** y **Eliminar**. Todo lo demás es de solo lectura: las tareas y las fechas enlazan al [planificador](/docs/web-portal/planner) y las ejecuciones a su [programación](/docs/web-portal/schedules). Las ejecuciones de una programación en un mismo día aparecen como una sola entrada con su número, y el detalle lista las horas. Al seleccionar un día en la vista de mes, en cualquier punto fuera de sus entradas, se lista todo lo que hay en él.
 
 ## Nuevo evento {#event}
 

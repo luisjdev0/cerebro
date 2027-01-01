@@ -678,6 +678,8 @@ select[data-status='cancelled'], select[data-status] option[value='cancelled'] {
 .cb-cell { display: flex; flex-direction: column; gap: 3px; min-width: 0; padding: 4px 6px 6px; border-bottom: 1px solid var(--td-line); border-inline-end: 1px solid var(--td-line); }
 .cb-cell:nth-child(7n) { border-inline-end: 0; }
 .cb-cell[data-out] .cb-daynum:not([data-today]) { color: var(--td-muted-text); opacity: 0.65; }
+.cb-cell { cursor: pointer; }
+.cb-cell:hover:not([data-selected]) { background: color-mix(in srgb, var(--td-selection) 40%, transparent); }
 .cb-cell[data-selected] { background: var(--td-selection); }
 .cb-cell__day, .cb-cell__more { align-self: flex-start; padding: 0; border: 0; background: transparent; color: var(--td-text); font: inherit; cursor: pointer; }
 .cb-cell__more { color: var(--td-muted-text); font-size: 11px; font-weight: 600; }
