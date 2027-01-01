@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed (calendar day)
+
+- In the month view the whole day opens its detail, not only its number.
+
 ### Added (first day of the week)
 
 - **Account › Preferences** chooses whether the week starts on Monday or Sunday, for the calendar views,

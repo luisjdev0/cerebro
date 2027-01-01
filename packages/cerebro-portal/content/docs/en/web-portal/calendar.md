@@ -8,7 +8,7 @@ Your [calendar](/docs/concepts/calendar) in the portal. The **Calendar** section
 
 At the right, a checkbox shows or hides each source: your calendars, **Tasks**, **Projects and stages**, **Schedules** (administrators only, hidden until you ask for them) and the calendars you connected. The choice is kept in this browser.
 
-Selecting something shows its detail in that same place; selecting it again, or `Escape`, closes it. Your own events have **Edit** and **Delete**. Everything else is read only: tasks and dates link to the [planner](/docs/web-portal/planner) and runs to their [schedule](/docs/web-portal/schedules). The runs of one schedule on the same day appear as one entry with their number, and the detail lists the times. Selecting the number of a day, or **+ more**, lists everything on it.
+Selecting something shows its detail in that same place; selecting it again, or `Escape`, closes it. Your own events have **Edit** and **Delete**. Everything else is read only: tasks and dates link to the [planner](/docs/web-portal/planner) and runs to their [schedule](/docs/web-portal/schedules). The runs of one schedule on the same day appear as one entry with their number, and the detail lists the times. Selecting a day in the month view, anywhere outside its entries, lists everything on it.
 
 ## New event {#event}
 

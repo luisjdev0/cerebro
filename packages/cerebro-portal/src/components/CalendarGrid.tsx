@@ -63,7 +63,16 @@ export function MonthView({ days, entries, today, selected, capped, month, phone
           const label = `${longDay(day, lang)} · ${t('calendar.count', { count: list.length })}`;
           const number = <span className="cb-daynum" data-today={day === today || undefined}>{Number(day.slice(8))}</span>;
           return (
-            <div key={day} className="cb-cell" data-out={!day.startsWith(month) || undefined} data-selected={selected === `day:${day}` || undefined}>
+            // The whole cell opens its day; the entries and the number are buttons of their own.
+            <div
+              key={day}
+              className="cb-cell"
+              data-out={!day.startsWith(month) || undefined}
+              data-selected={selected === `day:${day}` || undefined}
+              onClick={(event) => {
+                if (!(event.target as HTMLElement).closest('button')) onDay(day);
+              }}
+            >
               {phone ? (
                 <button type="button" className="cb-cell__tap" aria-label={label} onClick={() => onDay(day)}>
                   {number}
