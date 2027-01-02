@@ -71,6 +71,8 @@ def _print_project(project: dict[str, Any]) -> None:
 
 def _task_line(task: dict[str, Any]) -> str:
     due = f"  due {task['due_date']}" if task["due_date"] else ""
+    if task.get("due_time"):
+        due += f" {task['due_time']} ({task['timezone']})"
     reason = f"  ({task['blocked_reason']})" if task["blocked_reason"] else ""
     return f"[{task['status']}] {task['title']}{due}{reason}  {task['id']}"
 
@@ -78,7 +80,10 @@ def _task_line(task: dict[str, Any]) -> str:
 def _print_task(task: dict[str, Any]) -> None:
     print(_task_line(task))
     print(f"  project: {task['project']['slug']}, stage: {task['stage']['name']}")
-    for key in ("start_date", "started_at", "completed_at", "description"):
+    if task.get("start_date"):
+        at = f" {task['start_time']} ({task['timezone']})" if task.get("start_time") else ""
+        print(f"  start_date: {task['start_date']}{at}")
+    for key in ("started_at", "completed_at", "description"):
         if task.get(key):
             print(f"  {key}: {task[key]}")
 
@@ -210,14 +215,14 @@ def cmd_task_show(args: argparse.Namespace, *, client: PlannerClient | None = No
 
 def cmd_task_add(args: argparse.Namespace, *, client: PlannerClient | None = None) -> None:
     client = client or _client()
-    fields = _given(args, "description", "stage", "status", "blocked_reason", "start_date", "due_date")
+    fields = _given(args, "description", "stage", "status", "blocked_reason", "start_date", "due_date", "start_time", "due_time", "timezone")
     with _errors():
         _print_task(client.create_task(args.slug, args.title, **fields))
 
 
 def cmd_task_update(args: argparse.Namespace, *, client: PlannerClient | None = None) -> None:
     client = client or _client()
-    fields = _given(args, "title", "description", "stage", "status", "blocked_reason", "start_date", "due_date")
+    fields = _given(args, "title", "description", "stage", "status", "blocked_reason", "start_date", "due_date", "start_time", "due_time", "timezone")
     with _errors():
         _print_task(client.update_task(args.task_id, **fields))
 
@@ -323,6 +328,9 @@ def add_subparser(sub: argparse._SubParsersAction) -> None:
         parser.add_argument("--blocked-reason", default=None, help="why it is blocked")
         parser.add_argument("--start-date", default=None, help=f"YYYY-MM-DD{note}")
         parser.add_argument("--due-date", default=None, help=f"YYYY-MM-DD{note}")
+        parser.add_argument("--start-time", default=None, help=f"HH:MM; all day without it{note}")
+        parser.add_argument("--due-time", default=None, help=f"HH:MM; all day without it{note}")
+        parser.add_argument("--timezone", default=None, help="IANA zone of the times, e.g. Europe/Madrid; required with a time")
 
     p = command(tasks, "list", cmd_task_list, "List tasks across projects")
     p.add_argument("--project", default=None, help="project slug")

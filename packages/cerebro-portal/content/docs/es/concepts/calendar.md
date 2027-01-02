@@ -14,6 +14,8 @@ Las repeticiones siguen el formato de reglas de iCalendar (`RRULE`): diaria, sem
 
 Tu calendario se alimenta además del trabajo al que tienes acceso: los vencimientos de tareas y las fechas objetivo de proyectos y etapas siguen las reglas del [planificador](/docs/concepts/planner), así que un `owner` o un administrador ven más que un `user`, y las ejecuciones programadas solo se muestran a los administradores. Puedes pedir únicamente lo tuyo.
 
+Una tarea aparece en su fecha límite. Sin hora límite es de todo el día. Con ella es un bloque de media hora que empieza a esa hora o, cuando empieza ese mismo día a una hora fijada, un bloque desde el inicio hasta la hora límite. Las fechas de proyectos y etapas son siempre de todo el día. Las horas se muestran en tu zona horaria.
+
 El token raíz no es de nadie, así que sus calendarios van aparte de los de todos.
 
 ## Calendarios conectados {#connected}

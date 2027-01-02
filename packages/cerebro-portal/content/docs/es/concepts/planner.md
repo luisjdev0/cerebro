@@ -39,7 +39,9 @@ La etapa actual de un proyecto es la primera que no está terminada.
 
 ## Tareas {#tasks}
 
-Una tarea tiene título, descripción, estado (`pending`, `in_progress`, `blocked` con su motivo, o `done`), fechas de inicio y límite opcionales y un lugar en su columna del tablero. Cualquiera que pueda usar el proyecto puede agregar tareas; quién ve y cambia cada una depende de [quién es su propietario](/docs/concepts/roles).
+Una tarea tiene título, descripción, estado (`pending`, `in_progress`, `blocked` con su motivo, o `done`), fechas de inicio y límite opcionales, cada una con una hora opcional, y un lugar en su columna del tablero. Cualquiera que pueda usar el proyecto puede agregar tareas; quién ve y cambia cada una depende de [quién es su propietario](/docs/concepts/roles).
+
+Una fecha sin hora significa todo el día. Una hora necesita su fecha y una zona horaria IANA, compartida por las dos horas de la tarea; al borrar una fecha se borra su hora. Una tarea con hora límite está vencida cuando pasa ese momento; sin hora, desde el día siguiente.
 
 El avance es la cantidad de tareas terminadas sobre el total, para un proyecto y para cada etapa.
 

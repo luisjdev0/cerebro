@@ -132,8 +132,13 @@ def _date_resources(col: Collection) -> list[Resource]:
         title = row["title"] if row["source"] == "project" else f"{row['title']} ({row['project_name']})"
         name = f"{row['source']}-{row['id']}.ics"
         category = {"task": "Tasks", "project": "Projects", "stage": "Stages"}[row["source"]]
-        data = objects.date_object(f"{row['source']}-{row['id']}@cerebro", title, row["day"], category)
-        event = Event(uid=name, title=title, all_day=True, start_date=row["day"], end_date=row["day"])
+        block = items.task_block(row)
+        uid = f"{row['source']}-{row['id']}@cerebro"
+        data = objects.date_object(uid, title, row["day"], category, block and block[:2])
+        if block is None:
+            event = Event(uid=name, title=title, all_day=True, start_date=row["day"], end_date=row["day"])
+        else:
+            event = Event(uid=name, title=title, all_day=False, start_at=block[0], end_at=block[1])
         found.append(Resource(name, quoted(hashlib.sha256(data.encode()).hexdigest()[:32]), name, [event], data))
     return found
 

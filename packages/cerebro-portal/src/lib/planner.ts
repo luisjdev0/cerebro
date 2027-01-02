@@ -1,6 +1,7 @@
 // The planner's API and the pure side of its screens. Progress, the current stage and a stage's
 // state come from the API: nothing of it is worked out here.
 import { api } from './api';
+import { browserZone } from './calendar';
 
 export const STATUSES = ['pending', 'in_progress', 'blocked', 'done'] as const;
 export type Status = (typeof STATUSES)[number];
@@ -51,6 +52,10 @@ export type TaskSummary = {
   blocked_reason: string | null;
   start_date: string | null;
   due_date: string | null;
+  /** `HH:MM` in `timezone`; null or missing = all day. */
+  start_time?: string | null;
+  due_time?: string | null;
+  timezone?: string | null;
   position: number;
 };
 export type Task = TaskSummary & { description: string | null };
@@ -166,6 +171,9 @@ export type TaskInput = {
   blocked_reason: string | null;
   start_date: string | null;
   due_date: string | null;
+  start_time: string | null;
+  due_time: string | null;
+  timezone: string | null;
 };
 export const getTask = (id: string) => api<Task>(`/planner/tasks/${enc(id)}`);
 export const createTask = (slug: string, body: TaskInput) => api<Task>(`${projectPath(slug)}/tasks`, { method: 'POST', json: body });
@@ -176,8 +184,58 @@ export const deleteTask = (id: string) => api<unknown>(`/planner/tasks/${enc(id)
 
 // ------------------------------------------------------------------------------- the screens' side
 
-export const isOverdue = (task: Pick<TaskSummary, 'due_date' | 'status'>, day = today()) =>
-  task.status !== 'done' && task.due_date !== null && task.due_date < day;
+type Due = Pick<TaskSummary, 'due_date' | 'status' | 'due_time' | 'timezone'>;
+
+/** Without a time, late from the day after; with one, once that moment has passed. */
+export const isOverdue = (task: Due, day = today(), now = Date.now()) => {
+  if (task.status === 'done' || task.due_date === null) return false;
+  if (task.due_time && task.timezone) {
+    const moment = zonedInstant(task.due_date, task.due_time, task.timezone);
+    if (moment !== null) return moment < now;
+  }
+  return task.due_date < day;
+};
+
+/** What the clock of `zone` reads at an instant, as if it were UTC. */
+function wallClock(instant: number, zone: string): number {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: zone,
+    hourCycle: 'h23',
+    year: 'numeric',
+    month: 'numeric',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: 'numeric',
+  }).formatToParts(instant);
+  const part = (type: Intl.DateTimeFormatPartTypes) => Number(parts.find((p) => p.type === type)!.value);
+  return Date.UTC(part('year'), part('month') - 1, part('day'), part('hour'), part('minute'));
+}
+
+/** The instant of a date and time of a zone; null for a zone the browser does not know. */
+export function zonedInstant(date: string, time: string, zone: string): number | null {
+  const wall = Date.parse(`${date}T${time}:00Z`);
+  try {
+    // twice: the offset of the first guess may be the one from before a clock change
+    const guess = wall - (wallClock(wall, zone) - wall);
+    return wall - (wallClock(guess, zone) - guess);
+  } catch {
+    return null;
+  }
+}
+
+/** A task's start or due as the browser's zone reads it. A date without a time is the same everywhere. */
+export function taskWhen(
+  task: Pick<TaskSummary, 'start_date' | 'due_date' | 'start_time' | 'due_time' | 'timezone'>,
+  which: 'start' | 'due',
+  to = browserZone(),
+): { date: string; time: string } {
+  const date = task[`${which}_date`] ?? '';
+  const time = task[`${which}_time`] ?? '';
+  const instant = date && time && task.timezone ? zonedInstant(date, time, task.timezone) : null;
+  if (instant === null) return { date, time };
+  const shown = new Date(wallClock(instant, to)).toISOString();
+  return { date: shown.slice(0, 10), time: shown.slice(11, 16) };
+}
 
 export const share = (progress: Progress) => (progress.total ? progress.done / progress.total : 0);
 
@@ -215,6 +273,10 @@ export function taskPatch(before: TaskInput, after: TaskInput): Partial<TaskInpu
   const [a, b] = [clean(before), clean(after)];
   const patch: Record<string, unknown> = {};
   for (const key of Object.keys(b) as (keyof TaskInput)[]) if (a[key] !== b[key]) patch[key] = b[key];
+  // The two times share one zone: when either end of a timed task changes, all of it is sent.
+  const when = ['start_date', 'start_time', 'due_date', 'due_time'] as const;
+  const timed = [a, b].some((v) => v.start_time || v.due_time);
+  if (timed && when.some((key) => key in patch)) for (const key of [...when, 'timezone'] as const) patch[key] = b[key];
   // Leaving "blocked" clears the reason by itself.
   if (b.status !== 'blocked') delete patch.blocked_reason;
   return patch as Partial<TaskInput>;

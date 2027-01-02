@@ -13,7 +13,7 @@ import { StagePanel, stageDraftKey } from '../components/StagePanel';
 import { TaskPanel, taskDraftKey } from '../components/TaskPanel';
 import { ApiError } from '../lib/api';
 import { dropDraft, getOpen, patchDraft, setOpen } from '../lib/drafts';
-import { listProjects, STATUSES, today, updateProject, updateStage, updateTask, type ProjectSummary, type Status } from '../lib/planner';
+import { isOverdue, listProjects, STATUSES, today, updateProject, updateStage, updateTask, type ProjectSummary, type Status } from '../lib/planner';
 import {
   applyDates,
   assignees,
@@ -23,7 +23,6 @@ import {
   defaultExpanded,
   getTimeline,
   projectLate,
-  taskLate,
   ZOOMS,
   type Dates,
   type DateTarget,
@@ -208,7 +207,7 @@ export function Timeline() {
       ? [
           one.name,
           t('planner.timeline.stages', { count: one.stages.length }),
-          t('planner.timeline.lateTasks', { count: one.stages.flatMap((s) => s.tasks).filter((task) => taskLate(task, day) > 0).length }),
+          t('planner.timeline.lateTasks', { count: one.stages.flatMap((s) => s.tasks).filter((task) => isOverdue(task, day)).length }),
         ]
       : [
           t('planner.timeline.currentProjects', { count: all.length }),

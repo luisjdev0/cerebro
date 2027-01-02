@@ -97,6 +97,8 @@ def test_task_commands(capsys):
     assert "description: text" in capsys.readouterr().out
     client = run("task", "add", "web", "T", "--due-date", "2027-01-01")
     client.create_task.assert_called_once_with("web", "T", due_date="2027-01-01")
+    client = run("task", "update", "t1", "--due-time", "10:00", "--timezone", "Europe/Madrid")
+    client.update_task.assert_called_once_with("t1", due_time="10:00", timezone="Europe/Madrid")
     client = run("task", "update", "t1", "--status", "done")
     client.update_task.assert_called_once_with("t1", status="done")
     client = run("task", "move", "t1", "--before", "t2")

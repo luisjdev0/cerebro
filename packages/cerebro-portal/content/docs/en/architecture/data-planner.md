@@ -48,6 +48,9 @@ erDiagram
     text blocked_reason
     date start_date
     date due_date
+    time start_time
+    time due_time
+    text timezone
     integer position
     text created_by
     uuid owner_user_id
@@ -172,10 +175,13 @@ A unit of work, in one stage and one column of the board.
 | `updated_at` | `timestamptz` | no | `now()` | Last change. |
 | `started_at` | `timestamptz` | yes | none | First time it left `pending`; cleared if it goes back. Not set by a direct `pending` to `done`. |
 | `completed_at` | `timestamptz` | yes | none | When it became `done`; cleared when reopened. |
+| `start_time` | `time without time zone` | yes | none | Planned start time; NULL = all day. |
+| `due_time` | `time without time zone` | yes | none | Time it is due; NULL = all day. |
+| `timezone` | `text` | yes | none | IANA zone of both times; set only when there is one. |
 
 **Constraints and indexes.**
 
-- `CHECK` on `status`; `CHECK (start_date <= due_date)`; `blocked_reason` only with `blocked`. `FOREIGN KEY (project_id, stage_id)` to `stages`, `ON DELETE CASCADE`, as from `projects`.
+- `CHECK` on `status`; `CHECK (start_date <= due_date)`; times: A time needs its date and `timezone`, and on a single day `start_time <= due_time`; `blocked_reason` only with `blocked`. `FOREIGN KEY (project_id, stage_id)` to `stages`, `ON DELETE CASCADE`, as from `projects`.
 - `tasks_column_idx` for the board, `tasks_stage_idx`, `tasks_owner_idx`, and `tasks_due_idx`, partial on a set `due_date`.
 
 **Lifecycle.** Created at the end of its project; `position` is one order per project, that a status change keeps. Deleting is permanent.

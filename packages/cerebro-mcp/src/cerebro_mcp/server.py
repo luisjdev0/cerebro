@@ -552,7 +552,7 @@ def _compact_project(project: dict[str, Any]) -> dict[str, Any]:
 
 
 def _compact_task(task: dict[str, Any], *, full: bool = False, in_project: bool = False) -> dict[str, Any]:
-    keys = ["id", "title", "status", "blocked_reason", "start_date", "due_date"]
+    keys = ["id", "title", "status", "blocked_reason", "start_date", "due_date", "start_time", "due_time", "timezone"]
     if full:
         keys += ["description", "completed_at", "created_by"]
     result = {key: task.get(key) for key in keys}
@@ -745,6 +745,9 @@ def planner_add_task(
     blocked_reason: str | None = None,
     start_date: str | None = None,
     due_date: str | None = None,
+    start_time: str | None = None,
+    due_time: str | None = None,
+    timezone: str | None = None,
 ) -> dict[str, Any]:
     """Adds a task to a project.
 
@@ -757,6 +760,9 @@ def planner_add_task(
         blocked_reason: only with status "blocked".
         start_date: YYYY-MM-DD.
         due_date: YYYY-MM-DD.
+        start_time: HH:MM; only if the user gave a time, else all day.
+        due_time: HH:MM; same.
+        timezone: the user's IANA zone (e.g. Europe/Madrid); required with a time.
     """
     fields = _set_fields(
         stage=stage,
@@ -765,6 +771,9 @@ def planner_add_task(
         blocked_reason=blocked_reason,
         start_date=start_date,
         due_date=due_date,
+        start_time=start_time,
+        due_time=due_time,
+        timezone=timezone,
     )
     try:
         return {"task": _compact_task(_planner.create_task(project, title, **fields))}
@@ -783,6 +792,9 @@ def planner_update_task(
     start_date: str | None = None,
     due_date: str | None = None,
     before_id: str | None = None,
+    start_time: str | None = None,
+    due_time: str | None = None,
+    timezone: str | None = None,
 ) -> dict[str, Any]:
     """Updates a task; keep `status` current as work advances.
 
@@ -795,11 +807,15 @@ def planner_update_task(
         stage: stage name or id.
         start_date: YYYY-MM-DD; "" clears it.
         due_date: YYYY-MM-DD; "" clears it.
+        start_time: HH:MM; "" clears it (all day).
+        due_time: HH:MM; "" clears it.
+        timezone: the user's IANA zone; required with a time.
         before_id: reorder: put it above this task of the same column (only with status and
             blocked_reason).
     """
     others = _set_fields(
-        title=title, description=description, stage=stage, start_date=start_date, due_date=due_date
+        title=title, description=description, stage=stage, start_date=start_date, due_date=due_date,
+        start_time=start_time, due_time=due_time, timezone=timezone,
     )
     fields = {**others, **_set_fields(status=status, blocked_reason=blocked_reason)}
     if before_id is not None and others:

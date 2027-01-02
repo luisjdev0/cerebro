@@ -31,8 +31,8 @@ cerebro planner stage delete <slug> <stage-id> [--force]
 ```bash
 cerebro planner task list [--project SLUG] [--stage NAME] [--status S]... [--due overdue|this_week|none]
 cerebro planner task show <task-id>
-cerebro planner task add <slug> <title> [--stage NAME] [--status S] [--description TEXT] [--start-date D] [--due-date D]
-cerebro planner task update <task-id> [--status S] [--blocked-reason TEXT] [--title TEXT] [--stage NAME] [--due-date D]
+cerebro planner task add <slug> <title> [--stage NAME] [--status S] [--description TEXT] [--start-date D] [--due-date D] [--start-time HH:MM] [--due-time HH:MM] [--timezone ZONE]
+cerebro planner task update <task-id> [--status S] [--blocked-reason TEXT] [--title TEXT] [--stage NAME] [--due-date D] [--due-time HH:MM] [--timezone ZONE]
 cerebro planner task move <task-id> [--status S] [--before TASK-ID]
 cerebro planner task delete <task-id>
 ```

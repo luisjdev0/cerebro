@@ -329,7 +329,15 @@ def _merge(events, uid, stamp, raw, base, master, cancelled) -> str:
     return _finish(root)
 
 
-def date_object(uid: str, title: str, day: date, category: str) -> str:
-    """A task due date, or a project or stage target date. The same each time: its hash is its ETag."""
+def date_object(
+    uid: str, title: str, day: date, category: str, block: tuple[datetime, datetime] | None = None
+) -> str:
+    """A task due date, or a project or stage target date; `block` for a task with a due time. The
+    same each time: its hash is its ETag."""
     stamp = datetime(day.year, day.month, day.day, tzinfo=UTC)
-    return _CONTROL.sub(" ", ics.write([ics.date_entry(uid, title, day, stamp, category)], "cerebro").decode("utf-8"))
+    entry = (
+        ics.date_entry(uid, title, day, stamp, category)
+        if block is None
+        else ics.block_entry(uid, title, *block, stamp, category)
+    )
+    return _CONTROL.sub(" ", ics.write([entry], "cerebro").decode("utf-8"))

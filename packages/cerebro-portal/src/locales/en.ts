@@ -715,7 +715,7 @@ export const en = {
     events: { step_entered: 'Step entered', decision_taken: 'Decision taken', checkpoint_approved: 'Checkpoint approved', checkpoint_rejected: 'Checkpoint rejected', completed: 'Completed', aborted: 'Aborted' },
   },
   planner: {
-    board: 'Board', list: 'List', stages: 'Stages', view: 'View', noDate: 'No date', clearDate: 'Clear {{name}}',
+    board: 'Board', list: 'List', stages: 'Stages', view: 'View', noDate: 'No date', clearDate: 'Clear {{name}}', clearTime: 'Clear {{name}}',
     status: { pending: 'Pending', in_progress: 'In progress', blocked: 'Blocked', done: 'Done' },
     errors: {
       denied: 'You cannot make this change. Only its creator or an administrator changes a project and its stages; a task, whoever can write it.',
@@ -765,7 +765,7 @@ export const en = {
     task: {
       new: 'New task', newTitle: 'New task', editTitle: 'Task', addTo: 'New task in {{name}}',
       title: 'Title', description: 'Description', status: 'Status', reason: 'Why it is blocked', stage: 'Stage',
-      start: 'Start date', due: 'Due date', project: 'Project', chooseProject: 'Choose a project',
+      start: 'Start date', due: 'Due date', startTime: 'Start time', dueTime: 'Due time', project: 'Project', chooseProject: 'Choose a project',
       openBoard: 'View the board of {{name}}', overdue: 'Overdue', missing: 'The task does not exist or you cannot access it.',
       noStages: 'The project has no stages: add one in the Stages view to create tasks.',
       list: 'Tasks', statusOf: 'Status of {{name}}', shownOf: 'Showing {{shown}} of {{total}}', ownOrder: 'Back to my order', none: 'No tasks.',
@@ -828,7 +828,7 @@ export const en = {
     openPlanner: 'Open in the planner', openSchedule: 'Open the schedule',
     edit: 'Edit', delete: 'Delete', cancel: 'Cancel', create: 'Create', save: 'Save', saving: 'Saving…', retry: 'Retry', closeTab: 'Close tab',
     deleteTitle: 'Delete “{{name}}”?', deleteDesc: 'This cannot be undone.', deleteSeries: 'The whole series is deleted, every repetition included. This cannot be undone.',
-    color: 'Colour', colorN: 'Colour {{n}}',
+    color: 'Colour', colorN: 'Colour {{n}}', customColor: 'Custom colour', ownColor: 'Your colour:', changeColor: 'Change',
     truncated: 'There is more in this range than what is shown.', unavailable: 'Some sources are not available on this server.',
     errors: {
       load: 'The calendar could not be loaded.', missing: 'This no longer exists.', noKey: 'The server has no CALENDAR_SECRET_KEY, so it cannot keep secret addresses. Ask whoever runs it to set it.',

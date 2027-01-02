@@ -39,7 +39,9 @@ The current stage of a project is the first one that is not done.
 
 ## Tasks
 
-A task has a title, a description, a status (`pending`, `in_progress`, `blocked` with its reason, or `done`), an optional start and due date, and a place in its column of the board. Anyone who can use the project can add tasks; who can see and change each one depends on [who owns it](/docs/concepts/roles).
+A task has a title, a description, a status (`pending`, `in_progress`, `blocked` with its reason, or `done`), an optional start and due date, each with an optional time, and a place in its column of the board. Anyone who can use the project can add tasks; who can see and change each one depends on [who owns it](/docs/concepts/roles).
+
+A date without a time means the whole day. A time needs its date and an IANA time zone, shared by the task's two times; clearing a date clears its time. A task with a due time is overdue once that moment passes; one without, from the next day.
 
 Progress is the number of done tasks out of all of them, for a project and for each stage.
 

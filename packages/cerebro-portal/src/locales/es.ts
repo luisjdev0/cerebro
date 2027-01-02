@@ -715,7 +715,7 @@ export const es = {
     events: { step_entered: 'Paso iniciado', decision_taken: 'Decisión tomada', checkpoint_approved: 'Punto de control aprobado', checkpoint_rejected: 'Punto de control rechazado', completed: 'Completada', aborted: 'Abortada' },
   },
   planner: {
-    board: 'Tablero', list: 'Lista', stages: 'Etapas', view: 'Vista', noDate: 'Sin fecha', clearDate: 'Quitar {{name}}',
+    board: 'Tablero', list: 'Lista', stages: 'Etapas', view: 'Vista', noDate: 'Sin fecha', clearDate: 'Quitar {{name}}', clearTime: 'Quitar {{name}}',
     status: { pending: 'Pendiente', in_progress: 'En curso', blocked: 'Bloqueada', done: 'Hecha' },
     errors: {
       denied: 'No puedes hacer este cambio. Un proyecto y sus etapas solo los cambia quien lo creó o un administrador; una tarea, quien puede escribirla.',
@@ -765,7 +765,7 @@ export const es = {
     task: {
       new: 'Nueva tarea', newTitle: 'Nueva tarea', editTitle: 'Tarea', addTo: 'Nueva tarea en {{name}}',
       title: 'Título', description: 'Descripción', status: 'Estado', reason: 'Motivo del bloqueo', stage: 'Etapa',
-      start: 'Fecha de inicio', due: 'Fecha límite', project: 'Proyecto', chooseProject: 'Elige un proyecto',
+      start: 'Fecha de inicio', due: 'Fecha límite', startTime: 'Hora de inicio', dueTime: 'Hora límite', project: 'Proyecto', chooseProject: 'Elige un proyecto',
       openBoard: 'Ver el tablero de {{name}}', overdue: 'Vencida', missing: 'La tarea no existe o no tienes acceso.',
       noStages: 'El proyecto no tiene etapas: añade una en la vista Etapas para poder crear tareas.',
       list: 'Tareas', statusOf: 'Estado de {{name}}', shownOf: 'Se muestran {{shown}} de {{total}}', ownOrder: 'Volver al orden manual', none: 'No hay tareas.',
@@ -828,7 +828,7 @@ export const es = {
     openPlanner: 'Abrir en el planificador', openSchedule: 'Abrir la programación',
     edit: 'Editar', delete: 'Eliminar', cancel: 'Cancelar', create: 'Crear', save: 'Guardar', saving: 'Guardando…', retry: 'Reintentar', closeTab: 'Cerrar pestaña',
     deleteTitle: '¿Eliminar «{{name}}»?', deleteDesc: 'No se puede deshacer.', deleteSeries: 'Se elimina toda la serie, con todas sus repeticiones. No se puede deshacer.',
-    color: 'Color', colorN: 'Color {{n}}',
+    color: 'Color', colorN: 'Color {{n}}', customColor: 'Color propio', ownColor: 'Color propio:', changeColor: 'Cambiar',
     truncated: 'En este periodo hay más de lo que se muestra.', unavailable: 'Algunas fuentes no están disponibles en este servidor.',
     errors: {
       load: 'No se pudo cargar el calendario.', missing: 'Esto ya no existe.', noKey: 'El servidor no tiene CALENDAR_SECRET_KEY, así que no puede guardar direcciones secretas. Pide a quien lo administra que la configure.',

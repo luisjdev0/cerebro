@@ -1,5 +1,5 @@
 // Small pieces shared by the calendar screens.
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Select } from 'tabdeck-ui';
 import { ApiError } from '../lib/api';
@@ -101,22 +101,51 @@ export function Pick({ label, value, options, hideLabel, disabled, onChange }: {
 
 export function Swatches({ label, value, disabled, onChange }: { label: string; value: string; disabled?: boolean; onChange: (color: string) => void }) {
   const { t } = useTranslation();
-  // A colour set from elsewhere (CLI, API) stays as a choice.
-  const colors = COLORS.includes(value) ? COLORS : [...COLORS, value];
+  const picker = useRef<HTMLInputElement>(null);
+  const chosen = value.toLowerCase();
+  // Any colour outside the palette is the last circle's: picked here, or set from elsewhere (CLI, API).
+  const custom = !COLORS.includes(chosen);
+  const pick = () => picker.current?.click();
   return (
     <div className="cb-swatches" role="group" aria-label={label}>
-      {colors.map((color, i) => (
+      {COLORS.map((color, i) => (
         <button
           key={color}
           type="button"
           style={{ background: color }}
           aria-label={t('calendar.colorN', { n: i + 1 })}
           title={color}
-          aria-pressed={color === value}
+          aria-pressed={color === chosen}
           disabled={disabled}
           onClick={() => onChange(color)}
         />
       ))}
+      <span className="cb-swatches__more">
+        <button
+          type="button"
+          className="cb-swatches__custom"
+          style={custom ? { background: value } : undefined}
+          aria-label={t('calendar.customColor')}
+          title={custom ? chosen : t('calendar.customColor')}
+          aria-pressed={custom}
+          disabled={disabled}
+          onClick={pick}
+        >
+          {custom ? null : '+'}
+        </button>
+        {/* Out of sight, under its button, so that the system's picker opens next to it. */}
+        <input ref={picker} type="color" tabIndex={-1} aria-hidden="true" value={chosen} disabled={disabled} onChange={(e) => onChange(e.target.value)} />
+      </span>
+      {custom && (
+        <span className="cb-swatches__own">
+          {t('calendar.ownColor')} <code>{chosen}</code>
+          {!disabled && (
+            <button type="button" className="cb-link" onClick={pick}>
+              {t('calendar.changeColor')}
+            </button>
+          )}
+        </span>
+      )}
     </div>
   );
 }

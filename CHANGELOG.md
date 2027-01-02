@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- A calendar can have any colour, not only one of the eight of the palette: the last circle opens a colour picker.
+
+Upgrading: `cerebro-planner` adds migration `007` (times of tasks). Update `cerebro-calendar` too to see them in the calendar.
+
+### Added
+
+- **Task times.** A task's start and due dates can each have a time of day (`start_time`, `due_time`, `HH:MM`,
+  with `timezone`, an IANA name). Without one the task is all day, as before. A task with a due time is overdue
+  once that moment passes, and the calendar, the subscription feed and CalDAV show it as a timed block. Available
+  in the API, clients, CLI (`--start-time`, `--due-time`, `--timezone`), the MCP tools `planner_add_task` and
+  `planner_update_task` (skill updated) and the portal's task panel.
+
 ### Fixed
 
 - Searching the calendar ignores accents as well as case.

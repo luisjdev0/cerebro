@@ -272,6 +272,19 @@ def date_entry(uid: str, title: str, day: date, stamp: datetime, category: str) 
     return item
 
 
+def block_entry(uid: str, title: str, start: datetime, end: datetime, stamp: datetime, category: str) -> VEvent:
+    """A timed date of another module: a task with a due time."""
+    item = VEvent()
+    item.add("uid", uid)
+    item.add("dtstamp", stamp)
+    item.add("summary", re.sub(r"[\x00-\x08\x0b-\x1f]", " ", title))
+    item.add("dtstart", start.astimezone(UTC))
+    item.add("dtend", end.astimezone(UTC))
+    item.add("transp", "TRANSPARENT")
+    item.add("categories", [category])
+    return item
+
+
 def time_entry(uid: str, title: str, moment: datetime, stamp: datetime, category: str) -> VEvent:
     item = VEvent()
     item.add("uid", uid)

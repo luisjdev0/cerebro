@@ -852,7 +852,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         description=(
             "Events of the caller's own, imported and connected calendars (series expanded), plus the planner task due dates and "
             "project and stage target dates they have access to and, for administrators, scheduled hook runs; each "
-            "item says its `source`. "
+            "item says its `source`. A task with a due time is not all day: it runs from its start time when it starts "
+            "that same day, and otherwise is the 30 minutes that begin when it is due. "
             "`unavailable` names sources whose module is not deployed."
         ),
     )

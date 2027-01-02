@@ -13,6 +13,7 @@ import {
   connectCalDav,
   listConnections,
   listProviders,
+  ADD_WITH,
   loadAddWith,
   remoteCalendars,
   saveAddWith,
@@ -112,7 +113,8 @@ function NewConnection({ docKey }: { docKey: string }) {
   const [noAccounts, setNoAccounts] = useState(false);
   const [failed, setFailed] = useState(false);
   const [picked, setPicked] = useState<Card>();
-  const [addWith, setAddWith] = useState<AddWith>(loadAddWith);
+  // Nothing is remembered until the form is sent: a cancelled one leaves no trace.
+  const [addWith, setAddWith] = useState<AddWith>(ADD_WITH);
   const [link, setLink] = useState({ name: '', url: '', refresh: 60 });
   const [dav, setDav] = useState(NO_DAV);
   const [busy, setBusy] = useState(false);
@@ -141,7 +143,8 @@ function NewConnection({ docKey }: { docKey: string }) {
   const set = (patch: Partial<AddWith>) => {
     const next = { ...addWith, ...patch };
     setAddWith(next);
-    saveAddWith(next);
+    // While the pasted code is awaited the form is already sent.
+    if (oauth.started) saveAddWith(next);
   };
 
   // Where the account is connected, the tab goes on to choosing its calendars.
@@ -169,6 +172,8 @@ function NewConnection({ docKey }: { docKey: string }) {
 
   const submit = async () => {
     if (!providers || !ready || working || !available(card)) return;
+    // The step that chooses the calendars starts from these.
+    if (card !== 'ics') saveAddWith(addWith);
     if (card === 'google' || card === 'microsoft') return void oauth.begin();
     setBusy(true);
     setError(undefined);

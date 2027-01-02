@@ -275,3 +275,12 @@ describe('a stretch picked on the grid', () => {
     expect(isWritten({ ...blank, title: 'a' })).toBe(true);
   });
 });
+
+describe('a timed task', () => {
+  it('is a read-only block on the hour grid', () => {
+    const task = item({ source: 'task' as Source, editable: false, all_day: false, start: '2027-03-10T15:00:00+00:00', end: '2027-03-10T15:30:00+00:00' });
+    const [entry] = entriesByDay([task], ['2027-03-10']).get('2027-03-10')!;
+    expect(entry).toMatchObject({ allDay: false, startMin: 900, endMin: 930 });
+    expect(placeDay([entry!])).toHaveLength(1);
+  });
+});

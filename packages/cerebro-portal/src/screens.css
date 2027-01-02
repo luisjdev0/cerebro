@@ -509,6 +509,8 @@ textarea.cb-input { line-height: 1.55; resize: vertical; }
 .cb-date { display: flex; align-items: center; gap: 4px; }
 .cb-date__value { flex: 1; min-width: 0; text-align: start; cursor: pointer; }
 .cb-date__value:disabled { cursor: default; }
+.cb-taskwhen { display: grid; grid-template-columns: minmax(0, 1fr) 166px; gap: 12px; }
+.cb-taskwhen input[type='time'] { flex: 1; width: 100%; min-width: 0; }
 
 .cb-tablebar { display: flex; justify-content: flex-end; gap: 12px; min-height: 20px; }
 .cb-rowselect { margin: 0; min-width: 140px; }
@@ -748,7 +750,11 @@ select[data-status='cancelled'], select[data-status] option[value='cancelled'] {
 .cb-providers button:disabled { opacity: 0.5; cursor: default; }
 .cb-providers small { color: var(--td-muted-text); font-weight: 400; }
 .cb-swatches { display: flex; flex-wrap: wrap; gap: 10px; }
-.cb-swatches button { width: 24px; height: 24px; padding: 0; border: 2px solid var(--td-background); border-radius: 99px; cursor: pointer; }
+.cb-swatches button:not(.cb-link) { width: 24px; height: 24px; padding: 0; border: 2px solid var(--td-background); border-radius: 99px; cursor: pointer; }
+.cb-swatches__more { position: relative; display: inline-flex; }
+.cb-swatches__more input { position: absolute; bottom: 0; inset-inline-start: 0; width: 100%; height: 1px; padding: 0; border: 0; opacity: 0; pointer-events: none; }
+.cb-swatches__custom { background: conic-gradient(#ef4444, #f59e0b, #22c55e, #06b6d4, #3b82f6, #a855f7, #ef4444); color: #fff; font-weight: 700; line-height: 1; }
+.cb-swatches__own { display: flex; align-items: center; gap: 8px; width: 100%; color: var(--td-muted-text); font-size: 12px; }
 .cb-swatches button[aria-pressed='true'] { box-shadow: 0 0 0 2px var(--td-text); }
 .cb-swatches button:disabled { opacity: 0.5; cursor: default; }
 
@@ -798,7 +804,7 @@ select[data-status='cancelled'], select[data-status] option[value='cancelled'] {
 .cb-cell__dots small { color: var(--td-muted-text); font-size: 10px; line-height: 6px; }
 .td-shell[data-phone] .cb-week { flex: none; height: 62dvh; }
 .td-shell[data-phone] .cb-callist label, .td-shell[data-phone] .cb-daylist .cb-chipev { min-height: 44px; }
-.td-shell[data-phone] .cb-swatches button { width: 36px; height: 36px; }
+.td-shell[data-phone] .cb-swatches button:not(.cb-link) { width: 36px; height: 36px; }
 
 /* The timeline: names that stay at the side of an axis of days that scrolls sideways. The chart is
    always drawn left to right. */

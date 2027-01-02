@@ -4231,7 +4231,7 @@
                 "description": "Adds a task at the end of its column.",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"title\": \"string\",\n  \"description\": \"string\",\n  \"stage\": \"string\",\n  \"status\": \"pending\",\n  \"blocked_reason\": \"string\",\n  \"start_date\": \"2026-01-01\",\n  \"due_date\": \"2026-01-01\"\n}",
+                  "raw": "{\n  \"title\": \"string\",\n  \"description\": \"string\",\n  \"stage\": \"string\",\n  \"status\": \"pending\",\n  \"blocked_reason\": \"string\",\n  \"start_date\": \"2026-01-01\",\n  \"due_date\": \"2026-01-01\",\n  \"start_time\": \"string\",\n  \"due_time\": \"string\",\n  \"timezone\": \"string\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -4494,7 +4494,7 @@
                 "description": "Changes the fields that are sent. To place it inside a column, move it instead.",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"title\": \"string\",\n  \"description\": \"string\",\n  \"stage\": \"string\",\n  \"status\": \"pending\",\n  \"blocked_reason\": \"string\",\n  \"start_date\": \"2026-01-01\",\n  \"due_date\": \"2026-01-01\"\n}",
+                  "raw": "{\n  \"title\": \"string\",\n  \"description\": \"string\",\n  \"stage\": \"string\",\n  \"status\": \"pending\",\n  \"blocked_reason\": \"string\",\n  \"start_date\": \"2026-01-01\",\n  \"due_date\": \"2026-01-01\",\n  \"start_time\": \"string\",\n  \"due_time\": \"string\",\n  \"timezone\": \"string\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -6216,7 +6216,7 @@
                     }
                   ]
                 },
-                "description": "Events of the caller's own, imported and connected calendars (series expanded), plus the planner task due dates and project and stage target dates they have access to and, for administrators, scheduled hook runs; each item says its `source`. `unavailable` names sources whose module is not deployed."
+                "description": "Events of the caller's own, imported and connected calendars (series expanded), plus the planner task due dates and project and stage target dates they have access to and, for administrators, scheduled hook runs; each item says its `source`. A task with a due time is not all day: it runs from its start time when it starts that same day, and otherwise is the 30 minutes that begin when it is due. `unavailable` names sources whose module is not deployed."
               }
             }
           ]

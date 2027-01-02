@@ -1,11 +1,12 @@
 // The side panel of a task: create one, or see, edit and delete it. The status select is also the
 // way to move a task without dragging.
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowRight, Trash2 } from 'lucide-react';
+import { ArrowRight, Trash2, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Button, usePhone } from 'tabdeck-ui';
 import { ApiError } from '../lib/api';
+import { browserZone } from '../lib/calendar';
 import { dropDraft } from '../lib/drafts';
 import {
   createTask,
@@ -15,6 +16,7 @@ import {
   projectUrl,
   STATUSES,
   taskPatch,
+  taskWhen,
   updateTask,
   type Project,
   type ProjectSummary,
@@ -27,6 +29,25 @@ import { Skeleton } from './listParts';
 import { Confirm, useDraft } from './parts';
 import { usePlannerError } from './plannerUi';
 import { PanelFrame } from './SplitView';
+
+// An optional time of day beside a date; empty means all day.
+function TimeField({ label, value, disabled, onChange }: { label: string; value: string; disabled: boolean; onChange: (value: string) => void }) {
+  const { t } = useTranslation();
+  const id = useId();
+  return (
+    <div className="cb-field">
+      <label htmlFor={id}>{label}</label>
+      <span className="cb-date">
+        <input id={id} type="time" className="cb-input" disabled={disabled} value={value} onChange={(e) => onChange(e.target.value)} />
+        {value && !disabled && (
+          <button type="button" className="cb-icon" aria-label={t('planner.clearTime', { name: label })} title={t('planner.clearTime', { name: label })} onClick={() => onChange('')}>
+            <X size={14} aria-hidden />
+          </button>
+        )}
+      </span>
+    </div>
+  );
+}
 
 export const taskDraftKey = (id: string | null) => (id === null ? 'task-new' : `task-edit:${id}`);
 
@@ -120,14 +141,19 @@ function TaskForm({ taskId, task, current, title, picker, defaults, boardLink, o
   const readOnly = archived || !!locked;
   const stageIds = current.stages.map((s) => s.id);
   const wanted = task?.stage.id ?? defaults?.stage ?? current.current_stage?.id ?? stageIds.at(-1) ?? '';
+  // Dates with a time are shown, and saved, in the browser's zone.
+  const start = task ? taskWhen(task, 'start') : { date: '', time: '' };
+  const due = task ? taskWhen(task, 'due') : { date: '', time: '' };
   const initial = {
     title: task?.title ?? '',
     description: task?.description ?? '',
     stage: wanted,
     status: (task?.status ?? defaults?.status ?? 'pending') as Status,
     reason: task?.blocked_reason ?? '',
-    start: task?.start_date ?? '',
-    due: task?.due_date ?? '',
+    start: start.date,
+    startTime: start.time,
+    due: due.date,
+    dueTime: due.time,
   };
   const [form, update] = useDraft(draftKey, initial);
   // A kept draft of a new task may name a stage of the project chosen before.
@@ -140,9 +166,13 @@ function TaskForm({ taskId, task, current, title, picker, defaults, boardLink, o
     blocked_reason: v.status === 'blocked' ? v.reason.trim() || null : null,
     start_date: v.start || null,
     due_date: v.due || null,
+    start_time: (v.start && v.startTime) || null,
+    due_time: (v.due && v.dueTime) || null,
+    timezone: (v.start && v.startTime) || (v.due && v.dueTime) ? browserZone() : null,
   });
   const patch = taskPatch(input(initial), input({ ...form, stage }));
-  const backwards = !!form.start && !!form.due && form.start > form.due;
+  const backwards =
+    !!form.start && !!form.due && (form.start > form.due || (form.start === form.due && !!form.startTime && !!form.dueTime && form.startTime > form.dueTime));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const [deleting, setDeleting] = useState(false);
@@ -232,8 +262,14 @@ function TaskForm({ taskId, task, current, title, picker, defaults, boardLink, o
             ))}
           </select>
         </label>
-        <DateField label={t('planner.task.start')} value={form.start} disabled={readOnly} onChange={(start) => update({ start })} />
-        <DateField label={t('planner.task.due')} value={form.due} disabled={readOnly} onChange={(due) => update({ due })} />
+        <div className="cb-taskwhen">
+          <DateField label={t('planner.task.start')} value={form.start} disabled={readOnly} onChange={(start) => update(start ? { start } : { start, startTime: '' })} />
+          <TimeField label={t('planner.task.startTime')} value={form.startTime} disabled={readOnly || !form.start} onChange={(startTime) => update({ startTime })} />
+        </div>
+        <div className="cb-taskwhen">
+          <DateField label={t('planner.task.due')} value={form.due} disabled={readOnly} onChange={(due) => update(due ? { due } : { due, dueTime: '' })} />
+          <TimeField label={t('planner.task.dueTime')} value={form.dueTime} disabled={readOnly || !form.due} onChange={(dueTime) => update({ dueTime })} />
+        </div>
         {backwards && <p role="alert" className="cb-error">{t('planner.errors.dates')}</p>}
       </form>
       {error && <p role="alert" className="cb-error">{error}</p>}

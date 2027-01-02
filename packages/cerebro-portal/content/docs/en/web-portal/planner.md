@@ -26,7 +26,9 @@ Move a card to another column, or up and down within it:
 - With a finger, hold it for a moment and then drag it.
 - With the keyboard, press `Space` to pick it up, choose the place with the arrows and press `Space` again. `Escape` cancels.
 
-Selecting a card opens the task in a panel at the side: title, description, status, the reason when it is blocked, stage, start and due dates, and delete. Changing the status there also moves the card. A task past its due date that is not done is marked **Overdue**.
+Selecting a card opens the task in a panel at the side: title, description, status, the reason when it is blocked, stage, start and due dates, and delete. Changing the status there also moves the card. A task past its due date, or its due time when it has one, that is not done is marked **Overdue**.
+
+Beside each date there is an optional time (**Start time**, **Due time**): leave it empty for the whole day. It is disabled until the date is set. Times are written and shown in your browser's time zone. The task table shows the time after the due date; cards, stages and the Gantt show dates only.
 
 ## Stages
 

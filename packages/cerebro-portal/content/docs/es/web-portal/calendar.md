@@ -20,7 +20,7 @@ Editar un evento que se repite cambia toda la serie, y eliminarlo también.
 
 ## Conexiones {#connections}
 
-**Calendario › Conexiones** lista los calendarios que conectaste o importaste, con su proveedor, el sentido de la sincronización, la última lectura y su estado. Al seleccionar uno se abre un panel para sincronizarlo ahora, cambiar su nombre, color, intervalo o sentido (dos sentidos o solo lectura), o quitarlo. Pasar a solo lectura con cambios sin enviar pregunta antes de descartarlos. Quitarlo no borra nada en su origen.
+**Calendario › Conexiones** lista los calendarios que conectaste o importaste, con su proveedor, el sentido de la sincronización, la última lectura y su estado. Al seleccionar uno se abre un panel para sincronizarlo ahora, cambiar su nombre, color, intervalo o sentido (dos sentidos o solo lectura), o quitarlo. El color es uno de la paleta o cualquier otro, elegido con el último círculo. Pasar a solo lectura con cambios sin enviar pregunta antes de descartarlos. Quitarlo no borra nada en su origen.
 
 Debajo, **Cuentas conectadas** lista tus cuentas. Al seleccionar una puedes elegir más calendarios suyos, sincronizarlos, volver a conectarla cuando el proveedor deja de aceptar la autorización, o desconectarla.
 
