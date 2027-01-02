@@ -138,6 +138,12 @@ jobs:
         run: |
           git config --global url."https://github.com/".insteadOf "git@github.com:"
           git config --global --add url."https://github.com/".insteadOf "ssh://git@github.com/"
+      # The lockfile records the Ixchel dependency with an ssh URL and the runner has no key: the
+      # repository is public, so fetch it over anonymous https (as the Dockerfile does).
+      - name: Fetch git dependencies over https
+        run: |
+          git config --global url."https://github.com/".insteadOf "git@github.com:"
+          git config --global --add url."https://github.com/".insteadOf "ssh://git@github.com/"
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
       - name: Type check
