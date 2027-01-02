@@ -83,6 +83,9 @@ Python dependencies are pinned: after changing those of a `pyproject.toml`, run 
   `[Unreleased]` until then (a new version heading on `main` publishes a release).
 - **Every change updates the docs and `CHANGELOG.md`** (README, DEPLOY,
   `docs/technical-manual.md`, `docs/user-manual.md`, this file when conventions change).
+- **`README.md` is the front page of the repository and must be kept current.** A new module, feature
+  or screen updates its introduction, package table, diagram and links in the same change, not only
+  the detailed docs.
 - **The documentation site must follow the behavior.** The public pages at `/docs`
   (`packages/cerebro-portal/content/docs/`) are written by hand, in English
   (`content/docs/en/`) and Spanish (`content/docs/es/`), an exception to "everything is in English".

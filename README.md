@@ -1,10 +1,10 @@
 # cerebro
 
-**Persistent memory, complete documents and step-by-step workflows for AI agents — self-hosted.**
+**Persistent memory, documents, workflows, planning and calendar for AI agents and the people they work with — self-hosted.**
 
 Language models forget everything between conversations. cerebro is a set of small services
-you run yourself that give any model (Claude, GPT, Gemini, your own agent) three things it
-can use through [MCP](https://modelcontextprotocol.io) or a CLI:
+you run yourself that give any model (Claude, GPT, Gemini, your own agent) a place to keep and
+organize work, used through [MCP](https://modelcontextprotocol.io), a CLI or a web portal:
 
 - **Memory** — facts, decisions, events and procedures that survive across sessions, found by
   meaning (vector + full-text search) and scoped automatically to the right project.
@@ -13,6 +13,12 @@ can use through [MCP](https://modelcontextprotocol.io) or a CLI:
 - **Flows** — processes written in YAML and revealed to the model one step at a time
   ("traffic light"), with decisions, approval checkpoints and parallel delegation, so it cannot
   skip steps.
+- **Planner** — projects with ordered stages and tasks: kanban board, list and timeline. A project
+  can own its memory context and document category.
+- **Calendar** — your own events beside task and project dates, in month, week and day views, with
+  two-way sync with Google, Microsoft and CalDAV, imported `.ics` calendars and a subscription link.
+- **Schedules** — webhooks and commands that run once or by cron, for administrators; commands run
+  in an isolated container that is off by default.
 
 Everything sits behind one identity system (users, groups, scoped tokens, OAuth for MCP
 connectors) and one gateway, so you expose a single port. It is not a single-user product:
@@ -32,7 +38,7 @@ clone it, deploy your own instance, change it.
 | [`cerebro-mcp`](packages/cerebro-mcp) | MCP server (`memory_*`, `docs_*`, `flow_*`, `planner_*`, `hooks_*`, `calendar_*`, `auth_*` tools): stdio, or HTTP at `/mcp` |
 | [`cerebro-cli`](packages/cerebro-cli) | The `cerebro` command (interactive menu or plain subcommands) |
 | [`cerebro-clients`](packages/cerebro-clients) | Shared thin `httpx` SDK used by the MCP server and the CLI |
-| [`cerebro-portal`](packages/cerebro-portal) | Web portal (React): browse and manage documents, flows, memory, users and tokens |
+| [`cerebro-portal`](packages/cerebro-portal) | Web portal (React): memory, documents, flows, planner, calendar, schedules and access administration |
 
 ```
 Agent / person ──► gateway (Caddy, one port)
@@ -73,7 +79,7 @@ Local development without Docker for the services is in
 | If you want to… | Read |
 |---|---|
 | Learn what cerebro is and how it works | `/docs` on your instance (sources in [`packages/cerebro-portal/content/docs`](packages/cerebro-portal/content/docs)) |
-| Use cerebro day to day (memory, docs, flows, planner, CLI, portal) | [`docs/user-manual.md`](docs/user-manual.md) |
+| Use cerebro day to day (memory, docs, flows, planner, calendar, CLI, portal) | [`docs/user-manual.md`](docs/user-manual.md) |
 | Deploy it on a server | [`DEPLOY.md`](DEPLOY.md) |
 | Understand the architecture, API and auth model, or contribute | [`docs/technical-manual.md`](docs/technical-manual.md) |
 | Look up a specific feature (Context Engine, security, MCP, CLI, evaluation…) | [`docs/reference/`](docs/README.md) |
