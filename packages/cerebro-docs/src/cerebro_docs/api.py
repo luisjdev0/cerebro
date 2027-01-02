@@ -1188,7 +1188,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                         status_code=status.HTTP_409_CONFLICT,
                         detail=(
                             f"category '{slug}' still has {doc_count} documents - "
-                            "pass ?force=true to hard-delete them (and their version history) along with the category"
+                            "pass force=true to hard-delete them (and their version history) along with the category"
                         ),
                     )
                 await conn.execute("DELETE FROM categories WHERE id = $1", category_id)

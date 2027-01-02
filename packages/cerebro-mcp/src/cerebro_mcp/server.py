@@ -426,7 +426,9 @@ def _import_category(client: Any, module: str, path: str | None, options: dict[s
             "method": "PUT",
             "expires_at": made["expires_at"],
             "command": f"curl -sS -X PUT -H 'Content-Type: application/zip' --data-binary @FILE.zip '{url}'",
-            "note": "Works once, for 10 minutes. The answer to the upload is the import report.",
+            "dry_run": options["dry_run"],
+            "note": "Works once, for 10 minutes. The answer to the upload is the import report."
+            + (" Dry run: nothing is written." if options["dry_run"] else ""),
         }
 
     def read() -> dict[str, Any]:
@@ -481,7 +483,8 @@ def docs_import_category(
 
 @_tool
 def flow_export_category(slug: str, path: str | None = None, overwrite: bool = False) -> dict[str, Any]:
-    """Exports a flow category to a .zip, as docs_export_category does."""
+    """Exports a flow category to a .zip. Local server: writes `path`. Remote: returns a download link that
+    works once, for 10 minutes, with no sign-in."""
     return _export_category(_flows, "flows", slug, path, overwrite)
 
 
@@ -941,7 +944,7 @@ def hooks_save(
 
 @_tool
 def hooks_run(hook: str) -> dict[str, Any]:
-    """Runs a saved hook now and waits up to a minute for its result (later: hooks_list).
+    """Runs a saved hook now, even a disabled one, and waits up to a minute for its result (later: hooks_list).
 
     Args:
         hook: name or id.
@@ -1066,7 +1069,7 @@ def calendar_save(
     reminder_minutes: list[int] | None = None,
 ) -> dict[str, Any]:
     """Creates an event, or changes the given fields of `event_id` (a series changes whole; ""
-    clears a field). Events not `editable` are read-only.
+    clears a field). Changing only `start` keeps the duration. Events not `editable` are read-only.
 
     Args:
         title, start: required to create. YYYY-MM-DD = all day; else ISO 8601.

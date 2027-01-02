@@ -944,7 +944,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                         status_code=status.HTTP_409_CONFLICT,
                         detail=(
                             f"category '{slug}' still has {count} flows - "
-                            "pass ?force=true to hard-delete them (with their versions and runs) along with the category"
+                            "pass force=true to hard-delete them (with their versions and runs) along with the category"
                         ),
                     )
                 await conn.execute("DELETE FROM flow_categories WHERE id = $1", category_id)

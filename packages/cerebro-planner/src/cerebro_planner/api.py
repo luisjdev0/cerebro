@@ -1206,7 +1206,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                             f"project '{slug}' still has {found.tasks} tasks, {found.memories} memories "
                             f"({found.memories_by_others} created by others) and {found.documents} documents "
                             f"({found.documents_by_others} created by others) - archive it instead, or pass "
-                            "?force=true to delete them with it"
+                            "force=true to delete them with it"
                         ),
                     )
                 await spaces.delete(conn, project, author)
@@ -1325,7 +1325,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 if tasks and not force:
                     raise HTTPException(
                         status_code=status.HTTP_409_CONFLICT,
-                        detail=f"the stage still has {tasks} tasks - move them, or pass ?force=true to delete them",
+                        detail=f"the stage still has {tasks} tasks - move them, or pass force=true to delete them",
                     )
                 await conn.execute("DELETE FROM stages WHERE id = $1", stage_id)
                 await order_stages(conn, project["id"], None, None)

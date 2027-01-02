@@ -71,6 +71,14 @@ def test_all_day_events_and_search(client):
     assert client.get("/items", headers=me, params={"start": "2027-01-01", "end": "2030-01-01"}).status_code == 422
 
 
+def test_search_ignores_case_and_accents(client):
+    me, _ = person()
+    make_event(client, me, "Reunión", "2027-03-03T10:00", description="Descripción del año", location="BOGOTÁ")
+    for q in ("reunion", "REUNIÓN", "descripcion", "ano", "bogota", "Bogotá"):
+        assert titles(items(client, me, q=q)) == ["Reunión"], q
+    assert items(client, me, q="reunions") == []
+
+
 def test_nobody_sees_another_users_events(client):
     alice, _ = person()
     bob, _ = person()
