@@ -816,6 +816,7 @@ or categories cannot delete content outside them (`403`). `PATCH` cannot replace
 | PATCH, DELETE | `/projects/{slug}/stages/{stage_id}` | write | edit or reorder; delete (`force` when it has tasks) |
 | GET | `/projects/{slug}/board` | read | tasks in one column per status (`stage`, `limit` per column) |
 | GET | `/projects/{slug}/stages` | read | stage view with tasks |
+| GET | `/timeline` | read | dates of every listed project (or `project`, archived or not) with its stages and tasks, and what the token may edit; up to 5000 tasks (`truncated`). The portal's Timeline |
 | POST | `/projects/{slug}/tasks` | write | create a task (current stage by default) |
 | GET | `/tasks` | read | tasks across projects (`project`, `stage`, `status`, `due`), soonest due first; `order=manual` for the caller's own order, `order=board` for each project's |
 | GET, PATCH, DELETE | `/tasks/{task_id}` | read, write | read, edit, delete |

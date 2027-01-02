@@ -561,7 +561,7 @@ is allowed to use.
 The top bar has the search field (`Ctrl+K`, or `⌘K` on a Mac, finds any screen), the theme and
 language buttons and your account menu (name, access level, sign out). The sidebar has these
 categories, **Memory** (Contexts and Records), **Documents** (Categories and Documents), **Flows**
-(Categories, Flows and Runs), **Planner** (Projects and My tasks) and **Administration** (Users, Groups, Tokens, Logs and Backup;
+(Categories, Flows and Runs), **Planner** (Projects, My tasks and Timeline) and **Administration** (Users, Groups, Tokens, Logs and Backup;
 administrators only): pick one and then a screen below it. Every screen opens in its own **tab**, once: choosing it again takes you to that tab.
 A document, a flow or a project also opens in a tab of its own. Switching tabs brings back what was open in the screen (a memory, a category, a run), but not
 what you had typed in its filters (the context filter of Records, which is part of the address, is
@@ -664,6 +664,11 @@ The master user has no profile to edit: its password is changed in the server's 
   **Stages** lists them in order with their progress; add, rename, set dates, reorder or delete them.
 - **Planner › My tasks** — the same board across every project you can see, filtered by project and by date
   (overdue, this week, no date).
+- **Planner › Timeline** — the dates of every project, or of one, on a time axis, by weeks or months, filtered
+  by project, status and assignee (a task's assignee is whoever created it). All projects: a row each with its
+  progress and target, opening to its stages. One project: stages, their tasks coloured by status and the
+  target. Picking a bar or a name opens it in the panel at the side. Where you may edit, drag a bar to move its
+  dates or an end to change one (`Escape` cancels; with a finger, hold first).
 
 Administrators also see an **Administration** category. Its lists work like the others above:
 filters and search on top, **Clear filters** and **Reset columns** next to the main button, and a

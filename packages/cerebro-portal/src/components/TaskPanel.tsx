@@ -40,6 +40,8 @@ type Props = {
   defaults?: { status?: Status; stage?: string };
   /** Offers the way to the task's board (from "My tasks"). */
   boardLink?: boolean;
+  /** A task the session may read but not change. */
+  readOnly?: boolean;
   onClose: () => void;
   onCancel: () => void;
   onSaved: () => void;
@@ -104,7 +106,7 @@ export function TaskPanel(props: Props) {
   return <TaskForm key={`${taskId ?? 'new'}:${slug}`} {...props} task={task} current={project} title={title} picker={picker} />;
 }
 
-function TaskForm({ taskId, task, current, title, picker, defaults, boardLink, onClose, onCancel, onSaved, onDeleted }: Props & {
+function TaskForm({ taskId, task, current, title, picker, defaults, boardLink, onClose, onCancel, onSaved, onDeleted, readOnly: locked }: Props & {
   task: Task | null;
   current: Project;
   title: string;
@@ -114,7 +116,8 @@ function TaskForm({ taskId, task, current, title, picker, defaults, boardLink, o
   const navigate = useNavigate();
   const errMsg = usePlannerError();
   const draftKey = taskDraftKey(taskId);
-  const readOnly = current.archived_at !== null;
+  const archived = current.archived_at !== null;
+  const readOnly = archived || !!locked;
   const stageIds = current.stages.map((s) => s.id);
   const wanted = task?.stage.id ?? defaults?.stage ?? current.current_stage?.id ?? stageIds.at(-1) ?? '';
   const initial = {
@@ -196,7 +199,7 @@ function TaskForm({ taskId, task, current, title, picker, defaults, boardLink, o
           {t('planner.task.openBoard', { name: current.name })} <ArrowRight size={14} aria-hidden />
         </button>
       )}
-      {readOnly && <p className="cb-warn">{t('planner.errors.archived')}</p>}
+      {archived && <p className="cb-warn">{t('planner.errors.archived')}</p>}
       {noStages && <p className="cb-warn">{t('planner.task.noStages')}</p>}
       <form id="task-form" className="cb-form" onSubmit={submit}>
         <label className="cb-field">

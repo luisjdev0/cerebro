@@ -1,6 +1,6 @@
 # Planner screens
 
-Follow [projects, stages and tasks](/docs/concepts/planner) on a board. The **Planner** section has two screens, **Projects** and **My tasks**.
+Follow [projects, stages and tasks](/docs/concepts/planner) on a board. The **Planner** section has three screens, **Projects**, **My tasks** and **Timeline**.
 
 ## Projects
 
@@ -41,3 +41,14 @@ A project has a **List** view next to its board, **My tasks** switches between *
 In a list of tasks, the status is changed in the row itself and a row is moved with the handle on its left, or with Space and the arrow keys. Inside a project that order is the project's, the same its board columns follow; in **My tasks** it is yours alone. A column header sorts the table; a third click, or **Back to my order**, returns to the manual order. On a phone the rows are shown as cards, without the handle.
 
 **Planner › My tasks** is the same board with the tasks of every project you can see, each card tagged with its project. Filter by **Project** and by **Date**: **Overdue**, **This week** or **No date**. Cards move between columns and inside one. A column starts ordered by due date; once you move a card in it, it keeps your order, and new tasks go after it. That order is yours alone: it does not change a project's board or what other people see.
+
+## Timeline
+
+**Planner › Timeline** draws the dates on one time axis, with a red line on today. **Project**, **Status** and **Assignee** filter it and **Clear filters** resets them; they stay in the address, so reloading keeps them. A task's assignee is whoever created it. **Weeks** and **Months** change the scale, and **Today** returns to today.
+
+- With **All** projects there is a row for each: a bar from its earliest dated stage or task to its latest date or target, filled up to its progress, and a diamond on the target date. A late project is outlined in red. Open a row to see its stages.
+- With one project, its stages open to their tasks, coloured by status, and the last row is the project's target. A stage with no dates of its own is drawn dashed, over what its tasks cover.
+
+**Status** and **Assignee** say which rows show; a project's and a stage's bar still cover all their tasks. Selecting a bar, a name or **No dates · set** opens the task, stage or project in the panel at the side, and selecting it again closes it.
+
+Where you may edit, dates change by dragging: a bar moves both, and its ends change the start or the due date (for a stage, its start and target). The target diamond moves too. It is saved when you let go; `Escape` cancels. With a finger, hold the bar for a moment first, so that swiping still scrolls. With the keyboard, open the item and change its dates in the panel. Archived projects cannot be dragged, and only the creator of a project or an administrator moves its target and its stages.

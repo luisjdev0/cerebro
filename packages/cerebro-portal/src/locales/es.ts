@@ -5,7 +5,7 @@ export const es = {
   themes: { light: 'Tema claro', dark: 'Tema oscuro', system: 'Tema del sistema' },
   systemLanguage: 'Idioma del sistema',
   languages: { en: 'Inglés', es: 'Español' },
-  nav: { calendar: 'Calendario', connections: 'Conexiones', schedules: 'Programaciones', scripts: 'Scripts', memory: 'Memoria', contexts: 'Contextos', records: 'Registros', documents: 'Documentos', categories: 'Categorías', flows: 'Flujos', workflows: 'Flujos', runs: 'Ejecuciones', users: 'Usuarios', groups: 'Grupos', tokens: 'Tokens', logs: 'Logs', integrations: 'Integraciones', backup: 'Respaldo', administration: 'Administración', planner: 'Planificador', projects: 'Proyectos', myTasks: 'Mis tareas' },
+  nav: { calendar: 'Calendario', connections: 'Conexiones', schedules: 'Programaciones', scripts: 'Scripts', memory: 'Memoria', contexts: 'Contextos', records: 'Registros', documents: 'Documentos', categories: 'Categorías', flows: 'Flujos', workflows: 'Flujos', runs: 'Ejecuciones', users: 'Usuarios', groups: 'Grupos', tokens: 'Tokens', logs: 'Logs', integrations: 'Integraciones', backup: 'Respaldo', administration: 'Administración', planner: 'Planificador', projects: 'Proyectos', myTasks: 'Mis tareas', timeline: 'Cronograma' },
   login: {
     docs: 'Documentación',
     passwordChanged: 'Contraseña cambiada. Se cerraron todas las sesiones: entra con la nueva.',
@@ -732,6 +732,19 @@ export const es = {
       noStages: 'El proyecto no tiene etapas: añade una en la vista Etapas para poder crear tareas.',
       list: 'Tareas', statusOf: 'Estado de {{name}}', shownOf: 'Se muestran {{shown}} de {{total}}', ownOrder: 'Volver al orden manual', none: 'No hay tareas.',
       delete: 'Eliminar tarea', deleteTitle: '¿Eliminar «{{name}}»?', deleteDesc: 'No se puede deshacer.',
+    },
+    timeline: {
+      project: 'Proyecto', status: 'Estado', assignee: 'Responsable', all: 'Todos', clear: 'Limpiar filtros', archived: '{{name}} (archivado)',
+      currentProjects_one: '{{count}} proyecto vigente', currentProjects_other: '{{count}} proyectos vigentes',
+      lateProjects_one: '{{count}} atrasado', lateProjects_other: '{{count}} atrasados',
+      stages_one: '{{count}} etapa', stages_other: '{{count}} etapas',
+      lateTasks_one: '{{count}} tarea atrasada', lateTasks_other: '{{count}} tareas atrasadas',
+      target: 'Meta', projectTarget: 'Meta del proyecto', today: 'Hoy', zoom: 'Escala', weeks: 'Semanas', months: 'Meses',
+      projectStage: 'Proyecto / etapa', stageTask: 'Etapa / tarea', noDates: 'Sin fechas · poner', late: 'atrasado',
+      overdueBy_one: 'venció hace {{count}} día', overdueBy_other: 'venció hace {{count}} días',
+      expand: 'Desplegar {{name}}', collapse: 'Plegar {{name}}', chart: 'Cronograma',
+      empty: 'Aún no hay proyectos.', noMatch: 'Ninguna tarea coincide con los filtros.',
+      truncated: 'Hay más tareas de las que caben en un cronograma: elige un proyecto.',
     },
     mine: {
       project: 'Proyecto', allProjects: 'Todos', date: 'Fecha', anyDate: 'Cualquiera',

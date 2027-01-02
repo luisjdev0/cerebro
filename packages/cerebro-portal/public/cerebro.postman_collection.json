@@ -4160,6 +4160,44 @@
               }
             }
           ]
+        },
+        {
+          "name": "timeline",
+          "item": [
+            {
+              "name": "Get the timeline",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/planner/timeline",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "planner",
+                    "timeline"
+                  ],
+                  "query": [
+                    {
+                      "key": "project",
+                      "value": "string",
+                      "disabled": true,
+                      "description": "Only this project (slug)."
+                    },
+                    {
+                      "key": "today",
+                      "value": "2026-01-01",
+                      "disabled": true,
+                      "description": "The caller's current date, which decides what is overdue. Today in UTC when missing."
+                    }
+                  ]
+                },
+                "description": "The dates of projects, their stages and their tasks in one read, for a timeline (Gantt) view: the same projects as `GET /projects` without the archived ones, or the one named, archived or not. `can_edit` says what the token may change: a project's and its stages' dates (its creator or an admin), and each task. At most 5000 tasks; `truncated` says there were more."
+              }
+            }
+          ]
         }
       ]
     },

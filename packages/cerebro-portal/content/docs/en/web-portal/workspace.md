@@ -11,7 +11,7 @@ The sidebar has the sections and, for the selected one, its screens.
 | Memory | Contexts, Records |
 | Documents | Categories, Documents |
 | Flows | Categories, Flows, Runs |
-| Planner | Projects, My tasks |
+| Planner | Projects, My tasks, Timeline |
 | Administration | Users, Groups, Tokens, Logs, Backup |
 
 You only see the modules your user can open. **Administration** is for administrators.

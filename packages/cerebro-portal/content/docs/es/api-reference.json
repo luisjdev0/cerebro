@@ -1055,6 +1055,15 @@
           "slug": "Slug del proyecto.",
           "authorization": "`Bearer <token>`: un token de API o de sesión."
         }
+      },
+      "get_timeline_timeline_get": {
+        "summary": "Ver el cronograma",
+        "description": "Las fechas de los proyectos, sus etapas y sus tareas en una sola lectura, para una vista de cronograma (Gantt): los mismos proyectos que `GET /projects` sin los archivados, o el que se nombre, esté o no archivado. `can_edit` dice qué puede cambiar el token: las fechas de un proyecto y de sus etapas (quien lo creó o un administrador) y cada tarea. Como máximo 5000 tareas; `truncated` dice que había más.",
+        "params": {
+          "project": "Solo este proyecto (slug).",
+          "today": "Fecha actual de quien llama, que decide qué está vencido. Si falta, la de hoy en UTC.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
       }
     },
     "fields": {

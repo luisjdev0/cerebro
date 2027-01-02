@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added (timeline)
+
+- **Portal.** **Planner › Timeline**: the dates of all projects, or of one, as a Gantt chart by weeks or months,
+  filtered by project, status and assignee (the task's creator). Dates are changed by dragging bars, their ends
+  or the project's target, where the account may edit; each bar or name opens its editor in the side panel.
+- **`cerebro-planner`** `GET /timeline`: projects, stages and task dates in one read, under the same read rules,
+  with `can_edit` flags. `PlannerClient.get_timeline`. No MCP tool or CLI command, and no migration.
+
 ### Changed (connect calendar)
 
 - For an administrator, a provider that is not set up says so and its card opens it in Integrations.

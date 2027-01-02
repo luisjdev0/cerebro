@@ -45,6 +45,8 @@ MAX_TASK_DESCRIPTION_CHARS = 20_000
 MAX_REASON_CHARS = 2000
 MAX_STAGES = 50
 EXCERPT_CHARS = 200
+# Most tasks one timeline carries.
+TIMELINE_TASKS = 5000
 # Order of the statuses inside a stage and in the tasks across projects.
 STATUS_RANK = "array_position(ARRAY['in_progress','blocked','pending','done']::text[], t.status)"
 
@@ -326,6 +328,37 @@ class StageViewOut(BaseModel):
     stages: list[StageWithTasks]
 
 
+class TimelineTask(BaseModel):
+    id: UUID
+    title: str
+    status: TaskStatus
+    start_date: date | None
+    due_date: date | None
+    owner_user_id: UUID | None
+    created_by: str | None
+    can_edit: bool
+
+
+class TimelineStage(StageOut):
+    tasks: list[TimelineTask]
+
+
+class TimelineProject(BaseModel):
+    slug: str
+    name: str
+    status: ProjectStatus
+    target_date: date | None
+    archived_at: datetime | None
+    progress: Progress
+    can_edit: bool
+    stages: list[TimelineStage]
+
+
+class TimelineOut(BaseModel):
+    projects: list[TimelineProject]
+    truncated: bool
+
+
 class StatsOut(BaseModel):
     projects: int
     stages: int
@@ -408,6 +441,12 @@ def listed_condition(principal: Principal, params: list[Any]) -> str | None:
         f"(p.created_by_user_id = ${user} OR p.slug = ANY(${len(params)}::text[]) OR EXISTS "
         f"(SELECT 1 FROM tasks own WHERE own.project_id = p.id AND own.owner_user_id = ${user}))"
     )
+
+
+def may_write_task(principal: Principal, owner_user_id: UUID | None) -> bool:
+    """For a task the caller can read: whether it is theirs to change. Only a `user` with projects
+    shared by a group reads tasks they cannot write."""
+    return not principal.shared_projects or owner_user_id == principal.user_id
 
 
 def require_project_allowed(principal: Principal, slug: str) -> None:
@@ -572,7 +611,7 @@ async def require_task(
     if row is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="task not found")
     require_project_allowed(principal, row["project_slug"])
-    if write and principal.shared_projects and row["owner_user_id"] != principal.user_id:
+    if write and not may_write_task(principal, row["owner_user_id"]):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="you can read this task, but only its owner can change it",
@@ -1373,6 +1412,79 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "project": project_summary(project, stages),
             "stages": [{**stage_out(s), "tasks": tasks.get(s["id"], [])} for s in stages],
         }
+
+    # ---------------------------------------------------------------- timeline
+
+    @app.get(
+        "/timeline",
+        response_model=TimelineOut,
+        tags=["Projects"],
+        summary="Get the timeline",
+        description=(
+            "The dates of projects, their stages and their tasks in one read, for a timeline (Gantt) view: the "
+            "same projects as `GET /projects` without the archived ones, or the one named, archived or not. "
+            "`can_edit` says what the token may change: a project's and its stages' dates (its creator or an "
+            f"admin), and each task. At most {TIMELINE_TASKS} tasks; `truncated` says there were more."
+        ),
+    )
+    async def get_timeline(
+        pool: Pool,
+        principal: Reader,
+        project: Annotated[str | None, Query(description="Only this project (slug).")] = None,
+        today: Today = None,
+    ):
+        async with pool.acquire() as conn:
+            if project is not None:
+                rows = [await get_project_row(conn, principal, project)]
+            else:
+                params: list[Any] = []
+                filters = scoped_projects(principal, params, False)
+                listed = listed_condition(principal, params)
+                if listed:
+                    filters.append(listed)
+                params.append(ranker(principal))
+                rows = await conn.fetch(
+                    f"SELECT p.* FROM projects p LEFT JOIN project_ranks r ON r.project_id = p.id "
+                    f"AND r.user_id = ${len(params)} WHERE {' AND '.join(filters)} "
+                    f"ORDER BY r.position NULLS LAST, p.created_at, p.slug",
+                    *params,
+                )
+            ids = [r["id"] for r in rows]
+            stages = await stage_rows(conn, principal, ids, today_or_utc(today))
+            params = [ids, TIMELINE_TASKS + 1]
+            visible = read_condition(principal, params)
+            tasks = await conn.fetch(
+                f"""
+                SELECT t.id, t.stage_id, t.title, t.status, t.start_date, t.due_date, t.owner_user_id, t.created_by
+                FROM tasks t JOIN projects p ON p.id = t.project_id
+                WHERE t.project_id = ANY($1::uuid[]) AND {visible}
+                ORDER BY t.position, t.created_at, t.id LIMIT $2
+                """,
+                *params,
+            )
+
+        writes = principal.has_scope("write")
+        editable = {r["id"]: writes and r["archived_at"] is None for r in rows}
+        stage_project = {s["id"]: project_id for project_id, found in stages.items() for s in found}
+        by_stage: dict[UUID, list[dict[str, Any]]] = {}
+        for task in tasks[:TIMELINE_TASKS]:
+            data = dict(task)
+            stage_id = data.pop("stage_id")
+            data["can_edit"] = editable[stage_project[stage_id]] and may_write_task(principal, data["owner_user_id"])
+            by_stage.setdefault(stage_id, []).append(data)
+
+        items = []
+        for row in rows:
+            found = stages.get(row["id"], [])
+            summary = project_summary(row, found)
+            items.append(
+                {
+                    **{k: summary[k] for k in ("slug", "name", "status", "target_date", "archived_at", "progress")},
+                    "can_edit": editable[row["id"]] and principal.may_modify(row["created_by_user_id"]),
+                    "stages": [{**stage_out(s), "tasks": by_stage.get(s["id"], [])} for s in found],
+                }
+            )
+        return {"projects": items, "truncated": len(tasks) > TIMELINE_TASKS}
 
     # ---------------------------------------------------------------- tasks
 
