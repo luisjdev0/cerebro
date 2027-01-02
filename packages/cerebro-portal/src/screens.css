@@ -182,6 +182,7 @@ textarea.cb-input { line-height: 1.55; resize: vertical; }
 .cb-batch span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
 .cb-batch .cb-batch__why { display: block; color: var(--td-muted-text); font-weight: 400; white-space: normal; }
 .cb-batch code { min-width: 0; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cb-batch .cb-badge { flex: none; }
 
 /* The reader: one scroll for the whole tab, with the bar and the sidebar stuck to it. */
 .cb-split.cb-reader { display: block; overflow: auto; container-type: size; }
