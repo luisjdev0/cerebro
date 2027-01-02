@@ -804,7 +804,7 @@ export const es = {
         google: { name: 'Google', hint: 'Dos sentidos o solo lectura' }, microsoft: { name: 'Outlook / Microsoft 365', hint: 'Dos sentidos o solo lectura' },
         caldav: { name: 'Apple, Nextcloud u otro (CalDAV)', hint: 'Dos sentidos, con contraseña de aplicación' }, ics: { name: 'Enlace de calendario (.ics)', hint: 'Solo lectura, pegando el enlace' },
       },
-      needsSetup: 'Antes debe configurarlo un administrador', needsAccount: 'Requiere una cuenta de usuario', setUp: 'Configurar las integraciones',
+      needsSetup: 'Antes debe configurarlo un administrador', needsSetupAdmin: 'Falta configurarlo en Integraciones', needsAccount: 'Requiere una cuenta de usuario',
       noAccount: 'Una cuenta conectada es de una persona. El usuario maestro, el token raíz y las sesiones limitadas no pueden conectar ninguna: entra con tu propia cuenta.',
       providersError: 'No se pudo cargar lo que se puede conectar.',
       paste: {

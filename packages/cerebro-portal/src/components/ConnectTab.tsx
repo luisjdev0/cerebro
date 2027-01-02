@@ -190,7 +190,6 @@ function NewConnection({ docKey }: { docKey: string }) {
     card === 'google' || card === 'microsoft'
       ? t('calendar.connections.continueWith', { provider: providerName })
       : t('calendar.connections.submit');
-  const needsSetup = !noAccounts && providers?.some((p) => p.provider !== 'caldav' && !p.available);
 
   return (
     <Frame
@@ -230,20 +229,24 @@ function NewConnection({ docKey }: { docKey: string }) {
       <div className="cb-field">
         <span>{t('calendar.connections.from')}</span>
         <div className="cb-providers">
-          {CARDS.map((p) => (
-            <button key={p} type="button" aria-pressed={p === card} disabled={!providers ? p !== 'ics' : !available(p)} onClick={() => choose(p)}>
-              <b>{t(`calendar.connections.providers.${p}.name`)}</b>
-              <small>
-                {!providers || available(p)
-                  ? t(`calendar.connections.providers.${p}.hint`)
-                  : t(noAccounts ? 'calendar.connections.needsAccount' : 'calendar.connections.needsSetup')}
-              </small>
-            </button>
-          ))}
+          {CARDS.map((p) => {
+            const ready = !providers ? p === 'ics' : available(p);
+            // An administrator can fix it: their card leads to where.
+            const fix = !!providers && !ready && !noAccounts && isAdmin;
+            return (
+              <button key={p} type="button" aria-pressed={p === card} disabled={!ready && !fix} onClick={() => (fix ? leave(`${INTEGRATIONS_PATH}?open=${p}`) : choose(p))}>
+                <b>{t(`calendar.connections.providers.${p}.name`)}</b>
+                <small>
+                  {!providers || ready
+                    ? t(`calendar.connections.providers.${p}.hint`)
+                    : t(noAccounts ? 'calendar.connections.needsAccount' : fix ? 'calendar.connections.needsSetupAdmin' : 'calendar.connections.needsSetup')}
+                </small>
+              </button>
+            );
+          })}
         </div>
       </div>
       {noAccounts && <p className="cb-note">{t('calendar.connections.noAccount')}</p>}
-      {needsSetup && isAdmin && <Link className="cb-open" to={INTEGRATIONS_PATH}>{t('calendar.connections.setUp')}</Link>}
 
       {(card === 'google' || card === 'microsoft') && providers && (
         <>
