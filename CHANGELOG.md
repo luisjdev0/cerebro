@@ -16,7 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   refused. Migration `004_caldav.sql`.
 - **`cerebro-auth`** app passwords (`/me/app-passwords`), one per device: they work only for CalDAV, are shown
   once, and are revoked on password change or deactivation. Migration `014_app_passwords.sql`.
-- **Portal.** **Calendar › Connections › Your devices** connects, lists and revokes devices.
+- **Portal.** **Calendar › Devices** connects, lists and revokes devices.
 - **Gateway** routes `/dav` and `/.well-known/caldav`: rebuild or reload it.
 
 ### Changed (series with changed occurrences)

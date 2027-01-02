@@ -1,6 +1,6 @@
 # Calendar screens
 
-Your [calendar](/docs/concepts/calendar) in the portal. The **Calendar** section has two screens, **Calendar** and **Connections**. Everyone sees their own calendars only; tasks, project and stage dates and schedules are those your account reaches.
+Your [calendar](/docs/concepts/calendar) in the portal. The **Calendar** section has three screens, **Calendar**, **Connections** and **Devices**. Everyone sees their own calendars only; tasks, project and stage dates and schedules are those your account reaches.
 
 ## Month, week and day {#views}
 
@@ -32,9 +32,9 @@ Below, **Connected accounts** lists your accounts. Selecting one lets you choose
 
 After connecting an account, **Add** each calendar you want, as two-way or read-only. A calendar your account cannot write is added read-only. The master user and the root token cannot connect accounts.
 
-## Your devices {#devices}
+## Devices {#devices}
 
-Below the accounts, **Your devices** lists the phones and computers that read and change your calendars over [CalDAV](/docs/concepts/calendar#devices), with the day each was added and its last use. **Connect device** asks for a name and whether to include tasks and project dates, and then shows, **only that once**, the server, your user name and the app password, each with **Copy**. Selecting a device shows its detail and **Revoke**.
+**Calendar › Devices** lists the phones and computers that read and change your calendars over [CalDAV](/docs/concepts/calendar#devices), with the day each was added and its last use. **Connect device** asks for a name and whether to include tasks and project dates, and then shows, **only that once**, the server, your user name and the app password, each with **Copy**. Selecting a device shows its detail and **Revoke**.
 
 - **iPhone or iPad:** Settings, Calendar, Accounts, Add Account (on some versions: Apps, Calendar, Calendar Accounts); **Other**, **Add CalDAV Account**; type the server, user name and password.
 - **macOS:** Calendar, Settings, Accounts, add a **CalDAV** account, type **Manual**.

@@ -1,6 +1,6 @@
 # Pantallas del calendario {#calendar-screens}
 
-Tu [calendario](/docs/concepts/calendar) en el portal. La sección **Calendario** tiene dos pantallas, **Calendario** y **Conexiones**. Cada persona ve solo sus calendarios; las tareas, las fechas de proyectos y etapas y las programaciones son las que alcanza su cuenta.
+Tu [calendario](/docs/concepts/calendar) en el portal. La sección **Calendario** tiene tres pantallas, **Calendario**, **Conexiones** y **Dispositivos**. Cada persona ve solo sus calendarios; las tareas, las fechas de proyectos y etapas y las programaciones son las que alcanza su cuenta.
 
 ## Mes, semana y día {#views}
 
@@ -32,9 +32,9 @@ Debajo, **Cuentas conectadas** lista tus cuentas. Al seleccionar una puedes eleg
 
 Después de conectar una cuenta, pulsa **Agregar** en cada calendario que quieras, en dos sentidos o solo lectura. Un calendario que tu cuenta no puede escribir se agrega en solo lectura. El usuario maestro y el token raíz no pueden conectar cuentas.
 
-## Tus dispositivos {#devices}
+## Dispositivos {#devices}
 
-Debajo de las cuentas, **Tus dispositivos** lista los teléfonos y computadores que leen y cambian tus calendarios por [CalDAV](/docs/concepts/calendar#devices), con el día en que se agregó cada uno y su último uso. **Conectar dispositivo** pide un nombre y si incluir tareas y fechas de proyectos, y después muestra, **solo esa vez**, el servidor, tu usuario y la contraseña de aplicación, cada uno con **Copiar**. Al seleccionar un dispositivo se ve su detalle y **Revocar**.
+**Calendario › Dispositivos** lista los teléfonos y computadores que leen y cambian tus calendarios por [CalDAV](/docs/concepts/calendar#devices), con el día en que se agregó cada uno y su último uso. **Conectar dispositivo** pide un nombre y si incluir tareas y fechas de proyectos, y después muestra, **solo esa vez**, el servidor, tu usuario y la contraseña de aplicación, cada uno con **Copiar**. Al seleccionar un dispositivo se ve su detalle y **Revocar**.
 
 - **iPhone o iPad:** Ajustes, Calendario, Cuentas, Añadir cuenta (en algunas versiones: Apps, Calendario, Cuentas de calendario); **Otra**, **Añadir cuenta CalDAV**; escribe el servidor, el usuario y la contraseña.
 - **macOS:** Calendario, Ajustes, Cuentas, agrega una cuenta **CalDAV**, tipo **Manual**.

@@ -5,7 +5,7 @@ export const es = {
   themes: { light: 'Tema claro', dark: 'Tema oscuro', system: 'Tema del sistema' },
   systemLanguage: 'Idioma del sistema',
   languages: { en: 'Inglés', es: 'Español' },
-  nav: { calendar: 'Calendario', connections: 'Conexiones', schedules: 'Programaciones', scripts: 'Scripts', memory: 'Memoria', contexts: 'Contextos', records: 'Registros', documents: 'Documentos', categories: 'Categorías', flows: 'Flujos', workflows: 'Flujos', runs: 'Ejecuciones', users: 'Usuarios', groups: 'Grupos', tokens: 'Tokens', logs: 'Logs', integrations: 'Integraciones', backup: 'Respaldo', administration: 'Administración', planner: 'Planificador', projects: 'Proyectos', myTasks: 'Mis tareas', timeline: 'Cronograma' },
+  nav: { calendar: 'Calendario', connections: 'Conexiones', devices: 'Dispositivos', schedules: 'Programaciones', scripts: 'Scripts', memory: 'Memoria', contexts: 'Contextos', records: 'Registros', documents: 'Documentos', categories: 'Categorías', flows: 'Flujos', workflows: 'Flujos', runs: 'Ejecuciones', users: 'Usuarios', groups: 'Grupos', tokens: 'Tokens', logs: 'Logs', integrations: 'Integraciones', backup: 'Respaldo', administration: 'Administración', planner: 'Planificador', projects: 'Proyectos', myTasks: 'Mis tareas', timeline: 'Cronograma' },
   login: {
     docs: 'Documentación',
     passwordChanged: 'Contraseña cambiada. Se cerraron todas las sesiones: entra con la nueva.',
@@ -444,7 +444,7 @@ export const es = {
     },
   },
   commands: {
-    newEvent: 'Nuevo evento', connectCalendar: 'Conectar calendario',
+    newEvent: 'Nuevo evento', connectCalendar: 'Conectar calendario', connectDevice: 'Conectar dispositivo',
     newProject: 'Nuevo proyecto', newSchedule: 'Nueva programación',
     newTask: 'Nueva tarea',
     newMemory: 'Nuevo registro',
@@ -856,7 +856,7 @@ export const es = {
       empty: 'Todavía no hay ningún calendario conectado.', loadError: 'No se pudieron cargar los calendarios.',
     },
     devices: {
-      title: 'Tus dispositivos', lead: 'Lee y cambia tus calendarios desde la aplicación de calendario de tu teléfono o computador (CalDAV).',
+      lead: 'Lee y cambia tus calendarios desde la aplicación de calendario de tu teléfono o computador (CalDAV).',
       connect: 'Conectar dispositivo', device: 'Dispositivo', created: 'Creado', lastUsed: 'Último uso', never: 'Nunca', dates: 'Tareas y fechas de proyectos', yes: 'Sí', no: 'No',
       name: 'Nombre del dispositivo', nameHint: 'Para reconocerlo después, como «Mi teléfono».', includeDates: 'Incluir tareas y fechas de proyectos (solo lectura)', creating: 'Creando…',
       once: 'Esta contraseña solo se muestra ahora. Cópiala en el dispositivo antes de cerrar.',

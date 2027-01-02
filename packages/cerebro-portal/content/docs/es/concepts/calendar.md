@@ -24,7 +24,7 @@ Se pueden conectar cuentas de Google Calendar, Outlook y CalDAV (como iCloud) pa
 
 La aplicación de calendario de tu teléfono o computador puede leer **y cambiar** tus calendarios: cerebro es un servidor CalDAV. Cada calendario aparece como un calendario propio en la aplicación; los que puedes escribir en cerebro se pueden escribir allí, incluidos los conectados en dos sentidos (el cambio llega entonces al proveedor), y el resto son de solo lectura. Un dispositivo también puede mostrar tus tareas y fechas de proyectos, en solo lectura. Las programaciones nunca se envían.
 
-Cada dispositivo entra con su propia **contraseña de aplicación**, que se crea en [Conexiones](/docs/web-portal/calendar#devices). Abre los calendarios por CalDAV y nada más, se muestra una vez y solo se guarda como hash. Al revocarla, ese dispositivo queda fuera; cambiar o restablecer tu contraseña, o desactivar tu cuenta, las revoca todas. Cerrar tus sesiones no.
+Cada dispositivo entra con su propia **contraseña de aplicación**, que se crea en [Dispositivos](/docs/web-portal/calendar#devices). Abre los calendarios por CalDAV y nada más, se muestra una vez y solo se guarda como hash. Al revocarla, ese dispositivo queda fuera; cambiar o restablecer tu contraseña, o desactivar tu cuenta, las revoca todas. Cerrar tus sesiones no.
 
 ## Calendarios importados {#imports}
 
