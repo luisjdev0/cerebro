@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [4.0.0] - 2027-01-02
+
+Upgrading an existing instance: read the "Upgrading" notes in section 10 of `DEPLOY.md` first.
+
 ### Removed
 
 - **The portal no longer depends on Ixchel** (`@erp/ui`), whose repository no longer answers anonymously, so a
@@ -821,7 +825,8 @@ ecosystem and the monorepo restructuring in `2.0.0`).
 - Scoped tokens (`read`/`write`/`admin`) and `allowed_contexts`, full Docker
   setup, `allowed_contexts` leak fixes found in the final audit.
 
-[Unreleased]: https://github.com/luisjdev0/cerebro/compare/v2.6.1...main
+[Unreleased]: https://github.com/luisjdev0/cerebro/compare/v4.0.0...main
+[4.0.0]: https://github.com/luisjdev0/cerebro/compare/v3.1.1...v4.0.0
 [2.6.1]: https://github.com/luisjdev0/cerebro/commit/90c4dd1
 [2.6.0]: https://github.com/luisjdev0/cerebro/commit/a433869
 [2.5.0]: https://github.com/luisjdev0/cerebro/commit/286e526
