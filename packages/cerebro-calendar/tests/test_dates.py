@@ -1,5 +1,7 @@
 """Dates of planner and hooks: each module's own access rules, through the functions it publishes."""
 
+from pathlib import Path
+
 from tests import helpers
 import pytest
 from cerebro_calendar.api import app
@@ -118,3 +120,74 @@ def test_without_the_other_modules(client):
     finally:
         sql("ALTER FUNCTION cerebro_planner.calendar_dates_off RENAME TO calendar_dates")
         sql("ALTER FUNCTION cerebro_hooks.calendar_schedules_off RENAME TO calendar_schedules")
+
+
+def timed(owner, title: str, due_time: str | None, *, due="2027-03-10", start=None, start_time=None,
+          zone="America/Bogota") -> str:  # fmt: skip
+    slug = planner_data(owner, title=title)
+    sql(
+        "UPDATE cerebro_planner.tasks SET due_date = $2::text::date, due_time = $3::text::time, "
+        "start_date = $4::text::date, start_time = $5::text::time, timezone = $6 WHERE title = $1",
+        title, due, due_time, start, start_time, zone if due_time or start_time else None,
+    )  # fmt: skip
+    return slug
+
+
+def task_items(client, headers, **params) -> dict[str, tuple]:
+    found = items(client, headers, sources=["task"], **params)
+    return {i["title"]: (i["all_day"], i["start"], i["end"]) for i in found}
+
+
+def test_timed_tasks_are_blocks(client):
+    me, user_id = person()
+    timed(user_id, "day", None)
+    timed(user_id, "due", "14:00")
+    timed(user_id, "span", "14:00", start="2027-03-10", start_time="09:00")
+    timed(user_id, "earlier", "14:00", start="2027-03-08", start_time="09:00")
+    timed(user_id, "start only", None, start="2027-03-10", start_time="09:00")
+    found = task_items(client, me, timezone="America/Bogota")
+    half = (False, "2027-03-10T14:00:00-05:00", "2027-03-10T14:30:00-05:00")
+    assert found == {
+        "day": (True, "2027-03-10", "2027-03-10"),
+        "start only": (True, "2027-03-10", "2027-03-10"),
+        "due": half,
+        "earlier": half,
+        "span": (False, "2027-03-10T09:00:00-05:00", "2027-03-10T14:00:00-05:00"),
+    }
+
+
+def test_the_range_follows_the_zone_asked_for(client):
+    me, user_id = person()
+    timed(user_id, "night", "23:00")  # 2027-03-11 05:00 in Madrid
+    timed(user_id, "plain", None)
+    assert set(task_items(client, me, start="2027-03-11", end="2027-03-11", timezone="Europe/Madrid")) == {"night"}
+    assert set(task_items(client, me, start="2027-03-10", end="2027-03-10", timezone="Europe/Madrid")) == {"plain"}
+    assert set(task_items(client, me, start="2027-03-10", end="2027-03-10", timezone="America/Bogota")) == {"night", "plain"}
+    # and the other way: an early hour east of the viewer is the day before
+    timed(user_id, "dawn", "01:00", due="2027-03-20", zone="Pacific/Kiritimati")
+    assert set(task_items(client, me, start="2027-03-19", end="2027-03-19", timezone="UTC")) == {"dawn"}
+
+
+def test_timed_tasks_in_the_feed(client):
+    me, user_id = person()
+    timed(user_id, "timed in the feed", "14:00")
+    text = feed_text(client, me, sources=["task"])
+    entry = text[text.index("BEGIN:VEVENT") : text.index("END:VEVENT")]
+    assert "DTSTART:20270310T190000Z" in entry and "DTEND:20270310T193000Z" in entry
+
+
+def test_a_planner_without_times_yet(client):
+    """The function as migration 006 published it: every task stays all day."""
+    me, user_id = person()
+    planner_data(user_id, title="old planner")
+    migrations = Path(__file__).resolve().parents[2] / "cerebro-planner" / "db" / "migrations"
+    old, new = (migrations / "006_calendar_dates.sql").read_text(), (migrations / "007_task_times.sql").read_text()
+    drop = "DROP FUNCTION cerebro_planner.calendar_dates(uuid, text, text[], jsonb, date, date)"
+    sql(drop)
+    sql(old[old.index("CREATE FUNCTION") :])
+    try:
+        assert task_items(client, me) == {"old planner": (True, "2027-03-10", "2027-03-10")}
+        assert "old planner" in feed_text(client, me)
+    finally:
+        sql(drop)
+        sql(new[new.index("CREATE FUNCTION") :])

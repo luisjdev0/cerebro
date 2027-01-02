@@ -1204,6 +1204,9 @@
       "TaskCreate.blocked_reason": "Por qué está bloqueada. Solo con `status` blocked.",
       "TaskCreate.start_date": "Fecha en que se planea empezar. No posterior a `due_date`.",
       "TaskCreate.due_date": "Fecha límite.",
+      "TaskCreate.start_time": "Hora en que se planea empezar, `HH:MM`. Necesita `start_date` y `timezone`. Sin ella es todo el día.",
+      "TaskCreate.due_time": "Hora límite, `HH:MM`. Necesita `due_date` y `timezone`. Sin ella es todo el día.",
+      "TaskCreate.timezone": "Zona IANA de las horas, como `Europe/Madrid`. Obligatoria con una hora.",
       "TaskUpdate.title": "Nuevo título.",
       "TaskUpdate.description": "Nuevos detalles; null o una cadena vacía los borra.",
       "TaskUpdate.stage": "Id o nombre de la etapa a la que pasa.",
@@ -1211,6 +1214,9 @@
       "TaskUpdate.blocked_reason": "Por qué está bloqueada. Solo para una tarea bloqueada.",
       "TaskUpdate.start_date": "Nueva fecha de inicio; null o una cadena vacía la borra.",
       "TaskUpdate.due_date": "Nueva fecha límite; null o una cadena vacía la borra.",
+      "TaskUpdate.start_time": "Nueva hora de inicio, `HH:MM`; null o una cadena vacía la borra. Envía `timezone` con ella. Borrar `start_date` la borra.",
+      "TaskUpdate.due_time": "Nueva hora límite, `HH:MM`; null o una cadena vacía la borra. Envía `timezone` con ella. Borrar `due_date` la borra.",
+      "TaskUpdate.timezone": "Zona IANA de las horas. Obligatoria cuando se envía una hora; cambiarla exige enviar todas las horas que la tarea conserva.",
       "TaskMove.status": "Columna en la que se deja: `before_id` debe estar en ella. Si falta, el estado actual, y entonces `before_id` puede tener cualquiera.",
       "TaskMove.before_id": "Ubicarla encima de esta tarea. Si falta, al final.",
       "TaskMove.blocked_reason": "Por qué está bloqueada. Solo cuando la columna es la de bloqueadas.",
@@ -1488,7 +1494,7 @@
       },
       "list_items_items_get": {
         "summary": "Listar lo que cae en un intervalo",
-        "description": "Eventos de los calendarios propios, importados y conectados de quien llama (con las series expandidas), más los vencimientos de tareas y las fechas objetivo de proyectos y etapas a los que tiene acceso y, para administradores, ejecuciones programadas; cada elemento indica su `source`. `unavailable` nombra los orígenes cuyo módulo no está desplegado.",
+        "description": "Eventos de los calendarios propios, importados y conectados de quien llama (con las series expandidas), más los vencimientos de tareas y las fechas objetivo de proyectos y etapas a los que tiene acceso y, para administradores, ejecuciones programadas; cada elemento indica su `source`. Una tarea con hora límite no es de todo el día: va desde su hora de inicio cuando empieza ese mismo día y, si no, ocupa los 30 minutos que empiezan a la hora límite. `unavailable` nombra los orígenes cuyo módulo no está desplegado.",
         "params": {
           "start": "Primer día o instante. Hoy si falta.",
           "end": "Último día (incluido) o instante. 30 días después de `start` si falta.",

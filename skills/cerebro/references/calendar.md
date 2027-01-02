@@ -18,7 +18,7 @@ shares one. Task, project and stage dates are the ones the user has access to.
 
 | Tool | When |
 |---|---|
-| `calendar_items` | Everything in a range (default: 30 days from today), or `q` to search (case and accents are ignored). Each item has a `source`: `event` (own calendars), `external` (imported or connected), `task`, `project`, `stage`, `hook` (administrators). With `event_id`, one event in full. |
+| `calendar_items` | Everything in a range (default: 30 days from today), or `q` to search (case and accents are ignored). Each item has a `source`: `event` (own calendars), `external` (imported or connected), `task`, `project`, `stage`, `hook` (administrators). A task is all day unless it has a due time. With `event_id`, one event in full. |
 | `calendar_save` | Create an event (`title`, `start`), or change the given fields of `event_id` (changing only `start` keeps the duration). |
 | `calendar_delete` | Delete an event; a series goes whole. Irreversible. |
 | `calendar_calendars` | List calendars, create, rename, recolour, `sync` an imported or connected one, or delete one with its events. |

@@ -20,6 +20,8 @@ Las herramientas `planner_*`, para seguir [proyectos, etapas y tareas](/docs/con
 | `planner_update_task` | Cambia estado, textos, fechas o etapa; `before_id` reordena la columna |
 | `planner_delete` | Elimina para siempre una tarea o un proyecto; un proyecto se lleva su contexto y categoría propios |
 
+Las fechas son de todo el día salvo que digas una hora: entonces `planner_add_task` y `planner_update_task` reciben `start_time` o `due_time` (`HH:MM`) junto con tu zona horaria.
+
 Al trabajar en un proyecto, el asistente busca primero en su [contexto y categoría](/docs/concepts/planner) propios y guarda ahí las decisiones y los documentos del proyecto.
 
 Al empezar una conversación sobre trabajo en curso, `planner_projects` responde a bajo costo en qué va todo. `content_size` también informa cuánto texto guarda el planner.

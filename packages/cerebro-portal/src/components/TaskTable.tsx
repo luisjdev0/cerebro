@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Select } from 'tabdeck-ui';
 import { Table, type TableColumn, type TableSort } from 'tabdeck-ui/data';
 import { useLocale } from '../lib/i18n';
-import { isOverdue, shortDay, STATUSES, today, type Status, type TaskSummary } from '../lib/planner';
+import { isOverdue, shortDay, STATUSES, taskWhen, today, type Status, type TaskSummary } from '../lib/planner';
 import { useColumnLayout } from './useColumnLayout';
 
 type Key = 'title' | 'status' | 'group' | 'start' | 'due';
@@ -34,8 +34,11 @@ export function TaskTable({ tasks, total, group, groupLabel, selected, onSelect,
     title: (task) => task.title.toLocaleLowerCase(lang),
     status: (task) => STATUSES.indexOf(task.status),
     group: (task) => group(task).toLocaleLowerCase(lang),
-    start: (task) => task.start_date ?? '9999',
-    due: (task) => task.due_date ?? '9999',
+    start: (task) => taskWhen(task, 'start').date || '9999',
+    due: (task) => {
+      const { date: on, time } = taskWhen(task, 'due');
+      return on ? `${on} ${time || '99'}` : '9999';
+    },
   };
   const shown = !sort
     ? tasks
@@ -68,12 +71,20 @@ export function TaskTable({ tasks, total, group, groupLabel, selected, onSelect,
         ),
     },
     { key: 'group', header: groupLabel, sortable: true, render: group },
-    { key: 'start', header: t('planner.task.start'), sortable: true, render: (task) => date(task.start_date) },
+    { key: 'start', header: t('planner.task.start'), sortable: true, render: (task) => date(taskWhen(task, 'start').date || null) },
     {
       key: 'due',
       header: t('planner.task.due'),
       sortable: true,
-      render: (task) => <span className={isOverdue(task, day) ? 'cb-task__alert' : undefined}>{date(task.due_date)}</span>,
+      render: (task) => {
+        const due = taskWhen(task, 'due');
+        return (
+          <span className={isOverdue(task, day) ? 'cb-task__alert' : undefined}>
+            {date(due.date || null)}
+            {due.time && ` ${due.time}`}
+          </span>
+        );
+      },
     },
   ];
 

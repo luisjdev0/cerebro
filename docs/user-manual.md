@@ -348,7 +348,7 @@ cleaner record than just walking away from it.
 ## 5b. Following projects with the planner
 
 The planner keeps what a project has to get done: **stages** in order, and in each one **tasks** that are
-pending, in progress, blocked (with the reason) or done, with optional start and due dates. Progress is the
+pending, in progress, blocked (with the reason) or done, with optional start and due dates (each with an optional time of day: without one it means all day; with a due time the task is overdue once that moment passes, and the calendar shows it as a block). Progress is the
 tasks done out of all of them; a stage is done when all its tasks are.
 
 Follow them in the web portal (**Planner**, section 7), ask your assistant ("how is the website project going?",

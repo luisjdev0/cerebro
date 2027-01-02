@@ -26,7 +26,9 @@ Mueve una tarjeta a otra columna, o arriba y abajo dentro de la suya:
 - Con el dedo, mantenla pulsada un momento y después arrástrala.
 - Con el teclado, pulsa `Espacio` para cogerla, elige el destino con las flechas y pulsa `Espacio` otra vez. `Escape` cancela.
 
-Al seleccionar una tarjeta, la tarea se abre en un panel lateral: título, descripción, estado, el motivo cuando está bloqueada, etapa, fechas de inicio y límite, y eliminar. Cambiar ahí el estado también mueve la tarjeta. Una tarea con la fecha límite pasada y sin hacer se marca como **Vencida**.
+Al seleccionar una tarjeta, la tarea se abre en un panel lateral: título, descripción, estado, el motivo cuando está bloqueada, etapa, fechas de inicio y límite, y eliminar. Cambiar ahí el estado también mueve la tarjeta. Una tarea sin hacer con la fecha límite pasada, o la hora límite cuando la tiene, se marca como **Vencida**.
+
+Junto a cada fecha hay una hora opcional (**Hora de inicio**, **Hora límite**): déjala vacía para todo el día. Está deshabilitada hasta que haya fecha. Las horas se escriben y se muestran en la zona horaria de tu navegador. La tabla de tareas muestra la hora después de la fecha límite; las tarjetas, las etapas y el Gantt muestran solo fechas.
 
 ## Etapas {#stages}
 

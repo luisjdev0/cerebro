@@ -16,7 +16,7 @@ import asyncpg
 
 from cerebro_calendar import cron, providers, store
 from cerebro_calendar.auth import Principal
-from cerebro_calendar.events import Event, Window, ZoneError, instances
+from cerebro_calendar.events import Event, Window, ZoneError, instances, zone
 from cerebro_calendar.recurrence import RuleError
 
 SOURCES = ("event", "external", "task", "project", "stage", "hook")
@@ -24,6 +24,10 @@ MAX_ITEMS = 5000
 MAX_ROWS = 20_000
 MAX_HOOK_RUNS = 100  # per scheduled hook and range
 EXPAND_SECONDS = 5.0
+# How long the block of a task that only has the moment it is due lasts.
+DUE_BLOCK = timedelta(minutes=30)
+# No two zones are further apart: how much wider than the days asked for the dates are read.
+ZONE_MARGIN = timedelta(days=2)
 
 # The functions the other modules publish (their own migrations); absent when they are not deployed.
 PLANNER_DATES = "cerebro_planner.calendar_dates(uuid,text,text[],jsonb,date,date)"
@@ -191,6 +195,25 @@ async def planner_dates(pool: asyncpg.Pool, viewer: Principal, first: date, last
         return None
 
 
+def task_block(row: asyncpg.Record) -> tuple[datetime, datetime, str] | None:
+    """`(start, end, zone)` of a task with a due time, in UTC; None when it is all day (no due time,
+    or a planner that has no times yet). From its start time when it starts that same day, otherwise
+    the half hour that begins when it is due."""
+    if row.get("due_time") is None:
+        return None
+    try:
+        tz = zone(row["timezone"] or "")
+    except ZoneError:
+        return None
+    day = row["day"]
+    due = datetime.combine(day, row["due_time"], tz).astimezone(UTC)
+    if row["start_time"] is not None and row["start_date"] == day:
+        start = datetime.combine(day, row["start_time"], tz).astimezone(UTC)
+        if start < due:
+            return start, due, row["timezone"]
+    return due, due + DUE_BLOCK, row["timezone"]
+
+
 async def hook_runs(
     pool: asyncpg.Pool, viewer: Principal, start: datetime, end: datetime
 ) -> tuple[list[tuple[uuid.UUID, str, datetime]], bool] | None:
@@ -267,7 +290,8 @@ async def collect(
         needle = fold(query) if query else None
         planner = sources & {"task", "project", "stage"}
         if planner:
-            dates = await planner_dates(pool, viewer, window.first_day, window.last_day)
+            # wider: a timed task may fall on another day in the zone asked for
+            dates = await planner_dates(pool, viewer, window.first_day - ZONE_MARGIN, window.last_day + ZONE_MARGIN)
             if dates is None:
                 unavailable.extend(s for s in SOURCES if s in planner)
             for row in dates or []:
@@ -275,13 +299,23 @@ async def collect(
                     continue
                 if needle and needle not in fold(row["title"]):
                     continue
-                found.append(
-                    _date_item(
-                        row["source"], row["id"], row["title"], row["day"].isoformat(), all_day=True,
-                        status=row["status"], project=row["project_slug"], project_name=row["project_name"],
-                        owner_user_id=row["owner_user_id"], mine=row["mine"],
-                    )  # fmt: skip
-                )
+                block = task_block(row)
+                if block is None:
+                    if not window.first_day <= row["day"] <= window.last_day:
+                        continue
+                    start = end = row["day"].isoformat()
+                else:
+                    if not (block[0] < window.end and block[1] > window.start):
+                        continue
+                    start, end = block[0].astimezone(tz).isoformat(), block[1].astimezone(tz).isoformat()
+                item = _date_item(
+                    row["source"], row["id"], row["title"], start, all_day=block is None,
+                    status=row["status"], project=row["project_slug"], project_name=row["project_name"],
+                    owner_user_id=row["owner_user_id"], mine=row["mine"],
+                )  # fmt: skip
+                if block is not None:
+                    item.update(end=end, timezone=block[2])
+                found.append(item)
         if "hook" in sources and not mine:  # a scheduled run is nobody's
             runs = await hook_runs(pool, viewer, window.start, window.end)
             if runs is None:

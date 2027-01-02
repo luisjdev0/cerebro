@@ -2,12 +2,20 @@
 
 Where work that lasts longer than a conversation stands: **project → ordered stages →
 tasks**. A task has a status (`pending`, `in_progress`, `blocked` with its reason,
-`done`), optional start and due dates and a place in its column of a kanban board.
+`done`), optional start and due dates (each with an optional time of day) and a place in its column of a kanban board.
 Progress (done/total), the current stage (first one not done) and a stage's state are
 derived from the tasks: nothing to set.
 
 It is not a memory: a decision or a fact about the project still goes to
 `memory_remember`, and a long text to `docs_save`.
+
+## Dates and times
+
+A date alone means all day. Give `start_time` / `due_time` (`HH:MM`, 24-hour) only when the
+user says an hour, never invent one. A time needs its date and `timezone`, the user's IANA zone
+(e.g. `America/Bogota`): ask if you do not know it. Both times of a task share that zone, so
+to change the zone send every time the task keeps. `""` clears a time; clearing a date clears
+its time. A task with a due time is overdue once that moment passes.
 
 ## The project's context and category
 

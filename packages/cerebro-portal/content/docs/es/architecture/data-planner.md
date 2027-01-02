@@ -48,6 +48,9 @@ erDiagram
     text blocked_reason
     date start_date
     date due_date
+    time start_time
+    time due_time
+    text timezone
     integer position
     text created_by
     uuid owner_user_id
@@ -172,10 +175,13 @@ Una unidad de trabajo, en una etapa y en una columna del tablero.
 | `updated_at` | `timestamptz` | no | `now()` | Último cambio. |
 | `started_at` | `timestamptz` | sí | ninguno | Primera vez que salió de `pending`; se borra si vuelve. No se fija al pasar directo de `pending` a `done`. |
 | `completed_at` | `timestamptz` | sí | ninguno | Cuándo pasó a `done`; se borra al reabrirla. |
+| `start_time` | `time without time zone` | sí | ninguno | Hora de inicio planeada; NULL = todo el día. |
+| `due_time` | `time without time zone` | sí | ninguno | Hora límite; NULL = todo el día. |
+| `timezone` | `text` | sí | ninguno | Zona IANA de las dos horas; solo hay valor cuando hay alguna. |
 
 **Restricciones e índices.**
 
-- `CHECK` sobre `status`; `CHECK (start_date <= due_date)`; `blocked_reason` solo con `blocked`. `FOREIGN KEY (project_id, stage_id)` hacia `stages`, `ON DELETE CASCADE`, igual que desde `projects`.
+- `CHECK` sobre `status`; `CHECK (start_date <= due_date)`; horas: Una hora exige su fecha y `timezone`, y en un mismo día `start_time <= due_time`; `blocked_reason` solo con `blocked`. `FOREIGN KEY (project_id, stage_id)` hacia `stages`, `ON DELETE CASCADE`, igual que desde `projects`.
 - `tasks_column_idx` para el tablero, `tasks_stage_idx`, `tasks_owner_idx` y `tasks_due_idx`, parcial sobre `due_date` no nula.
 
 **Ciclo de vida.** Se crea al final de su proyecto; `position` es un solo orden por proyecto, que un cambio de estado conserva. Eliminarla es definitivo.

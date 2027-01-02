@@ -1,7 +1,7 @@
 // The timeline's API and the pure side of the screen: dates, what a drag changes, which rows show.
 // Dates are `YYYY-MM-DD`; as numbers they are days since 1970, so arithmetic ignores time zones.
 import { api } from './api';
-import { today, type Progress, type ProjectStatus, type Stage, type Status } from './planner';
+import { isOverdue, today, type Progress, type ProjectStatus, type Stage, type Status } from './planner';
 
 export type TimelineTask = {
   id: string;
@@ -9,6 +9,8 @@ export type TimelineTask = {
   status: Status;
   start_date: string | null;
   due_date: string | null;
+  due_time?: string | null;
+  timezone?: string | null;
   owner_user_id: string | null;
   created_by: string | null;
   can_edit: boolean;
@@ -116,7 +118,8 @@ export function projectSpan(project: TimelineProject): Span | null {
 // --------------------------------------------------------------------------------- late
 
 export const daysLate = (date: string | null, day: string) => (date && date < day ? dayNumber(day) - dayNumber(date) : 0);
-export const taskLate = (task: TimelineTask, day: string) => (task.status === 'done' ? 0 : daysLate(task.due_date, day));
+/** Days since an overdue task was due: 0 when it is not, or when its due time passed today. */
+export const taskLate = (task: TimelineTask, day: string) => (isOverdue(task, day) ? daysLate(task.due_date, day) : 0);
 export const stageLate = (stage: TimelineStage, day: string) => stage.state !== 'done' && daysLate(stage.target_date, day) > 0;
 export function projectLate(project: TimelineProject, day: string): boolean {
   const finished = project.status === 'done' || project.status === 'cancelled' || (project.progress.total > 0 && project.progress.done === project.progress.total);

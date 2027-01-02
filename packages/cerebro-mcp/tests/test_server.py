@@ -1256,6 +1256,15 @@ class TestPlanner:
         server.planner_update_task("t1", before_id="t2")
         server._planner.move_task.assert_called_once_with("t1", status=None, before_id="t2", blocked_reason=None)
         assert "error" in server.planner_update_task("t1", before_id="t2", title="x")
+        assert "error" in server.planner_update_task("t1", before_id="t2", due_time="10:00")
+        server._planner.update_task.reset_mock()
+        server.planner_update_task("t1", due_time="10:00", timezone="Europe/Madrid")
+        server._planner.update_task.assert_called_once_with("t1", due_time="10:00", timezone="Europe/Madrid")
+        server._planner.create_task.reset_mock()
+        timed = {"due_date": "2026-02-01", "due_time": "10:00", "timezone": "Europe/Madrid"}
+        server._planner.create_task.return_value = {**_TASK, **timed}
+        assert server.planner_add_task("web", "Task", **timed)["task"]["due_time"] == "10:00"
+        server._planner.create_task.assert_called_once_with("web", "Task", **timed)
         assert "error" in server.planner_update_task("t1")
 
     def test_delete_takes_one_target(self):

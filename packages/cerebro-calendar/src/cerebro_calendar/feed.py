@@ -68,7 +68,11 @@ def _write(rows: list, dates: list, runs: list, now: datetime) -> bytes:
     for row in dates:
         title = row["title"] if row["source"] == "project" else f"{row['title']} ({row['project_name']})"
         uid = f"{row['source']}-{row['id']}@cerebro"
-        entries.append(ics.date_entry(uid, title, row["day"], now, CATEGORIES[row["source"]]))
+        block = items.task_block(row)
+        if block is None:
+            entries.append(ics.date_entry(uid, title, row["day"], now, CATEGORIES[row["source"]]))
+        else:
+            entries.append(ics.block_entry(uid, title, block[0], block[1], now, CATEGORIES[row["source"]]))
     for hook_id, name, moment in runs:
         uid = f"hook-{hook_id}-{moment:%Y%m%dT%H%M%SZ}@cerebro"
         entries.append(ics.time_entry(uid, name, moment, now, CATEGORIES["hook"]))

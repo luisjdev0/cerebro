@@ -14,6 +14,8 @@ Repetitions follow the iCalendar rule format (`RRULE`): daily, weekly, monthly o
 
 Your calendar is also fed by the work you have access to: task due dates and project and stage target dates follow the rules of the [planner](/docs/concepts/planner), so an `owner` or an administrator sees more of them than a `user`, and hook runs are shown to administrators only. You can ask for only your own.
 
+A task shows on its due date. Without a due time it is all day. With one it is a half-hour block starting at that time, or, when it starts that same day at a set time, a block from its start to its due time. Project and stage dates are always all day. Times are shown in your time zone.
+
 The root token belongs to nobody, so its calendars are apart from everyone's.
 
 ## Connected calendars {#connected}

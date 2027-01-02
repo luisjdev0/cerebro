@@ -5,7 +5,7 @@ import { ChevronDown, ChevronRight } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { usePhone } from 'tabdeck-ui';
 import { useLocale } from '../lib/i18n';
-import { share } from '../lib/planner';
+import { isOverdue, share } from '../lib/planner';
 import {
   chartRange,
   DAY_WIDTH,
@@ -321,11 +321,12 @@ export function GanttChart({ rows, projects, single, zoom, today, selected, savi
       const span = spanOf(dates);
       if (!span) return undated(target, row.task.title);
       const task = { ...row.task, start_date: dates.start, due_date: dates.end };
+      const over = isOverdue(task, today);
       const late = taskLate(task, today);
       return bar({
         target, span, dates, shape: 'task', name: row.task.title, editable: row.task.can_edit,
-        color: STATUS_COLOR[row.task.status], late: late > 0,
-        label: late ? t('planner.timeline.overdueBy', { count: late }) : row.task.status !== 'done' && dates.end ? short(dates.end) : undefined,
+        color: STATUS_COLOR[row.task.status], late: over,
+        label: late ? t('planner.timeline.overdueBy', { count: late }) : over ? t('planner.task.overdue') : row.task.status !== 'done' && dates.end ? short(dates.end) : undefined,
       });
     }
     if (row.kind === 'stage') {

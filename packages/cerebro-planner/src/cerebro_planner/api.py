@@ -16,14 +16,16 @@ Who can do what (same model as the other modules):
 """
 
 import logging
+import re
 from contextlib import asynccontextmanager
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, time, timedelta, timezone
 from typing import Annotated, Any, Literal
 from uuid import UUID
+from zoneinfo import ZoneInfo, available_timezones
 
 import asyncpg
 from fastapi import Depends, FastAPI, Header, HTTPException, Path, Query, Request, status
-from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, StringConstraints, field_validator, model_validator
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, PlainSerializer, StringConstraints, field_validator, model_validator
 
 from cerebro_planner import spaces
 from cerebro_planner.auth import Principal, get_principal, require_scope
@@ -49,6 +51,11 @@ EXCERPT_CHARS = 200
 TIMELINE_TASKS = 5000
 # Order of the statuses inside a stage and in the tasks across projects.
 STATUS_RANK = "array_position(ARRAY['in_progress','blocked','pending','done']::text[], t.status)"
+TIME_PATTERN = re.compile(r"([01]\d|2[0-3]):[0-5]\d")
+# Names the system lists that are no IANA zone.
+ZONES = frozenset(available_timezones()) - {"localtime", "Factory"}
+# The instant a timed task is due; NULL without a time.
+DUE_AT = "((t.due_date + t.due_time) AT TIME ZONE t.timezone)"
 
 
 # --------------------------------------------------------------------------- models
@@ -62,6 +69,23 @@ def _empty_is_null(value: Any) -> Any:
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=MAX_NAME_CHARS)]
 Title = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=MAX_TITLE_CHARS)]
 OptionalDate = Annotated[date | None, BeforeValidator(_empty_is_null)]
+
+
+def _clock_time(value: Any) -> Any:
+    """Only `HH:MM`: no seconds, no offset (the zone goes in `timezone`)."""
+    value = _empty_is_null(value)
+    if value is None:
+        return None
+    if not isinstance(value, str) or not TIME_PATTERN.fullmatch(value):
+        raise ValueError("a time is HH:MM, 24-hour")
+    return time.fromisoformat(value)
+
+
+OptionalTime = Annotated[time | None, BeforeValidator(_clock_time)]
+TimeOut = Annotated[
+    time | None, PlainSerializer(lambda t: None if t is None else t.strftime("%H:%M"), return_type=str | None)
+]
+ZoneName = Annotated[Annotated[str, StringConstraints(max_length=100)] | None, BeforeValidator(_empty_is_null)]
 ProjectDescription = Annotated[
     Annotated[str, StringConstraints(max_length=MAX_PROJECT_DESCRIPTION_CHARS)] | None, BeforeValidator(_empty_is_null)
 ]
@@ -157,6 +181,9 @@ class TaskCreate(StrictIn):
     blocked_reason: Reason = Field(default=None, description="Why it is blocked. Only with `status` blocked.")
     start_date: OptionalDate = Field(default=None, description="Date it is planned to start. Not after `due_date`.")
     due_date: OptionalDate = Field(default=None, description="Date it is due.")
+    start_time: OptionalTime = Field(default=None, description="Time it is planned to start, `HH:MM`. Needs `start_date` and `timezone`. All day without it.")
+    due_time: OptionalTime = Field(default=None, description="Time it is due, `HH:MM`. Needs `due_date` and `timezone`. All day without it.")
+    timezone: ZoneName = Field(default=None, description="IANA zone of the times, such as `Europe/Madrid`. Required with a time.")
 
 
 class TaskUpdate(StrictIn):
@@ -167,6 +194,9 @@ class TaskUpdate(StrictIn):
     blocked_reason: Reason = Field(default=None, description="Why it is blocked. Only for a blocked task.")
     start_date: OptionalDate = Field(default=None, description="New start date; null or an empty string clears it.")
     due_date: OptionalDate = Field(default=None, description="New due date; null or an empty string clears it.")
+    start_time: OptionalTime = Field(default=None, description="New start time, `HH:MM`; null or an empty string clears it. Send `timezone` with it. Clearing `start_date` clears it.")
+    due_time: OptionalTime = Field(default=None, description="New due time, `HH:MM`; null or an empty string clears it. Send `timezone` with it. Clearing `due_date` clears it.")
+    timezone: ZoneName = Field(default=None, description="IANA zone of the times. Required when a time is sent; changing it needs every time the task keeps.")
 
 
 class TaskMove(StrictIn):
@@ -285,6 +315,9 @@ class TaskSummary(BaseModel):
     blocked_reason: str | None
     start_date: date | None
     due_date: date | None
+    start_time: TimeOut
+    due_time: TimeOut
+    timezone: str | None
     started_at: datetime | None
     completed_at: datetime | None
     position: int
@@ -334,6 +367,9 @@ class TimelineTask(BaseModel):
     status: TaskStatus
     start_date: date | None
     due_date: date | None
+    start_time: TimeOut
+    due_time: TimeOut
+    timezone: str | None
     owner_user_id: UUID | None
     created_by: str | None
     can_edit: bool
@@ -409,6 +445,15 @@ def today_or_utc(today: date | None) -> date:
 def end_of_week(day: date) -> date:
     """The Sunday of `day`'s week (weeks start on Monday)."""
     return day + timedelta(days=6 - day.weekday())
+
+
+def overdue_condition(day: int) -> str:
+    """A task (`t`) that is late. Without a time: its date is before the caller's day (parameter
+    `$day`). With one: that moment has passed."""
+    return (
+        f"(CASE WHEN t.due_time IS NULL THEN t.due_date < ${day} ELSE {DUE_AT} < now() END) "
+        "AND t.status <> 'done'"
+    )
 
 
 def read_condition(principal: Principal, params: list[Any]) -> str:
@@ -500,7 +545,7 @@ async def stage_rows(
                count(t.id) FILTER (WHERE t.status = 'done')::int AS done,
                count(t.id) FILTER (WHERE t.status <> 'pending')::int AS started,
                count(t.id) FILTER (WHERE t.status = 'blocked')::int AS blocked,
-               count(t.id) FILTER (WHERE t.due_date < $2 AND t.status <> 'done')::int AS overdue
+               count(t.id) FILTER (WHERE {overdue_condition(2)})::int AS overdue
         FROM stages s
         JOIN projects p ON p.id = s.project_id
         LEFT JOIN tasks t ON t.stage_id = s.id AND {visible}
@@ -572,6 +617,7 @@ async def project_out(
 
 TASK_COLUMNS = f"""
     t.id, t.project_id, t.stage_id, t.title, t.description, t.status, t.blocked_reason, t.start_date, t.due_date,
+    t.start_time, t.due_time, t.timezone,
     t.started_at, t.completed_at, t.position,
     t.owner_user_id, t.created_by, t.created_at, t.updated_at,
     left(t.description, {EXCERPT_CHARS}) AS excerpt,
@@ -631,6 +677,70 @@ async def find_stage(db: asyncpg.Connection, project: asyncpg.Record, reference:
         status_code=status.HTTP_404_NOT_FOUND,
         detail=f"project '{project['slug']}' has no stage '{reference}'. Its stages: {names}",
     )
+
+
+async def check_zone(db: asyncpg.Connection, name: str) -> None:
+    """The zone must be known both here and to Postgres, which works out what is overdue."""
+    if name in ZONES:
+        try:
+            ZoneInfo(name)
+        except (KeyError, ValueError, OSError):
+            pass
+        else:
+            if await db.fetchval("SELECT EXISTS (SELECT 1 FROM pg_timezone_names WHERE name = $1)", name):
+                return
+    raise HTTPException(
+        status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+        detail=f"unknown time zone '{name}' (use an IANA name such as Europe/Madrid)",
+    )
+
+
+def check_times(task: dict[str, Any]) -> None:
+    """The rules of the times, on a task as it would be left."""
+    problem = None
+    for which in ("start", "due"):
+        if task[f"{which}_time"] is not None and task[f"{which}_date"] is None:
+            problem = f"{which}_time needs {which}_date"
+    timed = task["start_time"] is not None or task["due_time"] is not None
+    if problem is None and timed and task["timezone"] is None:
+        problem = "a time needs `timezone`, an IANA name such as Europe/Madrid"
+    if problem is None and task["start_date"] is not None and task["start_date"] == task["due_date"]:
+        if None not in (task["start_time"], task["due_time"]) and task["start_time"] > task["due_time"]:
+            problem = "start_time cannot be after due_time"
+    if problem:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=problem)
+
+
+def require_zone_with_times(sent: dict[str, Any]) -> None:
+    """A time that is sent names its zone: nothing is assumed, neither UTC nor the task's."""
+    if (sent.get("start_time") or sent.get("due_time")) and not sent.get("timezone"):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="a time needs `timezone`, an IANA name such as Europe/Madrid",
+        )
+
+
+def apply_times(task: asyncpg.Record, fields: dict[str, Any]) -> None:
+    """Completes and checks the dates and times of an edit of `task`, in place in `fields`."""
+    require_zone_with_times(fields)
+    for which in ("start", "due"):
+        if f"{which}_date" in fields and fields[f"{which}_date"] is None:
+            fields.setdefault(f"{which}_time", None)
+    keys = ("start_date", "due_date", "start_time", "due_time", "timezone")
+    left = {key: fields.get(key, task[key]) for key in keys}
+    check_times(left)
+    if left["start_time"] is None and left["due_time"] is None:
+        if "timezone" in fields or task["timezone"] is not None:
+            fields["timezone"] = None
+        return
+    # Another zone would move the moment of a time that stays as it is written.
+    if left["timezone"] != task["timezone"]:
+        kept = [k for k in ("start_time", "due_time") if k not in fields and task[k] is not None]
+        if kept:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail=f"the task's times are in {task['timezone']}: send {' and '.join(kept)} too to change the zone",
+            )
 
 
 async def end_of_project(db: asyncpg.Connection, project_id: UUID) -> int:
@@ -809,7 +919,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         rows = await pool.fetch(
             f"""
             SELECT t.status, count(*)::int AS n,
-                   count(*) FILTER (WHERE t.due_date < $1 AND t.status <> 'done')::int AS overdue
+                   count(*) FILTER (WHERE {overdue_condition(1)})::int AS overdue
             FROM tasks t JOIN projects p ON p.id = t.project_id
             WHERE {' AND '.join(task_filters)} GROUP BY t.status
             """,
@@ -1455,7 +1565,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             visible = read_condition(principal, params)
             tasks = await conn.fetch(
                 f"""
-                SELECT t.id, t.stage_id, t.title, t.status, t.start_date, t.due_date, t.owner_user_id, t.created_by
+                SELECT t.id, t.stage_id, t.title, t.status, t.start_date, t.due_date, t.start_time, t.due_time, t.timezone,
+                       t.owner_user_id, t.created_by
                 FROM tasks t JOIN projects p ON p.id = t.project_id
                 WHERE t.project_id = ANY($1::uuid[]) AND {visible}
                 ORDER BY t.position, t.created_at, t.id LIMIT $2
@@ -1505,10 +1616,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     ):
         check_reason(body.status, body.blocked_reason)
         check_dates(body.start_date, body.due_date, "due_date")
+        require_zone_with_times(body.model_dump())
+        check_times(body.model_dump())
+        timed = body.start_time is not None or body.due_time is not None
         async with pool.acquire() as conn:
             async with conn.transaction():
                 project = await get_project_row(conn, principal, slug, lock="FOR NO KEY UPDATE")
                 require_not_archived(project)
+                if body.timezone is not None:
+                    await check_zone(conn, body.timezone)
                 if body.stage is not None:
                     stage_id = await find_stage(conn, project, body.stage)
                 else:
@@ -1522,8 +1638,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 task_id = await conn.fetchval(
                     """
                     INSERT INTO tasks (project_id, stage_id, title, description, status, blocked_reason,
-                                       due_date, position, created_by, owner_user_id, start_date)
-                    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id
+                                       due_date, position, created_by, owner_user_id, start_date,
+                                       start_time, due_time, timezone)
+                    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) RETURNING id
                     """,
                     project["id"],
                     stage_id,
@@ -1536,6 +1653,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     creator,
                     principal.user_id,
                     body.start_date,
+                    body.start_time,
+                    body.due_time,
+                    body.timezone if timed else None,
                 )
                 await record_status(conn, task_id, None, body.status, creator)
                 return task_out(await require_task(conn, principal, task_id))
@@ -1587,7 +1707,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             filters.append("t.due_date IS NULL")
         elif due == "overdue":
             params.append(day)
-            filters.append(f"t.due_date < ${len(params)} AND t.status <> 'done'")
+            filters.append(overdue_condition(len(params)))
         elif due == "this_week":
             params.extend([day, end_of_week(day)])
             filters.append(f"t.due_date BETWEEN ${len(params) - 1} AND ${len(params)}")
@@ -1602,7 +1722,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             first = "p.name, p.id, t.position, t.created_at, "
         rows = await pool.fetch(
             f"SELECT {TASK_COLUMNS} FROM {source} WHERE {where} "
-            f"ORDER BY {first}t.due_date NULLS LAST, p.name, p.id, {STATUS_RANK}, t.position, t.created_at, t.id "
+            f"ORDER BY {first}t.due_date NULLS LAST, {DUE_AT} NULLS LAST, p.name, p.id, {STATUS_RANK}, t.position, t.created_at, t.id "
             f"LIMIT ${len(params) + 1} OFFSET ${len(params) + 2}",
             *params,
             limit,
@@ -1657,6 +1777,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 new_status = fields.get("status", task["status"])
                 check_reason(new_status, fields.get("blocked_reason"))
                 check_dates(fields.get("start_date", task["start_date"]), fields.get("due_date", task["due_date"]), "due_date")
+                if fields.get("timezone") is not None:
+                    await check_zone(conn, fields["timezone"])
+                apply_times(task, fields)
                 if "stage" in fields:
                     project = {"id": task["project_id"], "slug": task["project_slug"]}
                     fields["stage_id"] = await find_stage(conn, project, fields.pop("stage"))  # type: ignore[arg-type]
@@ -1695,7 +1818,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     f"SELECT t.id FROM {TASK_FROM} "
                     f"LEFT JOIN task_ranks r ON r.task_id = t.id AND r.user_id = ${len(params)} "
                     f"WHERE {' AND '.join(filters)} "
-                    f"ORDER BY r.position NULLS LAST, t.due_date NULLS LAST, p.name, p.id, t.position, t.created_at, t.id",
+                    f"ORDER BY r.position NULLS LAST, t.due_date NULLS LAST, {DUE_AT} NULLS LAST, p.name, p.id, t.position, t.created_at, t.id",
                     *params,
                 )
                 ids = [r["id"] for r in rows if r["id"] != task_id]

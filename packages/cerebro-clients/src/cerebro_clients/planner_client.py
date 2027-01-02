@@ -96,7 +96,8 @@ class PlannerClient(BaseClient):
     # --------------------------------------------------------------------- tasks
 
     def create_task(self, slug: str, title: str, **fields: Any) -> dict[str, Any]:
-        """`fields`: description, stage, status, blocked_reason, start_date, due_date."""
+        """`fields`: description, stage, status, blocked_reason, start_date, due_date, start_time,
+        due_time (HH:MM), timezone (IANA, required with a time)."""
         return self._request("POST", f"/projects/{slug}/tasks", json={"title": title, **fields}).json()
 
     def list_tasks(
