@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added (calendar day view)
+
+- **Portal.** **Calendar** has a **Day** view next to Month and Week: one day by the hour.
+
 ### Added (timeline)
 
 - **Portal.** **Planner › Timeline**: the dates of all projects, or of one, as a Gantt chart by weeks or months,

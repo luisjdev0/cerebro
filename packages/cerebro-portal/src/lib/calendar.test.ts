@@ -71,6 +71,11 @@ describe('days', () => {
     expect(viewDays('month', '2027-08-10')).toHaveLength(42);
     expect(viewDays('week', '2027-01-07')).toEqual(['2027-01-04', '2027-01-05', '2027-01-06', '2027-01-07', '2027-01-08', '2027-01-09', '2027-01-10']);
   });
+  it('shows one day in the day view', () => {
+    expect(viewDays('day', '2027-01-07')).toEqual(['2027-01-07']);
+    expect(shiftDate('day', '2027-01-01', -1)).toBe('2026-12-31');
+    expect(rangeTitle('day', '2027-01-02', 'es')).toMatch(/^Sábado, 2 de enero de 2027$/);
+  });
   it('steps by month or by week', () => {
     expect(shiftDate('month', '2027-01-31', 1)).toBe('2027-02-01');
     expect(shiftDate('week', '2027-01-04', -1)).toBe('2026-12-28');

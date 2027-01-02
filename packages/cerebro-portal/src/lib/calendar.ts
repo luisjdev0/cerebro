@@ -159,16 +159,17 @@ export function addMonths(day: string, n: number): string {
   return fromUtc(Date.UTC(y!, m! - 1 + n, 1));
 }
 
-export type View = 'month' | 'week';
+export type View = 'month' | 'week' | 'day';
 
-/** The days on view: whole weeks. */
+/** The days on view: whole weeks, or the one day. */
 export function viewDays(view: View, date: string, firstDay: 0 | 1 = 1): string[] {
+  if (view === 'day') return [date];
   const first = weekStart(view === 'month' ? monthStart(date) : date, firstDay);
   const count = view === 'week' ? 7 : (Math.floor(diffDays(first, addDays(addMonths(date, 1), -1)) / 7) + 1) * 7;
   return Array.from({ length: count }, (_, i) => addDays(first, i));
 }
 
-export const shiftDate = (view: View, date: string, step: -1 | 1): string => (view === 'month' ? addMonths(date, step) : addDays(date, step * 7));
+export const shiftDate = (view: View, date: string, step: -1 | 1): string => (view === 'month' ? addMonths(date, step) : addDays(date, view === 'day' ? step : step * 7));
 
 const utcDate = (day: string) => new Date(toUtc(day));
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
@@ -177,6 +178,10 @@ export function rangeTitle(view: View, date: string, lang: string, firstDay: 0 |
   if (view === 'month') {
     const month = new Intl.DateTimeFormat(lang, { month: 'long', timeZone: 'UTC' }).format(utcDate(date));
     return `${capital(month)} ${date.slice(0, 4)}`;
+  }
+  if (view === 'day') {
+    const options = { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' } as const;
+    return capital(new Intl.DateTimeFormat(lang, options).format(utcDate(date)));
   }
   const first = weekStart(date, firstDay);
   return new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).formatRange(utcDate(first), utcDate(addDays(first, 6)));

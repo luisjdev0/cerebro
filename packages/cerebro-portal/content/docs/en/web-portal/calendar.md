@@ -2,9 +2,9 @@
 
 Your [calendar](/docs/concepts/calendar) in the portal. The **Calendar** section has two screens, **Calendar** and **Connections**. Everyone sees their own calendars only; tasks, project and stage dates and schedules are those your account reaches.
 
-## Month and week {#views}
+## Month, week and day {#views}
 
-**Calendar › Calendar** shows a month or, with **Week**, seven days by the hour. The arrows move to the previous or next one and **Today** comes back. Weeks start on Monday, or on Sunday if you choose so in [your preferences](/docs/web-portal/account).
+**Calendar › Calendar** shows a month, seven days by the hour with **Week**, or a single one with **Day**, which opens on the day you had selected. The arrows move to the previous or next one and **Today** comes back. Weeks start on Monday, or on Sunday if you choose so in [your preferences](/docs/web-portal/account).
 
 At the right, a checkbox shows or hides each source: your calendars, **Tasks**, **Projects and stages**, **Schedules** (administrators only, hidden until you ask for them) and the calendars you connected. The choice is kept in this browser.
 
