@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   `/docs/legal/privacy`, without sign-in, from `about.md` and `privacy.md` (and `.es.md`) in `legal/`, or in
   `CEREBRO_LEGAL_DIR`. The files are not part of the repository, which carries templates; without them there is
   no Legal section. The portal container mounts that folder: rebuild and recreate it when updating.
+- The gateway sends those two pages **with their text already in the HTML**, inside the site's own page, so
+  they are readable without JavaScript. Recreate the gateway when updating (new configuration and mounts).
 
 ### Added (calendar on phones and computers, CalDAV server)
 

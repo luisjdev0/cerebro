@@ -14,6 +14,7 @@ The `gateway` service is a Caddy (`gateway/Caddyfile`) and the only port meant t
 | `/dav`, `/dav/*` | `cerebro-calendar` | CalDAV for [devices](/docs/server/calendar-sync#devices). Not stripped, 2 MB at most |
 | `/.well-known/caldav` | Redirects to `/dav/` | Permanent, 301 |
 | `/memory/*`, `/flows/*`, `/auth/*` | The same APIs | Older aliases. The planner and hooks have none |
+| `/docs/legal/about`, `/docs/legal/privacy` | The site's page with the instance's own text written into it | Only while `legal/<name>.md` exists |
 | A list of paths under `/docs` | `cerebro-docs` | Older alias, `@docs_api` |
 | `/install/*` | Files of `gateway/install` | Installers of the command line |
 | Everything else | `cerebro-portal` | Portal and documentation |

@@ -470,6 +470,9 @@ services:
     volumes:
       - ./gateway/Caddyfile:/etc/caddy/Caddyfile:ro
       - ./gateway/install:/srv/install:ro
+      # The instance's legal pages and the template that writes them into the documentation site.
+      - ./gateway/legal:/srv/legal/template:ro
+      - ${CEREBRO_LEGAL_DIR:-./legal}:/srv/legal/pages:ro
     ports:
       # Host-side port made configurable via CEREBRO_GATEWAY_HOST_PORT (default
       # 8080) - same reason as POSTGRES_HOST_PORT above. The bind address defaults
