@@ -708,7 +708,21 @@ select[data-status='cancelled'], select[data-status] option[value='cancelled'] {
 .cb-block b { overflow-wrap: break-word; font-weight: 600; }
 .cb-block[data-narrow] b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cb-block small { color: var(--td-muted-text); font-size: 11px; white-space: nowrap; }
+.cb-newevent { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+.cb-newevent__expand { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; }
+.cb-newevent .cb-when { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+.cb-newevent .cb-when[data-allday] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+/* The sections of the tab's side column, here under the fields. */
+.cb-newevent__more { margin-inline: -20px; }
+.cb-newevent__more > section { display: flex; flex-direction: column; gap: 8px; padding: 16px 20px; border-top: 1px solid var(--td-line); }
+.cb-newevent__more h3 { margin: 0; color: var(--td-muted-text); font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; }
+.cb-newevent__more .cb-outline { align-self: flex-start; }
 .cb-block[data-short] { flex-direction: row; gap: 6px; padding-block: 2px; white-space: nowrap; }
+/* The new event on the grid, above the entries and never in the way of the pointer. */
+.cb-ghost { display: flex; position: absolute; z-index: 2; inset-inline: 2px; flex-direction: column; overflow: hidden; padding: 1px 6px; border: 2px dashed var(--td-accent); border-radius: var(--td-radius-small); background: color-mix(in srgb, var(--td-accent) 18%, transparent); font-size: 12px; line-height: 1.35; pointer-events: none; }
+.cb-ghost small { color: var(--td-muted-text); font-size: 11px; white-space: nowrap; }
+.cb-ghost--day { position: static; display: block; flex: none; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.cb-week__day, .cb-week__allday > div { cursor: cell; user-select: none; }
 
 .cb-detail__text { margin: 0; line-height: 1.55; overflow-wrap: anywhere; white-space: pre-wrap; }
 .cb-detail__cal { display: flex; align-items: center; gap: 8px; min-width: 0; margin: 0; }

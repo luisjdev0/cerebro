@@ -12,7 +12,9 @@ Selecting something shows its detail in that same place; selecting it again, or 
 
 ## New event {#event}
 
-**New event** opens a tab with the title, start and end (or **All day**, with the last day included), place and description. At the right, the calendar it is **saved in**, its **repetition** and up to five **reminders**. cerebro sends no notifications: reminders travel in your subscription link, and the other application shows them. The calendars offered are those you can write, two-way connected ones included; an event that is already at a provider cannot move to another calendar.
+In the week and day views, drag over the hours to pick a time (15-minute steps) or click for one hour; along **All day**, drag over the days. With a finger, tap: dragging scrolls. Either that or **New event** opens the form at the side, with the block drawn on the grid and moving with the times you type. `Escape` drops it, asking first if you wrote something. **Open in a tab** carries on in a tab of its own, with what you wrote.
+
+The form holds the title, start and end (or **All day**, with the last day included), place and description. At the right, the calendar it is **saved in**, its **repetition** and up to five **reminders**. cerebro sends no notifications: reminders travel in your subscription link, and the other application shows them. The calendars offered are those you can write, two-way connected ones included; an event that is already at a provider cannot move to another calendar.
 
 Editing a repeating event changes the whole series, and so does deleting it.
 

@@ -9,6 +9,9 @@ import { DayDetail, EntryDetail } from '../components/CalendarDetail';
 import { MonthView, WeekView } from '../components/CalendarGrid';
 import { Dot, SOURCE_COLORS, useCalendarName, useHiddenCalendars } from '../components/calendarParts';
 import { Credits } from '../components/Credits';
+import { defaultCalendar } from '../components/EventTab';
+import { NewEventPanel } from '../components/NewEventPanel';
+import { Confirm, useUnsaved } from '../components/parts';
 import { useSidePanel } from '../components/SplitView';
 import { useFirstWeekday } from '../lib/preferences';
 import { useAuth } from '../lib/auth';
@@ -17,9 +20,11 @@ import {
   entriesByDay,
   eventUrl,
   isDay,
+  isWritten,
   listCalendars,
   listItems,
   loadRuns,
+  newEventForm,
   ownItems,
   rangeTitle,
   shiftDate,
@@ -28,9 +33,11 @@ import {
   type CalendarRow,
   type Entry,
   type Item,
+  type Picked,
   type Source,
   type View,
 } from '../lib/calendar';
+import { useEventDraft } from '../lib/eventDraft';
 import { useLocale } from '../lib/i18n';
 import { useIntent } from '../lib/intents';
 import { today } from '../lib/planner';
@@ -43,7 +50,8 @@ type Choice = [key: string, label: string, color: string];
 export function Calendar() {
   const { t } = useTranslation();
   const { lang } = useLocale();
-  const { isAdmin } = useAuth();
+  const { isAdmin, session } = useAuth();
+  const fresh = useEventDraft(session?.name ?? '');
   const navigate = useNavigate();
   const phone = usePhone();
   const calendarName = useCalendarName();
@@ -115,15 +123,44 @@ export function Calendar() {
       { replace: true },
     );
 
+  // The new event written at the side, if any.
+  const writing = fresh.draft?.place === 'panel' ? fresh.draft.form : null;
+  const written = writing !== null && isWritten(writing);
+  useUnsaved('calendar:new-event', written);
+  // The calendars may arrive after the form was opened.
+  useEffect(() => {
+    if (writing && !writing.calendarId && defaultCalendar(calendars)) fresh.update({ calendarId: defaultCalendar(calendars) });
+  }, [writing, calendars]); // eslint-disable-line react-hooks/exhaustive-deps
+  /** What to do once the person agrees to lose what they wrote. */
+  const [discarding, setDiscarding] = useState<(() => void) | null>(null);
+  const leaveNew = (then: () => void = () => undefined) => {
+    const go = () => {
+      if (writing) fresh.clear();
+      then();
+    };
+    if (written) setDiscarding(() => go);
+    else go();
+  };
+  const write = (picked: Picked) => {
+    setSelected(null);
+    // What was already written stays, in the panel or left in a tab: only the times change.
+    fresh.set({ ...(fresh.draft?.form ?? newEventForm(picked.startDate, defaultCalendar(calendars))), ...picked }, 'panel');
+  };
+  const expand = () => {
+    if (!writing) return;
+    fresh.set(writing, 'tab');
+    navigate(eventUrl('new'), { state: { docTitle: t('calendar.newEvent') } });
+  };
+
   const day = selected ? (entries.get(selected.day) ?? []) : [];
   const entry = selected?.key ? day.find((e) => e.key === selected.key) : undefined;
   const showDay = selected !== null && !selected.key;
-  const open = !!entry || showDay;
+  const open = writing !== null || !!entry || showDay;
   const selectedMark = entry ? entry.key : showDay ? `day:${selected.day}` : null;
   // A long event has the same key on each of its days: any of them closes it.
-  const select = (next: Entry) => setSelected((current) => (current?.key === next.key ? null : { day: next.day, key: next.key }));
-  const selectDay = (value: string) => setSelected((current) => (current?.day === value && !current.key ? null : { day: value }));
-  const close = () => setSelected(null);
+  const select = (next: Entry) => leaveNew(() => setSelected((current) => (current?.key === next.key ? null : { day: next.day, key: next.key })));
+  const selectDay = (value: string) => leaveNew(() => setSelected((current) => (current?.day === value && !current.key ? null : { day: value })));
+  const close = () => (writing ? leaveNew() : setSelected(null));
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.key === 'Escape' && !e.defaultPrevented && open && e.currentTarget.contains(e.target as Node)) close();
   };
@@ -132,12 +169,25 @@ export function Calendar() {
   const create = () => {
     const inMonth = date.slice(0, 7) === now.slice(0, 7) ? now : `${date.slice(0, 7)}-01`;
     const start = selected?.day ?? (view === 'month' ? inMonth : days.includes(now) ? now : days[0]!);
-    navigate(eventUrl('new'), { state: { docTitle: t('calendar.newEvent'), eventDay: start } });
+    const { allDay, startDate, startTime, endDate, endTime } = newEventForm(start, '');
+    write({ allDay, startDate, startTime, endDate, endTime });
   };
-  // After the search's own navigation to this screen, which would otherwise take over the new tab.
   useIntent('calendar', () => setTimeout(create));
 
-  const detail = entry ? (
+  const detail = writing ? (
+    <NewEventPanel
+      form={writing}
+      update={fresh.update}
+      calendars={calendars}
+      onClose={close}
+      onExpand={expand}
+      onCreated={() => {
+        fresh.clear();
+        if (!days.includes(writing.startDate)) patch({ date: writing.startDate });
+        void reload();
+      }}
+    />
+  ) : entry ? (
     <EntryDetail
       key={entry.key}
       entry={entry}
@@ -219,7 +269,7 @@ export function Calendar() {
           {view === 'month' ? (
             <MonthView days={days} entries={entries} today={now} selected={selectedMark} capped={capped} month={date.slice(0, 7)} phone={phone} onSelect={select} onDay={selectDay} />
           ) : (
-            <WeekView days={days} entries={entries} today={now} selected={selectedMark} capped={capped} onSelect={select} />
+            <WeekView days={days} entries={entries} today={now} selected={selectedMark} capped={capped} onSelect={select} draft={writing} onPick={write} />
           )}
         </div>
         {overlay && calendarList}
@@ -238,10 +288,22 @@ export function Calendar() {
         </aside>
       )}
       {phone && detail && (
-        <Sheet mode="sheet" label={t('calendar.details')} onClose={close} onBack={close}>
+        <Sheet key={writing ? 'screen' : 'sheet'} mode={writing ? 'screen' : 'sheet'} label={writing ? t('calendar.newEvent') : t('calendar.details')} onClose={close} onBack={close}>
           <div className="cb-split cb-drawer cb-phonepanel">{detail}</div>
         </Sheet>
       )}
+      <Confirm
+        open={discarding !== null}
+        onOpenChange={(next) => !next && setDiscarding(null)}
+        title={t('calendar.discardTitle')}
+        description={t('calendar.discardDesc')}
+        confirmLabel={t('calendar.discard')}
+        cancelLabel={t('calendar.cancel')}
+        onConfirm={() => {
+          discarding?.();
+          setDiscarding(null);
+        }}
+      />
     </div>
   );
 }

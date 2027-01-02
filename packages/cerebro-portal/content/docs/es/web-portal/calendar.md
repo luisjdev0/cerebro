@@ -12,7 +12,9 @@ Al seleccionar algo, su detalle aparece en ese mismo lugar; seleccionarlo otra v
 
 ## Nuevo evento {#event}
 
-**Nuevo evento** abre una pestaña con el título, el inicio y el fin (o **Todo el día**, con el último día incluido), el lugar y la descripción. A la derecha, el calendario donde se **guarda**, su **repetición** y hasta cinco **avisos**. cerebro no envía notificaciones: los avisos viajan en tu enlace de suscripción y los muestra la otra aplicación. Se ofrecen los calendarios en los que puedes escribir, incluidos los conectados en dos sentidos; un evento que ya está en un proveedor no puede pasar a otro calendario.
+En las vistas de semana y día, arrastra sobre las horas para marcar un tiempo (en pasos de 15 minutos) o haz clic para una hora; en **Todo el día**, arrastra sobre los días. Con el dedo, toca: arrastrar desplaza la vista. Eso, o **Nuevo evento**, abre el formulario al lado, con el bloque dibujado en el calendario y moviéndose con las horas que escribas. `Escape` lo descarta, preguntando antes si escribiste algo. **Abrir en pestaña** continúa en una pestaña propia, con lo que llevabas.
+
+El formulario tiene el título, el inicio y el fin (o **Todo el día**, con el último día incluido), el lugar y la descripción. A la derecha, el calendario donde se **guarda**, su **repetición** y hasta cinco **avisos**. cerebro no envía notificaciones: los avisos viajan en tu enlace de suscripción y los muestra la otra aplicación. Se ofrecen los calendarios en los que puedes escribir, incluidos los conectados en dos sentidos; un evento que ya está en un proveedor no puede pasar a otro calendario.
 
 Editar un evento que se repite cambia toda la serie, y eliminarlo también.
 

@@ -489,6 +489,39 @@ export function moveStart(form: EventForm, startDate: string, startTime: string)
 
 export type FormProblem = 'title' | 'time' | 'order' | 'repeat' | 'calendar';
 
+/** Times picked on the grid are rounded to this. */
+export const SNAP_MIN = 15;
+
+/** A stretch picked on the grid: whole days, or a part of one. */
+export type Picked = Pick<EventForm, 'allDay' | 'startDate' | 'startTime' | 'endDate' | 'endTime'>;
+
+/** The part of a day between two points of it, in minutes, whichever way it was dragged. */
+export function pickedTimes(day: string, from: number, to: number): Picked {
+  const start = Math.max(0, Math.min(from, to, 1440 - SNAP_MIN));
+  const end = Math.min(1440, Math.max(from, to, start + SNAP_MIN));
+  return { allDay: false, startDate: day, startTime: clock(start), endDate: end === 1440 ? addDays(day, 1) : day, endTime: clock(end) };
+}
+
+/** One hour from where it was clicked. */
+export const pickedHour = (day: string, from: number): Picked => pickedTimes(day, Math.min(from, 1380), Math.min(from, 1380) + 60);
+
+export function pickedDays(from: string, to: string): Picked {
+  const [startDate, endDate] = from <= to ? [from, to] : [to, from];
+  return { allDay: true, startDate, startTime: '09:00', endDate, endTime: '10:00' };
+}
+
+/** The minutes of `day` a timed form takes, or nothing when it takes none of it. */
+export function formSpan(form: EventForm, day: string): { startMin: number; endMin: number } | null {
+  if (form.allDay || !form.startDate || !form.endDate || !form.startTime || !form.endTime) return null;
+  const startMin = form.startDate === day ? minutesOf(`${day}T${form.startTime}`) : 0;
+  const endMin = form.endDate === day ? minutesOf(`${day}T${form.endTime}`) : 1440;
+  if (day < form.startDate || day > form.endDate || (day !== form.startDate && endMin === 0) || endMin < startMin) return null;
+  return { startMin, endMin };
+}
+
+/** Something was written in a new event: times picked on the grid alone are not worth asking about. */
+export const isWritten = (form: EventForm) => !!(form.title || form.location || form.description || form.reminders.length || form.repeat !== 'none');
+
 export function eventProblem(form: EventForm): FormProblem | null {
   if (!form.calendarId) return 'calendar';
   if (!form.title.trim()) return 'title';
