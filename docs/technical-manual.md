@@ -1418,8 +1418,8 @@ pytest
 The portal (`cerebro-portal`) has no database: its checks run in the `portal` job of
 `.github/workflows/tests.yml`, parallel to the Python suites — and locally with
 `pnpm install && pnpm typecheck && pnpm test && pnpm build` from `packages/cerebro-portal`
-(`pnpm test` includes the en/es translation parity test). The job rewrites the Ixchel ssh
-URL in the lockfile to anonymous https, like the portal's Dockerfile.
+(`pnpm test` includes the en/es translation parity test). Every dependency comes from the npm registry or
+from `vendor/`, so neither the job nor the portal's Dockerfile needs git.
 
 The signed-in portal is Tabdeck UI's `AppShell` (`src/components/Shell.tsx`). The URL is the
 source of truth for the active tab (`/` is Home); `src/lib/shell.ts` maps routes to panels as pure
@@ -1494,8 +1494,11 @@ Vite (its Docker build context is only that folder); `version.test.ts` fails whe
 newest release heading in `CHANGELOG.md`. The portal's fonts (IBM Plex) come from the
 `@fontsource` packages, so they are part of the build.
 
-Tabdeck UI (the React library of the portal's shell and of all its screens; Ixchel is left only in a
-confirmation dialog and the sign-in check) is not
+The colors, radii and base rules of both pages are the portal's own, in `src/index.css`: CSS variables
+per theme (`:root` and `.dark`) exposed as Tailwind utilities. Confirmations are Tabdeck UI's
+`ConfirmDialog`, wrapped by `Confirm` (`src/components/parts.tsx`) and restyled in `src/screens.css`.
+
+Tabdeck UI (the React library of the portal's shell and of all its screens) is not
 published to npm, so its built package is committed as
 `packages/cerebro-portal/vendor/tabdeck-ui-<version>.tgz` and referenced with a `file:`
 dependency; the Dockerfile copies `vendor/` before installing. To update it, replace the tarball

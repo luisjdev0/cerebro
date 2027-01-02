@@ -2,7 +2,6 @@ import { BookOpen } from 'lucide-react';
 import { useState, type FormEvent, type InputHTMLAttributes } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { ArrowRight, Eye, EyeOff, FileText, Lock, User, Workflow, type LucideIcon } from 'lucide-react';
-import { AuthLoadingState } from '@alquimias/ixchel';
 import { useTranslation } from 'react-i18next';
 import '@fontsource/ibm-plex-sans/400.css';
 import '@fontsource/ibm-plex-sans/500.css';
@@ -12,6 +11,7 @@ import '@fontsource/ibm-plex-mono/400.css';
 import '@fontsource/ibm-plex-mono/600.css';
 import { Credits } from '../components/Credits';
 import { PreferenceSelectors } from '../components/PreferenceSelectors';
+import { SigningIn } from '../components/SigningIn';
 import { Terminal } from '../components/Terminal';
 import { useAuth } from '../lib/auth';
 import { CANVAS, useCanvasScale } from '../lib/canvas';
@@ -174,7 +174,7 @@ export function Login() {
         <main className={`${CELL} flex flex-col justify-center px-5 py-[26px] lg:row-span-2 lg:row-start-2 lg:py-10 ${canvas ? 'lg:px-14' : 'lg:px-[clamp(32px,3.5vw,56px)]'} ${SHORT.form}`}>
           <div className="mx-auto w-full max-w-md">
             {busy ? (
-              <AuthLoadingState title={t('login.connecting')} description={t('login.checking')} />
+              <SigningIn title={t('login.connecting')} description={t('login.checking')} />
             ) : (
               <>
                 <h1 className="font-[inherit] text-[26px] font-bold tracking-[-0.6px] lg:text-[32px]">{t('login.title')}</h1>

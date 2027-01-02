@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Removed
+
+- **The portal no longer depends on Ixchel** (`@erp/ui`), whose repository no longer answers anonymously, so a
+  clean build failed. Confirmations are now `ConfirmDialog` from `tabdeck-ui`, and the theme and the sign-in
+  wait are the portal's own, with the same look. The packages only Ixchel needed are gone too, and neither
+  the Dockerfile nor CI needs git.
+
+### Added
+
+- A table cell whose text is cut shows it whole when the pointer is over it (`tabdeck-ui`).
+
 ### Added (category export and import)
 
 - A **document category** or **flow category** can be exported as a `.zip` (`category.json` plus one Markdown

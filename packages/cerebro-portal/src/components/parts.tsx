@@ -1,8 +1,8 @@
 // Small pieces shared by the screens of Memory and Documents.
-import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
-import { ConfirmDialog } from '@alquimias/ixchel';
-import { Undo2 } from 'lucide-react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Trash2, Undo2, type LucideIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { ConfirmDialog, type ConfirmDialogProps } from 'tabdeck-ui';
 import { dropDraft, hasDraft, getDraft, holdUnsaved, saveDraft } from '../lib/drafts';
 
 export function Bar({ value, className = '' }: { value: number; className?: string }) {
@@ -51,8 +51,11 @@ export function useUnsaved(key: string, unsaved: boolean) {
   }, [key, unsaved]);
 }
 
-/** The library's confirmation, giving focus back when it closes (it would be left on the page body). */
-export function Confirm(props: ComponentProps<typeof ConfirmDialog>) {
+/**
+ * The library's confirmation in the portal's style. It also gives focus back when what had it is gone
+ * (it would be left on the page body).
+ */
+export function Confirm({ icon: Icon = Trash2, ...props }: Omit<ConfirmDialogProps, 'icon' | 'className'> & { icon?: LucideIcon }) {
   const from = useRef<HTMLElement | null>(null);
   if (props.open && !from.current) from.current = document.activeElement as HTMLElement | null;
   useEffect(() => {
@@ -63,13 +66,13 @@ export function Confirm(props: ComponentProps<typeof ConfirmDialog>) {
     for (const delay of [50, 350]) {
       setTimeout(() => {
         const current = document.activeElement;
-        if (current && current !== document.body && !current.closest('[role="dialog"]:not(.cb-drawer)')) return;
+        if (current && current !== document.body && !current.closest('[role="dialog"]:not(.cb-drawer), [role="alertdialog"]')) return;
         const target = back.isConnected && back !== document.body ? back : document.querySelector<HTMLElement>('.cb-drawer, .td-view:not([hidden])');
         target?.focus();
       }, delay);
     }
   }, [props.open]);
-  return <ConfirmDialog {...props} />;
+  return <ConfirmDialog {...props} className="cb-confirm" icon={<Icon size={17} strokeWidth={2} />} />;
 }
 
 /** Runs an action that would leave a form, asking first when it has unsaved changes. */

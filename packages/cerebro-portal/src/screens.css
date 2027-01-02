@@ -874,3 +874,30 @@ select[data-status='cancelled'], select[data-status] option[value='cancelled'] {
 .td-shell[data-phone] .cb-gantt__mark { top: 16px; }
 .td-shell[data-phone] .cb-gantt__name button { min-height: 40px; }
 .td-shell[data-phone] .cb-gantt__zoom .cb-seg button { min-height: 44px; }
+
+/* Confirmations (Tabdeck UI's ConfirmDialog) in the portal's style. */
+.td-root .td-alert-layer:has(> .td-alert.cb-confirm) { background: rgb(0 0 0 / 0.1); backdrop-filter: blur(4px); }
+.td-alert.cb-confirm {
+  border: 0; border-radius: calc(var(--radius) * 2.2); background: var(--popover); color: var(--popover-foreground);
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--foreground) 10%, transparent); font: 400 14px/20px var(--font-sans); outline: none;
+}
+.cb-confirm .td-alert__icon { background: var(--destructive-light); color: var(--destructive); }
+.cb-confirm .td-alert__title { font-weight: 500; line-height: calc(10 / 7); }
+.cb-confirm .td-alert__note { color: var(--muted-foreground); line-height: 20px; }
+.cb-confirm .td-alert__actions { border-color: var(--border); background: color-mix(in oklab, var(--muted) 50%, transparent); }
+.td-root .cb-confirm .td-button {
+  min-height: 40px; padding: 10px 15px; border-color: var(--border); border-radius: calc(var(--radius) + 1px);
+  background: transparent; color: var(--foreground); font: 500 14px/20px var(--font-sans);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
+}
+.td-root .cb-confirm.td-alert .td-button:hover:not(:disabled) { background: var(--hover); filter: none; }
+.td-root .cb-confirm .td-button--danger { border-color: var(--destructive); background: var(--destructive); color: #fff; }
+.td-root .cb-confirm.td-alert .td-button--danger:hover:not(:disabled) {
+  border-color: color-mix(in oklab, var(--destructive) 90%, var(--background)); background: color-mix(in oklab, var(--destructive) 90%, var(--background));
+}
+.td-root .cb-confirm .td-button:disabled { opacity: 0.5; }
+.td-root .cb-confirm .td-button:focus-visible {
+  outline: 1px solid transparent;
+  box-shadow: 0 0 0 1px var(--ring), 0 1px 3px rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
+}
+.cb-confirm .td-alert__label { display: block; text-box: trim-both cap alphabetic; }
