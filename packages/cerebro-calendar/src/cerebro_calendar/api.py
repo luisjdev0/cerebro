@@ -30,7 +30,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
-from cerebro_calendar import connections, feed, items, logsafe, providers, recurrence, secretbox, store
+from cerebro_calendar import connections, dav, feed, items, logsafe, providers, recurrence, secretbox, store, writes
 from cerebro_calendar.auth import Principal, load_viewer, require_read, require_write
 from cerebro_calendar.config import Settings, get_settings, require_api_token
 from cerebro_calendar.db import apply_migrations, check_health, create_pool
@@ -47,14 +47,13 @@ from cerebro_calendar.events import (
     zone,
 )
 from cerebro_calendar.fetcher import MAX_URL_CHARS, FetchError, normalize_url
-from cerebro_calendar.remote.base import REASONS, changed
+from cerebro_calendar.remote.base import REASONS
 from cerebro_calendar.sync import Busy, Syncer
+from cerebro_calendar.writes import DEFAULT_COLOR, ensure_default
 
 logger = logging.getLogger("cerebro_calendar.api")
 
 Source = Literal["event", "external", "task", "project", "stage", "hook"]
-DEFAULT_NAME = "My events"
-DEFAULT_COLOR = "#3b82f6"
 IMPORT_COLOR = "#8b5cf6"
 MAX_NAME_CHARS = 100
 MAX_QUERY_CHARS = 200
@@ -419,31 +418,6 @@ def check_provider_takes(kind: str, event: Event) -> None:
     problem = providers.why_not_writable(kind, event)
     if problem:
         raise invalid(problem)
-
-
-async def push_soon(db: asyncpg.Pool | asyncpg.Connection, calendar_id: UUID) -> None:
-    """The next round of the scheduler sends what changed."""
-    await db.execute("UPDATE calendars SET next_sync_at = now() WHERE id = $1", calendar_id)
-
-
-async def ensure_default(pool: asyncpg.Pool, principal: Principal) -> UUID | None:
-    """The caller's "My events", created the first time it is needed. None for a caller who cannot
-    own one (no write scope, a token limited to some calendars, no identity of their own)."""
-    if not principal.has_scope("write") or principal.allowed_calendars is not None:
-        return None
-    if principal.user_id is None and not principal.is_admin:
-        return None
-    await pool.execute(
-        "INSERT INTO calendars (name, color, is_default, created_by, created_by_user_id) "
-        "VALUES ($1, $2, true, $3, $4) ON CONFLICT (created_by_user_id) WHERE is_default DO NOTHING",
-        DEFAULT_NAME,
-        DEFAULT_COLOR,
-        principal.name,
-        principal.user_id,
-    )
-    return await pool.fetchval(
-        "SELECT id FROM calendars WHERE is_default AND created_by_user_id IS NOT DISTINCT FROM $1", principal.user_id
-    )
 
 
 async def check_may_create(pool: asyncpg.Pool, principal: Principal, kind: str) -> None:
@@ -866,6 +840,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return calendar_out(await find_calendar(pool, principal, calendar_id), principal)
 
     connections.register(app, settings)
+    dav.register(app, settings)
 
     # ---------------------------------------------------------------- range query
 
@@ -936,18 +911,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         synced = calendar["kind"] in providers.CONNECTED
         if synced:
             check_provider_takes(calendar["kind"], event)
-        names = ", ".join(store.COLUMNS)
-        marks = ", ".join(f"${n}" for n in range(4, len(store.COLUMNS) + 4))
-        event_id = await pool.fetchval(
-            f"INSERT INTO events (calendar_id, created_by, created_by_user_id, {names}) VALUES ($1, $2, $3, {marks}) RETURNING id",
-            calendar_id,
-            principal.name,
-            principal.user_id,
-            *store.values(event),
-        )
-        if synced:
-            await pool.execute("UPDATE events SET dirty = true, local_changed_at = now() WHERE id = $1", event_id)
-            await push_soon(pool, calendar_id)
+        async with pool.acquire() as conn, conn.transaction():
+            event_id = await writes.insert_event(conn, calendar, event, principal.name, principal.user_id)
         return event_out(await find_event(pool, principal, event_id), principal)
 
     @app.get(
@@ -1016,25 +981,20 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         synced = calendar["kind"] in providers.CONNECTED
         if synced:
             check_provider_takes(calendar["kind"], event)
-        base = row["remote_base"]
-        base = json.loads(base) if isinstance(base, str) else base
-        # The colour is cerebro's own: changing only it sends nothing.
-        pending = synced and bool(changed(base, event))
-        names = ", ".join(f"{name} = ${n}" for n, name in enumerate(store.COLUMNS, start=3))
         async with pool.acquire() as conn, conn.transaction():
-            updated = await conn.fetchval(
-                f"UPDATE events SET calendar_id = $2, {names}, updated_at = now() WHERE id = $1 RETURNING id",
-                event_id,
-                target,
-                *store.values(event),
-            )
-            if updated is None:
+            if not await writes.save_event(conn, calendar, row, event):
                 raise not_found("event")
-            if pending:
-                await conn.execute("UPDATE events SET dirty = true, local_changed_at = now() WHERE id = $1", event_id)
-                await push_soon(conn, target)
-            elif not synced:
-                await conn.execute("UPDATE events SET dirty = false, remote_ref = NULL WHERE id = $1", event_id)
+            # Deleted occurrences kept as rows of their own (CalDAV) go with their series.
+            if moved:
+                await conn.execute(
+                    "DELETE FROM events WHERE calendar_id = $1 AND uid = $2 AND recurrence_id <> ''",
+                    row["calendar_id"], old.uid,
+                )  # fmt: skip
+            elif target != row["calendar_id"]:
+                await conn.execute(
+                    "UPDATE events SET calendar_id = $3 WHERE calendar_id = $1 AND uid = $2 AND recurrence_id <> ''",
+                    row["calendar_id"], old.uid, target,
+                )  # fmt: skip
         return event_out(await find_event(pool, principal, event_id), principal)
 
     @app.delete(
@@ -1050,28 +1010,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def delete_event(event_id: EventId, pool: Pool, principal: Writer):
         row = await find_event(pool, principal, event_id)
         calendar = await writable_calendar(pool, principal, row["calendar_id"])
-        check_event_writable(row)
+        # A local series with changed occurrences cannot be edited here, but can be deleted whole.
+        if calendar["kind"] != providers.LOCAL:
+            check_event_writable(row)
         async with pool.acquire() as conn, conn.transaction():
             held = await conn.fetchrow("SELECT * FROM events WHERE id = $1 FOR UPDATE", event_id)
             if held is None:
                 raise not_found("event")
-            await conn.execute("DELETE FROM events WHERE id = $1", event_id)
-            if calendar["kind"] in providers.CONNECTED:
-                await conn.execute(
-                    "DELETE FROM events WHERE calendar_id = $1 AND uid = $2 AND recurrence_id <> ''",
-                    held["calendar_id"],
-                    held["uid"],
-                )
-                if held["remote_id"] is not None:
-                    # The only place a deletion bound for a provider is written.
-                    await conn.execute(
-                        "INSERT INTO deletions (calendar_id, remote_id, etag) VALUES ($1, $2, $3) "
-                        "ON CONFLICT (calendar_id, remote_id) DO UPDATE SET etag = excluded.etag, deleted_at = now()",
-                        held["calendar_id"],
-                        held["remote_id"],
-                        held["remote_etag"],
-                    )
-                    await push_soon(conn, held["calendar_id"])
+            await writes.remove_series(conn, calendar, held["uid"])
         return {"id": event_id, "status": "deleted"}
 
     # ---------------------------------------------------------------- feed

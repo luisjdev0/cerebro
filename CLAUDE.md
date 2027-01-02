@@ -138,7 +138,9 @@ Python dependencies are pinned: after changing those of a `pyproject.toml`, run 
 `gateway` service in `compose.yaml` (Caddy, `full` profile): routes `/api/memory`,
 `/api/docs`, `/api/flows`, `/api/planner`, `/api/hooks`, `/api/auth` by prefix (`handle_path`) to each API, redirects `/api/`
 to the API reference of the documentation site (`/docs/api`) and serves the MCP server at `/mcp`
-(`cerebro-mcp` container, token on every request), keeps the old unprefixed `/memory` etc. as
+(`cerebro-mcp` container, token on every request), passes `/dav` unstripped to `cerebro-calendar` (its CalDAV
+server, `dav/`; app passwords only, whatever writes `events` is picked up by the triggers of `004_caldav.sql`),
+redirects `/.well-known/caldav` there, keeps the old unprefixed `/memory` etc. as
 aliases (under `/docs` only the docs API's own paths, listed in the `@docs_api` matcher: add new top-level
 `cerebro-docs` routes there; the rest of `/docs` is the portal's documentation site), and exposes a single port (`CEREBRO_GATEWAY_HOST_PORT`). Clients/CLI/portal use the
 `/api/<service>` form (`cerebro_clients.config`, the portal's `apiUrl`). Meant so an external Caddy (a VPS or anyone
@@ -208,6 +210,10 @@ passwords (a secret must not pass through a model).
 minting a session must set it. An OAuth connection is identified by `oauth_refresh_tokens.connection_id`, and
 anything that ends sessions must delete the refresh tokens too. `/me*` (`account.py`) acts only on the caller's
 own identity, writes need a session token, and closes and OAuth grants take `lock_account`.
+
+**App passwords** (`cerebro_auth.app_passwords`, `/me/app-passwords`) exist only for CalDAV: one per device,
+stored as SHA-256, accepted by nothing but `/dav` (`app_password_check`), never handled by an MCP tool, and
+revoked by a password change or reset and by deactivation (`passwords.revoke_app_passwords`).
 
 **Master user**: `ADMIN_USER`/`ADMIN_PASSWORD` in `.env` define a user that lives only in the
 environment (checked on every password login like the root token, never stored; `passwords.py`).

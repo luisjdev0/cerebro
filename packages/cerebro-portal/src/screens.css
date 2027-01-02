@@ -756,6 +756,8 @@ select[data-status='cancelled'], select[data-status] option[value='cancelled'] {
 .cb-pill[data-sync='reauth'] { --cb-c: #d97706; }
 .cb-accounts { display: flex; flex-direction: column; gap: 8px; }
 .cb-accounts h2 { margin: 0; font-size: 14px; font-weight: 600; }
+.cb-copy { display: flex; gap: 8px; }
+.cb-copy input { flex: 1; min-width: 0; font-weight: 400; }
 .cb-remote { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; border: 1px solid var(--td-line); border-radius: var(--td-radius-large); }
 .cb-remote li { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; padding: 10px 14px; }
 .cb-remote li + li { border-top: 1px solid var(--td-line); }

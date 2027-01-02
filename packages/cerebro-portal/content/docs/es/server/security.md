@@ -8,6 +8,7 @@ Qué protege una instancia y de qué tienes que ocuparte.
 - Las contraseñas se guardan con argon2id. Cinco incorrectas desde una dirección rechazan allí esa cuenta durante 15 minutos (hay límites más altos por cuenta y por dirección), y todo intento fallido recibe la misma respuesta. Detrás de tu propio proxy, [reenvía la dirección del cliente](/docs/server/https#client-addresses).
 - Los [niveles, grupos y alcances](/docs/concepts/roles) limitan lo que ve cada token.
 - Los tokens y contraseñas de los [calendarios conectados](/docs/server/calendar-sync) se guardan cifrados y nunca se devuelven.
+- Teléfonos y computadores llegan a los calendarios por CalDAV con [contraseñas de aplicación](/docs/concepts/calendar#devices), una por dispositivo, guardadas solo como hash y que no sirven para nada más.
 - La memoria rechaza contenido que parezca un secreto. Los documentos y los flujos no se filtran.
 - Cambiar una contraseña cierra las sesiones de ese usuario; cambiar `ADMIN_PASSWORD` cierra las del usuario maestro.
 - Ningún servicio arranca si falta el token raíz, es corto o es un valor de ejemplo.

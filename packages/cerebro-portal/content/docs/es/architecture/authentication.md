@@ -76,6 +76,10 @@ sequenceDiagram
 - Los **códigos** se guardan como hash y se consumen con `DELETE ... RETURNING`, con el bloqueo de la cuenta.
 - **Refresh** rota el token y conserva un `connection_id` que identifica la conexión entre renovaciones. Se rechaza si la sesión asociada fue revocada o apagada. Volver a usar un refresh token viejo, pasados más de 30 segundos, cierra la conexión. No hay un endpoint de revocación de OAuth: una conexión se cierra desde el portal.
 
+## Contraseñas de aplicación {#app-passwords}
+
+Los clientes CalDAV no pueden llevar un token, así que cada dispositivo usa HTTP Basic con el usuario y una **contraseña de aplicación** (24 caracteres aleatorios, guardada como SHA-256). `cerebro-auth` las crea, lista y revoca en `/me/app-passwords` (`account.py`; con una sesión de portal o de contraseña, nunca con un token de API ni un conector MCP). Solo las acepta `/dav` de `cerebro-calendar`, a través de `cerebro_auth.app_password_check`, y allí no acepta nada más. Los intentos fallidos se limitan contando contraseñas erróneas distintas, así que un dispositivo revocado que reintenta no bloquea a los demás. Cambiar o restablecer la contraseña y desactivar la cuenta las revoca; cerrar sesiones no.
+
 ## Terminar sesiones {#revocation}
 
 `POST /logout` revoca el token de sesión actual. `DELETE /me/sessions` y `/me/sessions/{id}` (`account.py`) cierran las sesiones y conexiones propias de quien llama, y borran también los refresh tokens. Un admin revoca un token con `DELETE /tokens/{name}` o lo apaga con `PATCH /tokens/{id}`.

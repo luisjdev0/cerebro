@@ -1,6 +1,6 @@
 # Calendar schema {#data-calendar}
 
-Owned by `cerebro-calendar`. Migrations: `packages/cerebro-calendar/db/migrations/` (`001` to `003`), applied by `cerebro_calendar.db.apply_migrations`.
+Owned by `cerebro-calendar`. Migrations: `packages/cerebro-calendar/db/migrations/` (`001` to `004`), applied by `cerebro_calendar.db.apply_migrations`.
 
 ## Diagram {#diagram}
 
@@ -92,6 +92,22 @@ erDiagram
     date next_certificate_expires_on
     timestamptz updated_at
     text updated_by
+  }
+  calendars ||--o| dav_collections : "counts revisions in"
+  calendars ||--o{ dav_resources : "is seen as"
+  dav_collections {
+    uuid calendar_id PK,FK
+    bigint rev
+  }
+  dav_resources {
+    uuid calendar_id PK,FK
+    text name PK
+    text uid
+    text ics_uid
+    bigint rev
+    boolean deleted
+    text raw
+    jsonb base
   }
   connections {
     uuid id PK
@@ -287,6 +303,36 @@ Events deleted here that the provider still has. Only an explicit deletion write
 | `deleted_at` | `timestamptz` | no | `now()` | When. |
 
 **Constraints and indexes.** `PRIMARY KEY (calendar_id, remote_id)`. Deleted with its calendar.
+
+### `cerebro_calendar.dav_collections` {#dav_collections}
+
+The revision counter of each calendar, which is its CalDAV sync token.
+
+| Column | Type | Null | Default | Meaning |
+|---|---|---|---|---|
+| `calendar_id` | `uuid` | no | none | The calendar. |
+| `rev` | `bigint` | no | none | Last revision given. |
+
+**Constraints and indexes.** `PRIMARY KEY (calendar_id)`. Deleted with its calendar.
+
+### `cerebro_calendar.dav_resources` {#dav_resources}
+
+What a [device](/docs/concepts/calendar#devices) sees: one `.ics` object per event or series, that is per `(calendar_id, uid)` of `events`. A trigger on `events` (deferred to the commit) keeps it up to date whoever writes, and leaves a tombstone when the event goes, so that devices learn of the deletion.
+
+| Column | Type | Null | Default | Meaning |
+|---|---|---|---|---|
+| `calendar_id` | `uuid` | no | none | Its calendar. |
+| `name` | `text` | no | none | Last segment of its address. |
+| `uid` | `text` | no | none | `events.uid` of its rows. |
+| `ics_uid` | `text` | no | none | The `UID` devices see; kept when a provider renames the event. |
+| `rev` | `bigint` | no | none | Revision of its last change, also its ETag. |
+| `deleted` | `boolean` | no | `false` | A tombstone. |
+| `raw` | `text` | yes | none | The object as a device last sent it. |
+| `base` | `jsonb` | yes | none | The fields of its rows when `raw` was stored: while they match, `raw` is served as it is. |
+
+**Constraints and indexes.** `PRIMARY KEY (calendar_id, name)`; one live object per `(calendar_id, uid)`; `(calendar_id, rev)` for incremental reads. Deleted with its calendar. Tombstones are not pruned.
+
+**Code.** `dav/`, and the functions of `004_caldav.sql`.
 
 ### `cerebro_calendar.schema_migrations` {#schema_migrations}
 

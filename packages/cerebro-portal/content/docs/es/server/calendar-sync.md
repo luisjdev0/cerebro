@@ -79,3 +79,23 @@ Conectar requiere haber iniciado sesión, o un token con `write` que no esté li
 ## Cuando algo falla {#problems}
 
 Cada calendario muestra su última sincronización correcta y el último problema. Si el proveedor deja de aceptar el inicio de sesión (acceso revocado, contraseña cambiada, credencial caducada), la cuenta pide que se conecte de nuevo: conectar la misma cuenta la renueva y conserva sus calendarios.
+
+## Dispositivos: cerebro como servidor CalDAV {#devices}
+
+El sentido contrario: teléfonos y computadores se conectan a cerebro ([qué pueden hacer](/docs/concepts/calendar#devices)). No hay que activar nada. Cada persona crea en el portal una contraseña de aplicación por dispositivo.
+
+- La dirección es `/dav/` detrás del [gateway](/docs/architecture/gateway); `/.well-known/caldav` redirige allí, así que a la mayoría de aplicaciones les basta el nombre del servidor.
+- **Usa HTTPS.** La contraseña de aplicación viaja en cada petición, y los iPhone lo esperan. Define `CEREBRO_PUBLIC_URL`, que es la dirección que el portal indica escribir.
+- Un proxy inverso delante debe dejar pasar `/dav` y `/.well-known/caldav`, con los métodos `OPTIONS`, `PROPFIND`, `REPORT`, `PUT`, `DELETE` y `PROPPATCH` y las cabeceras `Authorization`, `Depth`, `If-Match` e `If-None-Match`. No los guardes en caché ni les añadas un inicio de sesión propio.
+- Define `CEREBRO_TRUSTED_PROXIES` detrás de un proxy, para que los intentos fallidos se limiten por cliente. El servicio solo cree la dirección reenviada si llega de `TRUSTED_PROXIES` (rangos privados por defecto).
+
+### Qué se acepta {#devices-limits}
+
+Lo que una aplicación envía y cerebro no modela (otras alarmas, categorías y similares) se conserva y se devuelve a las aplicaciones. En un calendario conectado se queda en cerebro y no se envía al proveedor. Un evento que cerebro no puede guardar fielmente se **rechaza**, y la aplicación muestra el error:
+
+- Horas sin zona horaria, zonas desconocidas y eventos repetidos cuya zona no es una estándar (IANA).
+- `RDATE`, `EXRULE`, cambios de «este y los siguientes» y reglas de repetición que cerebro [no puede expresar](/docs/concepts/calendar#events).
+- Eventos de más de 366 días, textos más largos de lo que cerebro guarda, objetos de más de 1 MB y tareas o notas (`VTODO`, `VJOURNAL`).
+- En calendarios conectados, además, invitados, cambios en fechas sueltas de una serie y el estado cancelado.
+
+Una serie con fechas cambiadas solo se puede borrar entera en el portal; cámbiala desde la aplicación. Los calendarios nuevos, los nombres y los colores se gestionan en cerebro, y mover un evento a otro calendario en una aplicación lo crea allí y borra el original.

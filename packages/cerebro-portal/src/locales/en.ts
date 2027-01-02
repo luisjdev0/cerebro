@@ -778,6 +778,7 @@ export const en = {
     reason: {
       recurrence: 'Read-only here: its repetition rule cannot be represented in cerebro. Change it at the provider.',
       exceptions: 'Read-only here: some dates of this series were changed on their own. Change it at the provider.',
+      exceptionsLocal: 'Read-only here: some dates of this series were changed on their own from a calendar application. Change it there; here it can only be deleted whole.',
       guests: 'Read-only here: it has guests. Change it at the provider, which tells them.',
       not_organizer: 'Read-only here: someone else organises it.',
       online_meeting: 'Read-only here: it is an online meeting. Change it at the provider.',
@@ -853,6 +854,24 @@ export const en = {
       disconnect: 'Disconnect', disconnectTitle: 'Disconnect {{account}}?', disconnectDesc: 'Its calendars are removed from cerebro. Nothing is deleted in {{provider}}.',
       summary_one: '{{count}} connected calendar', summary_other: '{{count}} connected calendars', failing_one: '{{count}} with an error', failing_other: '{{count}} with an error',
       empty: 'No calendar is connected yet.', loadError: 'The calendars could not be loaded.',
+    },
+    devices: {
+      title: 'Your devices', lead: 'Read and change your calendars from the calendar application of your phone or computer (CalDAV).',
+      connect: 'Connect device', device: 'Device', created: 'Created', lastUsed: 'Last used', never: 'Never', dates: 'Tasks and project dates', yes: 'Yes', no: 'No',
+      name: 'Name of the device', nameHint: 'So that you recognise it later, such as "My phone".', includeDates: 'Include tasks and project dates (read-only)', creating: 'Creating…',
+      once: 'This password is shown only now. Copy it to the device before closing.',
+      insecure: 'This address is not https: an iPhone and most applications refuse it, or would send the password unprotected.',
+      server: 'Server', user: 'User name', password: 'App password', copy: 'Copy', copied: 'Copied', done: 'Done',
+      iphone: 'On an iPhone or iPad',
+      steps: {
+        1: 'Open Settings, then Calendar, Accounts, Add Account (on some versions: Apps, Calendar, Calendar Accounts).',
+        2: 'Choose Other, then Add CalDAV Account.',
+        3: 'Type the server, user name and password shown here, and tap Next.',
+      },
+      others: 'Other applications (DAVx⁵ on Android, Thunderbird, macOS): if they ask for a full address, use {{url}}',
+      revoke: 'Revoke', revokeTitle: 'Revoke “{{name}}”?', revokeDesc: 'The device stops reading and changing your calendars. Nothing is deleted in cerebro.',
+      empty: 'No device is connected yet.', loadError: 'The devices could not be loaded.', limit: 'You have too many devices connected: revoke one first.',
+      noAccount: 'A device is connected to a user account. The master user, the root token and limited sign-ins cannot connect one: sign in with your own account.',
     },
     feed: {
       title: 'See cerebro in your other calendar', lead: 'Subscribe to this link from Google, Outlook or Apple. It is read-only, and anyone who has it can read it.',

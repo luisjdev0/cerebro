@@ -1,6 +1,6 @@
 # Esquema del calendario {#data-calendar}
 
-Propiedad de `cerebro-calendar`. Migraciones: `packages/cerebro-calendar/db/migrations/` (`001` a `003`), aplicadas por `cerebro_calendar.db.apply_migrations`.
+Propiedad de `cerebro-calendar`. Migraciones: `packages/cerebro-calendar/db/migrations/` (`001` a `004`), aplicadas por `cerebro_calendar.db.apply_migrations`.
 
 ## Diagrama {#diagram}
 
@@ -92,6 +92,22 @@ erDiagram
     date next_certificate_expires_on
     timestamptz updated_at
     text updated_by
+  }
+  calendars ||--o| dav_collections : "cuenta revisiones en"
+  calendars ||--o{ dav_resources : "se ve como"
+  dav_collections {
+    uuid calendar_id PK,FK
+    bigint rev
+  }
+  dav_resources {
+    uuid calendar_id PK,FK
+    text name PK
+    text uid
+    text ics_uid
+    bigint rev
+    boolean deleted
+    text raw
+    jsonb base
   }
   connections {
     uuid id PK
@@ -287,6 +303,36 @@ Eventos eliminados aquí que el proveedor aún tiene. Solo una eliminación expl
 | `deleted_at` | `timestamptz` | no | `now()` | Cuándo. |
 
 **Restricciones e índices.** `PRIMARY KEY (calendar_id, remote_id)`. Se elimina con su calendario.
+
+### `cerebro_calendar.dav_collections` {#dav_collections}
+
+El contador de revisiones de cada calendario, que es su token de sincronización CalDAV.
+
+| Columna | Tipo | Nulo | Valor por defecto | Significado |
+|---|---|---|---|---|
+| `calendar_id` | `uuid` | no | ninguno | El calendario. |
+| `rev` | `bigint` | no | ninguno | Última revisión dada. |
+
+**Restricciones e índices.** `PRIMARY KEY (calendar_id)`. Se elimina con su calendario.
+
+### `cerebro_calendar.dav_resources` {#dav_resources}
+
+Lo que ve un [dispositivo](/docs/concepts/calendar#devices): un objeto `.ics` por evento o serie, es decir por `(calendar_id, uid)` de `events`. Un disparador sobre `events` (diferido al commit) lo mantiene al día escriba quien escriba, y deja una marca cuando el evento desaparece, para que los dispositivos se enteren del borrado.
+
+| Columna | Tipo | Nulo | Valor por defecto | Significado |
+|---|---|---|---|---|
+| `calendar_id` | `uuid` | no | ninguno | Su calendario. |
+| `name` | `text` | no | ninguno | Último tramo de su dirección. |
+| `uid` | `text` | no | ninguno | `events.uid` de sus filas. |
+| `ics_uid` | `text` | no | ninguno | El `UID` que ven los dispositivos; se conserva cuando un proveedor renombra el evento. |
+| `rev` | `bigint` | no | ninguno | Revisión de su último cambio, también su ETag. |
+| `deleted` | `boolean` | no | `false` | Una marca de borrado. |
+| `raw` | `text` | sí | ninguno | El objeto tal como lo envió un dispositivo por última vez. |
+| `base` | `jsonb` | sí | ninguno | Los campos de sus filas al guardar `raw`: mientras coincidan, `raw` se sirve tal cual. |
+
+**Restricciones e índices.** `PRIMARY KEY (calendar_id, name)`; un objeto vivo por `(calendar_id, uid)`; `(calendar_id, rev)` para las lecturas incrementales. Se elimina con su calendario. Las marcas de borrado no se depuran.
+
+**Código.** `dav/`, y las funciones de `004_caldav.sql`.
 
 ### `cerebro_calendar.schema_migrations` {#schema_migrations}
 

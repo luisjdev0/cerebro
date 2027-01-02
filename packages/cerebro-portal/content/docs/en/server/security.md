@@ -8,6 +8,7 @@ What protects an instance and what you have to take care of.
 - Passwords are stored with argon2id. Five wrong ones from one address refuse that account there for 15 minutes (there are higher limits per account and per address), and every bad login gets the same answer. Behind your own proxy, [pass the client address](/docs/server/https#client-addresses).
 - [Levels, groups and scopes](/docs/concepts/roles) limit what each token can see.
 - Tokens and passwords of [connected calendars](/docs/server/calendar-sync) are stored encrypted and never returned.
+- Phones and computers reach calendars over CalDAV with [app passwords](/docs/concepts/calendar#devices), one per device, stored only as a hash and good for nothing else.
 - Memory rejects content that looks like a secret. Documents and flows are not filtered.
 - Changing a password closes the sessions of that user; changing `ADMIN_PASSWORD` closes those of the master user.
 - No service starts when the root token is missing, short or a placeholder.

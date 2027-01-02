@@ -40,6 +40,9 @@ class Settings(BaseSettings):
     # External address of the deployment, to build the whole feed link and the sign-in return address.
     cerebro_public_url: str = ""
 
+    # CalDAV: the proxies whose `X-Forwarded-For` is believed, as in cerebro-auth (attempt limits).
+    trusted_proxies: str = "private_ranges"
+
     # Imports
     calendar_scheduler: bool = True
     calendar_tick_seconds: float = 30.0

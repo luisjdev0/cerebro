@@ -79,3 +79,23 @@ Connecting needs a sign-in or token with `write` that is not limited to some cal
 ## When something fails {#problems}
 
 Each calendar shows its last successful synchronization and the last problem. If the provider no longer accepts the sign-in (access revoked, password changed, expired credential), the account asks to be connected again: connecting the same account renews it and keeps its calendars.
+
+## Devices: cerebro as a CalDAV server {#devices}
+
+The other direction: phones and computers connect to cerebro ([what they can do](/docs/concepts/calendar#devices)). There is nothing to turn on. People make an app password per device in the portal.
+
+- The address is `/dav/` behind the [gateway](/docs/architecture/gateway); `/.well-known/caldav` redirects there, so most applications only need the host name.
+- **Use HTTPS.** The app password travels with every request, and iPhones expect it. Set `CEREBRO_PUBLIC_URL`, which is the address the portal tells people to type.
+- A reverse proxy in front must pass `/dav` and `/.well-known/caldav` through, with the methods `OPTIONS`, `PROPFIND`, `REPORT`, `PUT`, `DELETE` and `PROPPATCH` and the `Authorization`, `Depth`, `If-Match` and `If-None-Match` headers. Do not cache them or add a sign-in of its own there.
+- Set `CEREBRO_TRUSTED_PROXIES` behind a proxy, so that failed sign-ins are throttled per client. The service only believes the forwarded address from `TRUSTED_PROXIES` (private ranges by default).
+
+### What is accepted {#devices-limits}
+
+What an application sends and cerebro does not model (other alarms, categories and the like) is kept and given back to applications. In a connected calendar it stays in cerebro and is not sent to the provider. An event cerebro cannot keep faithfully is **refused**, and the application reports the error:
+
+- Times with no time zone, unknown time zones, and repeating events whose zone is not a standard (IANA) one.
+- `RDATE`, `EXRULE`, "this and following" changes, and repetition rules cerebro [cannot express](/docs/concepts/calendar#events).
+- Events over 366 days, texts longer than cerebro keeps, objects over 1 MB, and tasks or notes (`VTODO`, `VJOURNAL`).
+- In connected calendars, also guests, changes to single dates of a series and cancelled status.
+
+A series with some dates changed can only be deleted whole in the portal; change it from the application. New calendars, renaming and colours are managed in cerebro, and moving an event to another calendar in an application creates it there and deletes the original.
