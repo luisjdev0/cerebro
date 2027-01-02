@@ -20,6 +20,12 @@ El token raíz no es de nadie, así que sus calendarios van aparte de los de tod
 
 Se pueden conectar cuentas de Google Calendar, Outlook y CalDAV (como iCloud) para sincronizar sus eventos, en doble vía o solo lectura según elijas en cada calendario. Consulta [calendarios conectados](/docs/server/calendar-sync).
 
+## Aplicaciones del teléfono y del computador {#devices}
+
+La aplicación de calendario de tu teléfono o computador puede leer **y cambiar** tus calendarios: cerebro es un servidor CalDAV. Cada calendario aparece como un calendario propio en la aplicación; los que puedes escribir en cerebro se pueden escribir allí, incluidos los conectados en dos sentidos (el cambio llega entonces al proveedor), y el resto son de solo lectura. Un dispositivo también puede mostrar tus tareas y fechas de proyectos, en solo lectura. Las programaciones nunca se envían.
+
+Cada dispositivo entra con su propia **contraseña de aplicación**, que se crea en [Conexiones](/docs/web-portal/calendar#devices). Abre los calendarios por CalDAV y nada más, se muestra una vez y solo se guarda como hash. Al revocarla, ese dispositivo queda fuera; cambiar o restablecer tu contraseña, o desactivar tu cuenta, las revoca todas. Cerrar tus sesiones no.
+
 ## Calendarios importados {#imports}
 
 Se puede importar un calendario publicado como dirección `.ics` (Google, Outlook, iCloud y otros la ofrecen). Es de **solo lectura**, se vuelve a leer cada hora salvo que se elija otro intervalo, y sus eventos se buscan y se leen como los propios. Se muestran la última lectura correcta y el último problema; cuando una lectura falla, los eventos que ya estaban se conservan.

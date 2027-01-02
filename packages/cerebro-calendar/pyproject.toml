@@ -29,6 +29,8 @@ dev = [
     # only for tests: the dates calendar reads are published by these modules' migrations
     "cerebro-planner",
     "cerebro-hooks",
+    # only for tests: a real CalDAV client, to check that the server works with one
+    "caldav>=1.6,<2",
 ]
 
 [project.scripts]

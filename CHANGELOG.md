@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added (calendar on phones and computers, CalDAV server)
+
+- **`cerebro-calendar`** is a CalDAV server at `/dav/` (with `/.well-known/caldav`), so that iPhone, macOS,
+  DAVx5 and Thunderbird read and change a person's calendars: one collection per calendar, ETags, incremental
+  sync, and read-only calendars for tasks and project dates (per device). Writes follow the same rules as the
+  API, two-way connected calendars included. What cerebro does not model is kept; what it cannot keep is
+  refused. Migration `004_caldav.sql`.
+- **`cerebro-auth`** app passwords (`/me/app-passwords`), one per device: they work only for CalDAV, are shown
+  once, and are revoked on password change or deactivation. Migration `014_app_passwords.sql`.
+- **Portal.** **Calendar › Connections › Your devices** connects, lists and revokes devices.
+- **Gateway** routes `/dav` and `/.well-known/caldav`: rebuild or reload it.
+
+### Changed (series with changed occurrences)
+
+- A series of a local calendar with single dates changed (from a device) is read-only in the portal and API,
+  and can be deleted whole.
+
 ### Changed (new calendar event)
 
 - **Portal.** In the week and day views an event is created by dragging (or clicking, or tapping) on the grid.

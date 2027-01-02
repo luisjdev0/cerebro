@@ -1676,6 +1676,28 @@
           "authorization": "`Bearer <token>`: un token de API o de sesión."
         }
       },
+      "list_app_passwords_me_app_passwords_get": {
+        "summary": "Listar mis contraseñas de aplicación",
+        "description": "Los dispositivos que pueden llegar a tus calendarios por CalDAV. Las contraseñas no se vuelven a mostrar.",
+        "params": {
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "create_app_password_me_app_passwords_post": {
+        "summary": "Crear una contraseña de aplicación",
+        "description": "Una contraseña para que un dispositivo llegue a tus calendarios por CalDAV. Es aleatoria, solo se muestra en esta respuesta y no sirve para nada más. Necesita un token de sesión del portal o de la línea de comandos.",
+        "params": {
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "revoke_app_password_me_app_passwords__password_id__delete": {
+        "summary": "Revocar una contraseña de aplicación",
+        "description": "El dispositivo que la usa deja de llegar a tus calendarios. Necesita un token de sesión.",
+        "params": {
+          "password_id": "Id de la contraseña de aplicación, tomado de la lista.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
       "list_my_sessions_me_sessions_get": {
         "summary": "Listar mis sesiones",
         "description": "Tus sesiones abiertas y conexiones de conectores.",
@@ -1828,6 +1850,8 @@
       "PasswordLoginIn.remember": "Crear una sesión que no vence; solo termina al revocarla.",
       "PasswordLoginIn.origin": "Desde dónde se abre la sesión; se muestra en la lista de sesiones. Solo una sesión `portal` puede confirmar una conexión MCP.",
       "MeUpdate.email": "Tu correo; null o una cadena vacía lo borra.",
+      "AppPasswordCreate.name": "Cómo se llama el dispositivo, como `Mi iPhone`.",
+      "AppPasswordCreate.include_dates": "Mostrarle también las fechas de entrega de tareas y las fechas objetivo de proyectos y etapas, en solo lectura.",
       "UserCreate.name": "Nombre de usuario. No se puede cambiar después.",
       "UserCreate.email": "Correo de contacto.",
       "UserCreate.access_level": "`user` ve lo propio, `owner` lo de sus grupos y `admin` todo.",

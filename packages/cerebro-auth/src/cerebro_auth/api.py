@@ -61,6 +61,7 @@ from cerebro_auth.passwords import (
     hash_password_async,
     password_login,
     revoke_session,
+    revoke_app_passwords,
     set_user_password,
     sync_master_credentials,
 )
@@ -531,6 +532,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     sets.append("revoked_at = NULL" if body.active else "revoked_at = COALESCE(revoked_at, now())")
                 params.append(user["id"])
                 await conn.execute(f"UPDATE users SET {', '.join(sets)} WHERE id = ${len(params)}", *params)
+                if body.active is False:
+                    # For good: reactivating the account does not bring its devices back.
+                    await revoke_app_passwords(conn, user["id"])
                 row = await conn.fetchrow(
                     """
                     SELECT u.id, u.name, u.email, u.access_level, u.created_at, u.revoked_at,

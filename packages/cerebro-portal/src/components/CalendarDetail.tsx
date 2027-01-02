@@ -101,12 +101,14 @@ export function EntryDetail({ entry, capped, calendar, onClose, onEdit, onDelete
   const location = item.location ?? event?.location;
   const connected = isConnected(calendar?.kind);
   const provider = connected ? t(`calendar.provider.${calendar!.kind}`) : '';
+  // A series of a local calendar with dates changed on their own (from a device) can still be deleted whole.
+  const localSeries = own && calendar?.kind === 'local' && calendar.editable && event?.read_only_reason === 'exceptions';
   // Why one of the person's own events has no Edit: the event itself, or its calendar.
   const readOnly =
     !own || item.editable
       ? null
       : event?.read_only_reason
-        ? t(`calendar.reason.${event.read_only_reason}`, { defaultValue: event.read_only_detail ?? '' })
+        ? t(`calendar.reason.${localSeries ? 'exceptionsLocal' : event.read_only_reason}`, { defaultValue: event.read_only_detail ?? '' })
         : calendar?.kind === 'ics'
           ? t('calendar.readOnlyImported')
           : calendar?.read_only
@@ -142,11 +144,13 @@ export function EntryDetail({ entry, capped, calendar, onClose, onEdit, onDelete
         </ul>
       )}
       {error && <p role="alert" className="cb-error">{error}</p>}
-      {own && item.editable && (
+      {own && (item.editable || localSeries) && (
         <div className="cb-buttons">
-          <Button onClick={onEdit}>
-            <Pencil size={15} aria-hidden /> {t('calendar.edit')}
-          </Button>
+          {item.editable && (
+            <Button onClick={onEdit}>
+              <Pencil size={15} aria-hidden /> {t('calendar.edit')}
+            </Button>
+          )}
           <button type="button" className="cb-outline cb-outline--danger" onClick={() => setAsking(true)}>
             <Trash2 size={15} aria-hidden /> {t('calendar.delete')}
           </button>
@@ -166,7 +170,7 @@ export function EntryDetail({ entry, capped, calendar, onClose, onEdit, onDelete
         open={asking}
         onOpenChange={setAsking}
         title={t('calendar.deleteTitle', { name: item.title })}
-        description={`${item.recurring ? t('calendar.deleteSeries') : t('calendar.deleteDesc')}${connected ? ` ${t('calendar.deleteAlsoAt', { provider })}` : ''}`}
+        description={`${item.recurring || localSeries ? t('calendar.deleteSeries') : t('calendar.deleteDesc')}${connected ? ` ${t('calendar.deleteAlsoAt', { provider })}` : ''}`}
         confirmLabel={t('calendar.delete')}
         cancelLabel={t('calendar.cancel')}
         isPending={deleting}

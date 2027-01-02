@@ -16,7 +16,8 @@ organize work, used through [MCP](https://modelcontextprotocol.io), a CLI or a w
 - **Planner** — projects with ordered stages and tasks: kanban board, list and timeline. A project
   can own its memory context and document category.
 - **Calendar** — your own events beside task and project dates, in month, week and day views, with
-  two-way sync with Google, Microsoft and CalDAV, imported `.ics` calendars and a subscription link.
+  two-way sync with Google, Microsoft and CalDAV, imported `.ics` calendars, a subscription link, and a
+  CalDAV server so the calendar apps of your phone and computer read and change them.
 - **Schedules** — webhooks and commands that run once or by cron, for administrators; commands run
   in an isolated container that is off by default.
 
@@ -33,7 +34,7 @@ clone it, deploy your own instance, change it.
 | [`cerebro-flows`](packages/cerebro-flows) | Flow engine: YAML workflows, runs, checkpoints, diagrams (Postgres + Redis) |
 | [`cerebro-planner`](packages/cerebro-planner) | Planner API: projects, ordered stages and tasks on a kanban board |
 | [`cerebro-hooks`](packages/cerebro-hooks) | Scheduled webhooks and commands, for administrators; commands run in an isolated runner that is off by default |
-| [`cerebro-calendar`](packages/cerebro-calendar) | Events, two-way sync with Google, Microsoft and CalDAV, imported `.ics` calendars and subscription feeds, with task, project and schedule dates |
+| [`cerebro-calendar`](packages/cerebro-calendar) | Events, two-way sync with Google, Microsoft and CalDAV, imported `.ics` calendars, subscription feeds and a CalDAV server, with task, project and schedule dates |
 | [`cerebro-auth`](packages/cerebro-auth) | Users, groups, tokens, password login and the OAuth 2.1 server for MCP connectors |
 | [`cerebro-mcp`](packages/cerebro-mcp) | MCP server (`memory_*`, `docs_*`, `flow_*`, `planner_*`, `hooks_*`, `calendar_*`, `auth_*` tools): stdio, or HTTP at `/mcp` |
 | [`cerebro-cli`](packages/cerebro-cli) | The `cerebro` command (interactive menu or plain subcommands) |
@@ -44,6 +45,7 @@ clone it, deploy your own instance, change it.
 Agent / person ──► gateway (Caddy, one port)
                      ├─ /api/memory  /api/docs  /api/flows  /api/planner  /api/hooks  /api/calendar  /api/auth   (FastAPI services)
                      ├─ /mcp         (MCP over HTTP, OAuth sign-in or token header)
+                     ├─ /dav         (CalDAV for calendar apps, app passwords)
                      ├─ /docs        (documentation and API reference, public)
                      └─ /            (web portal)
                    all services share one PostgreSQL (one schema each) and, for flows, Redis

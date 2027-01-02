@@ -1,6 +1,6 @@
 # Esquema de identidad {#data-access}
 
-Pertenece a `cerebro-auth`, el único servicio que escribe aquí; `cerebro-memory`, `cerebro-docs`, `cerebro-flows`, `cerebro-planner`, `cerebro-hooks` y `cerebro-calendar` leen `api_tokens`, `users`, `user_groups` y `group_scopes` en cada petición con una consulta entre esquemas (usan el prefijo `cerebro_auth.`). Migraciones: `packages/cerebro-auth/db/migrations/` (de `001` a `013`), aplicadas por `cerebro_auth.db.apply_migrations`.
+Pertenece a `cerebro-auth`, el único servicio que escribe aquí; `cerebro-memory`, `cerebro-docs`, `cerebro-flows`, `cerebro-planner`, `cerebro-hooks` y `cerebro-calendar` leen `api_tokens`, `users`, `user_groups` y `group_scopes` en cada petición con una consulta entre esquemas (usan el prefijo `cerebro_auth.`). Migraciones: `packages/cerebro-auth/db/migrations/` (de `001` a `014`), aplicadas por `cerebro_auth.db.apply_migrations`.
 
 ## Diagrama {#diagram}
 
@@ -14,6 +14,17 @@ erDiagram
   oauth_clients ||--o{ oauth_refresh_tokens : "conserva"
   users |o..o{ oauth_refresh_tokens : "por user_name, sin FK"
   api_tokens |o..o| oauth_refresh_tokens : "por hash, sin FK"
+  users ||--o{ app_passwords : "tiene dispositivos"
+  app_passwords {
+    uuid id PK
+    uuid user_id FK
+    text name
+    text password_hash UK
+    boolean include_dates
+    timestamptz created_at
+    timestamptz last_used_at
+    timestamptz revoked_at
+  }
   users {
     uuid id PK
     text name UK
@@ -305,6 +316,27 @@ Una fila como máximo: las credenciales maestras vistas en el último arranque.
 **Ciclo de vida.** Se comparan en cada arranque: si cambiaron o se quitaron, se cierran las sesiones y conexiones del usuario maestro.
 
 **Código.** `passwords.sync_master_credentials`.
+
+### `cerebro_auth.app_passwords` {#app_passwords}
+
+Las [contraseñas de dispositivo](/docs/concepts/calendar#devices) de CalDAV. No son tokens: ningún inicio de sesión, API ni MCP las acepta.
+
+| Columna | Tipo | Nulo | Por defecto | Significado |
+|---|---|---|---|---|
+| `id` | `uuid` | no | `gen_random_uuid()` | Clave primaria. |
+| `user_id` | `uuid` | no | ninguno | Su usuario. |
+| `name` | `text` | no | ninguno | Cómo llamó la persona al dispositivo. |
+| `password_hash` | `text` | no | ninguno | SHA-256 de la contraseña, que es larga y aleatoria. |
+| `include_dates` | `boolean` | no | `true` | Si el dispositivo ve tareas y fechas de proyectos. |
+| `created_at` | `timestamptz` | no | `now()` | Creación. |
+| `last_used_at` | `timestamptz` | sí | ninguno | Último uso, anotado como mucho una vez por minuto. |
+| `revoked_at` | `timestamptz` | sí | ninguno | Revocación. |
+
+**Restricciones e índices.** `UNIQUE (password_hash)`; `app_passwords_user_idx` sobre las no revocadas. `user_id` es `ON DELETE CASCADE`.
+
+**Ciclo de vida.** La revoca su dueño, y todas cuando la contraseña del usuario cambia o se restablece, o se desactiva el usuario.
+
+**Código.** `account.py`; `cerebro-calendar` solo llama a la función `cerebro_auth.app_password_check`.
 
 ### `cerebro_auth.schema_migrations` {#schema_migrations}
 

@@ -401,6 +401,13 @@ The calendar service must be able to reach Google, Microsoft and the CalDAV serv
 provider is described in `/docs/server/calendar-sync`. If another reverse proxy sits in front, keep the query of
 that callback path out of its access log.
 
+**Upgrading to CalDAV (devices).** `cerebro-auth` applies `014_app_passwords.sql` and `cerebro-calendar`
+`004_caldav.sql` at start (the calendar one needs the auth one first): rebuild both, the portal and the gateway,
+which now routes `/dav` and `/.well-known/caldav`. Nothing new goes in `.env`, but set `CEREBRO_PUBLIC_URL` to an
+`https://` address: iPhones expect HTTPS, and it is what the portal tells people to type. A proxy in front must
+pass `/dav` and `/.well-known/caldav` with the WebDAV methods (`PROPFIND`, `REPORT`, ...) and the `Authorization`
+header; Caddy does by default. See `/docs/server/calendar-sync#devices`.
+
 **Upgrading to hooks.** A new service, `cerebro-hooks-api` (schema `cerebro_hooks`, created on startup), and a
 new gateway route: rebuild everything and recreate the gateway. `cerebro-auth` applies `011_hooks_module.sql`:
 active administrator service tokens that named the four earlier modules get `hooks` too. Be aware that every

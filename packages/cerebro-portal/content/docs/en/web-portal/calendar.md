@@ -32,6 +32,17 @@ Below, **Connected accounts** lists your accounts. Selecting one lets you choose
 
 After connecting an account, **Add** each calendar you want, as two-way or read-only. A calendar your account cannot write is added read-only. The master user and the root token cannot connect accounts.
 
+## Your devices {#devices}
+
+Below the accounts, **Your devices** lists the phones and computers that read and change your calendars over [CalDAV](/docs/concepts/calendar#devices), with the day each was added and its last use. **Connect device** asks for a name and whether to include tasks and project dates, and then shows, **only that once**, the server, your user name and the app password, each with **Copy**. Selecting a device shows its detail and **Revoke**.
+
+- **iPhone or iPad:** Settings, Calendar, Accounts, Add Account (on some versions: Apps, Calendar, Calendar Accounts); **Other**, **Add CalDAV Account**; type the server, user name and password.
+- **macOS:** Calendar, Settings, Accounts, add a **CalDAV** account, type **Manual**.
+- **Android:** with [DAVx⁵](https://www.davx5.com/), add an account with **URL and user name**, using the full address the panel shows (`https://your-server/dav/`).
+- **Thunderbird:** New calendar, **On the Network**, with your user name and the same full address.
+
+The [server needs HTTPS](/docs/server/calendar-sync#devices). The master user and the root token cannot connect devices.
+
 ## Your calendar elsewhere {#feed}
 
 Below the list, **See cerebro in your other calendar** creates your [subscription link](/docs/concepts/calendar#feed). **Copy** it into the other application, choose what it includes, **Change the link** if it leaked, or **Turn off**.

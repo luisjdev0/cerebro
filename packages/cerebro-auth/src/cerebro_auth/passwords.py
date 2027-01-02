@@ -305,6 +305,13 @@ async def password_login(
     return await mint_session(pool, settings, row, master, remember, origin or ("cli" if remember else None))
 
 
+async def revoke_app_passwords(conn: asyncpg.Connection, user_id: Any) -> None:
+    """On a password change and on deactivation: every device has to be set up again."""
+    await conn.execute(
+        "UPDATE app_passwords SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL", user_id
+    )
+
+
 async def set_user_password(pool: asyncpg.Pool, name: str, new_password: str) -> None:
     """Set (or replace) a user's password, clear any lockout and close every
     session of that user, OAuth connections included. Authorisation is the caller's job."""
@@ -333,6 +340,7 @@ async def set_user_password(pool: asyncpg.Pool, name: str, new_password: str) ->
             # Refresh tokens and unused authorization codes would open new sessions.
             await conn.execute("DELETE FROM oauth_refresh_tokens WHERE user_name = $1 AND NOT is_master", name)
             await conn.execute("DELETE FROM oauth_codes WHERE user_name = $1 AND NOT is_master", name)
+            await revoke_app_passwords(conn, row["id"])
     _unlock(name)
 
 

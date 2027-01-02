@@ -32,6 +32,17 @@ Debajo, **Cuentas conectadas** lista tus cuentas. Al seleccionar una puedes eleg
 
 Después de conectar una cuenta, pulsa **Agregar** en cada calendario que quieras, en dos sentidos o solo lectura. Un calendario que tu cuenta no puede escribir se agrega en solo lectura. El usuario maestro y el token raíz no pueden conectar cuentas.
 
+## Tus dispositivos {#devices}
+
+Debajo de las cuentas, **Tus dispositivos** lista los teléfonos y computadores que leen y cambian tus calendarios por [CalDAV](/docs/concepts/calendar#devices), con el día en que se agregó cada uno y su último uso. **Conectar dispositivo** pide un nombre y si incluir tareas y fechas de proyectos, y después muestra, **solo esa vez**, el servidor, tu usuario y la contraseña de aplicación, cada uno con **Copiar**. Al seleccionar un dispositivo se ve su detalle y **Revocar**.
+
+- **iPhone o iPad:** Ajustes, Calendario, Cuentas, Añadir cuenta (en algunas versiones: Apps, Calendario, Cuentas de calendario); **Otra**, **Añadir cuenta CalDAV**; escribe el servidor, el usuario y la contraseña.
+- **macOS:** Calendario, Ajustes, Cuentas, agrega una cuenta **CalDAV**, tipo **Manual**.
+- **Android:** con [DAVx⁵](https://www.davx5.com/), agrega una cuenta con **URL y usuario**, usando la dirección completa que muestra el panel (`https://tu-servidor/dav/`).
+- **Thunderbird:** Nuevo calendario, **En la red**, con tu usuario y la misma dirección completa.
+
+El [servidor necesita HTTPS](/docs/server/calendar-sync#devices). El usuario maestro y el token raíz no pueden conectar dispositivos.
+
 ## Tu calendario en otra aplicación {#feed}
 
 Debajo de la lista, **Ver cerebro en tu otro calendario** crea tu [enlace de suscripción](/docs/concepts/calendar#feed). Con **Copiar** lo llevas a la otra aplicación; elige qué incluye, usa **Cambiar enlace** si se filtró o **Desactivar**.

@@ -11,7 +11,9 @@ connection (a live refresh token), which stays listed and closable after its acc
 has expired.
 """
 
+import hashlib
 import re
+import secrets
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Annotated, Any
@@ -19,7 +21,7 @@ from uuid import UUID
 
 import asyncpg
 from fastapi import APIRouter, Depends, Header, HTTPException, Path, Request, status
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from cerebro_auth.auth import Principal, get_principal, hash_token
 from cerebro_auth.config import Settings
@@ -56,6 +58,53 @@ class SessionOut(BaseModel):
 
 class SessionsClosedOut(BaseModel):
     closed: int
+
+
+# App passwords let a calendar app reach the person's calendars over CalDAV (served by
+# cerebro-calendar). They open nothing else: they are not tokens and no login takes them.
+MAX_APP_PASSWORDS = 30
+# 32 characters that are hard to mistake for one another: 24 of them are 120 bits.
+_ALPHABET = "abcdefghijkmnpqrstuvwxyz23456789"
+
+DeviceName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100, pattern=r"^[^\x00-\x1f]+$")]
+
+
+class AppPasswordCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: DeviceName = Field(description="What the device is called, such as `My iPhone`.")
+    include_dates: bool = Field(default=True, description="Also show it task due dates and project and stage target dates, read-only.")
+
+
+class AppPasswordOut(BaseModel):
+    id: UUID
+    name: str
+    include_dates: bool
+    created_at: datetime
+    last_used_at: datetime | None
+
+
+class AppPasswordList(BaseModel):
+    items: list[AppPasswordOut]
+    username: str  # what the app asks for, with the password
+    server_url: str | None  # the public address of the deployment, when it is set
+
+
+class AppPasswordCreated(AppPasswordOut):
+    password: str  # shown only here
+    username: str
+    server_url: str | None
+
+
+def generate_app_password() -> str:
+    text = "".join(secrets.choice(_ALPHABET) for _ in range(24))
+    return "-".join(text[i : i + 4] for i in range(0, 24, 4))
+
+
+def hash_app_password(password: str) -> str:
+    """The stored form, as cerebro-calendar computes it from what an app sends. The secret is long
+    and random, so a fast hash is enough."""
+    return hashlib.sha256(password.replace("-", "").replace(" ", "").lower().encode("utf-8")).hexdigest()
 
 
 @dataclass(frozen=True)
@@ -315,5 +364,100 @@ def build_router(get_pool: Any, settings: Settings) -> APIRouter:
                 "DELETE FROM oauth_codes WHERE user_name = $1 AND is_master = $2", account.name, account.master
             )
             return SessionsClosedOut(closed=sum(not e.out.current for e in entries))
+
+    # ---------------------------------------------------------------- app passwords
+
+    async def owner(account: Account) -> UUID:
+        if account.user_id is None:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="app passwords belong to user accounts: the master user has no calendars",
+            )
+        return account.user_id
+
+    def server_url() -> str | None:
+        return settings.public_url.rstrip("/") or None
+
+    @router.get(
+        "/me/app-passwords",
+        response_model=AppPasswordList,
+        tags=["My account"],
+        summary="List my app passwords",
+        description="The devices that can reach your calendars over CalDAV. The passwords themselves are never shown again.",
+    )
+    async def list_app_passwords(request: Request, account: Annotated[Account, Depends(current_account)]):
+        """The caller's app passwords that are not revoked."""
+        user_id = await owner(account)
+        rows = await get_pool(request).fetch(
+            "SELECT id, name, include_dates, created_at, last_used_at FROM app_passwords "
+            "WHERE user_id = $1 AND revoked_at IS NULL ORDER BY created_at DESC",
+            user_id,
+        )
+        return AppPasswordList(items=[AppPasswordOut(**dict(r)) for r in rows], username=account.name, server_url=server_url())
+
+    @router.post(
+        "/me/app-passwords",
+        status_code=status.HTTP_201_CREATED,
+        response_model=AppPasswordCreated,
+        tags=["My account"],
+        summary="Create an app password",
+        description=(
+            "A password for one device to reach your calendars over CalDAV. It is random, shown only in this "
+            "answer, and works for nothing else. Needs a session token from the portal or the CLI."
+        ),
+    )
+    async def create_app_password(request: Request, body: AppPasswordCreate, account: Annotated[Account, Depends(signed_in)]):
+        """The secret is returned once and only its hash is stored."""
+        user_id = await owner(account)
+        password = generate_app_password()
+        async with get_pool(request).acquire() as conn, conn.transaction():
+            await lock_account(conn, account.name, False)
+            session = await conn.fetchrow(
+                "SELECT origin FROM api_tokens WHERE token_hash = $1 AND revoked_at IS NULL", account.token_hash
+            )
+            if session is None:  # closed meanwhile, by a password change for one
+                raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="the session was closed")
+            # A connector must not leave a credential behind that outlives it.
+            if session["origin"] == "mcp":
+                raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="a connector cannot create app passwords")
+            count = await conn.fetchval(
+                "SELECT count(*) FROM app_passwords WHERE user_id = $1 AND revoked_at IS NULL", user_id
+            )
+            if count >= MAX_APP_PASSWORDS:
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail=f"you already have {MAX_APP_PASSWORDS} app passwords: revoke one first",
+                )
+            row = await conn.fetchrow(
+                "INSERT INTO app_passwords (user_id, name, password_hash, include_dates) VALUES ($1, $2, $3, $4) "
+                "RETURNING id, name, include_dates, created_at, last_used_at",
+                user_id,
+                body.name,
+                hash_app_password(password),
+                body.include_dates,
+            )
+        return AppPasswordCreated(**dict(row), password=password, username=account.name, server_url=server_url())
+
+    @router.delete(
+        "/me/app-passwords/{password_id}",
+        status_code=status.HTTP_204_NO_CONTENT,
+        tags=["My account"],
+        summary="Revoke an app password",
+        description="The device using it stops reaching your calendars. Needs a session token.",
+    )
+    async def revoke_app_password(
+        request: Request,
+        password_id: Annotated[UUID, Path(description="Id of the app password, from the list.")],
+        account: Annotated[Account, Depends(signed_in)],
+    ):
+        """Anything that is not a live app password of the caller is a 404."""
+        user_id = await owner(account)
+        done = await get_pool(request).fetchval(
+            "UPDATE app_passwords SET revoked_at = now() WHERE id = $1 AND user_id = $2 AND revoked_at IS NULL RETURNING id",
+            password_id,
+            user_id,
+        )
+        if done is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="no such app password")
 
     return router

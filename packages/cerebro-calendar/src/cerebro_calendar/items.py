@@ -53,7 +53,7 @@ HAS_EXCEPTIONS = (
 
 def read_only_reason(row: asyncpg.Record) -> str | None:
     """Why this event of a writable calendar cannot be changed (a code of remote/base.py REASONS)."""
-    if row["kind"] not in providers.CONNECTED:
+    if row["kind"] == providers.IMPORT:
         return None
     if row["read_only_reason"]:
         return row["read_only_reason"]

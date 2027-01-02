@@ -76,6 +76,10 @@ sequenceDiagram
 - **Codes** are stored hashed and consumed with `DELETE ... RETURNING`, under the lock of the account.
 - **Refresh** rotates the token and keeps a `connection_id` that identifies the connection across renewals. It is refused if the linked session was revoked or switched off. Using an old refresh token again, more than 30 seconds later, closes the connection. There is no OAuth revocation endpoint: a connection is closed from the portal.
 
+## App passwords {#app-passwords}
+
+CalDAV clients cannot carry a bearer token, so each device uses HTTP Basic with the user name and an **app password** (24 random characters, stored as SHA-256). `cerebro-auth` creates, lists and revokes them under `/me/app-passwords` (`account.py`; a portal or password session, never an API token or an MCP connector). Only `cerebro-calendar`'s `/dav` accepts them, through `cerebro_auth.app_password_check`, and it accepts nothing else there. Failed attempts are throttled by counting different wrong passwords, so a revoked device retrying does not lock out the others. A password change or reset and a deactivation revoke them; ending sessions does not.
+
 ## Ending sessions {#revocation}
 
 `POST /logout` revokes the current session token. `DELETE /me/sessions` and `/me/sessions/{id}` (`account.py`) close the caller's own sessions and connections, deleting the refresh tokens too. An admin revokes a token with `DELETE /tokens/{name}` or switches it off with `PATCH /tokens/{id}`.

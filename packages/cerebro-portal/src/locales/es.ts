@@ -778,6 +778,7 @@ export const es = {
     reason: {
       recurrence: 'Aquí es de solo lectura: cerebro no puede representar su regla de repetición. Cámbialo en el proveedor.',
       exceptions: 'Aquí es de solo lectura: algunas fechas de la serie se cambiaron una a una. Cámbialo en el proveedor.',
+      exceptionsLocal: 'Aquí es de solo lectura: algunas fechas de la serie se cambiaron una a una desde una aplicación de calendario. Cámbialas allí; aquí solo se puede borrar entera.',
       guests: 'Aquí es de solo lectura: tiene invitados. Cámbialo en el proveedor, que les avisa.',
       not_organizer: 'Aquí es de solo lectura: lo organiza otra persona.',
       online_meeting: 'Aquí es de solo lectura: es una reunión en línea. Cámbialo en el proveedor.',
@@ -853,6 +854,24 @@ export const es = {
       disconnect: 'Desconectar', disconnectTitle: '¿Desconectar {{account}}?', disconnectDesc: 'Sus calendarios se quitan de cerebro. No se borra nada en {{provider}}.',
       summary_one: '{{count}} calendario conectado', summary_other: '{{count}} calendarios conectados', failing_one: '{{count}} con error', failing_other: '{{count}} con error',
       empty: 'Todavía no hay ningún calendario conectado.', loadError: 'No se pudieron cargar los calendarios.',
+    },
+    devices: {
+      title: 'Tus dispositivos', lead: 'Lee y cambia tus calendarios desde la aplicación de calendario de tu teléfono o computador (CalDAV).',
+      connect: 'Conectar dispositivo', device: 'Dispositivo', created: 'Creado', lastUsed: 'Último uso', never: 'Nunca', dates: 'Tareas y fechas de proyectos', yes: 'Sí', no: 'No',
+      name: 'Nombre del dispositivo', nameHint: 'Para reconocerlo después, como «Mi teléfono».', includeDates: 'Incluir tareas y fechas de proyectos (solo lectura)', creating: 'Creando…',
+      once: 'Esta contraseña solo se muestra ahora. Cópiala en el dispositivo antes de cerrar.',
+      insecure: 'Esta dirección no es https: un iPhone y la mayoría de aplicaciones la rechazan, o enviarían la contraseña sin protección.',
+      server: 'Servidor', user: 'Usuario', password: 'Contraseña de aplicación', copy: 'Copiar', copied: 'Copiado', done: 'Listo',
+      iphone: 'En un iPhone o iPad',
+      steps: {
+        1: 'Abre Ajustes, Calendario, Cuentas, Añadir cuenta (en algunas versiones: Apps, Calendario, Cuentas de calendario).',
+        2: 'Elige Otra y luego Añadir cuenta CalDAV.',
+        3: 'Escribe el servidor, el usuario y la contraseña que aparecen aquí y toca Siguiente.',
+      },
+      others: 'Otras aplicaciones (DAVx⁵ en Android, Thunderbird, macOS): si piden la dirección completa, usa {{url}}',
+      revoke: 'Revocar', revokeTitle: '¿Revocar «{{name}}»?', revokeDesc: 'El dispositivo deja de leer y cambiar tus calendarios. No se borra nada en cerebro.',
+      empty: 'Todavía no hay ningún dispositivo conectado.', loadError: 'No se pudieron cargar los dispositivos.', limit: 'Tienes demasiados dispositivos conectados: revoca uno primero.',
+      noAccount: 'Un dispositivo se conecta a una cuenta de usuario. El usuario maestro, el token raíz y las sesiones limitadas no pueden conectar ninguno: entra con tu propia cuenta.',
     },
     feed: {
       title: 'Ver cerebro en tu otro calendario', lead: 'Suscríbete a este enlace desde Google, Outlook o Apple. Es de solo lectura y cualquiera que lo tenga puede leerlo.',

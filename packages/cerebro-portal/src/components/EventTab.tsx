@@ -363,7 +363,7 @@ export function EventTab({ docKey }: { docKey: string }) {
       <div className="cb-reader__notice">
         {problem || readOnly ? (
           <>
-            <h1>{problem ?? (data?.event?.read_only_reason ? t(`calendar.reason.${data.event.read_only_reason}`, { defaultValue: data.event.read_only_detail ?? '' }) : t('calendar.readOnlyCalendar'))}</h1>
+            <h1>{problem ?? (data?.event?.read_only_reason ? t(`calendar.reason.${data.event.read_only_reason === 'exceptions' && data.calendars.find((c) => c.id === data.event!.calendar_id)?.kind === 'local' ? 'exceptionsLocal' : data.event.read_only_reason}`, { defaultValue: data.event.read_only_detail ?? '' }) : t('calendar.readOnlyCalendar'))}</h1>
             <div className="cb-reader__actions">
               {problem && <Button onClick={load}>{t('calendar.retry')}</Button>}
               <Button onClick={() => close(docKey)}>{t('calendar.closeTab')}</Button>
