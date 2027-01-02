@@ -20,7 +20,7 @@ that it is not allowed, so report that and stop.
 |---|---|
 | `hooks_list` | See every hook with schedule, next run and last status; with `hook`, its definition and latest runs; with `run_id` too, that run's output. |
 | `hooks_save` | Create a hook (`name` and `url`, or `command`, or `script`), or change the given fields of `hook`. `test=true` runs the definition once and saves nothing. |
-| `hooks_run` | Run a saved hook now, without changing its schedule. |
+| `hooks_run` | Run a saved hook now, even a disabled one, without changing its schedule. |
 | `hooks_delete` | Delete a hook and its history. Irreversible. |
 | `hooks_script` | List, read, upload or replace and delete the `.sh` scripts of command hooks. |
 

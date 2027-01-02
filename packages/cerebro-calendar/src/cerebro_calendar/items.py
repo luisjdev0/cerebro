@@ -7,6 +7,7 @@ import asyncio
 import itertools
 import json
 import time
+import unicodedata
 import uuid
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
@@ -27,6 +28,15 @@ EXPAND_SECONDS = 5.0
 # The functions the other modules publish (their own migrations); absent when they are not deployed.
 PLANNER_DATES = "cerebro_planner.calendar_dates(uuid,text,text[],jsonb,date,date)"
 HOOK_SCHEDULES = "cerebro_hooks.calendar_schedules(uuid,text,text[])"
+
+
+# Search ignores case and accents. The two tables give SQL what `fold` does here, without an extension.
+ACCENTED = "\u00e1\u00e0\u00e4\u00e2\u00e3\u00e5\u00e9\u00e8\u00eb\u00ea\u00ed\u00ec\u00ef\u00ee\u00f3\u00f2\u00f6\u00f4\u00f5\u00fa\u00f9\u00fc\u00fb\u00f1\u00e7"
+PLAIN = "aaaaaaeeeeiiiiooooouuuunc"
+
+
+def fold(text: str) -> str:
+    return "".join(c for c in unicodedata.normalize("NFD", text.lower()) if not unicodedata.combining(c))
 
 
 def visible_condition(principal: Principal, params: list[Any]) -> str:
@@ -86,9 +96,10 @@ async def event_rows(
         params.append(until)
         where.append(f"e.span_start < ${len(params)}")
     if query:
-        params.append("%" + query.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%")
+        params.append("%" + fold(query).replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%")
         n = len(params)
-        where.append(f"(e.title ILIKE ${n} OR e.description ILIKE ${n} OR e.location ILIKE ${n})")
+        columns = ("e.title", "e.description", "e.location")
+        where.append("(" + " OR ".join(f"translate(lower({c}), '{ACCENTED}', '{PLAIN}') LIKE ${n}" for c in columns) + ")")
     params.append(MAX_ROWS)
     rows = await pool.fetch(
         f"""
@@ -253,7 +264,7 @@ async def collect(
 
     # A calendar filter asks for that calendar's events only.
     if calendar_id is None:
-        needle = query.lower() if query else None
+        needle = fold(query) if query else None
         planner = sources & {"task", "project", "stage"}
         if planner:
             dates = await planner_dates(pool, viewer, window.first_day, window.last_day)
@@ -262,7 +273,7 @@ async def collect(
             for row in dates or []:
                 if row["source"] not in planner or (mine and not row["mine"]):
                     continue
-                if needle and needle not in row["title"].lower():
+                if needle and needle not in fold(row["title"]):
                     continue
                 found.append(
                     _date_item(
@@ -278,7 +289,7 @@ async def collect(
             else:
                 truncated = truncated or runs[1]
                 for hook_id, name, moment in runs[0]:
-                    if needle and needle not in name.lower():
+                    if needle and needle not in fold(name):
                         continue
                     when = moment.astimezone(tz).isoformat()
                     found.append(_date_item("hook", hook_id, name, when, all_day=False, mine=False))

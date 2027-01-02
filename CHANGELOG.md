@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Searching the calendar ignores accents as well as case.
+- The errors that ask to force a deletion say `force=true`, which fits the API and the MCP tools alike, instead of
+  the URL form `?force=true`.
+- The MCP tools say what they did not: `hooks_run` also runs a disabled hook, `calendar_save` keeps the duration
+  when only the start changes, `flow_export_category` describes its download link, and an import link says
+  whether it is a dry run. The skill is updated.
+
 ## [4.0.0] - 2027-01-02
 
 Upgrading an existing instance: read the "Upgrading" notes in section 10 of `DEPLOY.md` first.

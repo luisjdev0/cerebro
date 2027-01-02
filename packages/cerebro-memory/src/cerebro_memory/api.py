@@ -1378,7 +1378,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                         status_code=status.HTTP_409_CONFLICT,
                         detail=(
                             f"context '{slug}' still has {memory_count} memories - "
-                            "pass ?force=true to hard-delete them along with the context"
+                            "pass force=true to hard-delete them along with the context"
                         ),
                     )
                 if memory_count > 0:
