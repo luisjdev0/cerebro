@@ -378,6 +378,10 @@ otherwise it does nothing.
 least 16 characters: the services refuse to start otherwise. Rebuild everything, portal included, and
 recreate the gateway (its `Caddyfile` changed). Remote images in documents are now shown as links.
 
+4.0 needs Docker Engine 25 or later. It adds the planner, calendar and hooks services (host ports 8009, 8012 and
+8011 by default): read the notes below for each before updating, and make a backup. Behind a reverse proxy, set
+`CEREBRO_TRUSTED_PROXIES=private_ranges` in `.env` (section 5).
+
 **Upgrading to the planner.** A new service, `cerebro-planner-api` (schema `cerebro_planner`, created on
 startup), and a new gateway route: build everything, portal included, start with
 `docker compose --profile full up -d --build` and recreate the gateway
