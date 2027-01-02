@@ -1,7 +1,8 @@
-// The month and week grids. What is tapped is told to the screen, which shows it at the side.
-import { useEffect, useRef, type CSSProperties } from 'react';
+// The month and week grids. What is tapped is told to the screen, which shows it at the side; so is a
+// stretch of the week or day grid that is dragged or clicked to write a new event there.
+import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as RPointerEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { clock, isGroup, longDay, MIN_BLOCK, placeDay, weekdayShort, type Entry } from '../lib/calendar';
+import { clock, formSpan, isGroup, longDay, MIN_BLOCK, pickedDays, pickedHour, pickedTimes, placeDay, SNAP_MIN, weekdayShort, type Entry, type EventForm, type Picked } from '../lib/calendar';
 import { useLocale } from '../lib/i18n';
 import { itemColor, useItemTitle } from './calendarParts';
 
@@ -37,6 +38,18 @@ function Chip({ entry, selected, capped, time, onSelect }: { entry: Entry; selec
       <span>{title}</span>
       {group && <em>×{entry.times!.length}{capped ? '+' : ''}</em>}
     </button>
+  );
+}
+
+/** Where the new event falls on a day of the hour grid. */
+function Ghost({ form, day, name }: { form: EventForm; day: string; name: string }) {
+  const span = formSpan(form, day);
+  if (!span) return null;
+  return (
+    <div className="cb-ghost" style={{ top: (span.startMin / 60) * HOUR_PX, height: Math.max(SNAP_MIN, span.endMin - span.startMin) * (HOUR_PX / 60) - 2 }}>
+      <b>{name}</b>
+      <small>{clock(span.startMin)} – {clock(span.endMin)}</small>
+    </div>
   );
 }
 
@@ -106,7 +119,13 @@ export function MonthView({ days, entries, today, selected, capped, month, phone
   );
 }
 
-export function WeekView({ days, entries, today, selected, capped, onSelect }: Common) {
+type Drag = { allDay: false; day: string; from: number; to: number } | { allDay: true; from: string; to: string };
+
+export function WeekView({ days, entries, today, selected, capped, onSelect, draft, onPick }: Common & {
+  /** The new event being written at the side, drawn on the grid. */
+  draft: EventForm | null;
+  onPick: (picked: Picked) => void;
+}) {
   const { t } = useTranslation();
   const { lang } = useLocale();
   const itemTitle = useItemTitle();
@@ -115,6 +134,72 @@ export function WeekView({ days, entries, today, selected, capped, onSelect }: C
   useEffect(() => {
     if (scroller.current) scroller.current.scrollTop = FIRST_HOUR * HOUR_PX;
   }, [first]);
+
+  // What is being dragged with a mouse or a pen. A finger scrolls the grid, so it only taps.
+  const [drag, setDrag] = useState<Drag | null>(null);
+  const moved = useRef(false);
+  const finger = useRef(false);
+  const dragging = drag !== null;
+  useEffect(() => {
+    if (!dragging) return;
+    const cancel = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      e.preventDefault();
+      e.stopPropagation();
+      setDrag(null);
+    };
+    window.addEventListener('keydown', cancel, true);
+    return () => window.removeEventListener('keydown', cancel, true);
+  }, [dragging]);
+
+  const minuteAt = (column: Element, y: number) => {
+    const minute = ((y - column.getBoundingClientRect().top) / HOUR_PX) * 60;
+    return Math.max(0, Math.min(1440, minute));
+  };
+  const onEmpty = (e: { target: EventTarget }) => !(e.target as HTMLElement).closest('button');
+  const begin = (e: RPointerEvent<HTMLDivElement>, next: () => Drag) => {
+    finger.current = e.pointerType === 'touch';
+    if (finger.current || e.button !== 0 || !onEmpty(e)) return;
+    e.preventDefault();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    moved.current = false;
+    setDrag(next());
+  };
+  const moveTimed = (e: RPointerEvent<HTMLDivElement>) => {
+    if (!drag || drag.allDay) return;
+    // Dragging at an edge of what is on view brings the rest of the day.
+    const box = scroller.current?.getBoundingClientRect();
+    if (box && e.clientY > box.bottom - 24) scroller.current!.scrollTop += 16;
+    const to = Math.round(minuteAt(e.currentTarget, e.clientY) / SNAP_MIN) * SNAP_MIN;
+    if (to !== drag.from) moved.current = true;
+    setDrag({ ...drag, to });
+  };
+  const moveDays = (e: RPointerEvent<HTMLDivElement>) => {
+    if (!drag?.allDay) return;
+    const cells = [...e.currentTarget.parentElement!.querySelectorAll<HTMLElement>('[data-day]')];
+    const over = cells.find((cell) => {
+      const box = cell.getBoundingClientRect();
+      return e.clientX >= box.left && e.clientX < box.right;
+    });
+    if (over) setDrag({ ...drag, to: over.dataset.day! });
+  };
+  const end = () => {
+    if (!drag) return;
+    setDrag(null);
+    if (drag.allDay) onPick(pickedDays(drag.from, drag.to));
+    else onPick(moved.current ? pickedTimes(drag.day, drag.from, drag.to) : pickedHour(drag.day, drag.from));
+  };
+  const cancel = () => setDrag(null);
+
+  const picked: EventForm | Picked | null = drag
+    ? drag.allDay
+      ? pickedDays(drag.from, drag.to)
+      : moved.current
+        ? pickedTimes(drag.day, drag.from, drag.to)
+        : pickedHour(drag.day, drag.from)
+    : null;
+  const shown = (picked ? { ...(draft ?? { title: '' }), ...picked } : draft) as EventForm | null;
+  const name = shown?.title.trim() || t('calendar.untitled');
 
   return (
     <div ref={scroller} className="cb-week" data-single={days.length === 1 || undefined} style={{ '--cb-days': days.length } as CSSProperties}>
@@ -129,7 +214,16 @@ export function WeekView({ days, entries, today, selected, capped, onSelect }: C
           <div className="cb-week__row cb-week__allday">
             <span>{t('calendar.allDay')}</span>
             {days.map((day) => (
-              <div key={day}>
+              <div
+                key={day}
+                data-day={day}
+                onPointerDown={(e) => begin(e, () => ({ allDay: true, from: day, to: day }))}
+                onPointerMove={moveDays}
+                onPointerUp={end}
+                onPointerCancel={cancel}
+                onClick={(e) => finger.current && onEmpty(e) && onPick(pickedDays(day, day))}
+              >
+                {shown?.allDay && day >= shown.startDate && day <= shown.endDate && <span className="cb-ghost cb-ghost--day">{name}</span>}
                 {(entries.get(day) ?? [])
                   .filter((e) => e.allDay || isGroup(e))
                   .map((entry) => (
@@ -146,7 +240,21 @@ export function WeekView({ days, entries, today, selected, capped, onSelect }: C
             ))}
           </div>
           {days.map((day) => (
-            <div key={day} className="cb-week__day">
+            <div
+              key={day}
+              className="cb-week__day"
+              onPointerDown={(e) => {
+                const from = Math.floor(minuteAt(e.currentTarget, e.clientY) / SNAP_MIN) * SNAP_MIN;
+                begin(e, () => ({ allDay: false, day, from, to: from }));
+              }}
+              onPointerMove={moveTimed}
+              onPointerUp={end}
+              onPointerCancel={cancel}
+              onClick={(e) => {
+                if (finger.current && onEmpty(e)) onPick(pickedHour(day, Math.floor(minuteAt(e.currentTarget, e.clientY) / 30) * 30));
+              }}
+            >
+              {shown && <Ghost form={shown} day={day} name={name} />}
               {placeDay(entries.get(day) ?? []).map(({ entry, column, columns }) => {
                 const minutes = Math.max(MIN_BLOCK, entry.endMin - entry.startMin);
                 const title = itemTitle(entry.item);

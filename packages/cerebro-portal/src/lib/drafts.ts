@@ -1,5 +1,7 @@
 // What the screens must not lose when their tab is left: unsaved form values and which form
 // was open. Kept in memory only (never in storage) and dropped when the session ends.
+import { dropEventDraft } from './eventDraft';
+
 const drafts = new Map<string, unknown>();
 const open = new Map<string, unknown>();
 // Forms holding something that must not be kept (a password, a token's secret): only that there is
@@ -35,4 +37,5 @@ export function clearDrafts() {
   drafts.clear();
   open.clear();
   held.clear();
+  dropEventDraft();
 }

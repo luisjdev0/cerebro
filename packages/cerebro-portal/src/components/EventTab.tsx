@@ -1,7 +1,7 @@
 // Writing an event, new or saved, in a tab of its own: what it is in the middle; where it is kept,
 // how it repeats and when it warns in the side column.
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { Plus, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Button } from 'tabdeck-ui';
@@ -15,7 +15,7 @@ import {
   FREQUENCIES,
   getEvent,
   isConnected,
-  isDay,
+  isWritten,
   listCalendars,
   MAX_REMINDERS,
   moveStart,
@@ -33,7 +33,9 @@ import {
   type EventForm,
   type Repeat,
 } from '../lib/calendar';
+import { useAuth } from '../lib/auth';
 import { docDraftKey, useDocTabs } from '../lib/docTabs';
+import { readEventDraft, useEventDraft } from '../lib/eventDraft';
 import { useLocale } from '../lib/i18n';
 import { today } from '../lib/planner';
 import { timeZones } from '../lib/schedules';
@@ -47,6 +49,13 @@ import { useSidePanel } from './SplitView';
 
 type Update = (patch: Partial<EventForm>) => void;
 
+let closing: ReturnType<typeof setTimeout> | undefined;
+
+export const defaultCalendar = (calendars: CalendarRow[]) => {
+  const writable = calendars.filter((c) => c.editable);
+  return (writable.find((c) => c.is_default) ?? writable[0])?.id ?? '';
+};
+
 const Field = ({ label, children }: { label: string; children: ReactNode }) => (
   <label className="cb-field">
     <span>{label}</span>
@@ -54,7 +63,7 @@ const Field = ({ label, children }: { label: string; children: ReactNode }) => (
   </label>
 );
 
-function Repetition({ form, update }: { form: EventForm; update: Update }) {
+export function Repetition({ form, update }: { form: EventForm; update: Update }) {
   const firstWeekday = useFirstWeekday();
   const { t } = useTranslation();
   const { lang } = useLocale();
@@ -124,7 +133,7 @@ function Repetition({ form, update }: { form: EventForm; update: Update }) {
   );
 }
 
-function Reminders({ form, update }: { form: EventForm; update: Update }) {
+export function Reminders({ form, update }: { form: EventForm; update: Update }) {
   const { t } = useTranslation();
   const text = useReminderText();
   const options = (current: number | null): [string | number, string][] => {
@@ -166,30 +175,99 @@ function Reminders({ form, update }: { form: EventForm; update: Update }) {
   );
 }
 
+export function EventFields({ form, update, autoFocus, rows = 14 }: { form: EventForm; update: Update; autoFocus: boolean; rows?: number }) {
+  const { t } = useTranslation();
+  const problem = eventProblem(form);
+  return (
+    <>
+      <Field label={t('calendar.form.title')}>
+        <input autoFocus={autoFocus} required maxLength={500} className="cb-input" value={form.title} onChange={(e) => update({ title: e.target.value })} />
+      </Field>
+      <div className="cb-when" data-allday={form.allDay || undefined}>
+        <DateField label={t('calendar.form.start')} required value={form.startDate} onChange={(d) => update(moveStart(form, d, form.startTime))} />
+        {!form.allDay && (
+          <Field label={t('calendar.form.startTime')}>
+            <input type="time" className="cb-input" value={form.startTime} onChange={(e) => update(moveStart(form, form.startDate, e.target.value))} />
+          </Field>
+        )}
+        <DateField label={t('calendar.form.end')} required value={form.endDate} onChange={(endDate) => update({ endDate })} />
+        {!form.allDay && (
+          <Field label={t('calendar.form.endTime')}>
+            <input type="time" className="cb-input" value={form.endTime} onChange={(e) => update({ endTime: e.target.value })} />
+          </Field>
+        )}
+      </div>
+      {problem === 'order' && <p role="alert" className="cb-error">{t('calendar.form.order')}</p>}
+      <label className="cb-check">
+        <input type="checkbox" checked={form.allDay} onChange={(e) => update({ allDay: e.target.checked })} />
+        {t('calendar.allDay')}
+      </label>
+      {!form.allDay && form.timezone !== browserZone() && (
+        <Pick label={t('calendar.form.timezone')} value={form.timezone} options={timeZones(form.timezone).map((z) => [z, z])} onChange={(timezone) => update({ timezone })} />
+      )}
+      <Field label={t('calendar.form.location')}>
+        <input maxLength={1000} className="cb-input" value={form.location} onChange={(e) => update({ location: e.target.value })} />
+      </Field>
+      <Field label={t('calendar.form.description')}>
+        <textarea className="cb-input" rows={rows} maxLength={20000} value={form.description} onChange={(e) => update({ description: e.target.value })} />
+      </Field>
+    </>
+  );
+}
+
+export function SaveIn({ form, update, calendars, original }: { form: EventForm; update: Update; calendars: CalendarRow[]; original: CalendarEvent | null }) {
+  const { t } = useTranslation();
+  const calendarName = useCalendarName();
+  const writable = calendars.filter((c) => c.editable);
+  const kept = calendars.find((c) => c.id === form.calendarId);
+  // An event that is at a provider stays in its calendar.
+  const fixed = !!original && isConnected(calendars.find((c) => c.id === original.calendar_id)?.kind);
+  return (
+    <section>
+      <h3>{t('calendar.form.saveIn')}</h3>
+      <Pick label={t('calendar.form.calendar')} disabled={fixed} value={form.calendarId} options={writable.map((c) => [c.id, calendarName(c)])} onChange={(calendarId) => update({ calendarId })} />
+      {kept && isConnected(kept.kind) && (
+        <p className="cb-muted">
+          {t(fixed ? 'calendar.form.cannotMove' : 'calendar.form.alsoAt', { provider: t(`calendar.provider.${kept.kind}`) })}
+        </p>
+      )}
+    </section>
+  );
+}
+
 function Editor({ docKey, original, calendars }: { docKey: string; original: CalendarEvent | null; calendars: CalendarRow[] }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const errMsg = useCalendarError();
-  const calendarName = useCalendarName();
   const { close } = useDocTabs();
-  const writable = calendars.filter((c) => c.editable);
-  const asked = (useLocation().state as { eventDay?: string } | null)?.eventDay;
-  const [initial] = useState(() =>
-    original ? formFromEvent(original) : newEventForm(isDay(asked) ? asked : today(), (writable.find((c) => c.is_default) ?? writable[0])?.id ?? ''),
-  );
-  const [form, setForm] = useState<EventForm>(initial);
+  const owner = useAuth().session?.name ?? '';
+  const shared = useEventDraft(owner);
+  const [initial] = useState(() => (original ? formFromEvent(original) : newEventForm(today(), defaultCalendar(calendars))));
+  const [local, setLocal] = useState<EventForm>(initial);
+  // A new event is the one the calendar's side panel writes too.
+  const form = original ? local : (shared.draft?.form ?? initial);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const [root, setRoot] = useState<HTMLDivElement | null>(null);
   const { overlay, width, resizer } = useSidePanel(root);
-  const update: Update = (patch) => setForm((f) => ({ ...f, ...patch }));
-  useUnsaved(docDraftKey(docKey), JSON.stringify(form) !== JSON.stringify(initial));
+  const update: Update = (patch) => (original ? setLocal((f) => ({ ...f, ...patch })) : shared.update(patch));
+  useUnsaved(docDraftKey(docKey), original ? JSON.stringify(form) !== JSON.stringify(initial) : isWritten(form));
+  useEffect(() => {
+    if (original) return;
+    clearTimeout(closing);
+    if (!readEventDraft(owner)) shared.set(initial, 'tab');
+    return () => {
+      // Closing the tab drops what it held; deferred, so that mounting again at once keeps it.
+      closing = setTimeout(() => readEventDraft(owner)?.place === 'tab' && shared.clear());
+    };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const unchanged = original !== null && Object.keys(updateBody(form, initial)).length === 0;
   const problem = eventProblem(form);
   const canSave = !unchanged && problem === null;
 
   const leave = (to: string) => {
+    if (!original) shared.clear();
     close(docKey);
     navigate(to);
   };
@@ -208,9 +286,6 @@ function Editor({ docKey, original, calendars }: { docKey: string; original: Cal
     }
   };
   const title = original ? t('calendar.editEvent') : t('calendar.newEvent');
-  const kept = calendars.find((c) => c.id === form.calendarId);
-  // An event that is at a provider stays in its calendar.
-  const fixed = !!original && isConnected(calendars.find((c) => c.id === original.calendar_id)?.kind);
 
   return (
     <div ref={setRoot} className="cb-split cb-reader" data-overlay={overlay || undefined}>
@@ -229,37 +304,7 @@ function Editor({ docKey, original, calendars }: { docKey: string; original: Cal
           <div className="cb-column cb-form">
             {error && <p role="alert" className="cb-error">{error}</p>}
             {original?.rrule && <p className="cb-note">{t('calendar.form.series')}</p>}
-            <Field label={t('calendar.form.title')}>
-              <input autoFocus={!original} required maxLength={500} className="cb-input" value={form.title} onChange={(e) => update({ title: e.target.value })} />
-            </Field>
-            <div className="cb-when" data-allday={form.allDay || undefined}>
-              <DateField label={t('calendar.form.start')} required value={form.startDate} onChange={(d) => update(moveStart(form, d, form.startTime))} />
-              {!form.allDay && (
-                <Field label={t('calendar.form.startTime')}>
-                  <input type="time" className="cb-input" value={form.startTime} onChange={(e) => update(moveStart(form, form.startDate, e.target.value))} />
-                </Field>
-              )}
-              <DateField label={t('calendar.form.end')} required value={form.endDate} onChange={(endDate) => update({ endDate })} />
-              {!form.allDay && (
-                <Field label={t('calendar.form.endTime')}>
-                  <input type="time" className="cb-input" value={form.endTime} onChange={(e) => update({ endTime: e.target.value })} />
-                </Field>
-              )}
-            </div>
-            {problem === 'order' && <p role="alert" className="cb-error">{t('calendar.form.order')}</p>}
-            <label className="cb-check">
-              <input type="checkbox" checked={form.allDay} onChange={(e) => update({ allDay: e.target.checked })} />
-              {t('calendar.allDay')}
-            </label>
-            {!form.allDay && form.timezone !== browserZone() && (
-              <Pick label={t('calendar.form.timezone')} value={form.timezone} options={timeZones(form.timezone).map((z) => [z, z])} onChange={(timezone) => update({ timezone })} />
-            )}
-            <Field label={t('calendar.form.location')}>
-              <input maxLength={1000} className="cb-input" value={form.location} onChange={(e) => update({ location: e.target.value })} />
-            </Field>
-            <Field label={t('calendar.form.description')}>
-              <textarea className="cb-input" rows={14} maxLength={20000} value={form.description} onChange={(e) => update({ description: e.target.value })} />
-            </Field>
+            <EventFields form={form} update={update} autoFocus={!original} />
           </div>
           <Credits className="cb-credits" />
         </article>
@@ -267,15 +312,7 @@ function Editor({ docKey, original, calendars }: { docKey: string; original: Cal
         <aside className="cb-docside" aria-label={t('calendar.form.settings')} style={overlay ? undefined : { width }}>
           {resizer}
           <div className="cb-docside__scroll">
-            <section>
-              <h3>{t('calendar.form.saveIn')}</h3>
-              <Pick label={t('calendar.form.calendar')} disabled={fixed} value={form.calendarId} options={writable.map((c) => [c.id, calendarName(c)])} onChange={(calendarId) => update({ calendarId })} />
-              {kept && isConnected(kept.kind) && (
-                <p className="cb-muted">
-                  {t(fixed ? 'calendar.form.cannotMove' : 'calendar.form.alsoAt', { provider: t(`calendar.provider.${kept.kind}`) })}
-                </p>
-              )}
-            </section>
+            <SaveIn form={form} update={update} calendars={calendars} original={original} />
             <Repetition form={form} update={update} />
             {problem === 'repeat' && <p role="alert" className="cb-error cb-sideerror">{t('calendar.form.repeatProblem')}</p>}
             <Reminders form={form} update={update} />

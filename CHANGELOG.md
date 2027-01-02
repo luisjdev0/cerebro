@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed (new calendar event)
+
+- **Portal.** In the week and day views an event is created by dragging (or clicking, or tapping) on the grid.
+  **New event** now opens at the side of the calendar, with **Open in a tab** for the full form.
+
 ### Added (calendar day view)
 
 - **Portal.** **Calendar** has a **Day** view next to Month and Week: one day by the hour.

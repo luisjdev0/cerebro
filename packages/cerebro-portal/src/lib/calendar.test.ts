@@ -19,6 +19,11 @@ import {
   parseRepetition,
   placeDay,
   rangeTitle,
+  formSpan,
+  isWritten,
+  pickedDays,
+  pickedHour,
+  pickedTimes,
   shiftDate,
   updateBody,
   viewDays,
@@ -247,5 +252,26 @@ describe('small texts', () => {
     const now = Date.parse('2027-01-04T12:00:00Z');
     expect(ago('2027-01-04T11:58:00Z', 'en', now)).toMatch(/2 min/);
     expect(ago('2027-01-04T09:00:00Z', 'es', now)).toMatch(/3 h/);
+  });
+});
+
+describe('a stretch picked on the grid', () => {
+  it('reads a drag either way, and keeps the end of the day', () => {
+    expect(pickedTimes('2027-01-06', 690, 600)).toMatchObject({ startDate: '2027-01-06', startTime: '10:00', endDate: '2027-01-06', endTime: '11:30', allDay: false });
+    expect(pickedTimes('2027-01-06', 1380, 1440)).toMatchObject({ startTime: '23:00', endDate: '2027-01-07', endTime: '00:00' });
+    expect(pickedHour('2027-01-06', 1425)).toMatchObject({ startTime: '23:00', endDate: '2027-01-07' });
+    expect(pickedDays('2027-01-08', '2027-01-06')).toMatchObject({ allDay: true, startDate: '2027-01-06', endDate: '2027-01-08' });
+  });
+  it('places the new event on each day it takes', () => {
+    const form = { ...newEventForm('2027-01-06', 'c'), ...pickedTimes('2027-01-06', 1380, 1440) };
+    expect(formSpan(form, '2027-01-06')).toEqual({ startMin: 1380, endMin: 1440 });
+    expect(formSpan(form, '2027-01-07')).toBeNull();
+    expect(formSpan({ ...form, endTime: '02:00' }, '2027-01-07')).toEqual({ startMin: 0, endMin: 120 });
+    expect(formSpan({ ...form, allDay: true }, '2027-01-06')).toBeNull();
+  });
+  it('asks before losing only what was written', () => {
+    const blank = newEventForm('2027-01-06', 'c');
+    expect(isWritten({ ...blank, ...pickedHour('2027-01-06', 600) })).toBe(false);
+    expect(isWritten({ ...blank, title: 'a' })).toBe(true);
   });
 });
