@@ -20,7 +20,7 @@ Editing a repeating event changes the whole series, and so does deleting it.
 
 ## Connections {#connections}
 
-**Calendar › Connections** lists the calendars you connected or imported, with their provider, the direction of synchronisation, the last read and its state. Selecting one opens a panel to synchronize it now, change its name, colour, interval or direction (two-way or read-only), or remove it. Switching to read-only with changes not sent yet asks before discarding them. Removing it deletes nothing at its source.
+**Calendar › Connections** lists the calendars you connected or imported, with their provider, the direction of synchronisation, the last read and its state. Selecting one opens a panel to synchronize it now, change its name, colour, interval or direction (two-way or read-only), or remove it. The colour is one of the palette or any other, chosen with the last circle. Switching to read-only with changes not sent yet asks before discarding them. Removing it deletes nothing at its source.
 
 Below, **Connected accounts** lists your accounts. Selecting one lets you choose more of its calendars, synchronize them, connect it again when the provider no longer accepts the sign-in, or disconnect it.
 

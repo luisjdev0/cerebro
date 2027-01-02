@@ -828,7 +828,7 @@ export const en = {
     openPlanner: 'Open in the planner', openSchedule: 'Open the schedule',
     edit: 'Edit', delete: 'Delete', cancel: 'Cancel', create: 'Create', save: 'Save', saving: 'Saving…', retry: 'Retry', closeTab: 'Close tab',
     deleteTitle: 'Delete “{{name}}”?', deleteDesc: 'This cannot be undone.', deleteSeries: 'The whole series is deleted, every repetition included. This cannot be undone.',
-    color: 'Colour', colorN: 'Colour {{n}}',
+    color: 'Colour', colorN: 'Colour {{n}}', customColor: 'Custom colour', ownColor: 'Your colour:', changeColor: 'Change',
     truncated: 'There is more in this range than what is shown.', unavailable: 'Some sources are not available on this server.',
     errors: {
       load: 'The calendar could not be loaded.', missing: 'This no longer exists.', noKey: 'The server has no CALENDAR_SECRET_KEY, so it cannot keep secret addresses. Ask whoever runs it to set it.',

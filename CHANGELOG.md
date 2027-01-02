@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- A calendar can have any colour, not only one of the eight of the palette: the last circle opens a colour picker.
+
 Upgrading: `cerebro-planner` adds migration `007` (times of tasks). Update `cerebro-calendar` too to see them in the calendar.
 
 ### Added

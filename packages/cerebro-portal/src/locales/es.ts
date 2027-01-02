@@ -828,7 +828,7 @@ export const es = {
     openPlanner: 'Abrir en el planificador', openSchedule: 'Abrir la programación',
     edit: 'Editar', delete: 'Eliminar', cancel: 'Cancelar', create: 'Crear', save: 'Guardar', saving: 'Guardando…', retry: 'Reintentar', closeTab: 'Cerrar pestaña',
     deleteTitle: '¿Eliminar «{{name}}»?', deleteDesc: 'No se puede deshacer.', deleteSeries: 'Se elimina toda la serie, con todas sus repeticiones. No se puede deshacer.',
-    color: 'Color', colorN: 'Color {{n}}',
+    color: 'Color', colorN: 'Color {{n}}', customColor: 'Color propio', ownColor: 'Color propio:', changeColor: 'Cambiar',
     truncated: 'En este periodo hay más de lo que se muestra.', unavailable: 'Algunas fuentes no están disponibles en este servidor.',
     errors: {
       load: 'No se pudo cargar el calendario.', missing: 'Esto ya no existe.', noKey: 'El servidor no tiene CALENDAR_SECRET_KEY, así que no puede guardar direcciones secretas. Pide a quien lo administra que la configure.',
