@@ -408,6 +408,10 @@ which now routes `/dav` and `/.well-known/caldav`. Nothing new goes in `.env`, b
 pass `/dav` and `/.well-known/caldav` with the WebDAV methods (`PROPFIND`, `REPORT`, ...) and the `Authorization`
 header; Caddy does by default. See `/docs/server/calendar-sync#devices`.
 
+**Legal pages (optional).** To publish an "about" page and a privacy policy (Google asks for both to publish
+an OAuth app), write them in `legal/` as `legal/README.md` says. They are public, ignored by git and read
+without a restart.
+
 **Upgrading to hooks.** A new service, `cerebro-hooks-api` (schema `cerebro_hooks`, created on startup), and a
 new gateway route: rebuild everything and recreate the gateway. `cerebro-auth` applies `011_hooks_module.sql`:
 active administrator service tokens that named the four earlier modules get `hooks` too. Be aware that every

@@ -81,6 +81,10 @@ Generate the key with `openssl rand -hex 32` and keep a copy: a backup of the da
 
 If you put another proxy in front, note that the secret of a link is in the path: do not log it.
 
+## Legal pages of your instance {#legal}
+
+Write `about.md` and `privacy.md` in the `legal/` folder of the deployment (or the folder `CEREBRO_LEGAL_DIR` points to) and this site shows them, without sign-in, at `/docs/legal/about` and `/docs/legal/privacy`. `about.es.md` and `privacy.es.md` add the Spanish text. A page without its file does not exist, and edits show on the next load. `legal/` has templates to start from. Google asks for both addresses to publish an OAuth app.
+
 ## Embeddings
 
 | Variable | Default |

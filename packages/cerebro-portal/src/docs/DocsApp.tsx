@@ -15,7 +15,7 @@ import { loadSpec, useApi, type ServiceState } from './api/store';
 import { useContent } from './content';
 import { DocPage } from './DocPage';
 import { DocsHome } from './DocsHome';
-import { HOME_URL, isEndpoint, pageById, pageUrl, parsePath, SECTIONS } from './manifest';
+import { HOME_URL, isEndpoint, LEGAL, pageById, pageUrl, parsePath, SECTIONS } from './manifest';
 import { cardId, closeTab, fromShellState, parseState, STATE_KEY, toggleService, toShellState, visit, type TabHint } from './state';
 
 const read = (): string | null => {
@@ -92,7 +92,9 @@ export function DocsApp() {
   const location = useLocation();
   const navigate = useNavigate();
   const route = parsePath(location.pathname);
-  const active = route.kind === 'page' ? route.page.id : null;
+  // A legal page exists only where its file does.
+  const absent = route.kind === 'page' && route.page.section === LEGAL.id && !(route.page.id in content.markdown);
+  const active = route.kind === 'page' && !absent ? route.page.id : null;
   const [side, setSide] = useState<HTMLDivElement | null>(null);
 
   const { services, byId } = useApi(lang);
@@ -139,12 +141,12 @@ export function DocsApp() {
   const wanted = (apiPage && !shell.tabs.includes(apiPage) ? [...shell.tabs, apiPage] : shell.tabs).join(' ');
   const navigation = useMemo<NavCategory[]>(
     () =>
-      SECTIONS.map((section) => ({
+      [...SECTIONS, ...(LEGAL.groups[0]!.slugs.some((slug) => `legal/${slug}` in content.markdown) ? [LEGAL] : [])].map((section) => ({
         id: section.id,
         label: t(`site.section.${section.id}`),
         panels: [
           ...section.groups.flatMap((group) =>
-            group.slugs.map((slug, i) => {
+            group.slugs.filter((slug) => section !== LEGAL || `legal/${slug}` in content.markdown).map((slug, i) => {
               const id = `${section.id}/${slug}`;
               const title = content.titles[id] ?? '';
               return {
@@ -212,7 +214,8 @@ export function DocsApp() {
 
   if (route.kind === 'section') {
     const first = route.section.groups[0]?.slugs[0];
-    return <Navigate to={pageUrl(`${route.section.id}/${first}`)} replace />;
+    const slug = route.section === LEGAL ? LEGAL.groups[0]!.slugs.find((name) => `legal/${name}` in content.markdown) : first;
+    if (slug) return <Navigate to={pageUrl(`${route.section.id}/${slug}`)} replace />;
   }
 
   const onStateChange = (next: ShellState) => {
@@ -242,7 +245,7 @@ export function DocsApp() {
           const id = card.id.replace(/#page$/, '');
           return pageById(id) ? <PageView id={id} tabId={tabId} side={side} onStep={step} /> : null;
         }}
-        home={<DocsHome missing={route.kind === 'missing'} />}
+        home={<DocsHome missing={route.kind === 'missing' || route.kind === 'section' || absent} />}
         brand={
           <span className="flex items-center gap-2 text-[15px]">
             <img src="/logo.svg" alt="" className="size-6" />

@@ -143,7 +143,7 @@ export const es = {
       truncated: 'Solo se muestra el principio.',
       save: 'Guardar {{name}}',
     },
-    section: { 'getting-started': 'Empezar', concepts: 'Conceptos', 'web-portal': 'Portal web', agents: 'Agentes (MCP)', cli: 'CLI', api: 'API', architecture: 'Arquitectura', server: 'Servidor' },
+    section: { 'getting-started': 'Empezar', concepts: 'Conceptos', 'web-portal': 'Portal web', agents: 'Agentes (MCP)', cli: 'CLI', api: 'API', architecture: 'Arquitectura', server: 'Servidor', legal: 'Legal' },
     group: { memory: 'Memoria', documents: 'Documentos', flows: 'Flujos', planner: 'Planificador', hooks: 'Programaciones', calendar: 'Calendario', access: 'Acceso', connecting: 'Conexión', tools: 'Herramientas', system: 'El sistema', data: 'Modelo de datos', modules: 'Módulos', project: 'Proyecto' },
   },
   ui: {

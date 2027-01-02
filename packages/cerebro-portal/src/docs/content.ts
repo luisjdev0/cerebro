@@ -1,7 +1,8 @@
 // The pages, read at build time from content/docs/<language> and loaded when a language is first shown.
 import { useEffect, useState } from 'react';
 import type { Lang } from '../lib/preferences';
-import { PAGES, type Page } from './manifest';
+import { loadLegal } from './legal';
+import { LEGAL_PAGES, PAGES, type Page } from './manifest';
 import { readPage, type Part } from './text';
 
 export type Content = {
@@ -16,16 +17,17 @@ export type Content = {
 
 export const EMPTY_CONTENT: Content = { markdown: {}, anchors: {}, titles: {}, searchable: [] };
 
-/** Makes a language's content out of its files, keyed by path. */
-export function readContent(files: Record<string, string>): Content {
-  const pages = Object.fromEntries(
-    Object.entries(files).map(([path, source]) => [path.replace(/^.*content\/docs\/[a-z]+\/|\.md$/g, ''), readPage(source)]),
-  );
+/** Makes a language's content out of its files, keyed by path, and the instance's legal pages, keyed by id. */
+export function readContent(files: Record<string, string>, legal: Record<string, string> = {}): Content {
+  const pages = Object.fromEntries([
+    ...Object.entries(files).map(([path, source]) => [path.replace(/^.*content\/docs\/[a-z]+\/|\.md$/g, ''), readPage(source)] as const),
+    ...Object.entries(legal).map(([id, source]) => [id, readPage(source)] as const),
+  ]);
   return {
     markdown: Object.fromEntries(Object.entries(pages).map(([id, page]) => [id, page.markdown])),
     anchors: Object.fromEntries(Object.entries(pages).map(([id, page]) => [id, page.parts.map((part) => part.id)])),
     titles: Object.fromEntries(Object.entries(pages).map(([id, page]) => [id, page.parts.find((part) => part.level === 1)?.heading ?? ''])),
-    searchable: PAGES.flatMap((page) => (pages[page.id]?.parts ?? []).map((part) => ({ page, part }))),
+    searchable: [...PAGES, ...LEGAL_PAGES].flatMap((page) => (pages[page.id]?.parts ?? []).map((part) => ({ page, part }))),
   };
 }
 
@@ -38,7 +40,8 @@ const loaded = new Map<Lang, Content>();
 export async function loadContent(lang: Lang): Promise<Content> {
   const found = loaded.get(lang);
   if (found) return found;
-  const content = readContent((await files[lang]()).default);
+  const [built, legal] = await Promise.all([files[lang](), loadLegal(lang)]);
+  const content = readContent(built.default, legal);
   loaded.set(lang, content);
   return content;
 }

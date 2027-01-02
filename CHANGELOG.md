@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added (legal pages of an instance)
+
+- **An instance can publish its own "about" and privacy pages** at `/docs/legal/about` and
+  `/docs/legal/privacy`, without sign-in, from `about.md` and `privacy.md` (and `.es.md`) in `legal/`, or in
+  `CEREBRO_LEGAL_DIR`. The files are not part of the repository, which carries templates; without them there is
+  no Legal section. The portal container mounts that folder: rebuild and recreate it when updating.
+
 ### Added (calendar on phones and computers, CalDAV server)
 
 - **`cerebro-calendar`** is a CalDAV server at `/dav/` (with `/.well-known/caldav`), so that iPhone, macOS,

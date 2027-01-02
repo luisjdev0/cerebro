@@ -72,8 +72,9 @@ export function DocPage({ id, active, side, onStep }: { id: string; active: bool
   // The changelog repeats Added, Fixed… under every version: its index lists only the versions.
   const toc = tocEntries(headings).filter((h) => id !== CHANGELOG_PAGE || h.level <= 2);
   const at = PAGES.findIndex((page) => page.id === id);
-  const previous = PAGES[at - 1];
-  const next = PAGES[at + 1];
+  // The legal pages are outside the reading order.
+  const previous = at < 0 ? undefined : PAGES[at - 1];
+  const next = at < 0 ? undefined : PAGES[at + 1];
 
   const find = (anchor: string) => scroller.current?.querySelector<HTMLElement>(`[id="${CSS.escape(anchor)}"]`);
   const spy = () => {
