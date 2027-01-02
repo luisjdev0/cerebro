@@ -83,7 +83,7 @@ Si pones otro proxy delante, ten en cuenta que el secreto del enlace va en la ru
 
 ## Páginas legales de tu instancia {#legal}
 
-Escribe `about.md` y `privacy.md` en la carpeta `legal/` del despliegue (o en la carpeta que indique `CEREBRO_LEGAL_DIR`) y este sitio las muestra, sin iniciar sesión, en `/docs/legal/about` y `/docs/legal/privacy`. `about.es.md` y `privacy.es.md` agregan el texto en español. Una página sin su archivo no existe, y los cambios se ven al recargar. En `legal/` hay plantillas para empezar. Google pide ambas direcciones para publicar una app OAuth.
+Escribe `about.md` y `privacy.md` en la carpeta `legal/` del despliegue (o en la carpeta que indique `CEREBRO_LEGAL_DIR`) y este sitio las muestra, sin iniciar sesión, en `/docs/legal/about` y `/docs/legal/privacy`. `about.es.md` y `privacy.es.md` agregan el texto en español. Una página sin su archivo no existe, y los cambios se ven al recargar. El servidor envía su texto en el HTML, así que se leen sin JavaScript. En `legal/` hay plantillas para empezar. Google pide ambas direcciones para publicar una app OAuth.
 
 ## Embeddings {#embeddings}
 

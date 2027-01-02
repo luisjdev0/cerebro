@@ -18,6 +18,7 @@
 #   /memory|docs|flows|auth/*      four of those APIs, kept as ALIASES of /api/<service> so every
 #                                  existing deployment, script and saved CLI login keeps working
 #                                  (under /docs only the docs API's own paths: see below)
+#   /docs/legal/about|privacy      this instance's own pages, sent with their text already in the HTML
 #   /docs, /docs/<anything else>   the public documentation site
 #   anything else                  the web portal
 # New clients and the portal use /api/<service>; nothing has to change for old ones.
@@ -75,6 +76,35 @@
 
 (keep_scheme) {
 	header_up X-Forwarded-Proto {forwarded_scheme}
+}
+
+# One legal page of the instance, while its file exists (imported in the site block below). One per page: the
+# file check is made before a pattern of the path would have named it.
+(legal_page) {
+	@legal_{args[0]} {
+		path /docs/legal/{args[0]} /docs/legal/{args[0]}/
+		file {
+			root /srv/legal
+			try_files /pages/{args[0]}.md
+		}
+	}
+	handle @legal_{args[0]} {
+		header {
+			Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+			X-Content-Type-Options "nosniff"
+			X-Frame-Options "DENY"
+			Referrer-Policy "no-referrer"
+			Cache-Control "no-cache"
+		}
+		# The site's page is read whole: never a "not modified" or a part of it.
+		request_header -If-None-Match
+		request_header -If-Modified-Since
+		request_header -Range
+		root * /srv/legal
+		rewrite * /template/page.html?page={args[0]}
+		templates
+		file_server
+	}
 }
 
 :80 {
@@ -171,6 +201,13 @@
 		import content_body
 		reverse_proxy cerebro-memory-api:8000
 	}
+
+	# This instance's legal pages (legal/): whoever asks for one by its address, a person or a provider's
+	# checker, gets its text in the HTML, without running the site. Only while its file exists; otherwise
+	# the request falls through to the portal like the rest of the site. The page is built here, so the
+	# security headers are set here too: the same as packages/cerebro-portal/nginx.conf (a test compares).
+	import legal_page about
+	import legal_page privacy
 
 	# /docs is two things: the documentation site (cerebro-portal, the catch-all below) and the
 	# legacy alias of the docs API. Only the API's own top-level routes go to the API, so a new
