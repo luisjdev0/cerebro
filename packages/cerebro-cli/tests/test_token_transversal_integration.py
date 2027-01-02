@@ -131,10 +131,11 @@ def _create_args(name: str, **overrides) -> argparse.Namespace:
         scopes="read,write",
         modules="memory,docs",
         user=None,
-        access_level="user",
+        access_level="owner",
         memory_contexts=None,
         docs_categories=None,
         flows_categories=None,
+        planner_projects=None,
     )
     defaults.update(overrides)
     return argparse.Namespace(**defaults)

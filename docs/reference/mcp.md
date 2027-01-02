@@ -6,10 +6,10 @@
 `packages/cerebro-mcp/src/cerebro_mcp/server.py` exposes **all three** services as a
 single stdio MCP server (official `mcp` SDK, `FastMCP`). It's a thin adapter:
 each tool calls the corresponding HTTP API via `cerebro_clients` (`MemoryClient` /
-`DocsClient` / `FlowsClient`), with no business logic of its own -- all of it lives in the APIs,
+`DocsClient` / `FlowsClient` / `PlannerClient`), with no business logic of its own -- all of it lives in the APIs,
 so `cerebro-cli` shares exactly the same path.
 
-48 tools available:
+The tools available:
 
 - **`memory_*`** (12, talk to `cerebro-memory`): `memory_search`,
   `memory_remember`, `memory_update`, `memory_forget`, `memory_contexts`,
@@ -24,10 +24,15 @@ so `cerebro-cli` shares exactly the same path.
   `flow_update`, `flow_delete` (authoring/CRUD) + `flow_start`, `flow_next`,
   `flow_approve_checkpoint`, `flow_reject_checkpoint`, `flow_abort` (execution
   engine -- see "`cerebro-flows`" above for the step-by-step protocol).
+- **`planner_*`** (8, talk to `cerebro-planner`): `planner_projects`, `planner_tasks`,
+  `planner_create_project`, `planner_update_project`, `planner_stage`, `planner_add_task`,
+  `planner_update_task`, `planner_delete`.
+- **`hooks_*`** (5, talk to `cerebro-hooks`; administrators only): `hooks_list`, `hooks_save`, `hooks_run`,
+  `hooks_delete`, `hooks_script`. They never send the value of a secret header.
 - **`auth_*`** (8, talk to `cerebro-auth`): users, groups and tokens.
-- **`content_size(module?, scope?, top=10)`** (1, talks to the three content services): size in
-  characters of stored content; `module` is `memory`, `docs` or `flows` (all if omitted), `scope` a
-  context/category and requires `module`. A module the token cannot access is reported under its own
+- **`content_size(module?, scope?, top=10)`** (1, talks to the content services): size in
+  characters of stored content; `module` is `memory`, `docs`, `flows` or `planner` (all if omitted), `scope` a
+  context/category/project and requires `module`. A module the token cannot access is reported under its own
   key; zero fields are omitted.
 
 **Answers are kept small for the model; the APIs, clients, CLI and portal are unaffected.**
@@ -95,7 +100,7 @@ with its content when `version` is given. If `docs_get` resolves a path that was
 renamed, the response carries an `alert` asking the model to stop using the
 old path and fix it anywhere it had it saved.
 
-After installing `cerebro-mcp` (`pip install -e packages/cerebro-mcp`) the console
+After installing `cerebro-mcp` (`pip install ./packages/cerebro-clients ./packages/cerebro-mcp`) the console
 entry point `cerebro-mcp` becomes available (see `[project.scripts]` in its
 `pyproject.toml`). It requires **both** APIs to be running
 (`python -m cerebro_memory.main` and `python -m cerebro_docs.main`, or the equivalent in
@@ -106,17 +111,17 @@ Environment variables the MCP server reads (via `cerebro_clients.config`):
 | Variable | Default | Use |
 |---|---|---|
 | `CEREBRO_MEMORY_URL` | `http://localhost:8005` | `cerebro-memory` base URL |
-| `CEREBRO_DOCS_URL` | `http://localhost:8010` | `cerebro-docs` base URL |
-| `CEREBRO_FLOWS_URL` | `http://localhost:8020` | `cerebro-flows` base URL |
-| `CEREBRO_TOKEN` | *(empty)* | shared token for the three APIs |
+| `CEREBRO_DOCS_URL` | `http://localhost:8006` | `cerebro-docs` base URL |
+| `CEREBRO_FLOWS_URL` | `http://localhost:8007` | `cerebro-flows` base URL |
+| `CEREBRO_PLANNER_URL` | `http://localhost:8009` | `cerebro-planner` base URL |
+| `CEREBRO_HOOKS_URL` | `http://localhost:8011` | `cerebro-hooks` base URL |
+| `CEREBRO_TOKEN` | *(empty)* | shared token for the APIs |
 | `CEREBRO_AGENT_NAME` | `cerebro-client` | identity sent as `X-Agent-Name` (audit log, `memory.source`/`documents.created_by`) |
 | `KNOWLEDGEOS_API_URL` / `KNOWLEDGEOS_API_TOKEN` / `KNOWLEDGEOS_AGENT_NAME` | *(fallback)* | legacy, **applies only to `cerebro-memory`**; if you already had these set from before the migration they keep working |
 
-Note on defaults: `CEREBRO_MEMORY_URL` defaults to assuming the Docker port
-(`8005`), while `CEREBRO_DOCS_URL` defaults to assuming the local dev-without-Docker
-port (`8010`, not `8006`). If you run both APIs in the same mode (A or B),
-export both variables explicitly so they point to the same side -- see
-"Quickstart" above for each mode's port pairs.
+Note on defaults: the URLs point at the ports Docker Compose publishes. For APIs started by
+hand (mode A), which listen on other ports, export the variables -- see "Quickstart" above for
+each mode's port pairs.
 
 ### MCP over HTTP (`/mcp`)
 
@@ -153,7 +158,9 @@ claude mcp add cerebro --scope user \
   -e CEREBRO_MEMORY_URL=http://localhost:8005 \
   -e CEREBRO_DOCS_URL=http://localhost:8006 \
   -e CEREBRO_FLOWS_URL=http://localhost:8007 \
-  -e CEREBRO_TOKEN=change-me-dev-token \
+  -e CEREBRO_PLANNER_URL=http://localhost:8009 \
+  -e CEREBRO_HOOKS_URL=http://localhost:8011 \
+  -e CEREBRO_TOKEN="$CEREBRO_TOKEN" \
   -e CEREBRO_AGENT_NAME=claude-code \
   -- cerebro-mcp
 ```
@@ -172,7 +179,9 @@ Config):
         "CEREBRO_MEMORY_URL": "http://localhost:8005",
         "CEREBRO_DOCS_URL": "http://localhost:8006",
         "CEREBRO_FLOWS_URL": "http://localhost:8007",
-        "CEREBRO_TOKEN": "change-me-dev-token",
+        "CEREBRO_PLANNER_URL": "http://localhost:8009",
+        "CEREBRO_HOOKS_URL": "http://localhost:8011",
+        "CEREBRO_TOKEN": "<your token>",
         "CEREBRO_AGENT_NAME": "claude-desktop"
       }
     }

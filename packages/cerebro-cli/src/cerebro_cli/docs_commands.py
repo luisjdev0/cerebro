@@ -12,6 +12,7 @@ import sys
 from pathlib import Path
 
 from cerebro_clients import CerebroAPIError, CerebroConnectionError, DocsClient
+from cerebro_cli import transfer_commands
 from cerebro_memory.markdown_importer import iter_markdown_files
 
 _TITLE_RE = re.compile(r"^#\s+(.+?)\s*$", re.MULTILINE)
@@ -77,7 +78,8 @@ def cmd_category_create(args: argparse.Namespace, *, client: DocsClient | None =
 def cmd_category_list(args: argparse.Namespace, *, client: DocsClient | None = None) -> None:
     client = client or _client()
     try:
-        categories = client.list_categories()
+        include_archived = getattr(args, "include_archived", False)
+        categories = client.list_categories(include_archived=True) if include_archived else client.list_categories()
     except CerebroConnectionError as exc:
         print(f"Could not connect to cerebro-docs: {exc}", file=sys.stderr)
         sys.exit(1)
@@ -91,7 +93,30 @@ def cmd_category_list(args: argparse.Namespace, *, client: DocsClient | None = N
     print(f"{'slug':<25} {'name':<30} description")
     print("-" * 90)
     for c in categories:
-        print(f"{c['slug']:<25} {c['name']:<30} {c.get('description') or ''}")
+        mark = "[archived] " if c.get("archived_at") else ""
+        print(f"{c['slug']:<25} {c['name']:<30} {mark}{c.get('description') or ''}")
+
+
+def _set_category_archived(args: argparse.Namespace, client: DocsClient | None, archived: bool) -> None:
+    client = client or _client()
+    try:
+        change = client.archive_category if archived else client.unarchive_category
+        category = change(args.slug)
+    except CerebroConnectionError as exc:
+        print(f"Could not connect to cerebro-docs: {exc}", file=sys.stderr)
+        sys.exit(1)
+    except CerebroAPIError as exc:
+        print(f"The API returned {exc.status_code}: {exc.detail}", file=sys.stderr)
+        sys.exit(1)
+    print(f"Category '{category['slug']}' {'archived' if archived else 'restored'}.")
+
+
+def cmd_category_archive(args: argparse.Namespace, *, client: DocsClient | None = None) -> None:
+    _set_category_archived(args, client, True)
+
+
+def cmd_category_unarchive(args: argparse.Namespace, *, client: DocsClient | None = None) -> None:
+    _set_category_archived(args, client, False)
 
 
 def cmd_category_rename(args: argparse.Namespace, *, client: DocsClient | None = None) -> None:
@@ -121,6 +146,14 @@ def cmd_category_delete(args: argparse.Namespace, *, client: DocsClient | None =
         print(f"The API returned {exc.status_code}: {exc.detail}", file=sys.stderr)
         sys.exit(1)
     print(f"Category '{args.slug}' deleted (documents deleted: {result['documents_deleted']}).")
+
+
+def cmd_category_export(args: argparse.Namespace, *, client: DocsClient | None = None) -> None:
+    transfer_commands.export_category(args, client or _client(), "cerebro-docs")
+
+
+def cmd_category_import(args: argparse.Namespace, *, client: DocsClient | None = None) -> None:
+    transfer_commands.import_category(args, client or _client(), "cerebro-docs")
 
 
 # --------------------------------------------------------------------------- documents
@@ -157,9 +190,11 @@ def cmd_list(args: argparse.Namespace, *, client: DocsClient | None = None) -> N
     client = client or _client()
     try:
         if args.archived:
-            documents = client.list_archived_documents(category=args.category, limit=args.limit, offset=args.offset)
+            documents = client.list_archived_documents(
+                category=args.category, limit=args.limit, offset=args.offset, view="summary"
+            )
         else:
-            documents = client.list_documents(category=args.category, limit=args.limit, offset=args.offset)
+            documents = client.list_documents(category=args.category, limit=args.limit, offset=args.offset, view="summary")
     except CerebroConnectionError as exc:
         print(f"Could not connect to cerebro-docs: {exc}", file=sys.stderr)
         sys.exit(1)
@@ -172,7 +207,9 @@ def cmd_list(args: argparse.Namespace, *, client: DocsClient | None = None) -> N
 def cmd_search(args: argparse.Namespace, *, client: DocsClient | None = None) -> None:
     client = client or _client()
     try:
-        documents = client.list_documents(category=args.category, q=args.query, limit=args.limit, offset=args.offset)
+        documents = client.list_documents(
+            category=args.category, q=args.query, limit=args.limit, offset=args.offset, view="summary"
+        )
     except CerebroConnectionError as exc:
         print(f"Could not connect to cerebro-docs: {exc}", file=sys.stderr)
         sys.exit(1)
@@ -254,7 +291,12 @@ def cmd_unarchive(args: argparse.Namespace, *, client: DocsClient | None = None)
 def cmd_history(args: argparse.Namespace, *, client: DocsClient | None = None) -> None:
     client = client or _client()
     try:
-        versions = client.get_document_versions(args.document_id)
+        try:
+            versions = client.get_document_versions(args.document_id)
+        except CerebroAPIError as exc:
+            if exc.status_code != 413:  # too much content for one response: list sizes instead
+                raise
+            versions = client.get_document_versions(args.document_id, view="summary")
     except CerebroConnectionError as exc:
         print(f"Could not connect to cerebro-docs: {exc}", file=sys.stderr)
         sys.exit(1)
@@ -266,7 +308,10 @@ def cmd_history(args: argparse.Namespace, *, client: DocsClient | None = None) -
         print("(no previous versions)")
         return
     for v in versions:
-        preview = v["content"].splitlines()[0][:80] if v["content"].strip() else ""
+        if "content" not in v:
+            preview = f"({v['size_chars']} characters)"
+        else:
+            preview = v["content"].splitlines()[0][:80] if v["content"].strip() else ""
         print(f"v{v['version_number']} [{v['category']}] \"{v['title']}\"  {v['created_at']}  {preview}")
 
 

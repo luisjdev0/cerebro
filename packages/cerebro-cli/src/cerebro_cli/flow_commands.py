@@ -12,6 +12,7 @@ import sys
 from pathlib import Path
 
 from cerebro_clients import CerebroAPIError, CerebroConnectionError, FlowsClient
+from cerebro_cli import transfer_commands
 
 
 def _client() -> FlowsClient:
@@ -58,7 +59,8 @@ def cmd_category_create(args: argparse.Namespace, *, client: FlowsClient | None 
 def cmd_category_list(args: argparse.Namespace, *, client: FlowsClient | None = None) -> None:
     client = client or _client()
     try:
-        categories = client.list_categories()
+        include_archived = getattr(args, "include_archived", False)
+        categories = client.list_categories(include_archived=True) if include_archived else client.list_categories()
     except CerebroConnectionError as exc:
         print(f"Could not connect to cerebro-flows: {exc}", file=sys.stderr)
         sys.exit(1)
@@ -72,7 +74,43 @@ def cmd_category_list(args: argparse.Namespace, *, client: FlowsClient | None = 
     print(f"{'slug':<20} {'code':<8} {'name':<25} description")
     print("-" * 90)
     for c in categories:
-        print(f"{c['slug']:<20} {c['code']:<8} {c['name']:<25} {c.get('description') or ''}")
+        mark = "[archived] " if c.get("archived_at") else ""
+        print(f"{c['slug']:<20} {c['code']:<8} {c['name']:<25} {mark}{c.get('description') or ''}")
+
+
+def _set_archived(args: argparse.Namespace, client: FlowsClient | None, kind: str, archived: bool) -> None:
+    client = client or _client()
+    try:
+        if kind == "category":
+            change = client.archive_category if archived else client.unarchive_category
+            name = change(args.slug)["slug"]
+        else:
+            change = client.archive_flow if archived else client.unarchive_flow
+            name = change(args.code)["code"]
+    except CerebroConnectionError as exc:
+        print(f"Could not connect to cerebro-flows: {exc}", file=sys.stderr)
+        sys.exit(1)
+    except CerebroAPIError as exc:
+        print(f"The API returned {exc.status_code}: {exc.detail}", file=sys.stderr)
+        sys.exit(1)
+    label = "Category" if kind == "category" else "Flow"
+    print(f"{label} '{name}' {'archived' if archived else 'restored'}.")
+
+
+def cmd_category_archive(args: argparse.Namespace, *, client: FlowsClient | None = None) -> None:
+    _set_archived(args, client, "category", True)
+
+
+def cmd_category_unarchive(args: argparse.Namespace, *, client: FlowsClient | None = None) -> None:
+    _set_archived(args, client, "category", False)
+
+
+def cmd_archive(args: argparse.Namespace, *, client: FlowsClient | None = None) -> None:
+    _set_archived(args, client, "flow", True)
+
+
+def cmd_unarchive(args: argparse.Namespace, *, client: FlowsClient | None = None) -> None:
+    _set_archived(args, client, "flow", False)
 
 
 # --------------------------------------------------------------------------- flow definitions
@@ -135,7 +173,10 @@ def cmd_diagram(args: argparse.Namespace, *, client: FlowsClient | None = None) 
 def cmd_list(args: argparse.Namespace, *, client: FlowsClient | None = None) -> None:
     client = client or _client()
     try:
-        flows = client.list_flows(category=args.category, limit=args.limit, offset=args.offset)
+        extra = {"include_archived": True} if getattr(args, "include_archived", False) else {}
+        flows = client.list_flows(
+            category=args.category, limit=args.limit, offset=args.offset, view="summary", **extra
+        )
     except CerebroConnectionError as exc:
         print(f"Could not connect to cerebro-flows: {exc}", file=sys.stderr)
         sys.exit(1)
@@ -176,6 +217,14 @@ def cmd_delete(args: argparse.Namespace, *, client: FlowsClient | None = None) -
         print(f"The API returned {exc.status_code}: {exc.detail}", file=sys.stderr)
         sys.exit(1)
     print(f"Flow {args.code} deleted.")
+
+
+def cmd_category_export(args: argparse.Namespace, *, client: FlowsClient | None = None) -> None:
+    transfer_commands.export_category(args, client or _client(), "cerebro-flows")
+
+
+def cmd_category_import(args: argparse.Namespace, *, client: FlowsClient | None = None) -> None:
+    transfer_commands.import_category(args, client or _client(), "cerebro-flows", code=args.code)
 
 
 # --------------------------------------------------------------------------- stats

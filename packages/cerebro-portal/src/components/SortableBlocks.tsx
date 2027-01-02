@@ -20,46 +20,36 @@ export function loadOrder(storageKey: string, defaults: string[]): string[] {
   return defaults;
 }
 
-function Block({ id, children }: { id: string; children: ReactNode }) {
+function Block({ id, reordering, children }: { id: string; reordering: boolean; children: ReactNode }) {
   const { t } = useTranslation();
-  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id });
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id, disabled: !reordering });
   return (
     <div
       ref={setNodeRef}
       style={{ transform: CSS.Transform.toString(transform), transition }}
-      className={`group relative ${isDragging ? 'z-10 opacity-80 shadow-xl' : ''}`}
+      className={`relative ${reordering ? 'rounded-xl outline-1 outline-offset-4 outline-[var(--td-field-border)] outline-dashed' : ''} ${isDragging ? 'z-10 opacity-80 shadow-xl' : ''}`}
     >
-      <button
-        type="button"
-        ref={setActivatorNodeRef}
-        aria-label={t('dashboard.dragBlock')}
-        title={t('dashboard.dragBlock')}
-        className="absolute -top-3 left-1/2 z-20 flex -translate-x-1/2 cursor-grab touch-none items-center rounded-full border bg-background px-3 py-0.5 text-muted-foreground opacity-0 shadow-sm transition-opacity group-hover:opacity-100 focus-visible:opacity-100 active:cursor-grabbing [@media(hover:none)]:opacity-100"
-        {...attributes}
-        {...listeners}
-      >
-        <GripHorizontal className="size-4" />
-      </button>
+      {reordering && (
+        <button
+          type="button"
+          ref={setActivatorNodeRef}
+          aria-label={t('dashboard.dragBlock')}
+          title={t('dashboard.dragBlock')}
+          className="absolute -top-3 left-1/2 z-20 flex -translate-x-1/2 cursor-grab touch-none items-center rounded-full border bg-background px-3 py-0.5 text-muted-foreground shadow-sm focus-visible:outline-2 focus-visible:outline-brand-soft active:cursor-grabbing"
+          {...attributes}
+          {...listeners}
+        >
+          <GripHorizontal className="size-4" />
+        </button>
+      )}
       {children}
     </div>
   );
 }
 
-type Props = {
-  storageKey: string;
-  defaults: string[];
-  blocks: Record<string, ReactNode>;
-};
-
-/** Vertical list of dashboard blocks that can be reordered by drag and drop (pointer or
- *  keyboard) through the handle of each block; the order is saved in localStorage. */
-export function SortableBlocks({ storageKey, defaults, blocks }: Props) {
-  const { t } = useTranslation();
+/** The order of the blocks and how to change it; saved in this browser. */
+export function useBlockOrder(storageKey: string, defaults: string[]) {
   const [order, setOrder] = useState(() => loadOrder(storageKey, defaults));
-  const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
-  );
   const save = useCallback(
     (next: string[]) => {
       setOrder(next);
@@ -71,36 +61,44 @@ export function SortableBlocks({ storageKey, defaults, blocks }: Props) {
     },
     [storageKey],
   );
+  return [order, save] as const;
+}
+
+type Props = {
+  order: string[];
+  onReorder: (order: string[]) => void;
+  /** Whether the drag handles are shown. */
+  reordering: boolean;
+  blocks: Record<string, ReactNode>;
+};
+
+/** Vertical list of dashboard blocks that, in reorder mode, can be moved by drag and drop (pointer
+ *  or keyboard) through the handle of each block. */
+export function SortableBlocks({ order, onReorder, reordering, blocks }: Props) {
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  );
   const visible = order.filter((id) => blocks[id]);
   const onDragEnd = (e: DragEndEvent) => {
     const { active, over } = e;
     if (!over || active.id === over.id) return;
     const from = order.indexOf(String(active.id));
     const to = order.indexOf(String(over.id));
-    if (from >= 0 && to >= 0) save(arrayMove(order, from, to));
+    if (from >= 0 && to >= 0) onReorder(arrayMove(order, from, to));
   };
-  const changed = order.join() !== defaults.join();
 
   return (
-    <div className="space-y-6">
-      {changed && (
-        <div className="flex justify-end">
-          <button type="button" onClick={() => save(defaults)} className="text-xs text-muted-foreground hover:text-foreground hover:underline">
-            {t('dashboard.resetLayout')}
-          </button>
+    <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
+      <SortableContext items={visible} strategy={verticalListSortingStrategy}>
+        <div className={reordering ? 'space-y-7' : 'space-y-3.5'}>
+          {visible.map((id) => (
+            <Block key={id} id={id} reordering={reordering}>
+              {blocks[id]}
+            </Block>
+          ))}
         </div>
-      )}
-      <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
-        <SortableContext items={visible} strategy={verticalListSortingStrategy}>
-          <div className="space-y-6">
-            {visible.map((id) => (
-              <Block key={id} id={id}>
-                {blocks[id]}
-              </Block>
-            ))}
-          </div>
-        </SortableContext>
-      </DndContext>
-    </div>
+      </SortableContext>
+    </DndContext>
   );
 }

@@ -1,15 +1,17 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Brain, FileText, Workflow } from 'lucide-react';
-import { Button, PageHeader, StatCard } from '@alquimias/ixchel';
+import { ArrowRight, Brain, ChartLine, ChartPie, Check, FileText, GripVertical, Workflow, ChartGantt, type LucideIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { Heatmap } from '../components/Heatmap';
-import { SortableBlocks } from '../components/SortableBlocks';
-import { ModuleChart } from '../components/ModuleChart';
+import { Button, Select } from 'tabdeck-ui';
+import { ActivityHeatmap, ChartCard, DonutChart, LineChart, SegmentedControl } from 'tabdeck-ui/charts';
+import { SortableBlocks, useBlockOrder } from '../components/SortableBlocks';
+import { useFirstWeekday } from '../lib/preferences';
 import { monthlySeries, topSlices, yearSeries, type Slice } from '../lib/charts';
 import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
-import { buildGrid, buildYearGrid, fetchActivity, totalsByDate, type ActivityByModule, type ActivityDay, type ModuleKey } from '../lib/activity';
+import { useLocale } from '../lib/i18n';
+import { getPlannerStats } from '../lib/planner';
+import { fetchActivity, totalsByDate, type ActivityByModule, type ModuleKey } from '../lib/activity';
 
 type Stats = {
   memories: number | null;
@@ -19,16 +21,16 @@ type Stats = {
   flows: number | null;
   runs: number | null;
 };
-type Breakdown = { memory: Slice[]; docs: Slice[]; flows: Slice[] };
+type Breakdown = Record<ModuleKey, Slice[]>;
 type CategoryCount = { slug: string; name: string; count: number; code?: string };
 
 const EMPTY: Stats = { memories: null, contexts: null, documents: null, categories: null, flows: null, runs: null };
-const FILTERS: { key: 'all' | ModuleKey; label: string }[] = [
-  { key: 'all', label: 'dashboard.filterAll' },
-  { key: 'memory', label: 'nav.memory' },
-  { key: 'docs', label: 'nav.documents' },
-  { key: 'flows', label: 'nav.workflows' },
-];
+const BLOCKS = ['stats', 'activity', 'charts'];
+const MODULES: Record<ModuleKey, { nav: string; updated: string; title: string; pie: string }> = {
+  memory: { nav: 'nav.memory', updated: 'charts.memoryUpdated', title: 'charts.memoryTitle', pie: 'charts.memoryPie' },
+  docs: { nav: 'nav.documents', updated: 'charts.docsUpdated', title: 'charts.docsTitle', pie: 'charts.docsPie' },
+  flows: { nav: 'nav.workflows', updated: 'charts.flowsUpdated', title: 'charts.flowsTitle', pie: 'charts.flowsPie' },
+};
 
 async function tryGet<T>(path: string): Promise<T | null> {
   try {
@@ -38,25 +40,50 @@ async function tryGet<T>(path: string): Promise<T | null> {
   }
 }
 
-function CardLink({ to, children }: { to: string; children: ReactNode }) {
+/** A figure of one module, linking to it. */
+function Tile({ to, icon: Icon, label, value, detail }: { to: string; icon: LucideIcon; label: string; value: number | string; detail?: string }) {
   return (
-    <Link to={to} className="block rounded-2xl transition-transform hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-brand-soft">
-      {children}
+    <Link
+      to={to}
+      className="flex min-w-0 items-center gap-3.5 rounded-xl border border-[var(--td-line)] px-4 py-3.5 transition-colors hover:border-[var(--td-accent)] hover:bg-[var(--td-surface)] focus-visible:outline-2 focus-visible:outline-[var(--td-focus)]"
+    >
+      <span className="flex size-11 shrink-0 items-center justify-center rounded-[10px] bg-[var(--td-selection)] text-[var(--td-accent)]">
+        <Icon className="size-[22px]" strokeWidth={1.8} aria-hidden />
+      </span>
+      <span className="min-w-0">
+        <span className="block text-xs text-[var(--td-muted-text)]">{label}</span>
+        <span className="flex flex-wrap items-baseline gap-x-2">
+          <strong className="text-[28px] leading-tight font-semibold tabular-nums">{value}</strong>
+          {detail && <span className="text-xs text-[var(--td-muted-text)]">{detail}</span>}
+        </span>
+      </span>
+      <ArrowRight className="ml-auto size-4 shrink-0 text-[var(--td-muted-text)] rtl:rotate-180" aria-hidden />
     </Link>
   );
 }
 
 export function Dashboard() {
+  const firstWeekday = useFirstWeekday();
   const { t } = useTranslation();
+  const { lang } = useLocale();
   const { canSee, session } = useAuth();
   const modules = useMemo(() => (['memory', 'docs', 'flows'] as ModuleKey[]).filter((m) => canSee(m)), [canSee]);
   const [stats, setStats] = useState<Stats>(EMPTY);
+  // The planner records no activity: it has its figure and no charts.
+  const planner = canSee('planner');
+  const [projects, setProjects] = useState<{ projects: number; open: number } | null>(null);
+  useEffect(() => {
+    if (!planner) return;
+    getPlannerStats().then((s) => setProjects({ projects: s.projects, open: s.tasks - s.tasks_by_status.done }), () => undefined);
+  }, [planner]);
   const [breakdown, setBreakdown] = useState<Breakdown>({ memory: [], docs: [], flows: [] });
   const [activity, setActivity] = useState<ActivityByModule | null>(null);
   const [years, setYears] = useState<number[]>([]);
   const [year, setYear] = useState<number | null>(null); // null = rolling last 12 months
   const [yearData, setYearData] = useState<{ year: number; data: ActivityByModule } | null>(null);
   const [filter, setFilter] = useState<'all' | ModuleKey>('all');
+  const [reordering, setReordering] = useState(false);
+  const [order, setOrder] = useBlockOrder(`cerebro.dashboard.order.${session?.name ?? ''}`, BLOCKS);
 
   useEffect(() => {
     let cancelled = false;
@@ -104,90 +131,140 @@ export function Dashboard() {
 
   // While a year loads the grid keeps its size (cells just stay empty), so the card never
   // collapses and the page does not jump under the cursor.
-  const heatSource = year === null ? activity : yearData?.year === year ? yearData.data : null;
-  const grid = useMemo(() => (year === null ? buildGrid(new Date(), 53) : buildYearGrid(year, new Date())), [year]);
-  const shown = filter === 'all' ? modules : modules.filter((m) => m === filter);
-  const totals = useMemo(() => (heatSource ? totalsByDate(heatSource, shown) : new Map<string, number>()), [heatSource, shown]);
+  const source = year === null ? activity : yearData?.year === year ? yearData.data : null;
+  const days = useMemo(() => {
+    const shown = filter === 'all' ? modules : modules.filter((m) => m === filter);
+    return source ? [...totalsByDate(source, shown)].map(([date, value]) => ({ date, value })) : [];
+  }, [source, modules, filter]);
+  const total = days.reduce((a, d) => a + d.value, 0).toLocaleString(lang);
   const val = (n: number | null) => (n === null ? '—' : n);
+  const detail = (key: string, n: number | null) => (n === null ? undefined : t(key, { count: n }));
 
   const statsBlock = (
-    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-      {modules.includes('memory') && (
-        <CardLink to="/memories">
-          <StatCard icon={<Brain className="size-4" />} label={t('dashboard.activeMemories')} value={val(stats.memories)} description={stats.contexts === null ? undefined : t('dashboard.contexts', { count: stats.contexts })} />
-        </CardLink>
-      )}
-      {modules.includes('docs') && (
-        <CardLink to="/documents">
-          <StatCard icon={<FileText className="size-4" />} label={t('dashboard.documents')} value={val(stats.documents)} description={stats.categories === null ? undefined : t('dashboard.categories', { count: stats.categories })} />
-        </CardLink>
-      )}
-      {modules.includes('flows') && (
-        <CardLink to="/workflows">
-          <StatCard icon={<Workflow className="size-4" />} label={t('dashboard.flows')} value={val(stats.flows)} description={stats.runs === null ? undefined : t('dashboard.runs', { count: stats.runs })} />
-        </CardLink>
-      )}
+    <div className={`grid gap-3.5 ${planner ? '@2xl:grid-cols-2 @5xl:grid-cols-4' : '@2xl:grid-cols-3'}`}>
+      {modules.includes('memory') && <Tile to="/memories" icon={Brain} label={t('dashboard.activeMemories')} value={val(stats.memories)} detail={detail('dashboard.contexts', stats.contexts)} />}
+      {modules.includes('docs') && <Tile to="/documents" icon={FileText} label={t('dashboard.documents')} value={val(stats.documents)} detail={detail('dashboard.categories', stats.categories)} />}
+      {modules.includes('flows') && <Tile to="/workflows" icon={Workflow} label={t('dashboard.flows')} value={val(stats.flows)} detail={detail('dashboard.runs', stats.runs)} />}
+      {planner && <Tile to="/projects" icon={ChartGantt} label={t('dashboard.projects')} value={val(projects?.projects ?? null)} detail={detail('dashboard.openTasks', projects?.open ?? null)} />}
     </div>
   );
 
-  const yearOptions: { value: number | null; label: string }[] = [{ value: null, label: t('dashboard.lastYear') }, ...years.map((y) => ({ value: y, label: String(y) }))];
   const activityBlock = (
-    <div className="flex flex-col gap-4 lg:flex-row">
-      <section className="min-w-0 flex-1 space-y-3 rounded-2xl border p-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-sm font-semibold">{t('dashboard.activity')}</h2>
-          <div className="flex flex-wrap gap-1">
-            {FILTERS.filter((f) => f.key === 'all' || modules.includes(f.key)).map((f) => (
-              <Button key={f.key} size="sm" variant={filter === f.key ? 'primary' : 'ghost'} onClick={() => setFilter(f.key)}>
-                {t(f.label)}
-              </Button>
-            ))}
-          </div>
-        </div>
-        {activity ? <Heatmap grid={grid} totals={totals} year={year} /> : <p className="text-sm text-muted-foreground">{t('dashboard.loadingActivity')}</p>}
-      </section>
-      {yearOptions.length > 1 && (
-        <section className="space-y-3 rounded-2xl border p-4 lg:w-56 lg:shrink-0">
-          <h2 className="text-sm font-semibold">{t('dashboard.years')}</h2>
-          <div role="group" aria-label={t('dashboard.years')} className="flex gap-1 overflow-x-auto lg:flex-col lg:overflow-visible">
-            {yearOptions.map((o) => (
-              <Button key={String(o.value)} size="sm" variant={year === o.value ? 'primary' : 'ghost'} aria-pressed={year === o.value} className="justify-start whitespace-nowrap" onClick={() => setYear(o.value)}>
-                {o.label}
-              </Button>
-            ))}
-          </div>
-        </section>
+    <ChartCard
+      title={
+        <>
+          {t('dashboard.activity')}
+          {source && <span className="ml-3 text-xs font-normal text-[var(--td-muted-text)]">{year === null ? t('heatmap.summary', { total }) : t('heatmap.summaryYear', { total, year })}</span>}
+        </>
+      }
+      actions={
+        <>
+          <SegmentedControl
+            label={t('dashboard.filter')}
+            value={filter}
+            onChange={(value) => setFilter(value as 'all' | ModuleKey)}
+            options={[{ value: 'all', label: t('dashboard.filterAll') }, ...modules.map((m) => ({ value: m, label: t(MODULES[m].nav) }))]}
+          />
+          {years.length > 0 && (
+            <Select
+              label={t('dashboard.period')}
+              hideLabel
+              placeholder={false}
+              value={year === null ? '' : String(year)}
+              onChange={(e) => setYear(e.target.value ? Number(e.target.value) : null)}
+              options={[{ value: '', label: t('dashboard.lastYear') }, ...years.map((y) => ({ value: String(y), label: String(y) }))]}
+            />
+          )}
+        </>
+      }
+    >
+      {activity ? (
+        <ActivityHeatmap
+          weekStartsOn={firstWeekday}
+          label={t('dashboard.activity')}
+          data={days}
+          year={year ?? undefined}
+          // The API groups by UTC day.
+          endDate={new Date().toISOString().slice(0, 10)}
+          formatValue={(count) => t('heatmap.events', { count })}
+          summary={false}
+        />
+      ) : (
+        <p className="text-sm text-[var(--td-muted-text)]">{t('dashboard.loadingActivity')}</p>
       )}
-    </div>
+    </ChartCard>
   );
 
-  // The evolution lines follow the year picked next to the heatmap (the pies do not: they show
-  // what exists now). While the year loads the lines stay empty rather than showing the wrong data.
-  const evolution = (days: (m: ModuleKey) => ActivityDay[]) => (m: ModuleKey) =>
-    year === null ? monthlySeries(days(m)) : yearSeries(heatSource ? days(m) : [], year);
-  const series = evolution((m) => (year === null ? activity?.[m] : heatSource?.[m]) ?? []);
-  const chartsBlock = activity ? (
-    <div className="grid gap-4 lg:grid-cols-2 xl:grid-cols-3">
-      {modules.includes('memory') && (
-        <ModuleChart title={t('charts.memoryTitle')} updatedLabel={t('charts.memoryUpdated')} series={series('memory')} slices={breakdown.memory} pieCaption={t('charts.memoryPie')} />
-      )}
-      {modules.includes('docs') && (
-        <ModuleChart title={t('charts.docsTitle')} updatedLabel={t('charts.docsUpdated')} series={series('docs')} slices={breakdown.docs} pieCaption={t('charts.docsPie')} />
-      )}
-      {modules.includes('flows') && (
-        <ModuleChart title={t('charts.flowsTitle')} updatedLabel={t('charts.flowsUpdated')} series={series('flows')} slices={breakdown.flows} pieCaption={t('charts.flowsPie')} />
-      )}
-    </div>
-  ) : null;
+  // The evolution lines follow the year picked for the heatmap (the donuts do not: they show
+  // what exists now). While the year loads the lines stay flat rather than showing the wrong data.
+  const month = new Intl.DateTimeFormat(lang, { month: 'short', timeZone: 'UTC' });
+  const chartCard = (m: ModuleKey) => {
+    const module = MODULES[m];
+    const points = year === null ? monthlySeries(activity?.[m] ?? []) : yearSeries(source?.[m] ?? [], year);
+    return (
+      <ChartCard
+        key={m}
+        title={t(module.title)}
+        views={[
+          {
+            id: 'line',
+            label: t('charts.line'),
+            icon: <ChartLine className="size-[15px]" />,
+            content: (
+              <LineChart
+                curve="smooth"
+                label={`${t(module.title)}: ${t('charts.line')}`}
+                labels={points.map((p) => month.format(new Date(`${p.month}-01T00:00:00Z`)))}
+                series={[
+                  { label: t('charts.created'), values: points.map((p) => p.created), area: true },
+                  { label: t(module.updated), values: points.map((p) => p.updated), color: 'var(--td-series6)' },
+                ]}
+                height={190}
+                emptyText={t('charts.noData')}
+              />
+            ),
+          },
+          {
+            id: 'pie',
+            label: t('charts.pie'),
+            icon: <ChartPie className="size-[15px]" />,
+            content: (
+              <DonutChart
+                label={t(module.pie)}
+                slices={breakdown[m].map((s) => (s.key === '__other' ? { label: t('charts.other'), value: s.value, color: 'var(--td-series6)' } : { label: s.name, value: s.value }))}
+                caption={t(module.pie)}
+                emptyText={t('charts.noData')}
+              />
+            ),
+          },
+        ]}
+      />
+    );
+  };
+  const chartsBlock = activity ? <div className="grid gap-3.5 @2xl:grid-cols-2 @5xl:grid-cols-3">{modules.map(chartCard)}</div> : null;
 
   return (
-    <>
-      <PageHeader title={t('dashboard.title')} description={t('dashboard.description')} />
-      <SortableBlocks
-        storageKey={`cerebro.dashboard.order.${session?.name ?? ''}`}
-        defaults={['stats', 'activity', 'charts']}
-        blocks={{ stats: statsBlock, activity: activityBlock, ...(chartsBlock ? { charts: chartsBlock } : {}) }}
-      />
-    </>
+    <div className="@container mx-auto w-full max-w-[1400px] space-y-4">
+      <div className="flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <h1 className="text-xl font-semibold">{t('dashboard.title')}</h1>
+          <p className="text-[13px] text-[var(--td-muted-text)]">{t('dashboard.description')}</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {order.join() !== BLOCKS.join() && (
+            <Button variant="ghost" onClick={() => setOrder(BLOCKS)}>
+              {t('dashboard.resetLayout')}
+            </Button>
+          )}
+          <Button variant={reordering ? 'primary' : 'ghost'} aria-pressed={reordering} onClick={() => setReordering((v) => !v)}>
+            {reordering ? <Check className="size-4" aria-hidden /> : <GripVertical className="size-4" aria-hidden />}
+            {t('dashboard.reorder')}
+          </Button>
+        </div>
+      </div>
+      <div className={reordering ? 'pt-2' : undefined}>
+        <SortableBlocks order={order} onReorder={setOrder} reordering={reordering} blocks={{ stats: statsBlock, activity: activityBlock, ...(chartsBlock ? { charts: chartsBlock } : {}) }} />
+      </div>
+    </div>
   );
 }

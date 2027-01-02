@@ -11,7 +11,7 @@ Run:
     python -m cerebro_mcp.http          # or the `cerebro-mcp-http` entry point
     MCP_HOST (default 0.0.0.0)  MCP_PORT (default 8000)
 Per-module API URLs come from CEREBRO_MEMORY_URL / CEREBRO_DOCS_URL / CEREBRO_FLOWS_URL /
-CEREBRO_AUTH_URL, exactly as for stdio.
+CEREBRO_PLANNER_URL / CEREBRO_HOOKS_URL / CEREBRO_CALENDAR_URL / CEREBRO_AUTH_URL, exactly as for stdio.
 """
 
 from __future__ import annotations

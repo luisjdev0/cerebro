@@ -25,6 +25,13 @@ def _rpc(client: TestClient, method: str, params: dict | None, token: str | None
     )
 
 
+@pytest.fixture(autouse=True)
+def no_auth_service(monkeypatch):
+    """The token check must not depend on what listens on the default auth URL of this machine."""
+    monkeypatch.setenv("CEREBRO_AUTH_URL", "http://127.0.0.1:1")
+    mcp_http._valid_until.clear()
+
+
 @pytest.fixture(scope="module")
 def client():
     # The session manager of a FastMCP instance can only run once per process, so the app is

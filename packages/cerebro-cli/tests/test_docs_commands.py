@@ -109,7 +109,7 @@ def test_list_routes_without_q(capsys):
     client.list_documents.return_value = []
     args = argparse.Namespace(category="eco", archived=False, limit=20, offset=0)
     docs_commands.cmd_list(args, client=client)
-    client.list_documents.assert_called_once_with(category="eco", limit=20, offset=0)
+    client.list_documents.assert_called_once_with(category="eco", limit=20, offset=0, view="summary")
 
 
 def test_list_archived_routes_to_list_archived_documents(capsys):
@@ -117,7 +117,7 @@ def test_list_archived_routes_to_list_archived_documents(capsys):
     client.list_archived_documents.return_value = []
     args = argparse.Namespace(category="eco", archived=True, limit=20, offset=0)
     docs_commands.cmd_list(args, client=client)
-    client.list_archived_documents.assert_called_once_with(category="eco", limit=20, offset=0)
+    client.list_archived_documents.assert_called_once_with(category="eco", limit=20, offset=0, view="summary")
     client.list_documents.assert_not_called()
 
 
@@ -126,7 +126,7 @@ def test_search_routes_with_q(capsys):
     client.list_documents.return_value = []
     args = argparse.Namespace(query="busqueda", category="eco", limit=20, offset=0)
     docs_commands.cmd_search(args, client=client)
-    client.list_documents.assert_called_once_with(category="eco", q="busqueda", limit=20, offset=0)
+    client.list_documents.assert_called_once_with(category="eco", q="busqueda", limit=20, offset=0, view="summary")
 
 
 def test_update_reads_content_from_file(tmp_path, capsys):
@@ -238,6 +238,15 @@ def test_history_prints_versions(capsys):
     client.get_document_versions.assert_called_once_with("d1")
     out = capsys.readouterr().out
     assert "v2" in out and "eco" in out and "linea 1" in out
+
+
+def test_history_too_large_for_one_response_lists_sizes(capsys):
+    client = MagicMock()
+    summary = {"version_number": 2, "category": "eco", "title": "T", "size_chars": 9, "created_at": "2026-09-23"}
+    client.get_document_versions.side_effect = [CerebroAPIError(413, "too large", response=MagicMock()), [summary]]
+    docs_commands.cmd_history(argparse.Namespace(document_id="d1"), client=client)
+    client.get_document_versions.assert_called_with("d1", view="summary")
+    assert "(9 characters)" in capsys.readouterr().out
 
 
 def test_history_empty_prints_placeholder(capsys):

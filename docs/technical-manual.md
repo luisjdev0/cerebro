@@ -92,13 +92,15 @@ function objects/annotations to build the dependency graph, and the
 ### 1.4 Shared Postgres, one schema per service, Redis only for flows
 
 One Postgres instance (`pgvector/pgvector:pg17`, container `cerebro-postgres`)
-hosts three logical schemas:
+hosts one logical schema per service:
 
 | Schema | Owner service | Extensions it relies on |
 |---|---|---|
 | `cerebro_memory` | `cerebro-memory` | `vector` (pgvector, HNSW index), `pgcrypto` |
 | `cerebro_docs` | `cerebro-docs` | `pgcrypto` |
 | `cerebro_flows` | `cerebro-flows` | `pgcrypto` |
+| `cerebro_planner` | `cerebro-planner` | `pgcrypto` |
+| `cerebro_hooks` | `cerebro-hooks` | `pgcrypto` |
 
 `vector`/`pgcrypto` are installed in `public` (shared extensions, not owned by
 any one service) and each service's connection pool sets
@@ -116,6 +118,16 @@ needs to reference a full document, it does so via a URI in its content
 (`cerebro-docs://category/slug`), never an FK/join — the same convention
 `security.py` already uses for secret references (`secret://env/name`).
 
+There are two narrow exceptions. Every content service reads the shared `cerebro_auth`
+schema (§4). And **project spaces** (§3.3.1): cerebro-memory and cerebro-docs each publish
+SQL functions in their own schema (`project_space_create`, `_archive`, `_count`,
+`_delete`, and `context_access` / `category_access`) that cerebro-planner calls inside its
+own transaction, so that a project and what it owns are created, archived and deleted
+together or not at all. The planner never reads or writes their tables itself, and they
+never read `cerebro_planner`: the only link is `project_slug` on their own rows. Planner
+answers `503` while those functions are missing (the other two services not yet upgraded);
+in `compose.yaml` it starts after both are healthy.
+
 **Redis is used by `cerebro-flows` only.** It stores exclusively the mutable
 *pointer* of an in-progress run (`flow_run:<run_id>` → current step id, pending
 checkpoint state), never the flow's full definition — see §5.4. `compose.yaml`
@@ -131,20 +143,20 @@ Three ways to run the stack, all supported by the same `compose.yaml`:
   profile), each API run directly with Python
   (`python -m cerebro_memory.main`, etc.) for instant reload.
 - **Full Docker** (`docker compose --profile full up -d`): Postgres, Redis, and
-  all three APIs as containers, each built from its own multi-stage
+  all the APIs as containers, each built from its own multi-stage
   `Dockerfile`. `cerebro-memory`'s image pre-downloads the embeddings model at
   *build* time so the container starts in seconds, not minutes.
   `docker compose up -d` without `--profile full` still only starts
   Postgres+Redis — day-to-day local dev is unaffected by the profile's
   existence.
 - **Gateway-fronted**: the `full` profile also brings up `cerebro-gateway`
-  (Caddy), which exposes all three APIs behind one port via path-prefix
+  (Caddy), which exposes the APIs behind one port via path-prefix
   routing — see §6.
 
 Each internal API listens on port 8000 *inside* its container; `compose.yaml`
 maps each to a different host port via `.env`
-(`CEREBRO_MEMORY_HOST_PORT`/`CEREBRO_DOCS_HOST_PORT`/`CEREBRO_FLOWS_HOST_PORT`,
-defaults 8005/8006/8007) — nothing is ever hardcoded, everything is
+(`CEREBRO_MEMORY_HOST_PORT`/`CEREBRO_DOCS_HOST_PORT`/`CEREBRO_FLOWS_HOST_PORT`/
+`CEREBRO_PLANNER_HOST_PORT`/`CEREBRO_HOOKS_HOST_PORT`, defaults 8005/8006/8007/8009/8011) — nothing is ever hardcoded, everything is
 `${VAR:-default}`.
 
 ```
@@ -355,7 +367,9 @@ slug redirects.
   /categories`/unfiltered `GET /documents` listings, but it's still directly
   reachable by anyone who knows its exact slug (creating/reading a document in
   it isn't filtered, only the *listing* is) — toggleable via `PATCH
-  /categories/{slug}`. `locked=true` can only be set at creation time (there is
+  /categories/{slug}`. `GET /categories?include_hidden=true` lists them too (the
+  category scope still applies); only the portal's Categories screen and its
+  document list ask for it. `locked=true` can only be set at creation time (there is
   no endpoint to unset it, ever) and requires `hidden=true` — meant for
   reference content that must never become navigable (e.g. the support `.md`
   files a `cerebro-flows` step might reference internally).
@@ -473,8 +487,8 @@ progress past unapproved checkpoints.
 ### 2.4 `cerebro-clients`
 
 **Responsibility**: the *only* code shared between `cerebro-mcp` and
-`cerebro-cli` beyond simple imports — three thin, synchronous `httpx.Client`
-wrappers (`MemoryClient`, `DocsClient`, `FlowsClient`), one method per HTTP
+`cerebro-cli` beyond simple imports — thin, synchronous `httpx.Client`
+wrappers (`MemoryClient`, `DocsClient`, `FlowsClient`, `PlannerClient`, `HooksClient`, `AuthClient`), one method per HTTP
 endpoint, doing payload translation and nothing else. This is a deliberate,
 narrow exception to "duplicate rather than couple": `cerebro-cli` and
 `cerebro-mcp` are two *transports* over the exact same calls, unlike
@@ -504,10 +518,12 @@ on purpose (see §4).
 | Variable | Applies to | Fallback |
 |---|---|---|
 | `CEREBRO_MEMORY_URL` | memory | `KNOWLEDGEOS_API_URL` → `http://localhost:8005` |
-| `CEREBRO_DOCS_URL` | docs | → `http://localhost:8010` |
-| `CEREBRO_FLOWS_URL` | flows | → `http://localhost:8020` |
-| `CEREBRO_TOKEN` | all three | `KNOWLEDGEOS_API_TOKEN` (memory only) → empty (no auth) |
-| `CEREBRO_AGENT_NAME` | all three | `KNOWLEDGEOS_AGENT_NAME` (memory only) → `cerebro-client` |
+| `CEREBRO_DOCS_URL` | docs | → `http://localhost:8006` |
+| `CEREBRO_FLOWS_URL` | flows | → `http://localhost:8007` |
+| `CEREBRO_PLANNER_URL` | planner | → `http://localhost:8009` |
+| `CEREBRO_HOOKS_URL` | hooks | → `http://localhost:8011` |
+| `CEREBRO_TOKEN` | all | `KNOWLEDGEOS_API_TOKEN` (memory only) → empty (no auth) |
+| `CEREBRO_AGENT_NAME` | all | `KNOWLEDGEOS_AGENT_NAME` (memory only) → `cerebro-client` |
 
 ### 2.5 `cerebro-mcp`
 
@@ -528,15 +544,17 @@ The full tool list:
 
 | Family | Tools |
 |---|---|
-| `memory_*` | `memory_search`, `memory_remember`, `memory_update`, `memory_forget`, `memory_contexts`, `memory_create_context`, `memory_update_context`, `memory_delete_context`, `memory_stats`, `memory_link`, `memory_related`, `memory_timeline` |
+| `memory_*` | `memory_search`, `memory_remember`, `memory_update`, `memory_forget`, `memory_contexts`, `memory_create_context`, `memory_update_context`, `memory_delete_context`, `memory_stats`, `memory_link`, `memory_related`, `memory_timeline`, `memory_compact` |
 | `docs_*` | `docs_create_category`, `docs_categories`, `docs_save`, `docs_get`, `docs_search`, `docs_list`, `docs_update`, `docs_patch_section`, `docs_delete`, `docs_archive`, `docs_unarchive`, `docs_list_archived`, `docs_history` |
-| `flow_*` | `flow_create_category`, `flow_categories`, `flow_validate`, `flow_save`, `flow_get`, `flow_diagram`, `flow_list`, `flow_update`, `flow_delete`, `flow_start`, `flow_next`, `flow_approve_checkpoint`, `flow_reject_checkpoint`, `flow_abort` |
+| `flow_*` | `flow_create_category`, `flow_categories`, `flow_validate`, `flow_save`, `flow_get`, `flow_diagram`, `flow_list`, `flow_update`, `flow_delete`, `flow_start`, `flow_next`, `flow_approve_checkpoint`, `flow_reject_checkpoint`, `flow_abort`, `flow_archive` |
+| `planner_*` | `planner_projects`, `planner_tasks`, `planner_create_project`, `planner_update_project`, `planner_stage`, `planner_add_task`, `planner_update_task`, `planner_delete` |
+| `hooks_*` | `hooks_list`, `hooks_save`, `hooks_run`, `hooks_delete`, `hooks_script` |
 | (cross-module) | `content_size` |
 
 Notable behavior beyond a pure pass-through:
 
 - **`content_size` is the only tool spanning modules.** `content_size(module?, scope?, top=10)`
-  calls `GET /size` of one module or of all three; `scope` (a context or a category) requires
+  calls `GET /size` of one module or of all of them; `scope` (a context, category or project) requires
   `module`. A module the token cannot access is answered as `{"error": "No access: ..."}` in its
   own key without failing the others, and zero-valued and empty fields are dropped.
 
@@ -612,9 +630,9 @@ MCP server — no parallel implementation of any API call.
   saved session is reported before running any command.
 - **`main.py`** wires an `argparse` tree: `memory` → `stats`/
   `export-disambiguations`/`import-markdown`/`token {create,list,revoke}`;
-  `docs` → `category {create,list,rename,delete}`/`save`/`get`/`list`/
+  `docs` → `category {create,list,rename,delete,export,import}`/`save`/`get`/`list`/
   `search`/`update`/`patch-section`/`delete`/`archive`/`unarchive`/`history`/
-  `import-markdown`/`stats`; `size` (`--module`, `--scope`, `--top`; tables, one `GET /size` per module); `flow` → `category {create,list}`/`validate`/
+  `import-markdown`/`stats`; `size` (`--module`, `--scope`, `--top`; tables, one `GET /size` per module); `flow` → `category {create,list,export,import}`/`validate`/
   `save`/`get`/`list`/`update`/`delete`/`stats` (note: **running** a flow is
   not a CLI concern — only a model does that, via `flow_*` MCP tools; the CLI
   only manages flow *definitions*). Shared, module-less subcommands: `backup`,
@@ -681,10 +699,15 @@ the route; `admin` does **not** imply `read`/`write`.
 | POST | `/contexts` | write | create a context (`slug`, `name`, `kind`, `description?`) |
 | GET | `/contexts` | read | list contexts (filtered to `allowed_contexts`) |
 | DELETE | `/contexts/{slug}` | admin | delete a context; 409 if it has memories unless `?force=true` (cascades hard-delete of its memories + their edges) |
-| POST | `/memories` | write | create a memory; rejects credential-looking content (422) |
-| GET | `/memories/search` | read | hybrid retrieval: `q`, `context?`, `scope?` (`auto`\|`all`\|`<slug>`, default `auto`), `type?`, `limit?` (1–50, default 5), `include_superseded?`, `expand?` |
-| PATCH | `/memories/{id}` | write | creates a new version and supersedes the old one (never edits in place) |
+| POST | `/contexts/{slug}/archive`, `/unarchive` | write | creator or admin; an archived context takes no new or changed memories or edges (409) and is left out of listings, unnamed searches and stats (`include_archived`). A context past its `expires_at` (set with `expires_at` or `expires_in_days` on `POST`/`PATCH /contexts`, creator or admin) counts as archived since that date, computed when read; restoring it makes it permanent |
+| POST | `/memories` | write | create a memory; rejects credential-looking content (422); `short_term` (7 days), `expires_in_days` or an exact `expires_at` (with time zone, in the future) set the expiry |
+| GET | `/memories/search` | read | hybrid retrieval: `q`, `context?`, `scope?` (`auto`\|`all`\|`<slug>`, default `auto`), `type?`, `limit?` (1–50, default 5), `include_superseded?`, `expand?`; expired memories are left out unless `include_expired` (also on `/memories`, `/timeline` and `/related`) |
+| PATCH | `/memories/{id}` | write | creates a new version and supersedes the old one (never edits in place); `expires_in_days` or `expires_at` change the expiry, `null` makes it permanent |
 | DELETE | `/memories/{id}` | write | `?hard=false` (default) archives; `?hard=true` hard-deletes (cascades edges) |
+| GET | `/contexts/{slug}/compaction` | read | active memories the caller may write, oldest first, in batches (`limit`, `after`, at most 12,000 characters); the first one lists compactions that can be undone |
+| POST | `/contexts/{slug}/compaction` | write | `{summaries:[{content,type,title?,importance?,replaces}], dry_run}`: summaries replace memories in one transaction (originals `superseded`); one owner per summary |
+| GET | `/contexts/{slug}/compaction/{id}` | read | portal-only (client `get_compaction`, no MCP or CLI mirror): each summary with the memories it replaced, those the caller can read; 409 once undone |
+| POST | `/contexts/{slug}/compaction/{id}/undo` | write | restores the originals and archives the summaries; 409 if already undone or a summary changed |
 | POST | `/memories/{id}/edges` | write | create an edge `{to_memory, relation, note?}`; 422 bad relation/self-link, 404 missing endpoint, 409 duplicate triple |
 | DELETE | `/memories/{id}/edges/{edge_id}` | write | delete an edge (must touch `{id}`) |
 | GET | `/memories/{id}/related` | read | 1-hop neighbors (both directions) + virtual supersedence chain; `relation?` filter |
@@ -705,9 +728,14 @@ the route; `admin` does **not** imply `read`/`write`.
 | GET | `/tokens` | admin | list tokens |
 | DELETE | `/tokens/{name}` | admin | revoke a token |
 | POST | `/categories` | write | create a category (`slug`, `name`, `description?`, `hidden?`, `locked?`) |
-| GET | `/categories` | read | list non-`hidden` categories (filtered to `allowed_categories`) |
+| GET | `/categories` | read | list categories (filtered to `allowed_categories`); `hidden` ones only with `include_hidden=true` (default `false`) |
 | PATCH | `/categories/{slug}` | write | creator or admin only (403); rename/edit (incl. `hidden`); registers slug redirects for its documents if the slug changes; 409 if `locked` and trying `hidden=false` |
 | DELETE | `/categories/{slug}` | admin | 409 if it has documents unless `?force=true` (cascades documents + their versions) |
+| POST | `/categories/{slug}/archive`, `/unarchive` | write | creator or admin; no document can be created or edited in it (409); naming it still lists its documents |
+| GET | `/categories/{slug}/export` | read | `.zip` of the category: `category.json` and one file per document the caller can read (current versions, nothing archived); 404 for a category the caller is not told about, 413 over the limits |
+| POST | `/categories/import` | write | raw `.zip` body; `slug?`, `name?`, `existing` (`skip` default, `replace` only what the caller owns), `dry_run`; one transaction, per-item report; never modifies an existing category; `transfer.py` caps and validates the file |
+| POST | `/categories/{slug}/export-link`, `/categories/import-link` | read, write | temporary link (`links.py`): single use, 10 minutes, only the secret's hash is stored with the caller's token hash |
+| GET, PUT | `/transfers/{token}` | none | download or upload through such a link; the caller is resolved and authorized again; paths are redacted from Caddy and uvicorn logs |
 | POST | `/documents` | write | create a document (`title`, `content`, `category`, `slug?`); 409 on slug collision in that category |
 | GET | `/documents/{id}/versions` | read | full version history, most recent first, read-only; `view?` (`summary`: `size_chars` instead of `content`), `version?` (only that one) (registered before the `{category}/{slug}` route to avoid ambiguity) |
 | GET | `/documents/{category}/{slug}` | read | read by exact route; falls back to `slug_redirects` if no direct match; `view?=outline` (headings and sizes, no `content`) or `section?` (only that section; 404 missing, 409 duplicated) |
@@ -733,14 +761,20 @@ the route; `admin` does **not** imply `read`/`write`.
 | GET | `/categories` | read | list categories |
 | PATCH | `/categories/{slug}` | write | creator or admin only (403); portal-only: edit `name`/`description` (slug and code are immutable; empty description clears it) |
 | DELETE | `/categories/{slug}` | admin | portal-only: 409 while the category has flows unless `?force=true`, which cascades to its flows, versions and runs |
+| POST | `/categories/{slug}/archive`, `/unarchive` | write | creator or admin; archives a flow category (409 on new or changed flows and new runs) |
+| GET | `/categories/{slug}/export` | read | `.zip` of the category: `category.json` and one file per flow the caller can read (current versions, nothing archived); 404 for a category the caller is not told about, 413 over the limits |
+| POST | `/categories/import` | write | raw `.zip` body; `slug?`, `name?`, `code?`, `existing` (`skip` default, `replace` only what the caller owns), `dry_run`; one transaction, per-item report; never modifies an existing category; `transfer.py` caps and validates the file |
+| POST | `/categories/{slug}/export-link`, `/categories/import-link` | read, write | temporary link (`links.py`): single use, 10 minutes, only the secret's hash is stored with the caller's token hash |
+| GET, PUT | `/transfers/{token}` | none | download or upload through such a link; the caller is resolved and authorized again; paths are redacted from Caddy and uvicorn logs |
+| POST | `/flows/{code}/archive`, `/unarchive` | write | creator or admin; archive or restore one flow (`flow_definitions.status`); runs in progress continue or abort |
 | POST | `/flows/validate` | write | validate YAML without saving it — returns the specific error |
 | POST | `/flows` | write | create a definition (`category`, `yaml_content`, `code?`, auto-generated if omitted) |
 | GET | `/flows/{code}` | read | full current-version YAML |
 | GET | `/flows/{code}/diagram` | read | Mermaid flowchart of the complete definition (`format=mermaid`, `version?`); generated by `cerebro_flows/diagram.py` (task rectangle, decision diamond with labelled branches, delegate subroutine with `parallel_group` boxed, terminal stadium, thick border + dotted `rejected` edge for checkpoints) |
 | GET | `/flows/{code}/references` | read | `cerebro-docs://` URIs the current definition points at (`metadata.references`, delegate `prompt_ref`); portal-only |
-| GET | `/flows/browse` | read | portal-only: paginated/sortable/searchable list with `total` |
+| GET | `/flows/browse` | read | portal-only: paginated/sortable/searchable list with `total`; `status=archived` lists only the flows archived one by one (not those of archived categories) |
 | GET | `/flows/{code}/versions` | read | portal-only: every saved version, newest first |
-| GET | `/runs` | read | portal-only: runs with live position (`current_step_id`, `awaiting_approval`, `expired`); `status`, `awaiting`, `flow`, `category` filters |
+| GET | `/runs` | read | runs with live position (`current_step_id`, `awaiting_approval`, `expired`), for the portal and `cerebro-clients` (`browse_runs`); `status`, `awaiting`, `flow`, `category` filters and `q`, a case and accent insensitive substring of the flow code, the flow name or the run id (`unaccent`, migration `006_unaccent.sql`). It narrows what the caller can already see and the totals follow it; no MCP or CLI mirror |
 | GET | `/runs/{run_id}/events` | read | portal-only: the run's audit trail |
 | GET | `/flows` | read | list definitions (`category?`, `limit?`, `offset?`, `view?`: `summary` omits `yaml_content`, adds `size_chars`) |
 | PATCH | `/flows/{code}` | write | replace the YAML — creates a new version; in-progress runs keep the version they started with |
@@ -753,6 +787,85 @@ the route; `admin` does **not** imply `read`/`write`.
 | GET | `/runs/{run_id}` | read | current state of a run |
 
 ---
+
+### 3.3.1 `cerebro-planner`
+
+Projects, each with ordered stages, each with tasks. Progress (done/total), the current stage (first not done)
+and a stage's state (`done`: it has tasks and all are done; `in_progress`: some task is in progress, blocked or
+done; `pending` otherwise) are derived on every read from the tasks the caller can see. `memory_context` and
+`docs_category` are slugs kept as text. Scope of a token or group:
+`module_scopes.planner.projects`. A project is a container (creator or admin changes it and its stages);
+tasks are content under the owner gate. A project can be archived and restored; while archived, its stages and
+tasks are not created or edited. Dates used by `due` and `overdue` come from the caller's `today` query
+parameter (UTC when missing); `this_week` is today to Sunday. Every status change is kept in
+`task_status_history` with `started_at`/`completed_at`, for later reports; nothing reads it yet. No logs or
+activity endpoint.
+
+**Project spaces.** `POST /projects` without `memory_context` / `docs_category` creates a context and a category
+named after the project (slug = the project's, `-2`, `-3`... if taken; never an existing one, nor one a group
+still names) and records `owns_memory_context` / `owns_docs_category`. A given slug only links an existing one
+that the caller can see (`404` otherwise), and a link has no effect on its permissions or life. Archiving and
+restoring the project does the same to what it owns. `DELETE /projects/{slug}` (creator or admin) permanently
+deletes it with all memories, documents and versions, also for a creator who is not an admin; without `force`
+it is a `409` stating how many tasks, memories and documents would go and how many others created, and
+`GET /projects/{slug}/deletion-preview` returns the same numbers. A token limited by its own modules, contexts
+or categories cannot delete content outside them (`403`). `PATCH` cannot replace or remove an owned one
+(`409`). Projects that existed before keep theirs as links. Access inside is described in §4.
+
+| Method | Path | Scope | Purpose |
+|---|---|---|---|
+| GET | `/health` | none | database check |
+| GET | `/stats`, `/size` | read | counts; characters per project and the largest tasks |
+| POST, GET | `/projects` | write, read | create (with optional `stages`); list with progress and current stage (`include_archived`, `limit` up to 100, `offset`) |
+| GET, PATCH, DELETE | `/projects/{slug}` | read, write | read; edit (creator or admin); delete (`force` when it has tasks, memories or documents) |
+| GET | `/projects/{slug}/deletion-preview` | read | what deleting would delete (creator or admin) |
+| POST | `/projects/{slug}/archive`, `/unarchive` | write | creator or admin |
+| POST | `/projects/{slug}/stages` | write | add a stage (creator or admin) |
+| PATCH, DELETE | `/projects/{slug}/stages/{stage_id}` | write | edit or reorder; delete (`force` when it has tasks) |
+| GET | `/projects/{slug}/board` | read | tasks in one column per status (`stage`, `limit` per column) |
+| GET | `/projects/{slug}/stages` | read | stage view with tasks |
+| GET | `/timeline` | read | dates of every listed project (or `project`, archived or not) with its stages and tasks, and what the token may edit; up to 5000 tasks (`truncated`). The portal's Timeline |
+| POST | `/projects/{slug}/tasks` | write | create a task (current stage by default) |
+| GET | `/tasks` | read | tasks across projects (`project`, `stage`, `status`, `due`), soonest due first; `order=manual` for the caller's own order, `order=board` for each project's |
+| GET, PATCH, DELETE | `/tasks/{task_id}` | read, write | read, edit, delete |
+| POST | `/tasks/{task_id}/move` | write | place above `before_id` or at the end, changing the status when one is given |
+| POST | `/tasks/{task_id}/rank` | write | place it among the caller's own tasks; the task itself does not change |
+
+### 3.3.2 `cerebro-hooks`
+
+A server-side scheduler. A hook is a webhook (method, URL, headers, body, timeout, 0-3 retries) or a command (a
+command line, or a stored `.sh` script with arguments), with either `run_at` (once) or a 5-field `cron`, in an IANA
+time zone. Administrators only, reads included; writes, tests and runs need `write`.
+
+**Scheduling.** Each API process runs a scheduler (`scheduler.py`). A due hook is claimed with `FOR UPDATE SKIP
+LOCKED` and its `next_run_at` moved in the same transaction; a partial unique index allows one running run per hook.
+The next time is computed from now, so after downtime an overdue hook runs once. Runs are background tasks, at most
+`HOOKS_MAX_CONCURRENT` per process, with a heartbeat: a run that stops sending it is marked failed. DST follows cron
+(`cron.py`): a fixed-hour schedule moves a skipped time past the jump and runs a repeated time once; a schedule whose
+hour field starts with `*` follows real time.
+
+**Secrets.** Header values marked secret are encrypted with Fernet (key derived from `HOOKS_SECRET_KEY`), never
+returned or logged, redacted from stored answers, and dropped on a redirect to another origin.
+
+**Runner.** `runner/` is a separate image with no cerebro code, in the compose profile `hooks-runner`. It shares
+the network `hooks-runner` with the hooks API only, takes jobs over HTTP with `HOOKS_RUNNER_SECRET`, runs as uid
+10001 with a read-only root, a tmpfs work directory, no capabilities, `no-new-privileges` and memory, pid and CPU
+limits. Each job gets its own process group and directory and a clean environment; the group is killed at the time
+limit and when the caller hangs up. Limits: jobs share one uid, and the runner has outbound network access, the LAN
+included.
+
+| Method | Path | Scope | Purpose |
+|---|---|---|---|
+| GET | `/health` | none | database check |
+| GET | `/stats`, `/runner` | read | counts and failures of the last 24 h; whether commands can run |
+| POST | `/schedule/preview` | read | the next run times of a schedule |
+| GET, POST | `/hooks` | read, write | list; create |
+| POST | `/hooks/test` | write | run a definition once, saving nothing |
+| GET, PATCH, DELETE | `/hooks/{hook}` | read, write | by name or id |
+| POST | `/hooks/{hook}/run` | write | run now (`202`; `409` while running, `429` when busy) |
+| GET | `/hooks/{hook}/runs`, `/hooks/{hook}/runs/{run_id}` | read | history; one run with its output |
+| GET, POST | `/scripts` | read, write | list; upload |
+| GET, PUT, DELETE | `/scripts/{script}` | read, write | read; replace; delete (`409` while a hook uses it) |
 
 ### 3.4 Logs endpoints (portal)
 
@@ -819,7 +932,15 @@ when a group grants the whole module, and a `null` list in a token never widens 
 `documents.created_by` / `audit_log.agent` (default `"unknown"`) — but a
 *named* token's `name` always wins over it (it's the real, non-self-declared
 identity backing that credential). Only the root token — which has no fixed
-identity of its own — actually falls back to `X-Agent-Name`.
+identity of its own — actually falls back to `X-Agent-Name`. A `source` sent with a memory never
+replaces it: it is kept in `memories.client_source`.
+
+**Names and limits.** A `user`-level account is only listed (and offered as search candidates) the
+contexts and categories it created, holds content in or is granted by name; writing by exact slug is
+not limited by it. A slug named by a group's access can only be created or renamed to by an admin, and
+`POST /groups/{slug}/scopes` only adds slugs that exist. Searches are bounded (documents: 1000
+characters and 50 words; memory: 2000 characters; 10 seconds per query), and a full list or version
+history of more than one item answers 413 above 5,000,000 characters (`view=summary`).
 
 **Token prefixes** (cosmetic but consistent, useful for recognizing a leaked
 value's origin): `kos_` (cerebro-memory, legacy from `knowledgeos`), `cbrd_`
@@ -849,19 +970,55 @@ works against every service without any of them knowing about the others (see
 `cerebro-auth` owns the shared `cerebro_auth` schema (`users`, `groups`,
 `user_groups`, `group_scopes`, `api_tokens`) and all identity management
 (`/users`, `/groups`, `/tokens`, `/login`, `/login/password`, `/logout`,
-`/backup`). memory/docs/flows validate every request by **reading that schema
+`/backup`). memory/docs/flows/planner validate every request by **reading that schema
 directly** (same Postgres, no network hop); they never write to it. Two
 independent gates apply: what is visible (`allowed_modules` + `module_scopes`,
 shaped by `access_level` `user`/`owner`/`admin`) and who owns it
-(`owner_user_id`). See `CLAUDE.md` for the details.
+(`owner_user_id`). See `CLAUDE.md` for the details. A token of a deactivated user
+(`users.revoked_at`) is refused by every service.
+
+**Administrators are never scoped**: every service gives `admin` every module and ignores `allowed_modules` and
+`module_scopes`; `POST /tokens` refuses them for an admin. A service token is `owner` or `admin` (older `user`
+ones keep working).
+
+**The `user` level.** NULL `allowed_modules` on a token with a `user_id` (what a password
+session has) means every module; `owner_filter` limits the person to what they created. A
+service token (no `user_id`) always carries its modules (database `CHECK`), and memory is
+the only service that would read NULL as "every module" without one.
+
+**Read grants for `user`.** For each group of the person whose `group_scopes` allow the
+module *and* name categories (`module_scopes.<docs|flows>.categories`), projects
+(`module_scopes.planner.projects`) or contexts (`module_scopes.memory.contexts`), those slugs are readable whoever created the content
+(`Principal.shared_categories` / `shared_contexts`, resolved per request, intersected with
+the token's own list). A whole-module grant adds nothing. It widens reads only: get, list,
+search, browse, versions (of someone else's document, only those saved in a shared
+category), diagrams, references, redirects, runs and their events, timeline, related,
+stats, size and activity. Changing, deleting, archiving, linking memories, starting a flow
+and acting on a run still require ownership: `403` when the caller can read the thing,
+`404` when not. Disambiguations and learned preferences stay personal. The grant is by
+slug, so renaming a category takes it away until the group is updated.
+
+**Hooks** are for administrators only (§3.3.2): no owner filter and no group grants, and a token whose module list
+leaves out `hooks` is refused.
+
+**Project spaces** widen **read and write** inside the context and category a planner project owns
+(`contexts.project_slug`, `categories.project_slug`), for whoever can use that project: its creator, a member
+of a group that has the planner module and names it, or an `owner` sharing a group with the creator
+(admins need no rule). `get_principal` of memory and docs resolves them per request
+(`Principal.space_contexts` / `space_categories`), so leaving the group ends it at once. The token must be able
+to use the planner and that project; its own module, context and category limits still narrow, and `write` is
+still required. Members may change and delete what others created and edit the container's name and
+description; they cannot move someone else's document out, and nobody can archive, delete, expire or rename
+the slug of an owned container through memory or docs (`409`). Nothing outside changes. Not covered: adding
+content by exact slug is open to any account with the module, as for every container.
 
 **Editing a context or category** (`Principal.may_modify`): `contexts`,
-`categories` and `flow_categories` record `created_by_user_id`. Their `PATCH`
+`categories`, `flow_categories` and planner `projects` record `created_by_user_id`. Their `PATCH`
 is allowed to that user and to `access_level = 'admin'` (root included); group
 `owner` access does not count. A caller who can see it but may not edit it gets
 `403`; one whose scope excludes it, or a missing slug, answers as before. Rows
 with no creator (older ones, or made by a token with no user) are admin-only.
-Deleting stays admin-only, and adding content is not editing.
+Deleting stays admin-only (except what goes with a deleted project, above), and adding content is not editing.
 
 **Learned scoping** in cerebro-memory (`disambiguation_log`,
 `context_preferences`) has an `owner_user_id` and goes through the same
@@ -878,8 +1035,8 @@ same rationale as the portal-only endpoints of the other services):
 (rename), `DELETE /groups/{slug}` (memberships and scopes cascade; users stay) and
 `DELETE /groups/{slug}/members/{user}`, and `PATCH /tokens/{id}` (`{active}`: sets or clears the reversible `disabled_at`, same secret; revoking via `DELETE /tokens/{name}` stays permanent and a revoked token answers `409`). Every service that reads `cerebro_auth.api_tokens` must also check `AND disabled_at IS NULL`. `GET /users` also returns each user's `groups`.
 Users are never hard-deleted from the portal, only deactivated. The portal's
-"Users & access" screen (users and groups) and "API tokens" screen (create with
-the secret shown once, revoke; password-login session tokens hidden by default)
+Users, Groups and Tokens screens (tokens: create with the secret shown once,
+switch off, revoke; password-login session tokens hidden by default)
 are built on these and on the existing `/users`, `/groups`, `/tokens` endpoints.
 
 ### 4.3 Password login (Phase 1A)
@@ -898,35 +1055,71 @@ are built on these and on the existing `/users`, `/groups`, `/tokens` endpoints.
 - **No user enumeration**: unknown user, revoked user, token-only user and wrong
   password return the same `401`, and a dummy hash is verified so timing does not
   reveal which case it was.
-- **Brute-force lockout (per user)**: `MAX_FAILED_ATTEMPTS` (5) consecutive
-  failures lock the account for `LOCKOUT_MINUTES` (15): `429` + `Retry-After`,
-  answered *before* any password check. Success resets the counter.
-  `failed_attempts`/`locked_until` live on `users` (migration `002`).
+- **Attempt limits** (`throttle.py`, in memory, per process): an attempt is counted *before* the password is
+  checked, so parallel requests cannot exceed a limit; `429` + `Retry-After` is answered before any check.
+  `MAX_FAILED_ATTEMPTS` (5) per name and client address, `MAX_FAILED_ATTEMPTS_PER_ACCOUNT` (20) per name from any
+  address (addresses that have signed in to it are exempt) and `MAX_FAILED_ATTEMPTS_PER_ADDRESS` (30) per public
+  address, each for `LOCKOUT_MINUTES` (15). Unknown names are counted like existing ones. argon2 runs in a pool of
+  4 threads. `users.failed_attempts`/`locked_until` (migration `002`) are no longer used.
+- **Client address**: the first address of `X-Forwarded-For`, read from the right, that is not in `TRUSTED_PROXIES`.
+  The gateway believes no incoming `X-Forwarded-For` unless `CEREBRO_TRUSTED_PROXIES` says so; then a shared private
+  address is never limited across names.
 - **`POST /users/{name}/password`**: admin sets anyone's; any other user may only
   change their own and must send `current_password` (verified with the same
-  lockout). A change clears the lockout and revokes all the user's sessions.
+  lockout). A change clears the lockout and revokes all the user's sessions, and deletes their OAuth refresh tokens
+  and pending authorization codes. An admin changing their own password may omit `current_password`, but one that
+  is sent is verified.
 - **Sessions without expiry.** `POST /login/password` accepts `remember: true` (the CLI sends it; the portal does
   not). The session is minted with `expires_at = NULL`. Logout, a password change, revoking or disabling the token
   and disabling the user end it at once. OAuth refresh tokens have no expiry either (migration
   `006_non_expiring_sessions.sql`); the cleanup of old sessions keeps any row a refresh token still points to, so
   a later password change still reaches that connection. A saved login or refresh token that leaks stays valid
-  until revoked. For the master user, changing `ADMIN_PASSWORD` does **not** end existing sessions or connections:
-  revoke their `session:<user>:*` tokens, or rename or remove `ADMIN_USER`.
+  until revoked. For the master user, a change of `ADMIN_USER` or `ADMIN_PASSWORD` (or their removal) closes its
+  sessions and connections at the next start: `sync_master_credentials` compares them with an argon2 hash kept in
+  `master_credentials` (migration `008`). The first start only records them.
 
 - **`POST /logout`**: revokes the calling token if (and only if) it is a session;
   the root token and ordinary named tokens cannot be logged out.
 - **Bootstrap**: existing users have no password; an admin (or the root token)
   runs `cerebro user set-password NAME`.
+- **Session origin** (migration `007_session_origin.sql`): `api_tokens.origin` is `portal`, `cli`, `mcp` or NULL
+  (unknown: sessions from before the migration, or a client that does not say). `POST /login/password` takes
+  `origin` (`portal`|`cli`); `remember: true` without it counts as `cli` (older CLIs). OAuth sessions are `mcp`.
 - **No MCP tool** exposes passwords, on purpose.
-- Known limits (see the audit report): the lockout is per account, so someone can
-  lock a known username out (availability trade-off); there is no per-IP rate
-  limit — put one in the reverse proxy if the gateway is exposed.
+- Known limits: someone with several addresses can fill the per-account limit and keep a name from signing in from
+  a new address. Without `CEREBRO_TRUSTED_PROXIES` behind a reverse proxy, every client shares the proxy's address,
+  so anyone can block a name for everybody for 15 minutes.
 
 ---
 
+### 4.3.1 Self-service account (`account.py`)
+
+The portal's "My account" screen (`/account`, reached from the account menu; the gateway serves it as part of the
+portal). The identity is always the one of the calling token; no route takes a user name. The root token and
+service tokens have no account (`403`).
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/me` | `{name, email, access_level, groups, created_at, is_master}` |
+| PATCH | `/me` | `{email}`; empty or `null` clears it. Format checked, unique ignoring case (`409`). Master: `403` |
+| GET | `/me/sessions` | live sessions and OAuth connections: `{id, origin, created_at, expires_at, current}` |
+| DELETE | `/me/sessions/{id}` | `204`; `404` for an unknown id or someone else's, `409` for the current one |
+| DELETE | `/me/sessions` | closes everything but the caller's own session or connection; `{closed}` |
+
+- A user's API tokens may read `/me` and `/me/sessions`; the three writes need a **session token**.
+- An OAuth **connection** is its refresh token: `oauth_refresh_tokens.connection_id` (migration `007`) is kept
+  across rotations and is the id listed, so a connector whose access token expired is still shown (with no expiry)
+  and can be closed. Closing it revokes the access session and deletes the refresh token. A refresh revokes
+  nothing else but expires the previous access session. Password changes, closes and OAuth token grants of one
+  account are serialized with an advisory lock (`lock_account`), so a refresh in flight cannot outlive a close.
+- The email is only stored and shown (and searched by admins); it is not used to sign in, by password or OAuth.
+  It is **not verified**, uniqueness is enforced by `PATCH /me` only (no database constraint, and the admin
+  `POST /users` and `PATCH /users/{name}` do not check it), and the `409` tells a signed-in user that an address
+  is in use.
+
 ### 4.4 Master user (environment)
 
-`ADMIN_USER` / `ADMIN_PASSWORD` define a master user that exists only in the environment (`passwords.py`: `master_configured`, `is_master_name`, `_check_master_password`). `password_login` checks it first: a constant-time comparison (`hmac.compare_digest`) against the configured password, then mints a normal session token `session:<user>:<hex>` with `user_id = NULL`, `access_level = 'admin'` and `allowed_modules = [memory, docs, flows]` (the token carries its own level because there is no user row; see the `api_tokens` CHECK constraints). Same 401 for any bad credential; throttling is an in-memory counter per process (`max_failed_attempts` / `lockout_minutes`, 429 + `Retry-After`) that a restart resets. `POST /users` rejects the master's name with 409, and `set-password` finds no row to change: rotating means editing `.env` and restarting. Needs at least `MIN_PASSWORD_LENGTH` characters or it is treated as unset. Tests: `tests/test_master_user.py`.
+`ADMIN_USER` / `ADMIN_PASSWORD` define a master user that exists only in the environment (`passwords.py`: `master_configured`, `is_master_name`, `_check_master_password`). `password_login` checks it first: a constant-time comparison (`hmac.compare_digest`) against the configured password, then mints a normal session token `session:<user>:<hex>` with `user_id = NULL`, `access_level = 'admin'` and `allowed_modules = [memory, docs, flows]` (the token carries its own level because there is no user row; see the `api_tokens` CHECK constraints). Same 401 for any bad credential and the same attempt limits as any account. `POST /users` rejects the master's name with 409, and `set-password` finds no row to change: rotating means editing `.env` and restarting. Needs at least `MIN_PASSWORD_LENGTH` characters or it is treated as unset. Tests: `tests/test_master_user.py`.
 
 ### 4.5 Portal session lifecycle
 
@@ -1058,7 +1251,7 @@ of `cerebro-clients`' `FlowsClient`) must follow:
 ## 6. The internal gateway (`gateway/`)
 
 `gateway/Caddyfile` + the `gateway` service in `compose.yaml` (image
-`caddy:2-alpine`, `full` profile, depends on all three APIs being healthy).
+`caddy:2-alpine`, `full` profile, depends on every API being healthy).
 Its only job is path-prefix routing to a single exposed port
 (`CEREBRO_GATEWAY_HOST_PORT`, default 8080):
 
@@ -1070,31 +1263,63 @@ Its only job is path-prefix routing to a single exposed port
 	handle_path /api/memory/* { reverse_proxy cerebro-memory-api:8000 }
 	handle_path /api/docs/*   { reverse_proxy cerebro-docs-api:8000 }
 	handle_path /api/flows/*  { reverse_proxy cerebro-flows-api:8000 }
+	handle_path /api/planner/* { reverse_proxy cerebro-planner-api:8000 }   # no legacy alias
+	handle_path /api/hooks/*   { reverse_proxy cerebro-hooks-api:8000 }     # no legacy alias
 	handle_path /api/auth/*   { reverse_proxy cerebro-auth-api:8000 }
 
-	handle /api  { redir /api/ 308 }
-	handle /api/ { root * /srv/apidocs; rewrite * /index.html; file_server }   # Swagger UI page
-	handle_path /api/vendor/* { root * /srv/apidocs/vendor; file_server }
+	@api_reference path /api /api/
+	handle @api_reference { redir * /docs/api 302 }   # the API reference is in the docs site
 
 	handle /mcp* { reverse_proxy cerebro-mcp:8000 { flush_interval -1 } }      # MCP over HTTP
 
-	# legacy aliases (same backends, no /api): /memory /docs /flows /auth, and /install/*
+	# legacy aliases (same backends, no /api): /memory /flows /auth, and /install/*
+	@docs_api path /docs/health /docs/categories /docs/categories/* /docs/documents /docs/documents/* ...
+	handle @docs_api { uri strip_prefix /docs; reverse_proxy cerebro-docs-api:8000 }   # docs API alias
 	# everything else: the web portal
 }
 ```
 
 (Abbreviated: `gateway/Caddyfile` is the source of truth.) Public layout: the four
-APIs live under **`/api/<service>`**; `/api/` is the API documentation; `/mcp` is the MCP
+APIs live under **`/api/<service>`**; `/api` and `/api/` redirect to the API reference (`/docs/api`); `/mcp` is the MCP
 server; the old `/<service>` prefixes remain **aliases** of the same backends so existing
 deployments, scripts and saved CLI logins keep working; everything else is the portal.
 
-**`/api/` documentation** (`gateway/apidocs/`): one static page with a short how-to (base URL,
-bearer token, a sign-in box that fetches a 12 h session token, the `curl` form) and one tab per
-service. Each tab fetches the service's own `/api/<service>/openapi.json`, rewrites `servers` to
-`/api/<service>` (behind the gateway the service is not at the root) and drops the per-operation
-`authorization` header parameter in favour of the token box, then renders it with Swagger UI. Swagger
-UI (`swagger-ui-dist` 5.17.14: CSS + bundle, Apache-2.0) is **vendored** in `gateway/apidocs/vendor/`
-so the page works without internet access. The token lives only in `sessionStorage` of that tab.
+**`/docs` is shared.** It is both the documentation site and the old alias of the docs API, so it is
+not forwarded as a whole: the `@docs_api` matcher lists the API's top-level routes (`health`,
+`stats`, `size`, `activity`, `categories*`, `documents*`, `openapi.json`), which reach
+`cerebro-docs-api` with the prefix stripped, and every other path under `/docs` goes to the portal.
+A new top-level route in `cerebro-docs` must be added to that matcher to be reachable through the
+alias (`/api/docs/...` needs nothing), and no documentation section may take one of those names.
+
+**The documentation site** (`packages/cerebro-portal`) is a second Vite entry (`docs.html`,
+`src/docs/`) in the portal image; `nginx.conf` answers `/docs` and `/docs/*` with `docs.html`. It is
+public; only its API section calls the APIs. Pages are Markdown files in `content/docs/<section>/<page>.md`, bundled at
+build time; `src/docs/manifest.ts` sets the sections, their order and the grouping of pages, and
+each page has the address `/docs/<section>/<page>`.
+
+**The API reference** (`/docs/api`, `src/docs/api/`) is a section of that site: an overview page
+(Markdown) and one page per endpoint, `/docs/api/<service>/<operation function>`, built in the browser
+from each service's `/api/<service>/openapi.json`, so it shows what the running instance serves; a
+service that does not answer only takes its own endpoints with it. The summaries, descriptions and
+tags are written in the FastAPI routes and models (English). The Spanish edition is
+`content/docs/es/api-reference.json`, keyed by service, `operationId` and `Model.field`;
+`packages/cerebro-cli/tests/test_api_reference_translations.py` fails when an operation, parameter,
+field or tag lacks either language. **Try it** sits in the shell's side panel: it sends same-origin
+requests with a token the reader types, which is kept in memory only (never stored), asks before
+deleting or cutting something off, and offers "Copy as cURL" with `$CEREBRO_TOKEN` in place of the token.
+
+**Forwarded headers.** The gateway keeps an incoming `X-Forwarded-For` only from `CEREBRO_TRUSTED_PROXIES`
+(none by default). The scheme is handled apart: a `map` passes `X-Forwarded-Proto: https` on to
+`cerebro-auth` and `cerebro-mcp` whoever sends it, so discovery announces `https` behind a TLS proxy. Keep
+the `Host` header in the outer proxy. **Portal headers.** `packages/cerebro-portal/nginx.conf` sends the
+`Content-Security-Policy` (same origin only, no inline script: the theme is `public/theme.js`),
+`nosniff`, `X-Frame-Options` and `Referrer-Policy` at server level. The APIs serve `openapi.json` but no
+Swagger or ReDoc page.
+
+**Pinned dependencies.** `scripts/lock_python.py` (needs `uv`) writes `requirements-dev.lock` (CI) and a
+`requirements.lock` with hashes per image and for the CLI binary; rerun it after changing a
+`pyproject.toml`. `tests/test_supply_chain.py` of `cerebro-cli` checks locks, pinned actions, install
+scripts and documented install commands.
 
 **`/mcp`** is the `cerebro-mcp` container (`python -m cerebro_mcp.http`, image built from the repo
 root because it needs `cerebro-clients`): the same tools as the stdio server, over streamable HTTP,
@@ -1114,16 +1339,16 @@ server (authorization code + PKCE S256, public clients), reached through the gat
 |---|---|
 | Challenge | `401` from `/mcp` with `WWW-Authenticate: Bearer resource_metadata=".../.well-known/oauth-protected-resource/mcp"` |
 | Discovery (RFC 9728 / 8414) | `/.well-known/oauth-protected-resource[/mcp]` and `/.well-known/oauth-authorization-server` (Caddy `handle /.well-known/oauth-*` -> `cerebro-auth`) |
-| Registration (RFC 7591) | `POST /api/auth/oauth/register`, open to any client (standard OAuth, so every MCP provider connects); redirect must be https, loopback http or an app scheme (`cursor://`); `javascript:`/`data:`/`file:`/plain http are refused, and `OAUTH_REDIRECT_ALLOWLIST` can narrow it to given prefixes |
-| Sign-in | `GET/POST /api/auth/oauth/authorize`: centred card in the portal's palette; a script reads the portal session from `localStorage` (same origin) and, when it is live, shows the user with **Confirm connection**, which posts that session token; otherwise username + password (same lockout as `/login/password`) |
-| Tokens | `POST /api/auth/oauth/token` (form-encoded): `authorization_code` (60 s, single use, PKCE) and `refresh_token` (no expiry, rotated: the old one is deleted by the exchange) |
+| Registration (RFC 7591) | `POST /api/auth/oauth/register`, open to any client (standard OAuth, so every MCP provider connects); redirect must be https, loopback http or an app scheme (`cursor://`); `javascript:`/`data:`/`file:`/plain http are refused, addresses with user information or a non-ASCII or encoded host are refused, and `OAUTH_REDIRECT_ALLOWLIST` can narrow it (matched by scheme, host, port and path segments, at registration and authorization). At most 10 addresses of 2,000 characters, 16 KB bodies, 30 registrations an hour per public address |
+| Sign-in | `GET/POST /api/auth/oauth/authorize`: centred card in the portal's palette; a script reads the portal session from `localStorage` (same origin) and, when it is live, shows the user with **Confirm connection**, which posts that session token; otherwise username + password (same attempt limits as `/login/password`) |
+| Tokens | `POST /api/auth/oauth/token` (form-encoded): `authorization_code` (60 s, single use, PKCE) and `refresh_token` (no expiry, rotated: using the old one again after 30 s closes the connection, migration `009`) |
 
 The access token **is an ordinary session token** (`session:<user>:<hex>`, 12 h), so memory, docs,
 flows and auth validate it with no change and revoking/disabling it works as for any session.
 Codes and refresh tokens are stored hashed; a refresh re-checks that the user is still active (or
 that the master is still configured), and refuses when the session token issued with it
 (`oauth_refresh_tokens.session_token_hash`, migration `005`) was revoked or disabled. Registration is
-bounded (unused clients purged after a day, 1000 kept). "Confirm connection" accepts only live session tokens
+bounded (unused clients purged after a day; past 1000 unused ones the oldest is dropped). "Confirm connection" accepts only live session tokens
 opened in the portal (`api_tokens.origin = 'portal'`, migration `007`; the portal sends
 `origin: "portal"` to `/login/password`, a `remember` login defaults to `cli` and connector tokens are
 `mcp`), so no CLI, connector or service token can be turned into a new connection. `cerebro-mcp` additionally asks `POST /login` of
@@ -1131,11 +1356,11 @@ opened in the portal (`api_tokens.origin = 'portal'`, migration `007`; the porta
 HTTP `401` for the connector to use its refresh token; if the auth service is unreachable the
 request goes on and the APIs decide. The external address in the metadata is `CEREBRO_PUBLIC_URL`
 (passed to both services; `PUBLIC_URL` in `cerebro-auth`) or, when empty, the forwarded headers.
-The routes are `include_in_schema=False`, so Swagger and Postman do not list them.
+The routes are `include_in_schema=False`, so the API reference and Postman do not list them.
 
 
 `handle_path` **strips the prefix** before forwarding: `/api/memory/contexts`
-(or the alias `/memory/contexts`) reaches `cerebro-memory-api` as `/contexts`; `/docs/categories` reaches
+(or the alias `/memory/contexts`) reaches `cerebro-memory-api` as `/contexts`; the alias `/docs/categories` reaches
 `cerebro-docs-api` as `/categories`; `/flows/flows/INC-1` reaches
 `cerebro-flows-api` as `/flows/INC-1` — the repeated `flows` segment there is
 that API's own top-level resource (`GET /flows/{code}`), not a routing
@@ -1171,7 +1396,7 @@ token into `token`. Run it after any endpoint/contract change; CI runs it with `
 ## 7. Testing conventions
 
 Every package with an integration suite (`cerebro-memory`, `cerebro-docs`,
-`cerebro-flows`, `cerebro-cli`, and transitively `cerebro-clients`) isolates
+`cerebro-flows`, `cerebro-planner`, `cerebro-hooks`, `cerebro-cli`, and transitively `cerebro-clients`) isolates
 its tests against an **ephemeral** `cerebro_test` database, dropped and
 recreated in a `pytest_configure` hook (`tests/conftest.py`) — deliberately
 *not* a fixture, because `api.py` instantiates `app = create_app()` at module
@@ -1185,16 +1410,101 @@ Postgres/Redis, the integration suites skip cleanly rather than failing.
 logical database (`/15`).
 
 ```bash
+pip install -r requirements-dev.txt   # once, from the root: never one package alone
 cd packages/<package>
-pip install -e ".[dev]"
 pytest
 ```
 
 The portal (`cerebro-portal`) has no database: its checks run in the `portal` job of
 `.github/workflows/tests.yml`, parallel to the Python suites — and locally with
 `pnpm install && pnpm typecheck && pnpm test && pnpm build` from `packages/cerebro-portal`
-(`pnpm test` includes the en/es translation parity test). The job rewrites the Ixchel ssh
-URL in the lockfile to anonymous https, like the portal's Dockerfile.
+(`pnpm test` includes the en/es translation parity test). Every dependency comes from the npm registry or
+from `vendor/`, so neither the job nor the portal's Dockerfile needs git.
+
+The signed-in portal is Tabdeck UI's `AppShell` (`src/components/Shell.tsx`). The URL is the
+source of truth for the active tab (`/` is Home); `src/lib/shell.ts` maps routes to panels as pure
+functions and keeps what a URL cannot carry (open tabs, the last query string of each, the selected
+category, sidebar sizes) in `localStorage` under `cerebro.shell.<user>`. Each panel has one card
+without header holding its page, and a panel picked in the sidebar or the search is rewritten to
+that card. Only the active tab's page is mounted, because pages read their state from the query
+string (document tabs are the exception, below); the router runs with `useTransitions={false}` so tabs and URL change in the same render. A
+new screen needs its path and panel in `lib/shell.ts`, and its entry in `PANEL_UI`. Routes of modules the session cannot see, and administration routes for
+non-admins, redirect to `/`. The Home (`src/pages/Dashboard.tsx`) draws its charts with
+`tabdeck-ui/charts`.
+
+The Memory screens (`src/pages/Contexts.tsx` at `/contexts`, `src/pages/Records.tsx` at
+`/memories`; Records keeps the panel id `memory`, which browsers have stored) run to the edges of the
+view (`flush` in `PANEL_UI`) and are laid out by `src/components/SplitView.tsx`: the page and a side
+panel that docks beside it, or covers it when there is no room. They use `tabdeck-ui/data` (cards,
+table, view switch) and `src/screens.css`. Since only the active tab is mounted, unsaved form values
+and which form was open are kept in memory by `src/lib/drafts.ts`, which also drives the discard,
+reload and sign-out warnings. Context counts come from `GET /memory/stats`, so they follow the
+caller's ownership. `localStorage` keeps `cerebro.memory.pageSize`, `cerebro.memory.contextsView` and
+`cerebro.sidePanelWidth`, plus the column layout of each table (`cerebro.memory.contextsColumns`,
+`cerebro.memory.recordsColumns`). Archiving a context has no API yet: its controls are disabled.
+
+The Documents screens (`src/pages/Categories.tsx` at `/documents/categories`, `src/pages/Documents.tsx`
+at `/documents`) are built the same way and share those parts (`listParts.tsx`, `parts.tsx`,
+`SplitView`, `useColumnLayout`); `localStorage` keeps `cerebro.docs.categoriesView`,
+`cerebro.docs.categoriesColumns` and `cerebro.docs.listColumns`. `?category=<slug>` filters the list.
+A document is a Tabdeck *item tab* (`renderItem`, `src/components/DocumentTab.tsx`) at
+`/documents?doc=<category>/<slug>`: its tab id is a stable key (`doc:d1`), and the address behind it
+is kept in the shell state, so a rename or move updates the same tab. Item tabs stay mounted once
+visited, so their editor state and scroll survive switching. The shell state is controlled by the
+portal, which is how closing a tab with unsaved changes asks first. Headings, anchors and the table
+of contents come from `src/lib/outline.ts`. Its side bar takes its width, resize handle and narrow
+layout from `useSidePanel` (`SplitView.tsx`), the same as the docked panels. Archiving a category has no API yet.
+
+The Flows screens are `src/pages/FlowCategories.tsx` (`/workflows/categories`), `src/pages/Flows.tsx`
+(`/workflows`; its panel id stays `workflows`, which browsers have stored) and `src/pages/Runs.tsx`
+(`/workflows/runs`; `?run=<id>` opens the side panel, `?flow=<code>` narrows the list). A flow is an item
+tab (`src/components/FlowTab.tsx`) at `/workflows?flow=<code>`, sharing the tab ids, the unsaved-changes
+guard and `useSidePanel` with documents. The old `/workflows?tab=runs` redirects to `/workflows/runs`
+(`redirectFor` in `lib/shell.ts`, which also converts a saved shell state). `localStorage` keeps
+`cerebro.flows.categoriesView`, `cerebro.flows.categoriesColumns`, `cerebro.flows.listColumns`,
+`cerebro.flows.pageSize`, `cerebro.runs.listColumns` and `cerebro.runs.pageSize`. Archiving a flow
+category has no API yet.
+
+The Administration screens are `src/pages/Users.tsx` (`/admin`, `?user=<name>`), `src/pages/Groups.tsx`
+(`/admin/groups`, `?group=<slug>`), `src/pages/ApiTokens.tsx` (`/admin/tokens`, `?token=<id>`),
+`src/pages/Logs.tsx` and `src/pages/Backup.tsx`, with the same `SplitView` and table parts;
+`src/components/useListPanel.tsx` holds the selection in the URL and the unsaved-changes guard, and
+`src/lib/adminForms.ts` the form and filter logic. The old `/admin?tab=groups` and `/admin?group=<slug>`
+redirect to `/admin/groups` (`redirectFor`). Passwords and new token secrets live only in component
+state, never in drafts or storage; `holdUnsaved` (`lib/drafts.ts`) still makes leaving ask first.
+`localStorage` keeps `cerebro.admin.groupsView` and the column layout of the three tables.
+
+Theme and language preferences have one owner, `src/lib/preferences.ts`: `localStorage`
+`cerebro.themePreference` (`light`, `dark`, `system`) and `cerebro.langPreference` (`en`, `es`,
+`system`), where a missing value means `system`. The older `cerebro.theme` and `cerebro.lang` held
+auto-detected values, so they are removed on load and never read. It toggles the `dark` class, follows `prefers-color-scheme`, the
+browser language and other tabs, and i18next takes its language from it; `TabdeckProvider` takes
+the painted theme (`subscribePaint`, so the shell changes inside the cross-fade) and that language. The inline script in
+`index.html` applies the theme before the bundle loads; `preferences.test.ts` keeps both rules equal.
+Later theme changes cross-fade with a view transition, or with the `.theme-fade` transitions of
+`index.css` where the browser lacks it, and swap at once under `prefers-reduced-motion`.
+
+The sign-in screen is drawn at 1600x900. When the window allows a scale of at least 0.8
+(`src/lib/canvas.ts`) the whole canvas is zoomed to fit and centred; otherwise the fluid layout
+applies. Inside the canvas avoid viewport units, and use the `short:` variant (excluded there) for
+short-window spacing.
+
+The version shown on the sign-in screen is `version` in the portal's `package.json`, injected by
+Vite (its Docker build context is only that folder); `version.test.ts` fails when it differs from the
+newest release heading in `CHANGELOG.md`. The portal's fonts (IBM Plex) come from the
+`@fontsource` packages, so they are part of the build.
+
+The colors, radii and base rules of both pages are the portal's own, in `src/index.css`: CSS variables
+per theme (`:root` and `.dark`) exposed as Tailwind utilities. Confirmations are Tabdeck UI's
+`ConfirmDialog`, wrapped by `Confirm` (`src/components/parts.tsx`) and restyled in `src/screens.css`.
+
+Tabdeck UI (the React library of the portal's shell and of all its screens) is not
+published to npm, so its built package is committed as
+`packages/cerebro-portal/vendor/tabdeck-ui-<version>.tgz` and referenced with a `file:`
+dependency; the Dockerfile copies `vendor/` before installing. To update it, replace the tarball
+(built without source maps) and run `pnpm add ./vendor/tabdeck-ui-<version>.tgz`, which records the new checksum in the
+lockfile (required even when the version number does not change). Once the library is on npm,
+the dependency becomes a normal version range and `vendor/` goes away.
 
 This mechanism, and the CLI/branching/merge-approval workflow rules around it,
 are documented in full in `CLAUDE.md` — this manual doesn't duplicate that
@@ -1202,7 +1512,7 @@ content.
 
 ---
 
-## 8. Extending the ecosystem: adding a 7th module
+## 8. Extending the ecosystem: adding a module
 
 Following the four-layer pattern (§1.3), adding a new service — call it
 `cerebro-widgets` — looks like:
@@ -1265,3 +1575,12 @@ If the new module's auth needs turn out to require cross-service knowledge
 (e.g. "can this token see widgets *and* docs"), that's exactly the gap §4.2's
 planned `cerebro_auth` unification is meant to close — don't build a one-off
 bridge for it in the meantime without checking the living design doc first.
+
+## Calendar synchronization
+
+`cerebro-calendar` keeps two-way copies of events from Google, Microsoft and CalDAV. `engine.py` does the exchange
+(pull, then push) under a per-calendar lease; `remote/` holds one client per provider; `oauth.py` the PKCE sign-in,
+token refresh and the Microsoft certificate assertion; `connections.py` the endpoints. Deletions are sent only from
+the `deletions` table, written by an explicit delete, and rows are removed locally only after a complete listing.
+Credentials are encrypted with `CALENDAR_SECRET_KEY`; CalDAV addresses go through the importer's SSRF guard
+(`fetcher.py`). Providers are faked in `tests/fakes.py`: no test reaches them.

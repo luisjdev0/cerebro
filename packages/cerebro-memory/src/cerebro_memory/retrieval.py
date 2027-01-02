@@ -15,9 +15,20 @@ from cerebro_memory.embeddings import EmbeddingProvider
 
 _COLUMNS = """
     m.id, m.context_id, c.slug AS context, m.type, m.title, m.content,
-    m.importance, m.confidence, m.source, m.status, m.superseded_by,
-    m.occurred_at, m.created_at, m.updated_at
+    m.importance, m.confidence, m.source, m.client_source, m.status, m.superseded_by,
+    m.occurred_at, m.created_at, m.updated_at, m.expires_at
 """
+
+
+# A short-term memory past its expiry is left out of current views, never deleted.
+NOT_EXPIRED = "(m.expires_at IS NULL OR m.expires_at > now())"
+
+# A context past its expiry counts as archived since that moment. Both on `contexts c`.
+CONTEXT_ARCHIVED_AT = "coalesce(c.archived_at, CASE WHEN c.expires_at <= now() THEN c.expires_at END)"
+CONTEXT_LIVE = "(c.archived_at IS NULL AND (c.expires_at IS NULL OR c.expires_at > now()))"
+
+# Database time a search query may take; asyncpg cancels it on the server.
+SEARCH_TIMEOUT_SECONDS = 10
 
 
 class UnknownContextError(LookupError):
@@ -49,6 +60,21 @@ def _vector_literal(vec: list[float]) -> str:
     return "[" + ",".join(f"{v:.10f}" for v in vec) + "]"
 
 
+def owned_memory_condition(owner_filter: dict[str, Any] | None, params: list[Any]) -> str | None:
+    """SQL ownership gate on `memories m` joined to `contexts c` (appends its parameters to
+    `params`), or None when unrestricted. `or_contexts` (see `Principal.read_filter`) adds the
+    contexts shared with the caller."""
+    if owner_filter is None:
+        return None
+    ids = owner_filter["user_id_in"] if "user_id_in" in owner_filter else [owner_filter["user_id"]]
+    params.append(list(ids))
+    condition = f"m.owner_user_id = ANY(${len(params)}::uuid[])"
+    if owner_filter.get("or_contexts"):
+        params.append(list(owner_filter["or_contexts"]))
+        condition = f"({condition} OR c.slug = ANY(${len(params)}::text[]))"
+    return condition
+
+
 async def hybrid_search(
     pool: asyncpg.Pool,
     embedding_provider: EmbeddingProvider,
@@ -62,6 +88,7 @@ async def hybrid_search(
     rrf_k: int = 60,
     allowed_contexts: list[str] | None = None,
     owner_filter: dict[str, Any] | None = None,
+    include_expired: bool = False,
 ) -> list[dict[str, Any]]:
     """Run vector + full-text search under the given filters and fuse with RRF.
 
@@ -101,16 +128,16 @@ async def hybrid_search(
         elif allowed_contexts is not None:
             params.append(list(allowed_contexts))
             filters.append(f"c.slug = ANY(${len(params)}::text[])")
+        if context_id is None:  # an archived context is searched only when it is named
+            filters.append(CONTEXT_LIVE)
+        if not include_expired:
+            filters.append(NOT_EXPIRED)
         if type_:
             params.append(type_)
             filters.append(f"m.type = ${len(params)}")
-        if owner_filter is not None:
-            if "user_id" in owner_filter:
-                params.append(owner_filter["user_id"])
-                filters.append(f"m.owner_user_id = ${len(params)}")
-            elif "user_id_in" in owner_filter:
-                params.append(list(owner_filter["user_id_in"]))
-                filters.append(f"m.owner_user_id = ANY(${len(params)}::uuid[])")
+        owned = owned_memory_condition(owner_filter, params)
+        if owned:
+            filters.append(owned)
         where_clause = " AND ".join(filters)
 
         query_vector = await embedding_provider.embed_query(query)
@@ -123,7 +150,9 @@ async def hybrid_search(
             ORDER BY m.embedding <=> ${len(params) + 1}::vector
             LIMIT ${len(params) + 2}
         """
-        vector_rows = await conn.fetch(vec_sql, *params, vec_literal, candidate_pool)
+        vector_rows = await conn.fetch(
+            vec_sql, *params, vec_literal, candidate_pool, timeout=SEARCH_TIMEOUT_SECONDS
+        )
 
         fts_sql = f"""
             SELECT {_COLUMNS}
@@ -137,7 +166,7 @@ async def hybrid_search(
             ) DESC
             LIMIT ${len(params) + 2}
         """
-        fts_rows = await conn.fetch(fts_sql, *params, query, candidate_pool)
+        fts_rows = await conn.fetch(fts_sql, *params, query, candidate_pool, timeout=SEARCH_TIMEOUT_SECONDS)
 
     rows_by_id: dict[str, asyncpg.Record] = {str(r["id"]): r for r in vector_rows}
     for row in fts_rows:

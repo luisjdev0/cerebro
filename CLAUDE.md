@@ -17,11 +17,13 @@ Modules (each an independent Python package under `packages/`):
 | `cerebro-memory` | Semantic/episodic/procedural/decision memory, with a Context Engine (automatic scoping) | 8000 |
 | `cerebro-docs` | Complete markdown documents, categories, versioning, redirects | 8000 |
 | `cerebro-flows` | Step-by-step workflow execution engine ("traffic light"), Redis + Postgres | 8000 |
-| `cerebro-auth` | Owns the shared `cerebro_auth` schema (users, groups, tokens); memory/docs/flows validate every request against it directly | 8000 |
-| `cerebro-clients` | Shared thin httpx SDK (`MemoryClient`/`DocsClient`/`FlowsClient`/`AuthClient`) — no business logic | — |
-| `cerebro-mcp` | Single MCP server (`FastMCP`; stdio, and streamable HTTP at the gateway's `/mcp`: OAuth sign-in for connectors or a token header) exposing `memory_*`/`docs_*`/`flow_*`/`auth_*` as tools | — |
+| `cerebro-planner` | Projects, ordered stages and tasks (kanban board); progress and stage state derived from the tasks | 8000 |
+| `cerebro-hooks` | **Administrators only**: webhooks and commands that run once or by cron. Commands run in `cerebro-hooks-runner`, a separate container with no credentials, off by default (compose profile `hooks-runner`) | 8000 |
+| `cerebro-auth` | Owns the shared `cerebro_auth` schema (users, groups, tokens); memory/docs/flows/planner/hooks validate every request against it directly | 8000 |
+| `cerebro-clients` | Shared thin httpx SDK (`MemoryClient`/`DocsClient`/`FlowsClient`/`PlannerClient`/`HooksClient`/`AuthClient`) — no business logic | — |
+| `cerebro-mcp` | Single MCP server (`FastMCP`; stdio, and streamable HTTP at the gateway's `/mcp`: OAuth sign-in for connectors or a token header) exposing `memory_*`/`docs_*`/`flow_*`/`planner_*`/`hooks_*`/`auth_*` as tools | — |
 | `cerebro-cli` | CLI (`cerebro <module> <subcommand>`) on top of `cerebro-clients`; interactive layer (`rich` + `questionary`) that walks the argparse tree | — |
-| `cerebro-portal` | Web portal (React + Vite + TS + Tailwind, Ixchel components); static SPA served by nginx behind the gateway, talks to the same APIs and session tokens | 80 (internal, via the gateway) |
+| `cerebro-portal` | Web portal (React + Vite + TS + Tailwind, Tabdeck UI components); static SPA served by nginx behind the gateway, talks to the same APIs and session tokens | 80 (internal, via the gateway) |
 
 Each internal API runs on port 8000 inside its container; `compose.yaml` maps
 each one to a different host port via `.env` (`CEREBRO_MEMORY_HOST_PORT`, etc. —
@@ -32,10 +34,10 @@ never hardcode ports, everything is `${VAR:-default}`).
 Every new feature in a module follows the same path, in this order:
 
 1. **SQL migration** (`packages/<package>/db/migrations/`) — each service has its
-   own Postgres schema (`cerebro_memory`, `cerebro_docs`, `cerebro_flows`), all in
+   own Postgres schema (`cerebro_memory`, `cerebro_docs`, `cerebro_flows`, `cerebro_planner`, `cerebro_hooks`), all in
    the **same** shared Postgres instance (`pgvector/pgvector:pg17`).
 2. **FastAPI API** (`packages/<package>/src/<package>/api.py`) — token auth
-   (`Authorization: Bearer`). memory/docs/flows validate every request by reading
+   (`Authorization: Bearer`). memory/docs/flows/planner/hooks validate every request by reading
    the shared `cerebro_auth` schema directly (cross-schema query, same Postgres,
    no network hop) — see "Auth model" below. `cerebro-auth` itself is the one
    service that owns token/user/group management (`POST /tokens`, `/users`,
@@ -63,10 +65,13 @@ gets to run). The hook drops/recreates `cerebro_test` and overrides
 reachable Postgres/Redis, suites skip cleanly (they don't fail).
 
 ```bash
+pip install -r requirements-dev.txt   # once, from the root: never one package alone
 cd packages/<package>
-pip install -e ".[dev]"
 pytest
 ```
+
+Python dependencies are pinned: after changing those of a `pyproject.toml`, run `python scripts/lock_python.py`
+(needs `uv`) and commit the locks. GitHub Actions are pinned to commit ids.
 
 ## Expected workflow (important, not just a suggestion)
 
@@ -78,19 +83,39 @@ pytest
   `[Unreleased]` until then (a new version heading on `main` publishes a release).
 - **Every change updates the docs and `CHANGELOG.md`** (README, DEPLOY,
   `docs/technical-manual.md`, `docs/user-manual.md`, this file when conventions change).
+- **`README.md` is the front page of the repository and must be kept current.** A new module, feature
+  or screen updates its introduction, package table, diagram and links in the same change, not only
+  the detailed docs.
+- **The documentation site must follow the behavior.** The public pages at `/docs`
+  (`packages/cerebro-portal/content/docs/`) are written by hand, in English
+  (`content/docs/en/`) and Spanish (`content/docs/es/`), an exception to "everything is in English".
+  Update both in the same change that alters what they describe. A Spanish heading keeps the English
+  anchor (`## Heading in Spanish {#english-anchor}`), and `src/docs/docs.test.ts` fails when the two drift. They
+  are public: no real hostnames, addresses or personal data. Diagrams are ```` ```mermaid ```` blocks.
+  The changelog page (`server/changelog`) is `CHANGELOG.md` itself: never copy entries into its `.md`.
+- **The data model pages must follow the migrations.** Any change to a table, column, constraint or index
+  updates `content/docs/{en,es}/architecture/data-*.md` in the same change.
+  `packages/cerebro-cli/tests/test_data_model_docs.py` compares every table and column (type, nullability,
+  default) with a database built from the migrations and fails when they differ.
 - **The skill must follow the MCP tools.** `skills/cerebro/` (`SKILL.md` + `references/*.md`) is
   what teaches a model to use the MCP tools, and it is not generated. Whenever you add, remove,
-  rename or change the behavior of a `memory_*`/`docs_*`/`flow_*`/`auth_*` tool, update the skill in the
+  rename or change the behavior of a `memory_*`/`docs_*`/`flow_*`/`planner_*`/`hooks_*`/`auth_*` tool, update the skill in the
   same change (in English) and mention it in `CHANGELOG.md`. Check that every tool in
   `cerebro-mcp/server.py` is named somewhere in `skills/cerebro/`. The copy the owner uploaded to
   claude.ai is manual: say in the PR when the skill changed so it can be re-uploaded.
 - **The Postman collection must follow the API.** `docs/postman/cerebro.postman_collection.json`
-  is generated from the four services' OpenAPI documents. Whenever you add, remove or change an
+  is generated from the services' OpenAPI documents. Whenever you add, remove or change an
   endpoint or a request/response contract (path, method, parameters, body or auth), run
-  `python scripts/generate_postman.py` and commit the result in the same change (needs the four
+  `python scripts/generate_postman.py` and commit the result in the same change (needs the
   API packages installed; no database). Never edit the JSON by hand. CI runs
-  `python scripts/generate_postman.py --check` and fails when it is stale. The same applies to
-  the `/api/` Swagger page, which reads the live OpenAPI and needs nothing extra.
+  `python scripts/generate_postman.py --check` and fails when it is stale. The API reference of the
+  documentation site (`/docs/api`) reads the live OpenAPI, but its texts are written by hand: give every
+  new endpoint a `summary`, a `description` and a resource tag, and every parameter and request field a
+  `description`, in the `api.py`, and their Spanish in
+  `packages/cerebro-portal/content/docs/es/api-reference.json` (keyed by service + `operationId` /
+  `Model.field`; `packages/cerebro-cli/tests/test_api_reference_translations.py` fails otherwise). An
+  endpoint that deletes or cuts off without being a `DELETE` goes in the `DESTRUCTIVE` set of
+  `src/docs/api/model.ts`, so "Try it" asks first.
 - **Delete the branch once its PR is merged** (remote and local). Before deleting, confirm it has no
   unmerged commits; a branch with unmerged work and no PR is reported to the owner, not deleted.
 - **The green criterion is GitHub Actions** (`.github/workflows/tests.yml`: Postgres
@@ -111,10 +136,13 @@ pytest
 ## Internal gateway (`gateway/`)
 
 `gateway` service in `compose.yaml` (Caddy, `full` profile): routes `/api/memory`,
-`/api/docs`, `/api/flows`, `/api/auth` by prefix (`handle_path`) to each API, serves the Swagger
-documentation at `/api/` (`gateway/apidocs`, vendored Swagger UI) and the MCP server at `/mcp`
-(`cerebro-mcp` container, token on every request), keeps the old unprefixed `/memory` etc. as
-aliases, and exposes a single port (`CEREBRO_GATEWAY_HOST_PORT`). Clients/CLI/portal use the
+`/api/docs`, `/api/flows`, `/api/planner`, `/api/hooks`, `/api/auth` by prefix (`handle_path`) to each API, redirects `/api/`
+to the API reference of the documentation site (`/docs/api`) and serves the MCP server at `/mcp`
+(`cerebro-mcp` container, token on every request), passes `/dav` unstripped to `cerebro-calendar` (its CalDAV
+server, `dav/`; app passwords only, whatever writes `events` is picked up by the triggers of `004_caldav.sql`),
+redirects `/.well-known/caldav` there, keeps the old unprefixed `/memory` etc. as
+aliases (under `/docs` only the docs API's own paths, listed in the `@docs_api` matcher: add new top-level
+`cerebro-docs` routes there; the rest of `/docs` is the portal's documentation site), and exposes a single port (`CEREBRO_GATEWAY_HOST_PORT`). Clients/CLI/portal use the
 `/api/<service>` form (`cerebro_clients.config`, the portal's `apiUrl`). Meant so an external Caddy (a VPS or anyone
 else's) only needs one `reverse_proxy` instead of one block per service. Any new
 module added to the ecosystem must add its own `handle_path` in
@@ -124,29 +152,45 @@ reverse proxy.
 ## Auth model (`cerebro_auth` schema)
 
 A single shared schema (`packages/cerebro-auth`) backs authentication for all
-three content services. Two gates apply per request, independent of each other:
+content services. Two gates apply per request, independent of each other:
 
-1. **What's visible** — `allowed_modules` (which of memory/docs/flows a token can
-   touch at all) + `module_scopes` (fine-grained contexts/categories within a
+1. **What's visible** — `allowed_modules` (which of memory/docs/flows/planner a token can
+   touch at all) + `module_scopes` (fine-grained contexts/categories/projects within a
    module). `access_level` (`user`/`owner`/`admin`, on `users` if the token has one,
    else a fallback column on the token itself) controls how this resolves: `admin`
    ignores `module_scopes` entirely; `owner` inherits the union of their groups'
    `group_scopes`, narrowed (never widened) by anything the token adds on top;
-   `user` uses the token's own values as-is.
-2. **Who owns it** — `owner_user_id` on `memories`/`documents`/`flow_definitions`
+   `user` uses the token's own values as-is, and NULL `allowed_modules` on a token with a
+   `user_id` means every module.
+2. **Who owns it** — `owner_user_id` on `memories`/`documents`/`flow_definitions`/`tasks`
    (who created it). `user` sees only their own; `owner` sees everyone who shares a
    group with them (via `user_groups`); `admin`/root sees everything. This is
-   separate from gate 1 and stacks on top of it. Memory's `disambiguation_log` and
+   separate from gate 1 and stacks on top of it. One exception widens **reads only** for
+   `user`: the categories/contexts/projects a group of theirs names one by one (a whole-module grant
+   adds nothing); writing still needs ownership. Every new read endpoint must use the read
+   gate (`read_filter`, `apply_read_filter`, `read_condition`), every write one the owner gate. Memory's `disambiguation_log` and
    `context_preferences` follow it too (learning belongs to whoever triggered it).
 
-Contexts and document/flow categories have a `created_by_user_id`: only that user or an
+Contexts, document/flow categories and planner projects have a `created_by_user_id`: only that user or an
 `admin`/root may modify them (`Principal.may_modify`; group `owner` access does not count).
 Adding content to them is not modifying them, and a row with no creator is admin-only.
+
+**`cerebro-hooks` is for administrators only. No one else has any permission on it, not even to read**:
+`owner` and `user` get `403` whatever their groups or token say, and no group or module grant opens it. A new
+endpoint, tool, command or portal screen of this module must keep that. Administrators' agents (MCP included)
+do manage hooks: the owner's decision. A token narrows as usual (its own module list without `hooks`, or no
+`write` scope).
+
+**Project spaces** are a deliberate exception to gate 2: a planner project owns a memory context and a
+document category, and whoever can use the project has full read and write inside them, including other
+people's memories and documents. Token scopes still narrow it, and a context or category that is only linked
+keeps the usual rules. The planner manages a project's space only through the SQL functions memory and docs
+publish for it (`project_space_*`), the one exception to modules never reaching into each other's data.
 
 The root token (`.env`'s `API_TOKEN`) still bypasses both gates with no DB row, same
 as before unification. Token/user/group management (`cerebro token create`,
 `cerebro user create`, `cerebro group ...`, MCP `auth_*` tools) lives exclusively in
-`cerebro-auth` — memory/docs/flows only read the schema, they don't write to it.
+`cerebro-auth` — memory/docs/flows/planner/hooks only read the schema, they don't write to it.
 `cerebro login` (`--token`, or `--user` + password) persists credentials to
 `~/.cerebro/config.json`, which `cerebro-clients` reads as a fallback below
 environment variables.
@@ -158,15 +202,27 @@ a *session token* — a normal `api_tokens` row named `session:<user>:<hex>` wit
 `cerebro_auth.api_tokens` has to add it). **CLI and MCP logins do not expire**: `POST /login/password` with
 `remember: true` (what the CLI sends, and so the stdio MCP that reuses its saved login) mints a session
 with no `expires_at`, and OAuth refresh tokens have none either (migration `006`). This is the owner's
-decision: they end only when revoked. Per-user lockout (5 failures → 15 min,
-`429`), generic `401` for every bad-credential case, no MCP tool handles
+decision: they end only when revoked. Attempt limits (5 failures per account
+and client address → 15 min `429`, plus per-account and per-address ceilings, `throttle.py`), generic `401` for every bad-credential case, no MCP tool handles
 passwords (a secret must not pass through a model).
+
+**Sessions** carry `api_tokens.origin` (`portal`/`cli`/`mcp`, migration `007`; NULL = unknown): a new way of
+minting a session must set it. An OAuth connection is identified by `oauth_refresh_tokens.connection_id`, and
+anything that ends sessions must delete the refresh tokens too. `/me*` (`account.py`) acts only on the caller's
+own identity, writes need a session token, and closes and OAuth grants take `lock_account`.
+
+**App passwords** (`cerebro_auth.app_passwords`, `/me/app-passwords`) exist only for CalDAV: one per device,
+stored as SHA-256, accepted by nothing but `/dav` (`app_password_check`), never handled by an MCP tool, and
+revoked by a password change or reset and by deactivation (`passwords.revoke_app_passwords`).
 
 **Master user**: `ADMIN_USER`/`ADMIN_PASSWORD` in `.env` define a user that lives only in the
 environment (checked on every password login like the root token, never stored; `passwords.py`).
 It gets an `admin` session token with no user row. The root token is not a login, so this is how
 a fresh deployment gets someone who can sign in to the portal; rotate it by editing `.env` and
-restarting `cerebro-auth`.
+restarting `cerebro-auth`, which also closes the master's sessions and connectors.
+
+Administrators are never limited by module, context, category or project, and `POST /tokens` refuses to try. A new
+service token (no user) is `owner` or `admin`, never `user`.
 
 **asyncpg does not auto-decode `jsonb` columns** — always `json.loads()` a
 `module_scopes`/similar column read if it comes back as `str` (no codec is
@@ -206,6 +262,10 @@ bearer tokens keep working for Claude Code and scripts. The external URL is `CER
 SemVer (`MAJOR.MINOR.PATCH`) at the repo level, with git tags. Notable changes go
 in `CHANGELOG.md` ([Keep a Changelog](https://keepachangelog.com) format) under
 `[Unreleased]` until the next release.
+
+A release also sets `version` in `packages/cerebro-portal/package.json` to the new heading (the portal
+shows it in the sign-in footer, and its Docker build only sees that folder).
+`src/lib/version.test.ts` fails in CI when the two differ.
 
 ## License
 

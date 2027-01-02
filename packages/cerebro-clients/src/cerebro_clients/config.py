@@ -1,9 +1,9 @@
 """Configuration resolution via environment variables, shared by `MemoryClient`,
-`DocsClient`, `FlowsClient`, and `AuthClient` (ecosistema-cerebro.md SS4 and SS13
+`DocsClient`, `FlowsClient`, `HooksClient`, `CalendarClient`, and `AuthClient` (ecosistema-cerebro.md SS4 and SS13
 "cross-cutting tokens").
 
 Precedence:
-    URL    -- CEREBRO_MEMORY_URL / CEREBRO_DOCS_URL / CEREBRO_FLOWS_URL / CEREBRO_AUTH_URL
+    URL    -- CEREBRO_MEMORY_URL / CEREBRO_DOCS_URL / CEREBRO_FLOWS_URL / CEREBRO_AUTH_URL / CEREBRO_PLANNER_URL / CEREBRO_HOOKS_URL / CEREBRO_CALENDAR_URL
               >  (memory only) KNOWLEDGEOS_API_URL
               >  ~/.cerebro/config.json's "url" (the gateway base saved by `cerebro login`) + "/api/<module>"
               >  local default
@@ -18,11 +18,9 @@ mcp_server.py/cli.py read them directly), and the plan explicitly asks not to br
 cerebro-docs, cerebro-flows, and cerebro-auth are newer services, with no legacy
 variables to preserve.
 
-Local-dev default ports (non-Docker: `python -m cerebro_<x>.main`) follow each
-service's own `app_port` default -- memory=8000 (legacy-special, see below), docs=8010,
-flows=8020, auth=8030 -- not the Docker Compose host ports (compose.yaml maps
-memory/docs/flows/auth to 8005/8006/8007/8008, a separate, incidental numbering used
-only for the container port mapping).
+The default URLs are the ports `compose.yaml` publishes (memory 8005, docs 8006, flows 8007,
+auth 8008, planner 8009, hooks 8011, calendar 8012). A service started by hand (`python -m cerebro_<x>.main`) listens on its own
+`app_port`: set `CEREBRO_<X>_URL` for it.
 
 `~/.cerebro/config.json` is written by `cerebro login` (`cerebro_cli.tokens`), never
 by this package -- its "url" field is the GATEWAY's base URL (e.g.
@@ -42,9 +40,12 @@ from pathlib import Path
 from typing import Any
 
 DEFAULT_MEMORY_URL = "http://localhost:8005"
-DEFAULT_DOCS_URL = "http://localhost:8010"
-DEFAULT_FLOWS_URL = "http://localhost:8020"
-DEFAULT_AUTH_URL = "http://localhost:8030"
+DEFAULT_DOCS_URL = "http://localhost:8006"
+DEFAULT_FLOWS_URL = "http://localhost:8007"
+DEFAULT_AUTH_URL = "http://localhost:8008"
+DEFAULT_PLANNER_URL = "http://localhost:8009"
+DEFAULT_HOOKS_URL = "http://localhost:8011"
+DEFAULT_CALENDAR_URL = "http://localhost:8012"
 DEFAULT_AGENT_NAME = "cerebro-client"
 
 _CONFIG_PATH = Path.home() / ".cerebro" / "config.json"
@@ -113,6 +114,30 @@ def auth_base_url() -> str:
 
 
 def auth_token() -> str:
+    return os.environ.get("CEREBRO_TOKEN") or _saved_token() or ""
+
+
+def planner_base_url() -> str:
+    return os.environ.get("CEREBRO_PLANNER_URL") or _saved_module_url("planner") or DEFAULT_PLANNER_URL
+
+
+def planner_token() -> str:
+    return os.environ.get("CEREBRO_TOKEN") or _saved_token() or ""
+
+
+def hooks_base_url() -> str:
+    return os.environ.get("CEREBRO_HOOKS_URL") or _saved_module_url("hooks") or DEFAULT_HOOKS_URL
+
+
+def hooks_token() -> str:
+    return os.environ.get("CEREBRO_TOKEN") or _saved_token() or ""
+
+
+def calendar_base_url() -> str:
+    return os.environ.get("CEREBRO_CALENDAR_URL") or _saved_module_url("calendar") or DEFAULT_CALENDAR_URL
+
+
+def calendar_token() -> str:
     return os.environ.get("CEREBRO_TOKEN") or _saved_token() or ""
 
 

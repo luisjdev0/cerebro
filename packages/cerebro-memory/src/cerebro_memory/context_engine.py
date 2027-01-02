@@ -39,7 +39,7 @@ import httpx
 
 from cerebro_memory.config import Settings
 from cerebro_memory.embeddings import EmbeddingProvider
-from cerebro_memory.retrieval import UnknownContextError, hybrid_search
+from cerebro_memory.retrieval import CONTEXT_LIVE, UnknownContextError, hybrid_search
 
 logger = logging.getLogger("cerebro_memory.context_engine")
 
@@ -345,8 +345,33 @@ def owner_condition(owner_filter: dict[str, Any] | None, params: list[Any], colu
     return f"{column} = ANY(${len(params)}::uuid[])"
 
 
-async def _fetch_contexts(pool: asyncpg.Pool) -> list[_ContextRow]:
-    rows = await pool.fetch("SELECT id, slug, name, description FROM contexts ORDER BY slug")
+def listed_condition(listed_for: tuple[UUID, list[str]] | None, params: list[Any]) -> str | None:
+    """Which contexts (`c`) a `user` (`listed_for`: their id and the slugs a group grants them by
+    name) is told about: those they created, hold memories in, or are granted. None for anyone
+    else. Using a context by its exact slug is not limited by this."""
+    if listed_for is None:
+        return None
+    user_id, shared = listed_for
+    params.append(user_id)
+    user = len(params)
+    params.append(shared)
+    return (
+        f"(c.created_by_user_id = ${user} OR c.slug = ANY(${len(params)}::text[]) OR EXISTS "
+        f"(SELECT 1 FROM memories m WHERE m.context_id = c.id AND m.owner_user_id = ${user}))"
+    )
+
+
+async def _fetch_contexts(pool: asyncpg.Pool, listed_for: tuple[UUID, list[str]] | None) -> list[_ContextRow]:
+    params: list[Any] = []
+    conditions = [CONTEXT_LIVE]
+    listed = listed_condition(listed_for, params)
+    if listed:
+        conditions.append(listed)
+    rows = await pool.fetch(
+        f"SELECT c.id, c.slug, c.name, c.description FROM contexts c WHERE {' AND '.join(conditions)} "
+        "ORDER BY c.slug",
+        *params,
+    )
     return [_ContextRow(id=r["id"], slug=r["slug"], name=r["name"], description=r["description"]) for r in rows]
 
 
@@ -383,6 +408,7 @@ async def decide_scope(
     query: str,
     type_: str | None,
     include_superseded: bool,
+    include_expired: bool = False,
     settings: Settings,
     agent: str,
     limit: int,
@@ -390,6 +416,7 @@ async def decide_scope(
     allowed_contexts: list[str] | None = None,
     owner_filter: dict[str, Any] | None = None,
     owner_user_id: UUID | None = None,
+    listed_for: tuple[UUID, list[str]] | None = None,
 ) -> ScopeDecision:
     """Full decision: preliminary retrieval -> score -> threshold -> log -> (ambiguous:
     fetch per-candidate evidence, then optionally hand off to `resolver` - Phase 4,
@@ -420,10 +447,11 @@ async def decide_scope(
         type_=type_,
         limit=settings.context_engine_candidate_pool,
         include_superseded=include_superseded,
+        include_expired=include_expired,
         allowed_contexts=allowed_contexts,
         owner_filter=owner_filter,
     )
-    contexts = await _fetch_contexts(pool)
+    contexts = await _fetch_contexts(pool, listed_for)
     if allowed_contexts is not None:
         allowed_set = set(allowed_contexts)
         contexts = [c for c in contexts if c.slug in allowed_set]
@@ -495,6 +523,7 @@ async def decide_scope(
                 type_=type_,
                 limit=settings.context_engine_results_per_candidate,
                 include_superseded=include_superseded,
+                include_expired=include_expired,
                 owner_filter=owner_filter,
             )
         except UnknownContextError:

@@ -134,19 +134,24 @@ class TestGroupSetScopes:
             memory_contexts="ctx-a,ctx-b",
             docs_categories=None,
             flows_categories="flow-a",
+            planner_projects="proj-a",
         )
         auth_commands.cmd_group_set_scopes(args, client=client)
         client.set_group_scopes.assert_called_once_with(
             "eco",
             ["memory", "docs"],
-            module_scopes={"memory": {"contexts": ["ctx-a", "ctx-b"]}, "flows": {"categories": ["flow-a"]}},
+            module_scopes={
+                "memory": {"contexts": ["ctx-a", "ctx-b"]},
+                "flows": {"categories": ["flow-a"]},
+                "planner": {"projects": ["proj-a"]},
+            },
         )
 
     def test_no_scope_flags_passes_none(self):
         client = MagicMock()
         client.set_group_scopes.return_value = {"slug": "eco"}
         args = argparse.Namespace(
-            slug="eco", modules="memory", memory_contexts=None, docs_categories=None, flows_categories=None
+            slug="eco", modules="memory", memory_contexts=None, docs_categories=None, flows_categories=None, planner_projects=None
         )
         auth_commands.cmd_group_set_scopes(args, client=client)
         client.set_group_scopes.assert_called_once_with("eco", ["memory"], module_scopes=None)

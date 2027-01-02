@@ -5,6 +5,10 @@ class: it must NOT send this client's own `Authorization` header (see
 
 from __future__ import annotations
 
+import os
+import stat
+
+import httpx
 import pytest
 
 from cerebro_clients.auth_client import AuthClient
@@ -242,3 +246,76 @@ class TestPasswordLogin:
         assert transport.last["method"] == "POST"
         assert transport.last["path"] == "/logout"
         assert transport.last["headers"]["authorization"] == "Bearer tok-abc"
+
+
+class TestMyAccount:
+    def test_me_and_sessions(self):
+        transport = RecordingTransport()
+        client = make_client(transport)
+        for call, method, path in (
+            (client.me, "GET", "/me"),
+            (client.my_sessions, "GET", "/me/sessions"),
+            (client.close_other_sessions, "DELETE", "/me/sessions"),
+        ):
+            call()
+            assert (transport.last["method"], transport.last["path"]) == (method, path)
+
+    def test_update_me(self):
+        transport = RecordingTransport()
+        make_client(transport).update_me("jose@example.com")
+        assert (transport.last["method"], transport.last["path"]) == ("PATCH", "/me")
+        assert transport.last["json"] == {"email": "jose@example.com"}
+
+    def test_close_session(self):
+        transport = RecordingTransport()
+        make_client(transport).close_session("abc")
+        assert (transport.last["method"], transport.last["path"]) == ("DELETE", "/me/sessions/abc")
+
+    def test_login_password_sends_the_origin_only_when_given(self):
+        transport = RecordingTransport()
+        client = make_client(transport)
+        client.login_password("jose", "a-long-password")
+        assert "origin" not in transport.last["json"]
+        client.login_password("jose", "a-long-password", remember=True, origin="cli")
+        assert transport.last["json"]["origin"] == "cli"
+
+
+def test_a_download_that_breaks_leaves_the_previous_file_alone(tmp_path):
+    def handler(request):
+        def body():
+            yield b"-- partial"
+            raise httpx.RemoteProtocolError("peer closed connection", request=request)
+
+        return httpx.Response(200, content=body())
+
+    dest = tmp_path / "backup.sql"
+    dest.write_text("yesterday's")
+    with pytest.raises(CerebroConnectionError):
+        make_client(httpx.MockTransport(handler)).backup(dest)
+    assert dest.read_text() == "yesterday's"
+    assert list(tmp_path.iterdir()) == [dest]
+
+
+@pytest.mark.skipif(os.name == "nt", reason="POSIX permissions")
+def test_a_backup_is_readable_by_its_owner_only_from_the_first_byte(tmp_path):
+    dest = tmp_path / "backup.sql"
+    stale = tmp_path / "backup.sql.part"
+    stale.write_text("left over")
+    stale.chmod(0o644)
+    modes: list[int] = []
+
+    def handler(_request):
+        def body():
+            yield b"x" * 70000  # more than one chunk, so the file exists while the body still arrives
+            modes.append(stat.S_IMODE(stale.stat().st_mode))
+            yield b"y"
+
+        return httpx.Response(200, content=body())
+
+    previous = os.umask(0o022)
+    try:
+        make_client(httpx.MockTransport(handler)).backup(dest)
+    finally:
+        os.umask(previous)
+    assert modes == [0o600]
+    assert stat.S_IMODE(dest.stat().st_mode) == 0o600

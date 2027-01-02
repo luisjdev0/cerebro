@@ -54,8 +54,11 @@ class MemoryClient(BaseClient):
         limit: int = 5,
         include_superseded: bool = False,
         expand: bool = False,
+        include_expired: bool = False,
     ) -> dict[str, Any]:
         params: dict[str, Any] = {"q": query, "limit": limit}
+        if include_expired:
+            params["include_expired"] = True
         if context is not None:
             params["context"] = context
         if scope is not None:
@@ -78,8 +81,17 @@ class MemoryClient(BaseClient):
         importance: float | None = None,
         occurred_at: str | None = None,
         source: str | None = None,
+        short_term: bool = False,
+        expires_in_days: int | None = None,
+        expires_at: str | None = None,
     ) -> dict[str, Any]:
         body: dict[str, Any] = {"content": content, "context": context, "type": type}
+        if short_term:
+            body["short_term"] = True
+        if expires_in_days is not None:
+            body["expires_in_days"] = expires_in_days
+        if expires_at is not None:
+            body["expires_at"] = expires_at
         if title is not None:
             body["title"] = title
         if importance is not None:
@@ -100,6 +112,9 @@ class MemoryClient(BaseClient):
         importance: float | None = None,
         confidence: float | None = None,
         occurred_at: str | None = None,
+        expires_in_days: int | None = None,
+        expires_at: str | None = None,
+        permanent: bool = False,
     ) -> dict[str, Any]:
         body: dict[str, Any] = {
             k: v
@@ -110,9 +125,14 @@ class MemoryClient(BaseClient):
                 "importance": importance,
                 "confidence": confidence,
                 "occurred_at": occurred_at,
+                "expires_at": expires_at,
             }.items()
             if v is not None
         }
+        if permanent:
+            body["expires_in_days"] = None  # an explicit null clears the expiry
+        elif expires_in_days is not None:
+            body["expires_in_days"] = expires_in_days
         return self._request("PATCH", f"/memories/{memory_id}", json=body).json()
 
     def delete_memory(self, memory_id: str, *, hard: bool = False) -> dict[str, Any]:
@@ -145,8 +165,12 @@ class MemoryClient(BaseClient):
     def delete_edge(self, memory_id: str, edge_id: str) -> dict[str, Any]:
         return self._request("DELETE", f"/memories/{memory_id}/edges/{edge_id}").json()
 
-    def get_related(self, memory_id: str, *, relation: str | None = None) -> dict[str, Any]:
+    def get_related(
+        self, memory_id: str, *, relation: str | None = None, include_expired: bool = False
+    ) -> dict[str, Any]:
         params: dict[str, Any] = {}
+        if include_expired:
+            params["include_expired"] = True
         if relation is not None:
             params["relation"] = relation
         return self._request("GET", f"/memories/{memory_id}/related", params=params).json()
@@ -158,8 +182,11 @@ class MemoryClient(BaseClient):
         from_date: str | None = None,
         to_date: str | None = None,
         limit: int = 50,
+        include_expired: bool = False,
     ) -> dict[str, Any]:
         params: dict[str, Any] = {"limit": limit}
+        if include_expired:
+            params["include_expired"] = True
         if context is not None:
             params["context"] = context
         if from_date is not None:
@@ -170,19 +197,66 @@ class MemoryClient(BaseClient):
 
     # --------------------------------------------------------------------- contexts
 
-    def list_contexts(self) -> list[dict[str, Any]]:
-        return self._request("GET", "/contexts").json()
+    def compaction_batch(self, slug: str, *, limit: int | None = None, after: str | None = None) -> dict[str, Any]:
+        params = {k: v for k, v in {"limit": limit, "after": after}.items() if v is not None}
+        return self._request("GET", f"/contexts/{slug}/compaction", params=params).json()
 
-    def create_context(self, slug: str, name: str, kind: str, *, description: str | None = None) -> dict[str, Any]:
+    def compact(self, slug: str, summaries: list[dict[str, Any]], *, dry_run: bool = False) -> dict[str, Any]:
+        body = {"summaries": summaries, "dry_run": dry_run}
+        return self._request("POST", f"/contexts/{slug}/compaction", json=body).json()
+
+    def get_compaction(self, slug: str, compaction_id: str) -> dict[str, Any]:
+        return self._request("GET", f"/contexts/{slug}/compaction/{compaction_id}").json()
+
+    def undo_compaction(self, slug: str, compaction_id: str) -> dict[str, Any]:
+        return self._request("POST", f"/contexts/{slug}/compaction/{compaction_id}/undo").json()
+
+    def list_contexts(self, *, include_archived: bool = False) -> list[dict[str, Any]]:
+        params = {"include_archived": True} if include_archived else None
+        return self._request("GET", "/contexts", params=params).json()
+
+    def archive_context(self, slug: str) -> dict[str, Any]:
+        return self._request("POST", f"/contexts/{slug}/archive").json()
+
+    def unarchive_context(self, slug: str) -> dict[str, Any]:
+        return self._request("POST", f"/contexts/{slug}/unarchive").json()
+
+    def create_context(
+        self,
+        slug: str,
+        name: str,
+        kind: str,
+        *,
+        description: str | None = None,
+        expires_at: str | None = None,
+        expires_in_days: int | None = None,
+    ) -> dict[str, Any]:
         body: dict[str, Any] = {"slug": slug, "name": name, "kind": kind}
-        if description is not None:
-            body["description"] = description
+        optional = {"description": description, "expires_at": expires_at, "expires_in_days": expires_in_days}
+        body.update({k: v for k, v in optional.items() if v is not None})
         return self._request("POST", "/contexts", json=body).json()
 
     def update_context(
-        self, slug: str, *, name: str | None = None, kind: str | None = None, description: str | None = None
+        self,
+        slug: str,
+        *,
+        name: str | None = None,
+        kind: str | None = None,
+        description: str | None = None,
+        expires_at: str | None = None,
+        expires_in_days: int | None = None,
+        permanent: bool = False,
     ) -> dict[str, Any]:
-        body = {k: v for k, v in {"name": name, "kind": kind, "description": description}.items() if v is not None}
+        fields = {
+            "name": name,
+            "kind": kind,
+            "description": description,
+            "expires_at": expires_at,
+            "expires_in_days": expires_in_days,
+        }
+        body = {k: v for k, v in fields.items() if v is not None}
+        if permanent:
+            body["expires_at"] = None  # an explicit null clears the expiry
         return self._request("PATCH", f"/contexts/{slug}", json=body).json()
 
     def delete_context(self, slug: str, *, force: bool = False) -> dict[str, Any]:

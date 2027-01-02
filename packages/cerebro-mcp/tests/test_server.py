@@ -8,7 +8,7 @@ needing the live APIs or a real MCP client.
 from __future__ import annotations
 
 import asyncio
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 import pytest
 from cerebro_clients import CerebroAPIError, CerebroConnectionError
@@ -22,6 +22,7 @@ def fake_clients(monkeypatch):
     fake_docs = MagicMock()
     fake_flows = MagicMock()
     fake_auth = MagicMock()
+    monkeypatch.setattr(server, "_planner", MagicMock())
     monkeypatch.setattr(server, "_memory", fake_memory)
     monkeypatch.setattr(server, "_docs", fake_docs)
     monkeypatch.setattr(server, "_flows", fake_flows)
@@ -187,7 +188,7 @@ class TestToolDefinitions:
         tools = asyncio.run(server.mcp.list_tools())
         assert [t.name for t in tools if t.outputSchema is not None] == []
         assert all(t.description and not t.description.startswith(" ") for t in tools)
-        assert sum(len(t.description) for t in tools) < 23_000
+        assert sum(len(t.description) for t in tools) < 26_500
 
 
 class TestMemoryRemember:
@@ -953,8 +954,8 @@ def test_auth_revoke_token_routes_to_client(fake_clients):
 # =============================================================================== tool registry
 
 
-def test_all_48_tools_are_registered():
-    """content_size + the 12 memory_* + the 13 docs_* + the 14 flow_* (cerebro-flows engine:
+def test_all_60_tools_are_registered():
+    """content_size + the 12 memory_* + category export/import (2 docs, 2 flows) + the 13 docs_* + the 14 flow_* (cerebro-flows engine:
     definition CRUD + execution) + the 8 new auth_* (cerebro-auth: users, groups,
     tokens) -- the exact inventory the user expects (ecosistema-cerebro.md SS10)."""
     tool_names = {
@@ -970,6 +971,10 @@ def test_all_48_tools_are_registered():
         "memory_update_context",
         "memory_delete_context",
         "memory_stats",
+        "docs_export_category",
+        "docs_import_category",
+        "flow_export_category",
+        "flow_import_category",
         "docs_create_category",
         "docs_categories",
         "docs_save",
@@ -1006,8 +1011,16 @@ def test_all_48_tools_are_registered():
         "auth_list_tokens",
         "auth_revoke_token",
         "content_size",
+        "planner_projects",
+        "planner_tasks",
+        "planner_create_project",
+        "planner_update_project",
+        "planner_stage",
+        "planner_add_task",
+        "planner_update_task",
+        "planner_delete",
     }
-    assert len(tool_names) == 48
+    assert len(tool_names) == 60
     for name in tool_names:
         assert hasattr(server, name), f"falta la tool {name}"
         assert callable(getattr(server, name))
@@ -1025,6 +1038,7 @@ class TestContentSize:
         }
         docs.size.return_value = {"categories": [], "totals": {"documents": 0, "chars": 0}, "top": []}
         flows.size.return_value = {"categories": [], "totals": {"flows": 2, "history_chars": 0}, "top": []}
+        server._planner.size.return_value = {"projects": [], "totals": {"tasks": 0, "chars": 0}, "top": []}
 
         out = server.content_size(top=3)
 
@@ -1035,6 +1049,7 @@ class TestContentSize:
             },
             "docs": {},
             "flows": {"totals": {"flows": 2}},
+            "planner": {},
         }
         memory.size.assert_called_once_with(context=None)
         docs.size.assert_called_once_with(category=None, top=3)
@@ -1068,3 +1083,263 @@ class TestContentSize:
         memory.size.assert_not_called()
         memory.size.side_effect = _api_error(401)
         assert set(server.content_size()) == {"error"}
+
+
+def test_archiving_goes_through_the_existing_tools(fake_clients):
+    memory, docs, flows, _ = fake_clients
+    memory.archive_context.return_value = {"slug": "a", "archived_at": "2026-01-01T00:00:00Z"}
+    assert server.memory_update_context("a", archived=True)["context"]["archived_at"]
+    memory.update_context.assert_not_called()
+    memory.unarchive_context.return_value = {"slug": "a", "archived_at": None}
+    assert server.memory_update_context("a", archived=False) == {"context": {"slug": "a"}}
+
+    docs.archive_category.return_value = {"slug": "c", "archived_at": "2026-01-01T00:00:00Z"}
+    assert server.docs_archive(category="c")["category"]["slug"] == "c"
+    assert "error" in server.docs_archive()
+    assert "error" in server.docs_unarchive("id", category="c")
+
+    flows.archive_flow.return_value = {"code": "A-1", "status": "archived", "yaml_content": "x"}
+    assert server.flow_archive(code="A-1")["flow"]["size_chars"] == 1
+    flows.unarchive_category.return_value = {"slug": "c", "archived_at": None}
+    assert server.flow_archive(category="c", restore=True) == {"category": {"slug": "c"}}
+    flows.archive_category.side_effect = _api_error(403, "only the creator")
+    assert server.flow_archive(category="c") == {"error": "only the creator"}
+
+
+def test_compaction_reads_previews_applies_and_undoes(fake_clients):
+    memory, _, _, _ = fake_clients
+    memory.compaction_batch.return_value = {
+        "total": 1, "chars": 4, "next": None, "compactions": [],
+        "items": [{"id": "1", "type": "semantic", "title": "fact", "content": "fact", "importance": 0.5,
+                   "owner": None, "occurred_at": None, "created_at": "2026-01-02T00:00:00Z"}],
+    }
+    assert server.memory_compact("a")["items"] == [
+        {"id": "1", "type": "semantic", "content": "fact", "importance": 0.5, "date": "2026-01-02"}
+    ]
+    plan = [{"content": "s", "type": "semantic", "replaces": ["1"]}]
+    server.memory_compact("a", summaries=plan)
+    memory.compact.assert_called_with("a", plan, dry_run=True)
+    server.memory_compact("a", summaries=plan, apply=True)
+    memory.compact.assert_called_with("a", plan, dry_run=False)
+    server.memory_compact("a", undo="k")
+    memory.undo_compaction.assert_called_with("a", "k")
+    memory.compact.side_effect = _api_error(409, "not active")
+    assert "not active" in server.memory_compact("a", summaries=plan)["error"]
+
+
+def test_short_term_goes_through_the_existing_tools(fake_clients):
+    memory, _, _, _ = fake_clients
+    memory.create_memory.return_value = {"id": "1"}
+    server.memory_remember("x", "a", "semantic", short_term=True)
+    memory.create_memory.assert_called_with("x", "a", "semantic", title=None, importance=None, short_term=True)
+    memory.update_memory.return_value = {"id": "1"}
+    server.memory_update("1", permanent=True)
+    assert memory.update_memory.call_args.kwargs["permanent"] is True
+    memory.search_memories.return_value = {"results": [], "scope_decision": {"mode": "explicit"}}
+    server.memory_search("q", context="a", include_expired=True)
+    assert memory.search_memories.call_args.kwargs["include_expired"] is True
+
+
+class TestExpiry:
+    def test_exact_expiry_reaches_the_client(self, fake_clients):
+        fake_memory, _, _, _ = fake_clients
+        at = "2027-01-06T18:00:00-06:00"
+        fake_memory.create_memory.return_value = {"id": "m"}
+        server.memory_remember("c", "ctx", "semantic", expires_at=at)
+        assert fake_memory.create_memory.call_args.kwargs["expires_at"] == at
+        fake_memory.update_context.return_value = {"slug": "ctx", "archived_at": None, "expires_at": None}
+        out = server.memory_update_context("ctx", permanent=True)
+        fake_memory.update_context.assert_called_once_with(
+            "ctx", name=None, kind=None, description=None, permanent=True
+        )
+        assert out == {"context": {"slug": "ctx"}}
+
+
+# =============================================================================== planner_*
+
+_PROJECT = {
+    "id": "p1",
+    "slug": "web",
+    "name": "Web",
+    "description": None,
+    "target_date": None,
+    "memory_context": None,
+    "docs_category": None,
+    "created_at": "2026-01-01T00:00:00Z",
+    "updated_at": "2026-01-01T00:00:00Z",
+    "archived_at": None,
+    "progress": {"done": 0, "total": 2},
+    "current_stage": {"id": "s1", "name": "Build", "target_date": None},
+    "blocked": 0,
+    "overdue": 1,
+}
+_TASK = {
+    "id": "t1",
+    "title": "Task",
+    "excerpt": "d",
+    "description": "d",
+    "status": "pending",
+    "blocked_reason": None,
+    "start_date": None,
+    "due_date": "2026-02-01",
+    "completed_at": None,
+    "created_by": "me",
+    "position": 3,
+    "owner_user_id": "u1",
+    "project": {"slug": "web", "name": "Web"},
+    "stage": {"id": "s1", "name": "Build"},
+}
+
+
+class TestPlanner:
+    def test_overview_is_small(self):
+        server._planner.list_projects.return_value = {"items": [_PROJECT], "total": 1}
+        assert server.planner_projects() == {
+            "projects": [{"slug": "web", "name": "Web", "progress": "0/2", "current_stage": "Build", "overdue": 1}],
+            "total": 1,
+        }
+        server._planner.list_projects.assert_called_once_with(include_archived=False, limit=20, offset=0)
+
+    def test_one_project_lists_its_stages(self):
+        stage = {"id": "s1", "name": "Build", "position": 0, "state": "pending", "start_date": None,
+                 "target_date": None, "progress": {"done": 0, "total": 2}}
+        server._planner.get_project.return_value = {**_PROJECT, "stages": [stage]}
+        out = server.planner_projects("web")["project"]
+        assert out["stages"] == [{"id": "s1", "name": "Build", "state": "pending", "progress": "0/2"}]
+
+    def test_tasks_are_the_open_ones_and_compact(self):
+        server._planner.list_tasks.return_value = {"items": [_TASK], "total": 1}
+        out = server.planner_tasks()
+        assert out["tasks"] == [{"id": "t1", "title": "Task", "status": "pending", "due_date": "2026-02-01",
+                                 "stage": "Build", "project": "web"}]
+        assert server._planner.list_tasks.call_args.kwargs["status"] == ["pending", "in_progress", "blocked"]
+        assert "project" not in server.planner_tasks("web", status=["done"])["tasks"][0]
+        assert server._planner.list_tasks.call_args.kwargs["status"] == ["done"]
+
+    def test_one_task_has_its_description(self):
+        server._planner.get_task.return_value = _TASK
+        assert server.planner_tasks(task_id="t1")["task"]["description"] == "d"
+
+    def test_create_and_update_project(self):
+        server._planner.create_project.return_value = _PROJECT
+        server.planner_create_project("web", "Web", stages=["A"], target_date="2026-03-01")
+        server._planner.create_project.assert_called_once_with(
+            "web", "Web", target_date="2026-03-01", stages=[{"name": "A"}]
+        )
+        server._planner.update_project.return_value = _PROJECT
+        server._planner.archive_project.return_value = _PROJECT
+        server.planner_update_project("web", target_date="", archived=True)
+        server._planner.update_project.assert_called_once_with("web", target_date="")
+        server._planner.archive_project.assert_called_once_with("web")
+        assert "error" in server.planner_update_project("web")
+
+    def test_stage_add_edit_delete(self):
+        server._planner.add_stage.return_value = _PROJECT
+        server._planner.update_stage.return_value = _PROJECT
+        server._planner.delete_stage.return_value = {"status": "deleted"}
+        server.planner_stage("web", name="QA", position=1)
+        server._planner.add_stage.assert_called_once_with("web", "QA", position=1)
+        server.planner_stage("web", "s1", name="QA2")
+        server._planner.update_stage.assert_called_once_with("web", "s1", name="QA2")
+        assert server.planner_stage("web", "s1", delete=True) == {"status": "deleted"}
+        assert "error" in server.planner_stage("web", delete=True)
+        assert "error" in server.planner_stage("web")
+
+    def test_add_and_update_task(self):
+        server._planner.create_task.return_value = _TASK
+        server.planner_add_task("web", "Task", due_date="2026-02-01")
+        server._planner.create_task.assert_called_once_with("web", "Task", due_date="2026-02-01")
+        server._planner.update_task.return_value = _TASK
+        server.planner_update_task("t1", status="done")
+        server._planner.update_task.assert_called_once_with("t1", status="done")
+        server._planner.move_task.return_value = _TASK
+        server.planner_update_task("t1", before_id="t2")
+        server._planner.move_task.assert_called_once_with("t1", status=None, before_id="t2", blocked_reason=None)
+        assert "error" in server.planner_update_task("t1", before_id="t2", title="x")
+        assert "error" in server.planner_update_task("t1")
+
+    def test_delete_takes_one_target(self):
+        assert "error" in server.planner_delete()
+        assert "error" in server.planner_delete("t1", "web")
+        server.planner_delete(project="web", force=True)
+        server._planner.delete_project.assert_called_once_with("web", force=True)
+
+    def test_errors_are_translated(self):
+        server._planner.get_project.side_effect = _api_error(404, "project 'x' not found")
+        assert server.planner_projects("x") == {"error": "project 'x' not found"}
+        server._planner.get_task.side_effect = _conn_error()
+        assert "cerebro-planner" in server.planner_tasks(task_id="t")["error"]
+
+
+# =============================================================================== hooks_*
+
+
+@pytest.fixture()
+def hooks(monkeypatch):
+    fake = MagicMock()
+    monkeypatch.setattr(server, "_hooks", fake)
+    return fake
+
+
+def test_hooks_list_and_detail(hooks):
+    hooks.list_hooks.return_value = {"items": [{"name": "a", "enabled": False, "cron": None}], "total": 1}
+    assert server.hooks_list() == {"hooks": [{"name": "a", "enabled": False}]}
+    hooks.get_hook.return_value = {"name": "a"}
+    hooks.list_runs.return_value = {"items": [{"id": "r", "exit_code": 0, "error": None}], "total": 1}
+    assert server.hooks_list("a") == {"hook": {"name": "a"}, "runs": [{"id": "r", "exit_code": 0}]}
+    server.hooks_list("a", run_id="r")
+    hooks.get_run.assert_called_once_with("a", "r")
+
+
+def test_hooks_save_creates_with_the_kind_of_what_it_runs(hooks):
+    hooks.create_hook.return_value = {"name": "a"}
+    server.hooks_save(name="a", url="http://x/", cron="* * * * *", headers={"X-A": "1"})
+    hooks.create_hook.assert_called_once_with(
+        "a", "webhook", cron="* * * * *", url="http://x/", headers=[{"name": "X-A", "value": "1"}]
+    )
+    server.hooks_save(name="b", command="id", run_at="2999-01-01T00:00:00Z")
+    hooks.create_hook.assert_called_with("b", "command", run_at="2999-01-01T00:00:00Z", command="id")
+    assert "error" in server.hooks_save(name="c") and "error" in server.hooks_save(command="id")
+
+
+def test_hooks_save_updates_and_never_sends_a_secret_value(hooks):
+    hooks.update_hook.return_value = {"name": "a"}
+    server.hooks_save(hook="a", enabled=False, headers={"Authorization": None})
+    hooks.update_hook.assert_called_once_with("a", enabled=False, headers=[{"name": "Authorization", "secret": True}])
+
+
+def test_hooks_save_test_saves_nothing(hooks):
+    hooks.test_hook.return_value = {"status": "success"}
+    assert server.hooks_save(command="id", test=True, cron="* * * * *") == {"result": {"status": "success"}}
+    hooks.test_hook.assert_called_once_with("command", command="id")
+    hooks.create_hook.assert_not_called()
+
+
+def test_hooks_run_waits_for_the_result(hooks, monkeypatch):
+    monkeypatch.setattr(server.time, "sleep", lambda s: None)
+    hooks.run_hook.return_value = {"id": "r", "status": "running"}
+    hooks.get_run.return_value = {"id": "r", "status": "success"}
+    assert server.hooks_run("a") == {"run": {"id": "r", "status": "success"}}
+
+
+def test_hooks_script_and_delete(hooks):
+    hooks.create_script.side_effect = CerebroAPIError(409, "exists", response=MagicMock())
+    hooks.replace_script.return_value = {"name": "a.sh", "content": "true"}
+    assert server.hooks_script("a.sh", content="true") == {"script": {"name": "a.sh", "size_chars": 4}}
+    server.hooks_script("a.sh", delete=True)
+    hooks.delete_script.assert_called_once_with("a.sh")
+    assert "error" in server.hooks_script(delete=True)
+    hooks.delete_hook.side_effect = _api_error(403, "hooks are for administrators only")
+    assert server.hooks_delete("a") == {"error": "hooks are for administrators only"}
+
+
+def test_calendar_tools_are_thin():
+    with patch.object(server, "_calendar") as calendar:
+        calendar.create_event.return_value = {"id": "e", "title": "t", "location": None}
+        assert server.calendar_save(title="t", start="2027-01-01") == {"event": {"id": "e", "title": "t"}}
+        calendar.create_event.assert_called_once_with(title="t", start="2027-01-01")
+        calendar.list_items.return_value = {
+            "items": [{"id": "e", "title": "t", "color": "#000000", "editable": False}], "truncated": False, "unavailable": [],
+        }  # fmt: skip
+        assert server.calendar_items(start="2027-01-01") == {"items": [{"id": "e", "title": "t", "editable": False}]}
+        assert "required" in server.calendar_save(title="t")["error"]

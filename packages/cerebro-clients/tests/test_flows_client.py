@@ -156,3 +156,18 @@ def test_size_routes_to_endpoint():
     assert (transport.last["method"], transport.last["path"], transport.last["params"]) == ("GET", "/size", {"top": "10"})
     client.size(category="c1", top=3)
     assert transport.last["params"] == {"top": "3", "category": "c1"}
+
+
+def test_browse_runs_sends_only_the_filters_given():
+    transport = RecordingTransport(response_json={"items": [], "total": 0})
+    make_client(transport).browse_runs()
+    assert transport.last["method"] == "GET"
+    assert transport.last["path"] == "/runs"
+    assert transport.last["params"] == {"status": "all", "sort": "started_at", "order": "desc", "limit": "20", "offset": "0"}
+    make_client(transport).browse_runs(q="review", awaiting=True, flow="INC-1", category="incident")
+    assert {k: transport.last["params"][k] for k in ("q", "awaiting", "flow", "category")} == {
+        "q": "review",
+        "awaiting": "true",
+        "flow": "INC-1",
+        "category": "incident",
+    }

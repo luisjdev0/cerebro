@@ -18,12 +18,33 @@ set -eu
 CEREBRO_REPO="${CEREBRO_REPO:-luisjdev0/cerebro}"
 INSTALL_DIR="${CEREBRO_INSTALL_DIR:-$HOME/.local/bin}"
 ASSET_NAME="cerebro-linux-amd64"
-URL="https://github.com/${CEREBRO_REPO}/releases/latest/download/${ASSET_NAME}"
+RELEASE="https://github.com/${CEREBRO_REPO}/releases/latest/download"
 
-echo "Downloading ${URL}..."
+# Downloaded aside: nothing is installed unless it matches the release's SHA256SUMS.
+TMP=$(mktemp -d)
+trap 'rm -rf "$TMP"' EXIT
+
+echo "Downloading ${RELEASE}/${ASSET_NAME}..."
+curl -fsSL "$RELEASE/$ASSET_NAME" -o "$TMP/$ASSET_NAME"
+
+if [ "${CEREBRO_SKIP_CHECKSUM:-}" != "1" ]; then
+  if ! curl -fsSL "$RELEASE/SHA256SUMS" -o "$TMP/SHA256SUMS"; then
+    echo "This release publishes no SHA256SUMS, so the binary cannot be checked." >&2
+    echo "Releases before 4.0 have none: set CEREBRO_SKIP_CHECKSUM=1 to install one anyway." >&2
+    exit 1
+  fi
+  expected=$(awk -v name="$ASSET_NAME" '$2 == name || $2 == "*" name { print $1 }' "$TMP/SHA256SUMS")
+  actual=$(sha256sum "$TMP/$ASSET_NAME" | awk '{ print $1 }')
+  if [ -z "$expected" ] || [ "$expected" != "$actual" ]; then
+    echo "Checksum mismatch for $ASSET_NAME: nothing was installed." >&2
+    exit 1
+  fi
+  echo "Checksum verified."
+fi
+
 mkdir -p "$INSTALL_DIR"
-curl -fsSL "$URL" -o "$INSTALL_DIR/cerebro"
-chmod +x "$INSTALL_DIR/cerebro"
+chmod 755 "$TMP/$ASSET_NAME"
+mv "$TMP/$ASSET_NAME" "$INSTALL_DIR/cerebro"
 
 echo "cerebro installed to $INSTALL_DIR/cerebro"
 

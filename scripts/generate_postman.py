@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""Generate the Postman collection from the four services' OpenAPI documents.
+"""Generate the Postman collection from the services' OpenAPI documents.
 
     python scripts/generate_postman.py            # rewrite docs/postman/cerebro.postman_collection.json
     python scripts/generate_postman.py --check    # exit 1 if the committed file is out of date (CI)
 
 The collection is derived, never edited by hand: every request comes from the live FastAPI
-schema of cerebro-memory/docs/flows/auth, so it cannot drift from the code as long as it is
-regenerated (and CI fails when it is not). It needs the four packages installed
-(`pip install -e packages/cerebro-{auth,memory,docs,flows}`); no database is contacted.
+schema of cerebro-memory/docs/flows/planner/hooks/calendar/auth, so it cannot drift from the code as long as it is
+regenerated (and CI fails when it is not). It needs those packages installed
+(`pip install -e packages/cerebro-{auth,memory,docs,flows,planner,hooks,calendar}`); no database is contacted.
 
 Conventions of the collection: `{{baseUrl}}` is the gateway (default http://localhost:8080),
 every service lives under `{{baseUrl}}/api/<service>`, and a collection-level Bearer auth sends
@@ -24,11 +24,16 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "docs" / "postman" / "cerebro.postman_collection.json"
+# The same file, served by the portal for the documentation site's download button.
+SERVED = ROOT / "packages" / "cerebro-portal" / "public" / OUT.name
 
 SERVICES = [
     ("memory", "Memory", "cerebro_memory.api"),
     ("docs", "Documents", "cerebro_docs.api"),
     ("flows", "Flows", "cerebro_flows.api"),
+    ("planner", "Planner", "cerebro_planner.api"),
+    ("hooks", "Hooks", "cerebro_hooks.api"),
+    ("calendar", "Calendar", "cerebro_calendar.api"),
     ("auth", "Auth", "cerebro_auth.api"),
 ]
 METHODS = ("get", "post", "put", "patch", "delete")
@@ -153,6 +158,9 @@ def build_request(service: str, path: str, method: str, op: dict[str, Any], spec
             "raw": json.dumps(body, indent=2, ensure_ascii=False),
             "options": {"raw": {"language": "json"}},
         }
+    elif "application/zip" in content:
+        request["header"].append({"key": "Content-Type", "value": "application/zip"})
+        request["body"] = {"mode": "file", "file": {"src": ""}}
     elif "multipart/form-data" in content:
         schema = resolve(content["multipart/form-data"].get("schema", {}), spec)
         fields = []
@@ -235,18 +243,20 @@ def main() -> int:
     args = parser.parse_args()
     text = render()
     if args.check:
-        current = OUT.read_text(encoding="utf-8") if OUT.exists() else ""
-        if current != text:
+        stale = [p for p in (OUT, SERVED) if not p.exists() or p.read_text(encoding="utf-8") != text]
+        for path in stale:
             print(
-                f"{OUT.relative_to(ROOT)} is out of date: run `python scripts/generate_postman.py` and commit it.",
+                f"{path.relative_to(ROOT)} is out of date: run `python scripts/generate_postman.py` and commit it.",
                 file=sys.stderr,
             )
+        if stale:
             return 1
         print("Postman collection is up to date.")
         return 0
-    OUT.parent.mkdir(parents=True, exist_ok=True)
-    OUT.write_text(text, encoding="utf-8")
-    print(f"wrote {OUT.relative_to(ROOT)}")
+    for path in (OUT, SERVED):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+        print(f"wrote {path.relative_to(ROOT)}")
     return 0
 
 

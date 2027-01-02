@@ -18,6 +18,7 @@ summarize or trim the content.
 | `docs_save` | Save a **new** Markdown document, complete, undistilled. Fails if the slug already exists in that category — it never overwrites silently. |
 | `docs_update` | COMPLETE replacement of an existing document (it can move it to another category). Archives a snapshot of the previous content before replacing. |
 | `docs_patch_section` | PARTIAL patch by section (heading → next heading of equal or higher level). Operations: `replace`, `append`, `insert_after`, `insert_before`, `delete`. The `heading` must match (with or without the `#` prefix) and be unique, or it fails. |
+| `docs_export_category` / `docs_import_category` | Move a whole category as a `.zip` of Markdown files, without its content passing through you (see below). |
 | `docs_archive` / `docs_unarchive` | Take a document out of circulation without losing it (reversible soft-delete) / revert it. Prefer this over `docs_delete` almost always. |
 | `docs_history` | List a document's previous versions (`size_chars`, no content); pass `version=<version_number>` to read one. Read-only, no automatic restore — to recover an old version, read it and save its content with `docs_update`. |
 | `content_size` | How big documents are without loading them (`module="docs"`, `scope=<category>`): per category, archived and history included, plus the `top` largest. |
@@ -86,7 +87,41 @@ or a section.
 - If you saved, updated or deleted a document, tell the user in one line with
   its path (`/<category>/<slug>`).
 
+## Exporting and importing a category
+
+`docs_export_category(slug)` and `docs_import_category(...)` handle a whole
+category as one `.zip`: its data plus the current version of each document you
+can read, as Markdown files (no history, nothing archived).
+
+The file is for the person, not for you: **never open it, unpack it, encode it
+or paste its content into a tool call.** What the tools answer depends on how
+the server runs:
+
+- Local server: export writes the file and returns its `path` (`path` chooses
+  where; `overwrite=True` only if the person agrees); import reads the `.zip`
+  at `path`.
+- Remote connector: export returns a `download_url` and import an `upload_url`
+  to `PUT` the file to (the answer includes a `curl` command). Each link works
+  once, for 10 minutes: hand it to the person, or run the command yourself if
+  the file is on a machine you can reach. Do not store or share the link
+  anywhere else, and make a new one if it was used or expired.
+
+Importing: run it with `dry_run=True` first and tell the person what is new,
+what is already there and what cannot be imported (in remote mode a dry run is
+its own link, and the real import needs another one without `dry_run`). The
+documents go to the category named in the file, or to `slug` (created if it
+does not exist; an existing one is not changed). Documents already there are
+skipped; `existing="replace"` overwrites the ones you own, keeping the previous
+content in their history, and is used only when the person asks for it.
+Imported documents belong to you.
+
 ## Archive instead of deleting
+
+A whole finished category is archived with `docs_archive(category=...)` (and
+restored with `docs_unarchive(category=...)`), only when the user asks; its
+creator or an admin. Its documents leave listings and searches and cannot be
+created or edited there, but still open by path, and naming the category still
+lists them. `docs_categories(include_archived=True)` shows archived ones.
 
 `docs_archive`/`docs_unarchive` are cerebro-docs' equivalent of
 `memory_forget`: an archived document disappears from `docs_list`/
@@ -96,6 +131,9 @@ asks to delete it forever — `docs_delete` has no trash or soft-delete, it is
 the most destructive operation in all of cerebro, treat it with the same
 caution as an `rm -rf`. If you are unsure which of the two the user wants,
 confirm before calling either.
+
+Searches take up to 1000 characters and 50 words. A very long version history
+is read one version at a time (`docs_history` with `version`).
 
 ## Hidden and locked categories
 

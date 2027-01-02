@@ -94,7 +94,7 @@ def cmd_backup(args: argparse.Namespace, *, client: AuthClient | None = None) ->
         pass
 
     size = out_file.stat().st_size
-    print(f"Backup saved to {out_file} ({size} bytes) - covers memory, docs, flows and auth (a single shared Postgres).")
+    print(f"Backup saved to {out_file} ({size} bytes) - covers memory, docs, flows, planner, hooks, calendar and auth (a single shared Postgres).")
 
 
 def cmd_restore(args: argparse.Namespace) -> None:
@@ -114,15 +114,17 @@ def cmd_restore(args: argparse.Namespace) -> None:
 
     if not args.yes:
         answer = input(
-            f"This will OVERWRITE the database '{POSTGRES_DB}' (schemas cerebro_memory and "
-            f"cerebro_docs) with the contents of '{path}'. This action is DESTRUCTIVE and "
-            "irreversible.\nType 'yes' to continue: "
+            f"This will load '{path}' into the database '{POSTGRES_DB}', which must be empty: "
+            "over existing data the restore stops at the first conflict and changes nothing."
+            "\nType 'yes' to continue: "
         )
         if answer.strip().lower() != "yes":
             print("Cancelled.")
             return
 
-    cmd = ["docker", "compose", "exec", "-T", "postgres", "psql", "-U", POSTGRES_USER, "-d", POSTGRES_DB]
+    cmd = ["docker", "compose", "exec", "-T", "postgres", "psql", "-U", POSTGRES_USER, "-d", POSTGRES_DB,
+           # All or nothing: without these psql carries on past errors and exits 0.
+           "-v", "ON_ERROR_STOP=1", "--single-transaction"]
     print(f"Running: {' '.join(cmd)} < {path}")
     try:
         with open(path, "rb") as fh:
@@ -132,7 +134,10 @@ def cmd_restore(args: argparse.Namespace) -> None:
         sys.exit(1)
 
     if result.returncode != 0:
-        print(f"Restore failed (exit {result.returncode}): {result.stderr.decode(errors='replace')}", file=sys.stderr)
+        print(
+            f"Restore failed, nothing was changed (exit {result.returncode}): {result.stderr.decode(errors='replace')}",
+            file=sys.stderr,
+        )
         sys.exit(1)
 
     print("Restore completed.")
@@ -160,9 +165,9 @@ def cmd_token_create(args: argparse.Namespace, *, client: AuthClient | None = No
     `--user` and `--access-level` are mutually exclusive (matches the server's own
     `CHECK ((user_id IS NULL) = (access_level IS NOT NULL))`): a user-owned token
     inherits its level from the user (or their groups), a service/root-adjacent
-    token (no `--user`) must state its own level explicitly. Likewise
-    `allowed_modules` is mandatory for a service token (no `--user`) and optional --
-    narrowing, never widening -- for a user-owned one.
+    token (no `--user`) must state its own level explicitly, `owner` or `admin`. Likewise
+    `allowed_modules` is mandatory for an `owner` service token and optional --
+    narrowing, never widening -- for a user-owned one. An administrator is never limited.
     """
     if args.user and args.access_level:
         print(
@@ -172,11 +177,30 @@ def cmd_token_create(args: argparse.Namespace, *, client: AuthClient | None = No
         )
         sys.exit(1)
     if not args.user and not args.access_level:
-        print("Error: pass --user <name> or --access-level user|owner|admin.", file=sys.stderr)
+        print("Error: pass --user <name> or --access-level owner|admin.", file=sys.stderr)
+        sys.exit(1)
+
+    if args.access_level == "user":
+        print(
+            "Error: a service token cannot have the 'user' level. Create the token for a user "
+            "(--user <name>), or pass --access-level owner|admin.",
+            file=sys.stderr,
+        )
         sys.exit(1)
 
     modules = _split_csv(args.modules)
-    if not args.user and not modules:
+    narrowed = (modules is not None and set(modules) != {"memory", "docs", "flows", "planner", "hooks", "calendar"}) or any(
+        v is not None for v in (args.memory_contexts, args.docs_categories, args.flows_categories, args.planner_projects, getattr(args, "calendars", None))
+    )
+    if args.access_level == "admin" and narrowed:
+        print(
+            "Error: administrators are never limited by module, context or category. Leave out "
+            "--modules (or name all of them), --memory-contexts, --docs-categories, --flows-categories, "
+            "--planner-projects and --calendars.",
+            file=sys.stderr,
+        )
+        sys.exit(1)
+    if args.access_level == "owner" and not modules:
         print(
             "Error: a token without --user (service token) needs an explicit --modules "
             "(it cannot inherit it from any user).",
@@ -193,6 +217,10 @@ def cmd_token_create(args: argparse.Namespace, *, client: AuthClient | None = No
         module_scopes["docs"] = {"categories": _split_csv(args.docs_categories) or []}
     if args.flows_categories is not None:
         module_scopes["flows"] = {"categories": _split_csv(args.flows_categories) or []}
+    if args.planner_projects is not None:
+        module_scopes["planner"] = {"projects": _split_csv(args.planner_projects) or []}
+    if getattr(args, "calendars", None) is not None:
+        module_scopes["calendar"] = {"calendars": _split_csv(args.calendars) or []}
 
     client = client or _auth_client()
     try:

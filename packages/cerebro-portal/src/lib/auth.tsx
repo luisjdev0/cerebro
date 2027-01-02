@@ -7,8 +7,11 @@ type AuthContextValue = {
   logout: () => Promise<void>;
   /** True when the session ended on its own (expired, revoked, or closed in another tab), not by signing out. */
   sessionEnded: boolean;
+  /** True after changing the own password, which closes every session, this one included. */
+  passwordChanged: boolean;
+  endAfterPasswordChange: () => void;
   /** True if the session may see a module (admins and unrestricted tokens see all). */
-  canSee: (module: 'memory' | 'docs' | 'flows') => boolean;
+  canSee: (module: 'memory' | 'docs' | 'flows' | 'planner' | 'calendar') => boolean;
   isAdmin: boolean;
 };
 
@@ -21,6 +24,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(() => loadSession());
 
   const [sessionEnded, setSessionEnded] = useState(false);
+  const [passwordChanged, setPasswordChanged] = useState(false);
 
   const drop = useCallback(() => {
     saveSession(null);
@@ -66,6 +70,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const s = await loginWithPassword(name, password);
         saveSession(s);
         setSessionEnded(false);
+        setPasswordChanged(false);
         setSession(s);
       },
       logout: async () => {
@@ -74,10 +79,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         drop();
       },
       sessionEnded,
+      passwordChanged,
+      endAfterPasswordChange: () => {
+        setPasswordChanged(true);
+        drop();
+      },
       canSee: (module) => !session || session.allowed_modules === null || session.allowed_modules.includes(module),
       isAdmin: session?.access_level === 'admin',
     }),
-    [session, drop, sessionEnded],
+    [session, drop, sessionEnded, passwordChanged],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

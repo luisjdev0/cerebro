@@ -9,6 +9,8 @@ from __future__ import annotations
 import asyncio
 import uuid
 
+import redis
+
 import asyncpg
 import pytest
 from fastapi.testclient import TestClient
@@ -51,7 +53,7 @@ def auth_headers():
 
 def _make_category(client, auth_headers, **overrides) -> str:
     slug = overrides.pop("slug", f"test-cat-{uuid.uuid4().hex[:8]}")
-    code = overrides.pop("code", f"T{uuid.uuid4().hex[:4].upper()}")
+    code = overrides.pop("code", f"T{uuid.uuid4().hex[:12].upper()}")
     body = {"slug": slug, "code": code, "name": overrides.pop("name", "Categoria de prueba"), **overrides}
     resp = client.post("/categories", json=body, headers=auth_headers)
     assert resp.status_code == 201, resp.text
@@ -123,9 +125,10 @@ class TestFlowCrud:
         assert flow["yaml_content"] == MINIMAL_FLOW
 
     def test_create_with_explicit_code(self, client, auth_headers):
-        cat = _make_category(client, auth_headers)
-        flow = _make_flow(client, auth_headers, cat, code=f"CUSTOM-{uuid.uuid4().hex[:6]}")
-        assert flow["code"].startswith("CUSTOM-")
+        prefix = f"C{uuid.uuid4().hex[:8].upper()}"
+        cat = _make_category(client, auth_headers, code=prefix)
+        flow = _make_flow(client, auth_headers, cat, code=f"{prefix}-7")
+        assert flow["code"] == f"{prefix}-7"
 
     def test_sequential_codes_increment(self, client, auth_headers):
         cat = _make_category(client, auth_headers, code="SEQ")
@@ -251,7 +254,7 @@ class TestExecutionEngine:
 
         finished = client.post(f"/runs/{run_id}/next", json={}, headers=auth_headers)
         assert finished.status_code == 200, finished.text
-        assert finished.json() == {"run_id": run_id, "status": "completed", "step": None}
+        assert finished.json()["status"] == "completed" and finished.json()["step"]["terminal"] is True
 
         # once completed, it no longer accepts any more transitions
         again = client.post(f"/runs/{run_id}/next", json={}, headers=auth_headers)
@@ -281,7 +284,7 @@ class TestExecutionEngine:
         flow = _make_flow(client, auth_headers, cat, yaml_content=MINIMAL_FLOW)
         start = client.post(f"/flows/{flow['code']}/start", headers=auth_headers).json()
         assert start["status"] == "completed"
-        assert start["step"] is None
+        assert start["step"]["terminal"] is True
 
     def test_start_unknown_flow_is_404(self, client, auth_headers):
         resp = client.post("/flows/DOES-NOT-EXIST/start", headers=auth_headers)
@@ -290,6 +293,19 @@ class TestExecutionEngine:
     def test_next_unknown_run_is_404(self, client, auth_headers):
         resp = client.post(f"/runs/{uuid.uuid4()}/next", json={}, headers=auth_headers)
         assert resp.status_code == 404, resp.text
+
+    def test_a_run_being_changed_refuses_a_second_change(self, client, auth_headers):
+        cat = _make_category(client, auth_headers, code="BUSY")
+        flow = _make_flow(client, auth_headers, cat, yaml_content=INC_22)
+        run_id = client.post(f"/flows/{flow['code']}/start", headers=auth_headers).json()["run_id"]
+        other = redis.from_url(get_settings().redis_url)
+        other.set(f"flow_lock:{run_id}", "someone else", ex=30)
+        try:
+            assert client.post(f"/runs/{run_id}/next", json={}, headers=auth_headers).status_code == 409
+            assert client.post(f"/runs/{run_id}/abort", json={}, headers=auth_headers).status_code == 409
+        finally:
+            other.delete(f"flow_lock:{run_id}")
+        assert client.post(f"/runs/{run_id}/next", json={}, headers=auth_headers).status_code == 200
 
     def test_abort_marks_run_aborted(self, client, auth_headers):
         cat = _make_category(client, auth_headers)

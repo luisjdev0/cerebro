@@ -14,8 +14,9 @@ PKCE, which is all this module implements:
        an ordinary 12 h *session token* (see `passwords.py`), so every service validates it like
        any other -- and a rotating refresh token that does not expire.
 
-Passwords are checked by the same code as `POST /login/password` (lockout included). Codes and
-refresh tokens are stored hashed. Any client may register (the point is that every MCP provider can connect); the sign-in page
+Passwords are checked by the same code as `POST /login/password` (attempt limits included). Codes and
+refresh tokens are stored hashed. Presenting a refresh token that was already rotated ends its
+connection. Request bodies are size-limited. Any client may register (the point is that every MCP provider can connect); the sign-in page
 names the host the browser will return to, and `OAUTH_REDIRECT_ALLOWLIST` can restrict it.
 """
 
@@ -29,7 +30,7 @@ import secrets
 from datetime import datetime, timezone
 from html import escape
 from typing import Any
-from urllib.parse import parse_qs, urlsplit, urlunsplit, urlencode
+from urllib.parse import SplitResult, parse_qs, unquote, urlencode, urlsplit, urlunsplit
 
 import asyncpg
 from fastapi import APIRouter, Request
@@ -43,11 +44,22 @@ from cerebro_auth.passwords import (
     InvalidCredentialsError,
     authenticate_password,
     is_master_name,
+    lock_account,
     mint_session,
 )
+from cerebro_auth.throttle import Counters, client_address, is_public
 
 CODE_TTL_SECONDS = 60
+# Clients that hold no connection. When full, the oldest gives way to the new one.
 MAX_CLIENTS = 1000
+MAX_BODY_BYTES = 16 * 1024
+MAX_REDIRECT_URIS = 10
+MAX_REDIRECT_URI_LENGTH = 2000
+# Two requests sharing one refresh token within this window are taken for a retry, not a theft.
+REUSE_GRACE_SECONDS = 30
+USED_TOKEN_RETENTION_DAYS = 90
+
+_registrations = Counters()
 MCP_PATH = "/mcp"
 _LOOPBACK_HOSTS = {"localhost", "127.0.0.1", "[::1]", "::1"}
 
@@ -81,23 +93,79 @@ def _is_loopback(uri: str) -> bool:
 _FORBIDDEN_SCHEMES = {"javascript", "data", "file", "vbscript", "about", "blob", "ftp", "ws", "wss"}
 
 
+def _parse_redirect(uri: str) -> SplitResult | None:
+    """The parts of a redirect URI that cannot be mistaken for another destination: printable
+    ASCII without spaces or backslashes, no userinfo (`https://claude.ai@elsewhere`), no
+    percent-encoded host and a valid port."""
+    if not uri.isascii() or any(c <= " " or c == "\\" or c == "\x7f" for c in uri):
+        return None
+    try:
+        parts = urlsplit(uri)
+        parts.port  # noqa: B018 - raises on a port that is not a number in range
+    except ValueError:
+        return None
+    if "@" in parts.netloc or "%" in parts.netloc:
+        return None
+    return parts
+
+
+def _matches_entry(entry: str, parts: SplitResult) -> bool:
+    """Whether a URI falls under one allowlist entry: same scheme, the very same host and port,
+    and a path at or below the entry's (by whole segments). An entry with no host and no path
+    (`cursor://`) allows the whole scheme; a loopback entry with no port allows any."""
+    try:
+        allowed = urlsplit(entry)
+        allowed_port = allowed.port
+    except ValueError:
+        return False
+    if not allowed.scheme or allowed.scheme != parts.scheme:
+        return False
+    if not allowed.netloc and allowed.path in ("", "/"):
+        return allowed.scheme not in ("http", "https")
+    if (allowed.hostname or "") != (parts.hostname or ""):
+        return False
+    default = {"https": 443, "http": 80}.get(parts.scheme)
+    any_port = allowed_port is None and parts.scheme == "http" and allowed.hostname in _LOOPBACK_HOSTS
+    if not any_port and (allowed_port or default) != (parts.port or default):
+        return False
+    if any(unquote(segment) in (".", "..") for segment in parts.path.split("/")):
+        return False
+    prefix = allowed.path.rstrip("/")
+    if allowed.path.endswith("/") and prefix:
+        return parts.path.startswith(prefix + "/")
+    return not prefix or parts.path == prefix or parts.path.startswith(prefix + "/")
+
+
 def redirect_uri_allowed(settings: Settings, uri: str) -> bool:
     """Any MCP client may register (the connection is meant to work with every provider), as
     long as its redirect is one a browser can safely hand a code to: https, a loopback address
     over http (CLI tools, RFC 8252), or an app's own scheme (`cursor://`, `vscode://`...).
-    `OAUTH_REDIRECT_ALLOWLIST` (comma-separated prefixes), when set, narrows that further."""
-    try:
-        parts = urlsplit(uri)
-    except ValueError:
+    `OAUTH_REDIRECT_ALLOWLIST` (comma-separated), when set, narrows that further. Checked at
+    registration and again at authorization."""
+    parts = _parse_redirect(uri)
+    if parts is None:
         return False
     scheme = parts.scheme.lower()
-    if not scheme or parts.fragment or scheme in _FORBIDDEN_SCHEMES:
+    if not scheme or "#" in uri or scheme in _FORBIDDEN_SCHEMES:
         return False
     if scheme in ("http", "https"):
-        if not parts.netloc or (scheme == "http" and not _is_loopback(uri)):
+        if not parts.hostname or (scheme == "http" and not _is_loopback(uri)):
             return False
     allow = _allowlist(settings)
-    return not allow or any(uri.startswith(prefix) for prefix in allow)
+    return not allow or any(_matches_entry(entry, parts) for entry in allow)
+
+
+def redirect_destination(uri: str) -> str:
+    """What the sign-in page says the browser returns to: the host alone. An app's own scheme
+    names no host that could be checked, so the scheme is shown."""
+    parts = urlsplit(uri)
+    if parts.scheme not in ("http", "https"):
+        return f"an app on your device ({parts.scheme}: link)"
+    host = parts.hostname or ""
+    host = f"[{host}]" if ":" in host else host
+    if parts.port and parts.port != {"https": 443, "http": 80}[parts.scheme]:
+        host = f"{host}:{parts.port}"
+    return f"{host} (this computer)" if _is_loopback(uri) else host
 
 
 def _same_redirect(registered: str, requested: str) -> bool:
@@ -128,17 +196,36 @@ def _oauth_error(error: str, description: str = "", status: int = 400) -> JSONRe
     return _json(body, status)
 
 
-async def _form(request: Request) -> dict[str, str]:
-    raw = (await request.body()).decode("utf-8", errors="replace")
-    return {k: v[0] for k, v in parse_qs(raw, keep_blank_values=True).items()}
+async def _read_body(request: Request) -> bytes | None:
+    """The request body, or `None` once it exceeds `MAX_BODY_BYTES` (the rest is not read)."""
+    body = bytearray()
+    async for chunk in request.stream():
+        body += chunk
+        if len(body) > MAX_BODY_BYTES:
+            return None
+    return bytes(body)
 
 
+async def _form(request: Request) -> dict[str, str] | None:
+    raw = await _read_body(request)
+    if raw is None:
+        return None
+    return {k: v[0] for k, v in parse_qs(raw.decode("utf-8", errors="replace"), keep_blank_values=True).items()}
+
+
+def _too_large() -> JSONResponse:
+    return _oauth_error("invalid_request", "request body too large", 413)
+
+
+# Same drawing as the portal's public/logo.svg.
 _LOGO = (
-    '<svg viewBox="0 0 96 96" width="44" height="44" aria-hidden="true"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">'
-    '<stop offset="0" stop-color="#60a5fa"/><stop offset="1" stop-color="#2563eb"/></linearGradient></defs>'
-    '<rect width="96" height="96" rx="24" fill="#0f172a"/><g fill="none" stroke="url(#g)" stroke-width="5" stroke-linecap="round">'
-    '<path d="M48 24v48M30 34c-8 4-8 16 0 20M66 34c8 4 8 16 0 20M30 54c-6 6-2 16 8 16M66 54c6 6 2 16-8 16M38 24c-6 0-10 4-10 10M58 24c6 0 10 4 10 10"/></g>'
-    '<circle cx="48" cy="48" r="5" fill="#60a5fa"/></svg>'
+    '<svg viewBox="0 0 96 96" width="44" height="44" aria-hidden="true"><defs><linearGradient id="g" x1="20" y1="20'
+    '" x2="76" y2="76" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#60a5fa"/><stop offset="1" stop-'
+    'color="#2563eb"/></linearGradient></defs><rect width="96" height="96" rx="24" fill="#0f172a"/><g fill="url(#g)'
+    '"><rect x="20" y="20" width="17" height="17" rx="4"/><rect x="39.5" y="20" width="17" height="17" rx="4"/><rec'
+    't x="59" y="20" width="17" height="17" rx="4"/><rect x="20" y="39.5" width="17" height="17" rx="4"/><rect x="2'
+    '0" y="59" width="17" height="17" rx="4"/><rect x="39.5" y="59" width="17" height="17" rx="4"/><rect x="59" y="'
+    '59" width="17" height="17" rx="4"/></g><circle cx="48" cy="48" r="8.5" fill="#f8fafc"/></svg>'
 )
 
 _STYLE = """
@@ -200,7 +287,7 @@ def _login_page(
 <style nonce="{nonce}">{_STYLE}</style></head>
 <body><main class="card" id="c" data-ignore="{1 if ignore_session else 0}">
 <div class="brand">{_LOGO}<h1>Connect to cerebro</h1>
-<p><b>{escape(client_name)}</b> (returns to <b>{escape(redirect_host)}</b>) wants to use your memory, documents and flows.</p></div>
+<p><b>{escape(client_name)}</b> (returns to <b>{escape(redirect_host)}</b>) wants to use your memory, documents, flows and projects.</p></div>
 {err}
 <form method="post" id="confirm" hidden>{hidden}
 <input type="hidden" name="session_token" value="">
@@ -302,13 +389,27 @@ def build_router(get_pool: Any, settings: Settings) -> APIRouter:
 
     @router.post("/oauth/register", include_in_schema=False)
     async def register(request: Request):
+        client = client_address(request, settings)
+        if is_public(client):
+            wait = _registrations.wait(client)
+            if wait:
+                return _oauth_error("temporarily_unavailable", f"too many registrations, try again in {wait} seconds", 429)
+            _registrations.add(client, settings.max_registrations_per_address_per_hour, 3600)
+        raw = await _read_body(request)
+        if raw is None:
+            return _too_large()
         try:
-            body = json.loads((await request.body()) or b"{}")
-        except ValueError:
+            body = json.loads(raw or b"{}")
+        except (ValueError, RecursionError):
             return _oauth_error("invalid_client_metadata", "body must be JSON")
         uris = body.get("redirect_uris") if isinstance(body, dict) else None
         if not isinstance(uris, list) or not uris or not all(isinstance(u, str) for u in uris):
             return _oauth_error("invalid_redirect_uri", "redirect_uris is required")
+        if len(uris) > MAX_REDIRECT_URIS or any(len(u) > MAX_REDIRECT_URI_LENGTH for u in uris):
+            return _oauth_error(
+                "invalid_redirect_uri",
+                f"at most {MAX_REDIRECT_URIS} redirect URIs of {MAX_REDIRECT_URI_LENGTH} characters each",
+            )
         bad = [u for u in uris if not redirect_uri_allowed(settings, u)]
         if bad:
             return _oauth_error("invalid_redirect_uri", f"redirect URI not allowed: {bad[0]}")
@@ -316,16 +417,23 @@ def build_router(get_pool: Any, settings: Settings) -> APIRouter:
         client_id = secrets.token_urlsafe(24)
         pool = pool_of(request)
         # Registration is open, so keep the table bounded: clients that never completed a
-        # sign-in disappear after a day, and there is a hard ceiling on what is kept.
+        # sign-in disappear after a day, and only the newest MAX_CLIENTS of those are kept.
+        # A client with a connection (or a code being exchanged) is never removed.
         await pool.execute(
             """
-            DELETE FROM oauth_clients c
-            WHERE c.created_at < now() - interval '1 day'
-              AND NOT EXISTS (SELECT 1 FROM oauth_refresh_tokens r WHERE r.client_id = c.client_id)
-            """
+            WITH unused AS (
+                SELECT c.client_id, c.created_at FROM oauth_clients c
+                WHERE NOT EXISTS (SELECT 1 FROM oauth_refresh_tokens r WHERE r.client_id = c.client_id)
+                  AND NOT EXISTS (SELECT 1 FROM oauth_codes k WHERE k.client_id = c.client_id AND k.expires_at > now())
+            )
+            DELETE FROM oauth_clients WHERE client_id IN (
+                SELECT client_id FROM unused WHERE created_at < now() - interval '1 day'
+                UNION
+                (SELECT client_id FROM unused ORDER BY created_at DESC OFFSET $1)
+            )
+            """,
+            MAX_CLIENTS - 1,
         )
-        if await pool.fetchval("SELECT count(*) FROM oauth_clients") >= MAX_CLIENTS:
-            return _oauth_error("temporarily_unavailable", "too many registered clients, try again later", 503)
         await pool.execute(
             "INSERT INTO oauth_clients (client_id, client_name, redirect_uris) VALUES ($1, $2, $3::jsonb)",
             client_id,
@@ -360,8 +468,12 @@ def build_router(get_pool: Any, settings: Settings) -> APIRouter:
     def _validate(params: dict[str, str], client: dict[str, Any] | None) -> str | None:
         if client is None:
             return "unknown client_id"
-        if not any(_same_redirect(r, params.get("redirect_uri", "")) for r in client["redirect_uris"]):
+        requested = params.get("redirect_uri", "")
+        if not any(_same_redirect(r, requested) for r in client["redirect_uris"]):
             return "redirect_uri does not match the registered one"
+        # Again, not only at registration: the client may predate the current rules.
+        if not redirect_uri_allowed(settings, requested):
+            return "redirect_uri is not allowed by this server"
         return None
 
     def _redirect_back(redirect_uri: str, **query: str) -> RedirectResponse:
@@ -384,7 +496,7 @@ def build_router(get_pool: Any, settings: Settings) -> APIRouter:
                 q["redirect_uri"], error="invalid_request", error_description="PKCE with S256 is required", state=q.get("state", "")
             )
         fields = {k: q.get(k, "") for k in ("client_id", "redirect_uri", "state", "code_challenge")}
-        host = urlsplit(q["redirect_uri"]).netloc
+        host = redirect_destination(q["redirect_uri"])
         nonce = secrets.token_urlsafe(16)
         return _page(_login_page(client["client_name"], host, fields, nonce), q["redirect_uri"], nonce)
 
@@ -392,12 +504,14 @@ def build_router(get_pool: Any, settings: Settings) -> APIRouter:
     async def authorize_submit(request: Request):
         pool = pool_of(request)
         f = await _form(request)
+        if f is None:
+            return _too_large()
         client = await _load_client(pool, f.get("client_id", ""))
         problem = _validate(f, client)
         if problem or not f.get("code_challenge"):
             return _oauth_error("invalid_request", problem or "missing code_challenge")
         fields = {k: f.get(k, "") for k in ("client_id", "redirect_uri", "state", "code_challenge")}
-        host = urlsplit(f["redirect_uri"]).netloc
+        host = redirect_destination(f["redirect_uri"])
 
         def again(message: str, status: int, ignore_session: bool) -> HTMLResponse:
             nonce = secrets.token_urlsafe(16)
@@ -417,7 +531,13 @@ def build_router(get_pool: Any, settings: Settings) -> APIRouter:
             user_name, master = identity
         else:
             try:
-                row, master = await authenticate_password(pool, settings, f.get("username", ""), f.get("password", ""))
+                row, master = await authenticate_password(
+                    pool,
+                    settings,
+                    f.get("username", ""),
+                    f.get("password", ""),
+                    client_address(request, settings),
+                )
             except AccountLockedError as exc:
                 return again(f"Too many failed attempts, try again in {exc.retry_after} seconds.", 429, True)
             except InvalidCredentialsError:
@@ -443,30 +563,64 @@ def build_router(get_pool: Any, settings: Settings) -> APIRouter:
 
     # ------------------------------------------------------------ token
 
-    async def _issue(pool: asyncpg.Pool, client_id: str, user_name: str, master: bool) -> JSONResponse | None:
+    async def _end_reused_connection(conn: asyncpg.Connection, refresh_hash: str) -> None:
+        """A rotated refresh token came back: somebody else holds a copy of the connection,
+        and there is no telling who is who. End it (the person connects again)."""
+        used = await conn.fetchrow(
+            """
+            SELECT connection_id, used_at < now() - make_interval(secs => $2) AS stale
+            FROM oauth_used_refresh_tokens WHERE token_hash = $1
+            """,
+            refresh_hash,
+            float(REUSE_GRACE_SECONDS),
+        )
+        if used is None or not used["stale"]:
+            return
+        await conn.execute(
+            """
+            UPDATE api_tokens SET revoked_at = now() WHERE revoked_at IS NULL AND token_hash IN
+                (SELECT session_token_hash FROM oauth_refresh_tokens WHERE connection_id = $1)
+            """,
+            used["connection_id"],
+        )
+        await conn.execute("DELETE FROM oauth_refresh_tokens WHERE connection_id = $1", used["connection_id"])
+
+    async def _issue(
+        conn: asyncpg.Connection, client_id: str, user_name: str, master: bool, previous: asyncpg.Record | None = None
+    ) -> JSONResponse | None:
+        """New access session + refresh token; `previous` is the refresh token being rotated."""
         if master:
             if not is_master_name(settings, user_name):
                 return None
             row = {"id": None, "name": user_name, "access_level": "admin"}
         else:
-            row = await pool.fetchrow(
+            row = await conn.fetchrow(
                 "SELECT id, name, access_level FROM users WHERE name = $1 AND revoked_at IS NULL", user_name
             )
             if row is None:
                 return None
-        session = await mint_session(pool, settings, row, master, origin="mcp")
+        session = await mint_session(conn, settings, row, master, origin="mcp")
         refresh = secrets.token_urlsafe(48)
-        await pool.execute(
+        await conn.execute(
             """
-            INSERT INTO oauth_refresh_tokens (token_hash, client_id, user_name, is_master, expires_at, session_token_hash)
-            VALUES ($1, $2, $3, $4, NULL, $5)
+            INSERT INTO oauth_refresh_tokens
+                (token_hash, client_id, user_name, is_master, expires_at, session_token_hash, connection_id, created_at)
+            VALUES ($1, $2, $3, $4, NULL, $5, COALESCE($6, gen_random_uuid()), COALESCE($7, now()))
             """,
             hash_token(refresh),
             client_id,
             user_name,
             master,
             hash_token(session["token"]),
+            previous["connection_id"] if previous else None,
+            previous["created_at"] if previous else None,
         )
+        if previous and previous["session_token_hash"]:
+            # One live access session per connection: closing it must leave nothing behind.
+            await conn.execute(
+                "UPDATE api_tokens SET expires_at = now() WHERE token_hash = $1 AND expires_at > now()",
+                previous["session_token_hash"],
+            )
         expires_in = max(1, int((session["expires_at"] - datetime.now(timezone.utc)).total_seconds()))
         return _json(
             {
@@ -481,47 +635,81 @@ def build_router(get_pool: Any, settings: Settings) -> APIRouter:
     async def token(request: Request):
         pool = pool_of(request)
         f = await _form(request)
+        if f is None:
+            return _too_large()
         grant = f.get("grant_type")
 
         if grant == "authorization_code":
-            # Single use: the delete is what consumes the code.
-            row = await pool.fetchrow(
-                """
-                DELETE FROM oauth_codes WHERE code_hash = $1 AND expires_at > now()
-                RETURNING client_id, redirect_uri, code_challenge, user_name, is_master
-                """,
-                hash_token(f.get("code", "")),
-            )
-            if row is None:
-                return _oauth_error("invalid_grant", "code is invalid, expired or already used")
-            if row["client_id"] != f.get("client_id") or row["redirect_uri"] != f.get("redirect_uri"):
-                return _oauth_error("invalid_grant", "client_id or redirect_uri does not match the authorization request")
-            if not _verify_pkce(f.get("code_verifier", ""), row["code_challenge"]):
-                return _oauth_error("invalid_grant", "code_verifier does not match the code_challenge")
-            issued = await _issue(pool, row["client_id"], row["user_name"], row["is_master"])
-            return issued or _oauth_error("invalid_grant", "the account is no longer valid")
+            code_hash = hash_token(f.get("code", ""))
+            async with pool.acquire() as conn, conn.transaction():
+                owner = await conn.fetchrow("SELECT user_name, is_master FROM oauth_codes WHERE code_hash = $1", code_hash)
+                if owner is not None:
+                    await lock_account(conn, owner["user_name"], owner["is_master"])
+                # Single use: the delete is what consumes the code.
+                row = await conn.fetchrow(
+                    """
+                    DELETE FROM oauth_codes WHERE code_hash = $1 AND expires_at > now()
+                    RETURNING client_id, redirect_uri, code_challenge, user_name, is_master
+                    """,
+                    code_hash,
+                )
+                if row is None:
+                    return _oauth_error("invalid_grant", "code is invalid, expired or already used")
+                if row["client_id"] != f.get("client_id") or row["redirect_uri"] != f.get("redirect_uri"):
+                    return _oauth_error("invalid_grant", "client_id or redirect_uri does not match the authorization request")
+                if not _verify_pkce(f.get("code_verifier", ""), row["code_challenge"]):
+                    return _oauth_error("invalid_grant", "code_verifier does not match the code_challenge")
+                issued = await _issue(conn, row["client_id"], row["user_name"], row["is_master"])
+                return issued or _oauth_error("invalid_grant", "the account is no longer valid")
 
         if grant == "refresh_token":
-            # Rotation: the old refresh token dies with the exchange.
-            row = await pool.fetchrow(
-                """
-                DELETE FROM oauth_refresh_tokens WHERE token_hash = $1 AND (expires_at IS NULL OR expires_at > now())
-                RETURNING client_id, user_name, is_master, session_token_hash
-                """,
-                hash_token(f.get("refresh_token", "")),
-            )
-            if row is None:
-                return _oauth_error("invalid_grant", "refresh token is invalid or already used")
-            if row["session_token_hash"] and await pool.fetchval(
-                "SELECT 1 FROM api_tokens WHERE token_hash = $1 AND (revoked_at IS NOT NULL OR disabled_at IS NOT NULL)",
-                row["session_token_hash"],
-            ):
-                # The connection was ended on purpose (token revoked or switched off, password changed).
-                return _oauth_error("invalid_grant", "the connection was revoked")
-            if f.get("client_id") and f["client_id"] != row["client_id"]:
-                return _oauth_error("invalid_grant", "refresh token was issued to another client")
-            issued = await _issue(pool, row["client_id"], row["user_name"], row["is_master"])
-            return issued or _oauth_error("invalid_grant", "the account is no longer valid")
+            refresh_hash = hash_token(f.get("refresh_token", ""))
+            async with pool.acquire() as conn, conn.transaction():
+                owner = await conn.fetchrow(
+                    """
+                    SELECT user_name, is_master FROM oauth_refresh_tokens WHERE token_hash = $1
+                    UNION ALL
+                    SELECT user_name, is_master FROM oauth_used_refresh_tokens WHERE token_hash = $1
+                    LIMIT 1
+                    """,
+                    refresh_hash,
+                )
+                if owner is not None:
+                    await lock_account(conn, owner["user_name"], owner["is_master"])
+                # Rotation: the old refresh token dies with the exchange.
+                row = await conn.fetchrow(
+                    """
+                    DELETE FROM oauth_refresh_tokens WHERE token_hash = $1 AND (expires_at IS NULL OR expires_at > now())
+                    RETURNING client_id, user_name, is_master, session_token_hash, connection_id, created_at
+                    """,
+                    refresh_hash,
+                )
+                if row is None:
+                    await _end_reused_connection(conn, refresh_hash)
+                    return _oauth_error("invalid_grant", "refresh token is invalid or already used")
+                if row["session_token_hash"] and await conn.fetchval(
+                    "SELECT 1 FROM api_tokens WHERE token_hash = $1 AND (revoked_at IS NOT NULL OR disabled_at IS NOT NULL)",
+                    row["session_token_hash"],
+                ):
+                    # The connection was ended on purpose (token revoked or switched off, password changed).
+                    return _oauth_error("invalid_grant", "the connection was revoked")
+                if f.get("client_id") and f["client_id"] != row["client_id"]:
+                    return _oauth_error("invalid_grant", "refresh token was issued to another client")
+                issued = await _issue(conn, row["client_id"], row["user_name"], row["is_master"], row)
+                if issued is not None:
+                    await conn.execute(
+                        "INSERT INTO oauth_used_refresh_tokens (token_hash, connection_id, user_name, is_master) "
+                        "VALUES ($1, $2, $3, $4)",
+                        refresh_hash,
+                        row["connection_id"],
+                        row["user_name"],
+                        row["is_master"],
+                    )
+                    await conn.execute(
+                        "DELETE FROM oauth_used_refresh_tokens WHERE used_at < now() - make_interval(days => $1)",
+                        USED_TOKEN_RETENTION_DAYS,
+                    )
+                return issued or _oauth_error("invalid_grant", "the account is no longer valid")
 
         return _oauth_error("unsupported_grant_type")
 

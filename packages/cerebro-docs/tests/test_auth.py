@@ -712,3 +712,16 @@ class TestOwnershipFilter:
         # ownership - the redirect fallback must ALSO respect owner_filter
         via_redirect_outsider = client.get(f"/documents/{cat_a}/se-mueve", headers=outsider_headers)
         assert via_redirect_outsider.status_code == 404, via_redirect_outsider.text
+
+
+def test_an_admin_token_is_never_scoped(client):
+    """A module subset or categories stored on an admin token do not limit it."""
+    token = _make_service_token(
+        get_settings().database_url,
+        scopes=["read", "write"],
+        access_level="admin",
+        allowed_modules=["memory"],
+        module_scopes={"docs": {"categories": ["none-such"]}},
+    )
+    response = client.get("/categories", headers={"Authorization": f"Bearer {token}"})
+    assert response.status_code == 200, response.text

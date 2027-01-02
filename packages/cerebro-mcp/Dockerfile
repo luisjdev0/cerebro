@@ -13,8 +13,10 @@ ENV PATH="/opt/venv/bin:${PATH}"
 COPY packages/cerebro-clients ./packages/cerebro-clients
 COPY packages/cerebro-mcp ./packages/cerebro-mcp
 
-RUN pip install --no-cache-dir --upgrade pip \
-    && pip install --no-cache-dir ./packages/cerebro-clients ./packages/cerebro-mcp
+# Every dependency pinned and checked against its hash (scripts/lock_python.py).
+RUN pip install --no-cache-dir --require-hashes -r packages/cerebro-mcp/requirements.lock \
+    && pip install --no-cache-dir --no-deps --no-build-isolation ./packages/cerebro-clients ./packages/cerebro-mcp \
+    && pip check
 
 FROM python:3.13-slim AS runtime
 

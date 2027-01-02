@@ -8,7 +8,7 @@ and uses < 1.5 GB of RAM at rest.
 ## 1. Prepare the VPS (one time only)
 
 ```bash
-# Docker + compose plugin
+# Docker Engine 25 or later + compose plugin
 curl -fsSL https://get.docker.com | sudo sh
 sudo usermod -aG docker $USER
 # log out and back in for the group change to take effect
@@ -50,6 +50,9 @@ cp .env.example .env
 sed -i "s/^API_TOKEN=.*/API_TOKEN=$(openssl rand -hex 32)/" .env
 grep API_TOKEN .env   # save it in your password manager
 ```
+
+There is no default root token: every API refuses to start when `API_TOKEN` is empty, shorter than
+16 characters or a `change-me...` placeholder. The log says so (`docker compose logs cerebro-auth-api`).
 
 **Also change the Postgres password.** Unlike before, it is **no longer** edited in
 `compose.yaml`: it's defined once as `POSTGRES_PASSWORD` in `.env`, and `compose.yaml`
@@ -94,7 +97,7 @@ permissions tight.
 ```bash
 docker compose --profile full build   # downloads the embeddings model during the build (~5 min the first time)
 docker compose --profile full up -d
-docker compose ps                     # all three "healthy" (postgres, cerebro-memory-api, cerebro-docs-api)
+docker compose ps                     # every service "healthy"
 curl -s localhost:8005/health         # {"status":"ok"}  (cerebro-memory-api)
 curl -s localhost:8006/health         # {"status":"ok"}  (cerebro-docs-api)
 ```
@@ -103,6 +106,9 @@ The web portal is part of the `full` profile: once it is up, open the gateway's 
 (`http://localhost:8080/`, or your domain after step 5) and sign in with the master user from
 `.env`. It needs no extra port or proxy block: the gateway serves it at the root.
 
+The portal also serves the documentation at `/docs`. It is public (no sign-in), so anyone who can
+reach your gateway can read it; it contains nothing about your instance.
+
 `docker compose up -d` (without `--profile full`) still only starts `postgres` — no
 change to the day-to-day flow if you run the APIs outside Docker.
 
@@ -110,7 +116,7 @@ change to the day-to-day flow if you run the APIs outside Docker.
 
 **Recommended: a single subdomain, via the internal gateway.** `compose.yaml` already
 includes a `gateway` container (Caddy, `full` profile, see `gateway/Caddyfile`) that
-routes `/memory`, `/docs`, and `/flows` by prefix to each internal API and exposes
+routes `/api/<service>` (memory, docs, flows, planner, hooks, calendar, auth) by prefix to each internal API and exposes
 everything on a single port (`CEREBRO_GATEWAY_HOST_PORT`, default `8080`) -- so your
 VPS's Caddy only needs one block, no matter how many modules the ecosystem has:
 
@@ -127,8 +133,12 @@ curl -s https://cerebro.luisjdev.com/docs/health
 curl -s https://cerebro.luisjdev.com/flows/health
 ```
 
+Then set `CEREBRO_TRUSTED_PROXIES=private_ranges` in `.env` and recreate the gateway: sign-in limits count per client
+address, and without it every client shares the proxy's. Only do this while the gateway is bound to `127.0.0.1`, and
+with a proxy that writes `X-Forwarded-For` itself (Caddy does).
+
 With this, `CEREBRO_MEMORY_URL=https://cerebro.luisjdev.com/api/memory` (same pattern for
-`_DOCS_`/`_FLOWS_`) — `MemoryClient`/`DocsClient`/`FlowsClient` need no code changes,
+`_DOCS_`/`_FLOWS_`/`_PLANNER_`) — `MemoryClient`/`DocsClient`/`FlowsClient` need no code changes,
 since they already build the final URL by concatenating `base_url` + relative path.
 
 <details>
@@ -150,6 +160,10 @@ docs-cerebro.luisjdev.com {
 flows-cerebro.luisjdev.com {
     reverse_proxy 127.0.0.1:8007
 }
+
+planner-cerebro.luisjdev.com {
+    reverse_proxy 127.0.0.1:8009
+}
 EOF
 sudo systemctl reload caddy
 ```
@@ -162,9 +176,12 @@ In that case there's no need to run the `gateway` container at all.
 > tailnet via `http://<ip-tailscale>:8080` without exposing anything to the internet
 > (in that case bind the gateway port to the tailscale IP or use `tailscale serve`).
 
-The gateway also serves the **API documentation at `/api/`** (Swagger UI) and the **MCP server
+The gateway also serves the public documentation site with the **API reference at `/docs/api`**
+(`/api/` redirects there) and the **MCP server
 at `/mcp`** (streamable HTTP, token on every request) through that same single block, and keeps
-the old unprefixed `/memory`, `/docs`, `/flows`, `/auth` as aliases of `/api/<service>`. Nothing
+the old unprefixed `/memory`, `/docs`, `/flows`, `/auth` as aliases of `/api/<service>` (under
+`/docs` only the docs API's own paths are forwarded; the rest is the public documentation site,
+served by the portal). Nothing
 to add in your Caddy.
 
 **Connectors that sign in (claude.ai, ChatGPT, Cursor, any MCP client).** Adding `https://your-domain/mcp` as a
@@ -260,23 +277,19 @@ From your local machine (the CLI talks to the remote APIs):
 set CEREBRO_MEMORY_URL=https://cerebro.luisjdev.com/api/memory
 set CEREBRO_DOCS_URL=https://cerebro.luisjdev.com/api/docs
 set CEREBRO_FLOWS_URL=https://cerebro.luisjdev.com/api/flows
+set CEREBRO_PLANNER_URL=https://cerebro.luisjdev.com/api/planner
 set CEREBRO_TOKEN=<your root token, the API_TOKEN from .env>
-
-# Token SCOPED to a single service (cerebro-memory):
-cerebro memory token create claude-desktop --scopes read,write
 
 # CROSS-SERVICE token: a single secret (prefix cbr_), registered across the services
 # that support it in the same operation (ecosistema-cerebro.md SS13):
-cerebro token create automatizacion-x --scopes read --contexts infraestructura
+cerebro token create automatizacion-x --scopes read --user automatizacion --modules memory --memory-contexts infraestructura
 ```
 
 (URLs above: with the gateway from step 5. If you deployed with separate subdomains
 instead, use those -- see the alternative in that same step.)
 
-`cerebro token create` (cross-service) prints the secret **only once**; use it as
-`CEREBRO_TOKEN`. `cerebro memory token create`, on the other hand, generates a token
-valid only for cerebro-memory. Both are revocable: `cerebro token revoke <name>`
-(cross-service) or `cerebro memory token revoke <name>` (memory only).
+`cerebro token create` prints the secret **only once**; use it as
+`CEREBRO_TOKEN`. Revoke it with `cerebro token revoke <name>`.
 
 If `cerebro token create` fails on one service and succeeds on the other (partial
 failure), the CLI reports it explicitly per service and exits with an error; retry
@@ -289,8 +302,8 @@ as legacy variables, for cerebro-memory only, if some old script still uses them
 ## 8. Connect your agents (local MCP → remote APIs)
 
 The MCP server runs on YOUR machine (stdio) and talks to the VPS. It's a single
-binary (`cerebro-mcp`, package `cerebro-mcp`) that exposes the 44 tools from the
-services (`memory_*`, `docs_*`, `flow_*`, `auth_*`). In `claude_desktop_config.json`:
+binary (`cerebro-mcp`, package `cerebro-mcp`) that exposes the tools of the
+services (`memory_*`, `docs_*`, `flow_*`, `planner_*`, `auth_*`). In `claude_desktop_config.json`:
 
 ```json
 "cerebro": {
@@ -299,14 +312,15 @@ services (`memory_*`, `docs_*`, `flow_*`, `auth_*`). In `claude_desktop_config.j
     "CEREBRO_MEMORY_URL": "https://cerebro.luisjdev.com/api/memory",
     "CEREBRO_DOCS_URL": "https://cerebro.luisjdev.com/api/docs",
     "CEREBRO_FLOWS_URL": "https://cerebro.luisjdev.com/api/flows",
+    "CEREBRO_PLANNER_URL": "https://cerebro.luisjdev.com/api/planner",
     "CEREBRO_TOKEN": "<cross-service token for the agent, not the root one>",
     "CEREBRO_AGENT_NAME": "claude-desktop"
   }
 }
 ```
 
-None of the three URLs falls back to a useful value for a remote VPS (at most they
-fall back to the local development default) — always include all three explicitly.
+None of these URLs falls back to a useful value for a remote VPS (at most they
+fall back to the local development default) — always include them all explicitly.
 
 ## 9. Automatic backups (plan_v2 §9 / ecosistema-cerebro.md §9: an untested restore isn't a backup)
 
@@ -334,8 +348,8 @@ gunzip -c backups/cerebro-XXXXXXXX.sql.gz | docker compose exec -T postgres psql
 ```
 
 **Remote alternative**: `cerebro backup` (with no arguments) downloads the same
-`pg_dump` — now covering all 4 schemas (`cerebro_memory`, `cerebro_docs`,
-`cerebro_flows`, `cerebro_auth`) — from `POST /backup` on `cerebro-auth`
+`pg_dump` — now covering every schema (`cerebro_memory`, `cerebro_docs`,
+`cerebro_flows`, `cerebro_planner`, `cerebro_auth`) — from `POST /backup` on `cerebro-auth`
 (admin-only, streamed straight to disk, no buffering the whole dump in memory).
 Unlike the cron job above, this doesn't need to run ON the VPS: any machine with
 an admin token and network access to the gateway can pull a backup. It writes
@@ -360,6 +374,60 @@ It's safe to always leave `--remove-orphans` in: it only acts if a `git pull`
 brought in a service rename or removal in `compose.yaml` (as happened once, §6);
 otherwise it does nothing.
 
+**Upgrading to 4.0 (security).** Before updating, check that `API_TOKEN` in `.env` is your own, at
+least 16 characters: the services refuse to start otherwise. Rebuild everything, portal included, and
+recreate the gateway (its `Caddyfile` changed). Remote images in documents are now shown as links.
+
+4.0 needs Docker Engine 25 or later. It adds the planner, calendar and hooks services (host ports 8009, 8012 and
+8011 by default): read the notes below for each before updating, and make a backup. Behind a reverse proxy, set
+`CEREBRO_TRUSTED_PROXIES=private_ranges` in `.env` (section 5).
+
+**Upgrading to the planner.** A new service, `cerebro-planner-api` (schema `cerebro_planner`, created on
+startup), and a new gateway route: build everything, portal included, start with
+`docker compose --profile full up -d --build` and recreate the gateway
+(`docker compose --profile full up -d --force-recreate gateway`), since its `Caddyfile` changed. No new
+variable is required (`CEREBRO_PLANNER_HOST_PORT`, default 8009, only if that port is taken). `cerebro-auth`
+applies `010_planner_module.sql`: active administrator service tokens that named the three earlier modules get
+`planner` too. Give `planner` to the groups and `owner` service tokens that should use it. Until the portal
+knows the module, set it with the CLI or MCP, and do not save the access of a group that has it from the portal:
+saving drops it. A script that creates an administrator token naming modules must now name all four.
+
+**Upgrading to the calendar.** A new service, `cerebro-calendar-api` (schema `cerebro_calendar`, created on
+startup), and a new gateway route: rebuild everything and recreate the gateway, whose configuration also keeps feed
+secrets out of its logs. `cerebro-auth` applies `012_calendar_module.sql` and `013_personal_calendars.sql`; `cerebro-planner` and `cerebro-hooks`
+each apply one migration with the function the calendar reads. To import calendars and offer feed links, add
+`CALENDAR_SECRET_KEY` (`openssl rand -hex 32`) to `.env` and keep a copy of it. If another reverse proxy sits in
+front, keep the path of `/api/calendar/feed/...` out of its access log.
+
+**Upgrading to connected calendars.** `cerebro-calendar` applies `003_calendar_sync.sql` at start; rebuild the
+gateway too, whose log filter now also covers `/api/calendar/oauth/callback`. It needs `CALENDAR_SECRET_KEY`.
+The calendar service must be able to reach Google, Microsoft and the CalDAV servers over HTTPS. Setting up each
+provider is described in `/docs/server/calendar-sync`. If another reverse proxy sits in front, keep the query of
+that callback path out of its access log.
+
+**Upgrading to CalDAV (devices).** `cerebro-auth` applies `014_app_passwords.sql` and `cerebro-calendar`
+`004_caldav.sql` at start (the calendar one needs the auth one first): rebuild both, the portal and the gateway,
+which now routes `/dav` and `/.well-known/caldav`. Nothing new goes in `.env`, but set `CEREBRO_PUBLIC_URL` to an
+`https://` address: iPhones expect HTTPS, and it is what the portal tells people to type. A proxy in front must
+pass `/dav` and `/.well-known/caldav` with the WebDAV methods (`PROPFIND`, `REPORT`, ...) and the `Authorization`
+header; Caddy does by default. See `/docs/server/calendar-sync#devices`.
+
+**Legal pages (optional).** To publish an "about" page and a privacy policy (Google asks for both to publish
+an OAuth app), write them in `legal/` as `legal/README.md` says. They are public, ignored by git and read
+without a restart. The gateway sends them with their text in the HTML (its `Caddyfile` and volumes changed:
+recreate it when updating).
+
+**Upgrading to hooks.** A new service, `cerebro-hooks-api` (schema `cerebro_hooks`, created on startup), and a
+new gateway route: rebuild everything and recreate the gateway. `cerebro-auth` applies `011_hooks_module.sql`:
+active administrator service tokens that named the four earlier modules get `hooks` too. Be aware that every
+administrator token, including the one of an administrator's connected assistant, can then manage hooks. To use
+secret headers set `HOOKS_SECRET_KEY` in `.env` and keep a copy outside the server: the database dump does not
+include it. Commands stay off until you set `HOOKS_RUNNER_SECRET` and add the `hooks-runner` profile to every
+`docker compose` command (`docker compose --profile full --profile hooks-runner up -d --build`). With Docker
+installed as a snap the runner fails to start with "operation not permitted"; only then set
+`HOOKS_RUNNER_NO_NEW_PRIVILEGES=false`. A script that creates an administrator token naming modules must now name
+all five.
+
 ## Final security checklist
 
 - [ ] Random root `API_TOKEN`, kept out of the repo (only in the VPS's `.env`) — it's
@@ -367,7 +435,7 @@ otherwise it does nothing.
 - [ ] `POSTGRES_PASSWORD` changed in `.env` (not in `compose.yaml`)
 - [ ] `ADMIN_USER` / `ADMIN_PASSWORD` set in `.env` (the portal's master user), `chmod 600 .env`,
       and the password rotated or removed from `.env` once regular admins exist
-- [ ] `ufw` active; 5432/8005/8006 NOT exposed (verify: `ss -tlnp | grep -E '5432|8005|8006'` should show only 127.0.0.1)
+- [ ] `ufw` active; 5432/8005/8006/8009 NOT exposed (verify: `ss -tlnp | grep -E '5432|8005|8006|8009'` should show only 127.0.0.1)
 - [ ] HTTPS working on both subdomains (or Tailscale)
 - [ ] Agents using scoped tokens (cross-service or scoped to a single service), not root
 - [ ] Backup cron active and a restore tested

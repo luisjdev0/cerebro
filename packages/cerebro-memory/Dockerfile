@@ -28,12 +28,15 @@ WORKDIR /app
 RUN python -m venv /opt/venv
 ENV PATH="/opt/venv/bin:${PATH}"
 
-COPY pyproject.toml ./
+COPY pyproject.toml requirements.lock ./
 COPY src ./src
 COPY db ./db
 
-RUN pip install --no-cache-dir --upgrade pip \
-    && pip install --no-cache-dir -e .
+# Every dependency pinned and checked against its hash (scripts/lock_python.py); the project itself
+# adds nothing to them.
+RUN pip install --no-cache-dir --require-hashes -r requirements.lock \
+    && pip install --no-cache-dir --no-deps --no-build-isolation -e . \
+    && pip check
 
 ARG EMBEDDING_MODEL=sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2
 ARG EMBEDDING_DIMENSION=384
@@ -61,10 +64,9 @@ ENV PATH="/opt/venv/bin:${PATH}" \
 WORKDIR /app
 
 COPY --from=builder /opt/venv /opt/venv
-COPY --from=builder /opt/model-cache /opt/model-cache
-COPY --from=builder /app /app
-
-RUN chown -R cerebro-memory:cerebro-memory /app /opt/model-cache
+# Owner set while copying: a later `chown -R` would store the model a second time, in its own layer.
+COPY --from=builder --chown=cerebro-memory:cerebro-memory /opt/model-cache /opt/model-cache
+COPY --from=builder --chown=cerebro-memory:cerebro-memory /app /app
 USER cerebro-memory
 
 EXPOSE 8000

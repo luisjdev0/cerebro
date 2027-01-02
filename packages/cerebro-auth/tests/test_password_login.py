@@ -4,12 +4,14 @@ password changes and logout. Same client/root_headers pattern as test_auth.py.""
 from __future__ import annotations
 
 import asyncio
+import time
 import uuid
 
 import asyncpg
 import pytest
 from fastapi.testclient import TestClient
 
+from cerebro_auth import throttle
 from cerebro_auth.api import create_app
 from cerebro_auth.config import get_settings
 from cerebro_auth.passwords import hash_password, verify_password
@@ -185,12 +187,13 @@ class TestLockout:
             assert _login(client, name, "wrong-password-xx").status_code == 401
         assert _login(client, name).status_code == 200
 
-    def test_lock_expires(self, client, root_headers):
+    def test_lock_expires(self, client, root_headers, monkeypatch):
         name = _create_user(client, root_headers)
         for _ in range(get_settings().max_failed_attempts):
             _login(client, name, "wrong-password-xx")
         assert _login(client, name).status_code == 429
-        _sql("UPDATE cerebro_auth.users SET locked_until = now() - interval '1 second' WHERE name = $1", name)
+        later = time.monotonic() + get_settings().lockout_minutes * 60 + 1
+        monkeypatch.setattr(throttle.time, "monotonic", lambda: later)
         assert _login(client, name).status_code == 200
 
 

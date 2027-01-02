@@ -662,6 +662,12 @@ class TestDeleteContext:
         resp = client.delete(f"/contexts/{slug}", headers={"Authorization": f"Bearer {token}"})
         assert resp.status_code == 200, resp.text
 
+    def test_read_only_token_of_an_admin_deletes_nothing(self, client, root_headers):
+        slug = _make_context(client, root_headers)
+        token, _ = _create_user_token(access_level="admin", scopes=["read"])
+        resp = client.delete(f"/contexts/{slug}", headers={"Authorization": f"Bearer {token}"})
+        assert resp.status_code == 403, resp.text
+
 
 class TestAllowedContextsEnforcementOnRelated:
     """GET /memories/{id}/related must not leak memories or neighbors from a context
@@ -982,3 +988,12 @@ class TestLogs:
         for level, expected in (("user", 403), ("admin", 200)):
             token, _ = _create_user_token(access_level=level, scopes=["read"])
             assert client.get("/logs", headers={"Authorization": f"Bearer {token}"}).status_code == expected, level
+
+
+def test_an_admin_token_is_never_scoped(client):
+    """A module subset or contexts stored on an admin token do not limit it."""
+    token, _ = _create_user_token(
+        access_level="admin", scopes=["read", "write"], allowed_modules=["flows"], contexts=["none-such"]
+    )
+    response = client.get("/contexts", headers={"Authorization": f"Bearer {token}"})
+    assert response.status_code == 200, response.text

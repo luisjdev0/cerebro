@@ -116,7 +116,13 @@ def cmd_login(args: argparse.Namespace, *, client: AuthClient | None = None) -> 
         else:
             password = resolve_password(args, prompt=f"Contrasena de {user}: ")
             # A session with no expiry: it ends only on logout or when the server revokes it.
-            result = client.login_password(user, password, remember=True)
+            try:
+                result = client.login_password(user, password, remember=True, origin="cli")
+            except CerebroAPIError as exc:
+                # An older server rejects the fields it does not know.
+                if exc.status_code != 422:
+                    raise
+                result = client.login_password(user, password, remember=True)
             session_token = result["token"]
             kind, expires_at = "session", None
             # An older server ignores `remember` and still returns an expiry.
@@ -259,6 +265,8 @@ def cmd_group_set_scopes(args: argparse.Namespace, *, client: AuthClient | None 
         module_scopes["docs"] = {"categories": _split_csv(args.docs_categories) or []}
     if args.flows_categories is not None:
         module_scopes["flows"] = {"categories": _split_csv(args.flows_categories) or []}
+    if args.planner_projects is not None:
+        module_scopes["planner"] = {"projects": _split_csv(args.planner_projects) or []}
 
     try:
         client.set_group_scopes(args.slug, modules, module_scopes=module_scopes or None)

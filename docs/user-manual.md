@@ -70,7 +70,7 @@ covered in section 7):
 ### A. Through an AI assistant (MCP)
 
 `cerebro-mcp` is a single MCP server that exposes all three modules
-(`memory_*`, `docs_*`, `flow_*`, `auth_*` — 46 tools total) over stdio. It runs on
+(`memory_*`, `docs_*`, `flow_*`, `planner_*`, `hooks_*`, `auth_*`) over stdio. It runs on
 **your** machine (e.g. inside Claude Desktop or Claude Code) and talks to the
 remote cerebro APIs over HTTPS. You don't call these tools yourself — you
 just talk to the assistant normally, and it decides when to use them (it
@@ -88,6 +88,8 @@ along these lines (Windows path shown; adjust for your OS) in
     "CEREBRO_MEMORY_URL": "https://your-cerebro-host/api/memory",
     "CEREBRO_DOCS_URL": "https://your-cerebro-host/api/docs",
     "CEREBRO_FLOWS_URL": "https://your-cerebro-host/api/flows",
+        "CEREBRO_PLANNER_URL": "https://your-cerebro-host/api/planner",
+        "CEREBRO_HOOKS_URL": "https://your-cerebro-host/api/hooks",
     "CEREBRO_TOKEN": "<your personal/agent token, not the root token>",
     "CEREBRO_AGENT_NAME": "claude-desktop"
   }
@@ -122,8 +124,9 @@ tools at `https://your-cerebro-host/mcp`. Two ways to connect:
   example `claude mcp add --transport http cerebro https://your-cerebro-host/mcp --header
   "Authorization: Bearer <token>"`.
 
-Without either the server answers 401. The `/api/` page of your instance shows the same examples,
-next to the full HTTP API reference.
+Without either the server answers 401. The documentation of your instance (`/docs`) shows the same examples,
+and its API section (`/docs/api`) lists every endpoint of the HTTP API, in English or Spanish, with a
+**Try it** panel that runs it with your token.
 
 ### B. Through the `cerebro` CLI
 
@@ -135,6 +138,8 @@ reads the same kind of environment variables:
 export CEREBRO_MEMORY_URL=https://your-cerebro-host/api/memory
 export CEREBRO_DOCS_URL=https://your-cerebro-host/api/docs
 export CEREBRO_FLOWS_URL=https://your-cerebro-host/api/flows
+export CEREBRO_PLANNER_URL=https://your-cerebro-host/api/planner
+export CEREBRO_HOOKS_URL=https://your-cerebro-host/api/hooks
 export CEREBRO_TOKEN=<your token>
 
 cerebro docs list
@@ -206,6 +211,12 @@ searches are scoped.
   permanent/hard delete if you specifically need something sensitive
   (accidentally stored) gone for good, and expect the assistant to confirm
   before doing that.
+- **Something only matters for a while** → the assistant can save it as
+  short-term: after 7 days (or the days, or the date and time, you say) it stops showing up, without
+  being deleted, and you can ask to keep it for good.
+- **A context has grown long** → ask the assistant to compact it. It writes a
+  few summaries that replace many memories, shows you before and after, and
+  applies them only when you confirm. Nothing is deleted and it can be undone.
 - **Two memories are related** (a decision and the event that caused it, a
   procedure and the project it belongs to) — the assistant can link them so
   that browsing one surfaces the other.
@@ -257,9 +268,24 @@ the document.
   you (or the assistant) know its exact path. This is mostly used for
   internal/reference material that isn't meant to clutter your normal view,
   not something you'd typically ask for yourself.
+- **A finished project** can be archived as a whole: ask to archive its
+  memory context, its document category, its flow category or a single flow.
+  It stops showing up and takes no changes, nothing is deleted, and you can
+  still ask for it by name or restore it. Only its creator or an administrator
+  can (a single flow: whoever can edit it).
+- **A project with an end date** → its context can be temporary: from that date
+  it behaves as archived, and restoring it makes it permanent.
 - **Locked** additionally means a hidden category can never be made visible
   again. This is rare and deliberate — if the assistant is about to lock a
   category, it should be sure, since there's no tool to undo it.
+
+### Taking a category somewhere else
+
+A category of documents or of flows can be **exported** as a `.zip` of plain files (Markdown or YAML) and
+**imported** here or in another instance: **Export** in the category's panel and **Import** next to **New
+category** in the portal, `cerebro docs|flow category export|import` in the terminal, or by asking your
+assistant, which hands you the file or a temporary link without reading it. Before importing you see what is
+new and what already exists; existing items are skipped unless you ask to replace yours.
 
 ### When a document moved: redirects
 
@@ -319,6 +345,75 @@ cleaner record than just walking away from it.
 
 ---
 
+## 5b. Following projects with the planner
+
+The planner keeps what a project has to get done: **stages** in order, and in each one **tasks** that are
+pending, in progress, blocked (with the reason) or done, with optional start and due dates. Progress is the
+tasks done out of all of them; a stage is done when all its tasks are.
+
+Follow them in the web portal (**Planner**, section 7), ask your assistant ("how is the website project going?",
+"add a task to publish the landing page for Friday", "mark it blocked, we are waiting for the logo") or use the
+command line:
+
+```bash
+cerebro planner project create web "Website" --stage Design --stage Build --target-date 2027-03-31
+cerebro planner task add web "Draft the home page" --due-date 2027-01-15
+cerebro planner board web
+cerebro planner task list --due overdue
+```
+
+Only the project's creator or an administrator changes the project or its stages. Finished with it? Archive it
+(`cerebro planner project archive web`): nothing is deleted and it can be restored.
+
+**A project brings its own memory context and document category**, named after it, unless you link existing
+ones (`--memory-context`, `--docs-category`). Whoever can use the project has full access inside them,
+including to what others wrote. They are archived with the project, and **deleting the project deletes them
+with everything inside**, for good; `cerebro planner project delete-preview web` shows how much that is.
+Linked ones are left alone.
+
+---
+
+## 5c. Scheduled hooks (administrators)
+
+A **hook** is something the server does at a set time: it calls a webhook, or runs a command or `.sh` script.
+It runs once (`--at`) or repeatedly (`--cron`, five fields), in the time zone you give.
+
+```bash
+cerebro hooks preview --cron "0 7 * * 1-5" --timezone Europe/Madrid
+cerebro hooks create --help
+cerebro hooks list
+cerebro hooks run <name> --wait
+cerebro hooks runs <name>
+cerebro hooks script upload cleanup.sh
+```
+
+Headers marked secret are stored encrypted and never shown again. Commands run in a separate container that
+whoever hosts the server has to turn on (`cerebro hooks status` says whether it is available). You can also ask
+your assistant ("call that address every morning at 7"); it should confirm with you first.
+
+In the web portal they are under **Schedules**: the list with its run history, a tab to create or edit one and test
+it before saving, and **Scripts** to upload `.sh` files. Only administrators see the section.
+
+---
+
+## 5d. Connected calendars
+
+Your calendar can synchronize events both ways with Google Calendar, Outlook and CalDAV accounts such as iCloud.
+An administrator sets up Google and Microsoft once; you connect your own account (`cerebro calendar connect
+google|microsoft|caldav`), pick its calendars (`account-calendars`, then `link`, with `--read-only` if you do not
+want changes sent) and that is all. The most recent change wins, only what you delete is deleted at the provider,
+and disconnecting deletes nothing there. Meetings with guests and a few things cerebro cannot rewrite stay
+read-only. Your accounts are yours alone. Details, including what an administrator does at each provider:
+`/docs/server/calendar-sync` on your server.
+
+## 5e. Calendars on your phone and computer
+
+The calendar app of your phone or computer can read and change your calendars over CalDAV. In the portal, open
+**Calendar › Devices**, **Connect device**, and type the server, your user name and the app
+password it shows (once) into the app (iPhone: a CalDAV account; Android: DAVx5; Thunderbird). Each device has
+its own password, which works for nothing else and can be revoked there. The server needs HTTPS. Details:
+`/docs/server/calendar-sync#devices` on your server.
+
 ## 6. The `cerebro` CLI
 
 The CLI is organized as `cerebro <module> <subcommand>`, plus a few
@@ -339,18 +434,18 @@ often edited directly as files.
 | `cerebro memory stats` | System statistics (same as the API's `/stats`). |
 | `cerebro memory export-disambiguations [--output FILE] [--resolved-only]` | Exports the context-disambiguation log to JSONL. |
 | `cerebro memory import-markdown <path> --context SLUG [--type TYPE] [--dry-run] [--create-context] [--context-description TEXT]` | Bulk-imports memories from existing Markdown files (a file or a directory, recursively). |
-| `cerebro memory token create <name> --scopes read,write[,admin] [--contexts slug1,slug2]` | Creates a token valid for cerebro-memory only; prints the secret once. |
-| `cerebro memory token list` | Lists memory tokens (no secrets shown). |
-| `cerebro memory token revoke <name>` | Revokes a memory-only token by name. |
 
 ### `cerebro docs ...`
 
 | Command | What it does |
 |---|---|
 | `cerebro docs category create <slug> [--name NAME] [--description TEXT] [--hidden] [--locked]` | Creates a category. `--locked` requires `--hidden` and is permanent. |
-| `cerebro docs category list` | Lists categories. |
+| `cerebro docs category list [--include-archived]` | Lists categories. |
+| `cerebro docs category archive <slug>` / `unarchive <slug>` | Archives or restores a whole category. |
 | `cerebro docs category rename <slug> <new_slug> [--name] [--description] [--hidden \| --visible]` | Renames/edits a category (pass the same slug twice to only change name/description/visibility). |
 | `cerebro docs category delete <slug> [--force]` | Deletes a category; fails if it has documents unless `--force` (cascades). |
+| `cerebro docs category export <slug> [--output FILE] [--force]` | Writes the category and its documents to a `.zip`. |
+| `cerebro docs category import <file> [--slug] [--name] [--existing skip\|replace] [--dry-run]` | Imports such a `.zip`. |
 | `cerebro docs save <category> <title> [--content-file FILE] [--slug SLUG]` | Saves a brand-new document (reads content from stdin if no `--content-file`). Fails if the slug already exists in that category. |
 | `cerebro docs get <category> <slug>` | Reads a document by its exact path. |
 | `cerebro docs list [--category SLUG] [--archived] [--limit N] [--offset N]` | Lists documents (most recent first). |
@@ -368,9 +463,13 @@ often edited directly as files.
 | Command | What it does |
 |---|---|
 | `cerebro flow category create <slug> <CODE> [--name] [--description]` | Creates a flow category; `CODE` is the short uppercase prefix used in flow ids (e.g. `INC` → `INC-1`, `INC-2`...). |
-| `cerebro flow category list` | Lists flow categories. |
+| `cerebro flow category list [--include-archived]` | Lists flow categories. |
+| `cerebro flow category archive <slug>` / `unarchive <slug>` | Archives or restores a flow category. |
+| `cerebro flow category export <slug> [--output FILE] [--force]` | Writes the category and its flows to a `.zip`. |
+| `cerebro flow category import <file> [--slug] [--name] [--code] [--existing skip\|replace] [--dry-run]` | Imports such a `.zip`. |
+| `cerebro flow archive <code>` / `unarchive <code>` | Archives or restores one flow (its creator or an admin). |
 | `cerebro flow validate --yaml-file FILE` | Validates a flow YAML definition without saving it. |
-| `cerebro flow save <category> --yaml-file FILE [--code CODE]` | Saves a new flow definition. |
+| `cerebro flow save <category> --yaml-file FILE [--code CODE]` | Saves a new flow definition. A `CODE` you give must be `<category code>-<number>`; without it the next one is assigned. |
 | `cerebro flow get <code>` | Reads a flow's full YAML by its code. |
 | `cerebro flow diagram <code> [--version N]` | Prints the flow as a Mermaid flowchart (paste it into any Mermaid renderer; the portal draws it for you). |
 | `cerebro flow list [--category SLUG] [--limit N] [--offset N]` | Lists flow definitions. |
@@ -386,7 +485,7 @@ and managing definitions.
 
 | Command | What it does |
 |---|---|
-| `cerebro size [--module memory\|docs\|flows] [--scope SLUG] [--top N]` | Tables with the size in characters of your content: per context (memory) or category (docs, flows), with totals and the largest documents and flows (`--top`, default 10, max 50). `--scope` is a context or category and needs `--module`. |
+| `cerebro size [--module memory\|docs\|flows\|planner] [--scope SLUG] [--top N]` | Tables with the size in characters of your content: per context (memory), category (docs, flows) or project (planner), with totals and the largest documents and flows (`--top`, default 10, max 50). `--scope` is a context, category or project and needs `--module`. |
 
 It counts only what you can see in the listings; hidden document categories are left out unless
 named with `--scope`. A module your token cannot access is reported and the others still print.
@@ -428,8 +527,8 @@ A password login creates a **session**. In the portal it lasts 12 hours. In the 
 expire**: you log in once. The stdio MCP server reuses that saved login, so it never needs
 re-authenticating either. It ends when you run `cerebro logout`, when an administrator revokes or disables
 it, or when the password changes; then the CLI tells you to log in again. Treat `~/.cerebro/config.json`
-as a secret: whoever copies it stays signed in until you revoke that session. Five wrong passwords in a row lock the
-account for 15 minutes. Users created before passwords existed keep working with
+as a secret: whoever copies it stays signed in until you revoke that session. After five wrong passwords, sign-in to that account
+from your address is refused for 15 minutes. Users created before passwords existed keep working with
 their token; an admin can give them a password with `cerebro user set-password`.
 There is deliberately no assistant/MCP tool for passwords: a secret must never
 pass through the model.
@@ -453,46 +552,163 @@ creating a duplicate.
 ## 7. The web portal
 
 Besides the assistant and the CLI, cerebro has a web portal: the same memories,
-documents and flows, in a browser. It is served by the instance itself, at its root
-address (for example `https://your-cerebro-host/`). It is available in English and Spanish
-(the switch is on the sign-in screen and in the user menu) and in light and dark themes.
+documents, flows and projects, in a browser. It is served by the instance itself, at its root
+address (for example `https://your-cerebro-host/`). It is available in English and Spanish and in
+light and dark themes. By default both follow your system: the theme of the operating system and the
+language of the browser (English for anything that is not Spanish). The sign-in screen lets you pick
+light, dark or system, and English (US flag), Spanish (Spain flag) or system; inside the portal, the two buttons at the top right
+(a theme icon and a flag) open the same choices. The choice is remembered in that browser.
+
+The portal loads nothing from other sites: a remote image in a document is shown as a link to it.
 
 ### Signing in
 
+The sign-in screen also shows how to connect to this instance, ready to copy: installing the CLI on
+Windows or Linux, and the `/mcp` address for assistants. Its footer shows the cerebro version.
+
 Use the **username and password** an administrator gave you. The very first one is the
 *master user* of the deployment, defined by `ADMIN_USER` / `ADMIN_PASSWORD` in the server's
-`.env` (see `DEPLOY.md`); it creates everyone else. After too many wrong passwords an account
-is locked for a few minutes.
+`.env` (see `DEPLOY.md`); it creates everyone else. After too many wrong passwords, sign-in is
+refused for a few minutes.
 
 A portal session lasts 12 hours by default. When it ends — it expired, an administrator closed it, or
 you signed out in another tab — the portal takes you back to the sign-in screen with a notice,
 and signing in again returns you to the page you were on. You only see the modules your account
 is allowed to use.
 
+### Getting around
+
+The top bar has the search field (`Ctrl+K`, or `⌘K` on a Mac, finds any screen), the theme and
+language buttons and your account menu (name, access level, sign out). The sidebar has these
+categories, **Memory** (Contexts and Records), **Documents** (Categories and Documents), **Flows**
+(Categories, Flows and Runs), **Planner** (Projects, My tasks and Timeline) and **Administration** (Users, Groups, Tokens, Logs and Backup;
+administrators only): pick one and then a screen below it. Every screen opens in its own **tab**, once: choosing it again takes you to that tab.
+A document, a flow or a project also opens in a tab of its own. Switching tabs brings back what was open in the screen (a memory, a category, a run), but not
+what you had typed in its filters (the context filter of Records, which is part of the address, is
+kept). **Home** is always the first tab. Each screen keeps its own address,
+so links, the browser's back and forward buttons and reloading work as usual. Open tabs and the
+sidebar sizes are remembered per user in that browser.
+
+### My account
+
+Open the menu with your name (top right) and choose your profile (**Profile**). Everyone has this page:
+
+- **Profile**: your username, level, groups and the date you were added. You can change your **email** and save it.
+- **Password**: enter the current one and the new one (at least 10 characters) twice. Changing it closes all your
+  sessions, on every device and connector, and you sign in again.
+- **Sessions and access**: where you are signed in (Portal, CLI or MCP connector; a dash means it is not known),
+  since when and until when. **Close** ends one of them; a closed connector has to be connected again. The session
+  you are using is marked and is ended by signing out. **Close the other sessions** ends all the rest.
+- **Preferences**: theme and language, the same choices as the buttons at the top right.
+
+The master user has no profile to edit: its password is changed in the server's `.env`.
+
 ### What's in it
 
-- **Overview** — counters per module and an activity chart you can rearrange.
-- **Memory** — search memories by meaning or browse them by context, type and status; create,
-  edit (a content change keeps the previous version) and forget them; create and manage contexts.
-- **Documents** — search and browse, write in Markdown with a live preview, see the version
-  history, archive and unarchive, manage categories, and import `.md`/`.txt` files in bulk.
-- **Flows** — two tabs. *Flows*: the definitions, shown as YAML or as a flowchart you can zoom
-  and export (PNG, SVG, PDF, or the Mermaid source as a `.mmd` file), with version history, validation before saving, the documents each
-  flow references (and an Upload button when one is missing) and category management. *Runs*: the
-  runs in progress or finished, with their timeline, and a badge for those waiting for your
-  approval. Runs are read-only here: approving or rejecting a checkpoint is done through the
-  assistant or the CLI.
+- **Home (Overview)** — a figure per module that links to it; the activity calendar, filtered by
+  module and showing the last 12 months or a given year; and a chart card per module that switches
+  between the evolution per month and the distribution by context or category. **Reorder blocks**
+  shows the handles to drag the blocks (with the keyboard too: focus a handle, `Space`, arrows,
+  `Space`), and **Restore default layout** undoes it.
+- **Memory › Contexts** — your contexts as cards or as a sortable table (the choice is kept in the
+  browser), with how many memories each holds. Search by name, identifier or description, or filter
+  by kind. Pick one to edit or delete it in the panel at the side (deleting one that holds memories
+  deletes them too, after asking); **View records** opens its memories. The table sorts by its
+  columns, the weight bar included. **Archive** takes a context out of lists and searches, and
+  **Archived** lists those with **Restore** (its creator or an administrator). The edit panel lists the
+  compactions that can be undone, with what each one replaced and **Undo**; compacting itself is
+  something you ask the assistant for. The new and edit forms have an **Expiry** list (Permanent,
+  1, 7 or 30 days, or **Other…** for a date and time) for temporary contexts.
+- **Memory › Records** — search memories by meaning or browse them by context, type and status, and
+  sort by any column. **Expires** shows when a short-term memory stops showing, and **Make permanent**
+  in its panel removes the expiry. Pick one to read it, with its details and related memories, in the panel at the
+  side, where you can edit it (a content change keeps the previous version) or forget it; **New
+  memory** opens its form in the same place. Both forms have the same **Expiry** list. The panel's width can be dragged; on small screens it
+  covers the page. What you have typed and not saved survives switching tabs, and you are asked
+  before it is discarded.
 
-Administrators also see an **Administration** group:
+- **Documents › Categories** — your document categories as cards or as a sortable table (the choice
+  is kept in the browser), with how many documents each holds and when one last changed. Search by
+  name, identifier or description, or filter by visibility. Create, edit (including hiding it) or
+  delete one in the panel at the side; only its creator or an administrator can edit it, and only an
+  administrator can delete it. **View documents** opens the list filtered by it. Hidden categories
+  are listed here (filter by **Hidden**), where they can be shown again unless they are locked; the
+  pickers and filters of other screens leave them out. **Archive** and the **Archived** list with
+  **Restore** work as in contexts.
+- **Documents › Documents** — search all documents (a fragment of a word is enough, in the title or the
+  text) or browse them by category and status (active,
+  archived, all), and sort by any column. **New document** opens a panel at the side where you write
+  one, import `.md`/`.txt` files (several at once, also by dropping them) or add a category.
+- **A document** — picking one in the list opens it in its own tab. The text is in the middle; the
+  sidebar has **On this document** (its headings: click to jump, the current one is highlighted),
+  its details, its previous versions and **Delete**. Drag the edge of the sidebar to change its
+  width, as in the other side panels; a long list of headings scrolls on its own. The top bar switches between the preview and
+  the Markdown source, copies or downloads it, archives or restores it, and **Edit** opens the editor
+  in the same tab. Unsaved changes survive switching tabs, and you are asked before they are lost
+  (closing the tab, reloading or signing out). On narrow screens the sidebar goes below the text.
 
-- **Users & access** — create users and groups, set passwords, choose what each one may see
-  (modules, contexts, categories) and their level (`user`, `owner`, `admin`). Users are
-  deactivated, not deleted, and the last active admin cannot be removed.
-- **API tokens** — create tokens for agents (the secret is shown **once**; copy it then), switch
-  them on and off without losing them, or revoke them for good. Sign-in sessions are hidden by
-  default.
-- **Logs** — what each module has recorded, as raw lines, newest first, with a filter, a live
-  mode and download. Only memory and flows record logs today; more tabs appear as other modules do.
+  In the tables of the Memory and Documents screens, drag the edge of a column header to change its width (double click
+  it to return to the automatic width) and drag a header to move the column (with a finger, press and
+  hold). With the keyboard, each header has a handle to move and one to resize. The first column, and
+  the row actions of Contexts, stay where they are. The layout is kept in the browser for each table;
+  **Reset columns** restores it. Records starts ordered by the last update, newest first.
+- **Flows › Categories** — your flow categories as cards or as a sortable table, with how many flows
+  each holds, and search. Create, edit or delete one in the panel at the side (the identifier and the
+  run code cannot change once created). **View flows** opens the list filtered by it. **Archive** and
+  the **Archived** list with **Restore** work as in contexts.
+- **Flows › Flows** — the definitions as a table (code, name and description, category, version,
+  last update), with search, a category filter, sorting and paging. **New flow** opens a panel at the
+  side where you write the YAML, validate it and save it. **Archived** lists the flows archived one by
+  one, with **Restore**.
+- **A flow** — picking one in the list opens it in its own tab, with its diagram (zoom, drag, full
+  screen, export to PNG, SVG or PDF, or the Mermaid source as a `.mmd` file) or its YAML. The sidebar
+  lists its steps (pick one to find it in the diagram or the YAML), its details, the documents it
+  references (with an **Upload** button when one is missing), its previous versions and **Delete**.
+  The top bar archives or restores the flow (its creator or an administrator), and **Edit** changes the
+  YAML in the same tab; unsaved changes are kept and asked about as in documents.
+- **Flows › Runs** — runs in progress or finished (status, current step, start and duration), filtered
+  by category, status or those awaiting your approval, and searched by flow name, flow code or run id.
+  Pick one to see its details and timeline in the panel at the side, and **Open the flow** from there.
+  Runs are read-only here: approving or rejecting a checkpoint is done through the assistant or the
+  CLI.
+
+  The tables of Flows and Runs have resizable and movable columns too, as described above.
+
+- **Planner › Projects** — a card per project with the tasks done, target date and current stage; **View
+  board** opens it in its own tab. **New project** creates one, optionally with its first stages. Picking a
+  card edits it in the panel at the side (name, description, target date, linked memory context and document
+  category), archives or deletes it; its creator or an administrator. **Archived** lists those with **Restore**.
+- **A project** — links to its context and category, its progress, and two views. **Board** has the columns
+  Pending, In progress, Blocked and Done, a filter by stage and **New task**; drag a card with the mouse, or
+  hold it with a finger, or press `Space` and use the arrows. Picking a card opens the task at the side.
+  **Stages** lists them in order with their progress; add, rename, set dates, reorder or delete them.
+- **Planner › My tasks** — the same board across every project you can see, filtered by project and by date
+  (overdue, this week, no date).
+- **Planner › Timeline** — the dates of every project, or of one, on a time axis, by weeks or months, filtered
+  by project, status and assignee (a task's assignee is whoever created it). All projects: a row each with its
+  progress and target, opening to its stages. One project: stages, their tasks coloured by status and the
+  target. Picking a bar or a name opens it in the panel at the side. Where you may edit, drag a bar to move its
+  dates or an end to change one (`Escape` cancels; with a finger, hold first).
+
+Administrators also see an **Administration** category. Its lists work like the others above:
+filters and search on top, **Clear filters** and **Reset columns** next to the main button, and a
+panel at the side to read, create or edit (click the open row again to close it; unsaved changes are
+asked about first). The tables of Users, Groups and Tokens have resizable and movable columns.
+
+- **Users** — name, email, level, groups, how they sign in and creation date, filtered by level and
+  by active or inactive. The panel changes email, level (`user`, `owner`, `admin`) and groups with
+  one **Save**, sets or resets the password on its own, and deactivates or reactivates the user.
+  Users are deactivated, not deleted, and the last active admin cannot be removed or demoted.
+- **Groups** — cards or a table. The panel sets the name (the slug is fixed once created), the
+  members and, per module, whether the group reaches it and everything in it or only some contexts,
+  categories or projects. Groups can be deleted; their members stay.
+- **Tokens** — tokens for agents, the CLI and integrations, owned by a user or a service. A new one
+  shows its secret **once**, in the panel: copy it then, it is not kept anywhere. The **Active**
+  switch in the row turns a token off and on without losing it; **Revoke**, in the panel, removes it
+  for good. Sign-in sessions are hidden unless you check **Show sessions**.
+- **Logs** — what each module has recorded, as raw lines, newest first, with a filter over the
+  loaded lines, a live mode, copy, download and loading older lines. Only memory and flows record
+  logs today; more sources appear as other modules do.
 - **Backup** — downloads a full copy of the database as a `.sql` file. It contains token and
   password hashes, so keep it private. There is no restore from the portal.
 
@@ -503,16 +719,17 @@ Administrators also see an **Administration** group:
 Cerebro authenticates every request with a **token**, and every token carries
 one or more **scopes**:
 
-- **`read`** — search and fetch memories/docs/flows.
+- **`read`** — search and fetch memories, documents, flows and tasks.
 - **`write`** — create and update them (remember, save, patch, run flow
   steps, etc.).
 - **`admin`** — manage tokens and other administrative operations. Reserve
   this for whoever administers the instance, not for a day-to-day assistant
   connection.
 
-A token can also be scoped to specific **contexts** (for memory) or
-**categories** (for docs) — meaning it can only see/touch that slice of your
-data, rather than everything. This is how you'd set up, say, a
+A token can also be scoped to specific **contexts** (for memory),
+**categories** (for docs and flows) or **projects** (for the planner) — meaning it can only see/touch that slice of your
+data, rather than everything. An administrator's token is never scoped this
+way: it reaches everything. This is how you'd set up, say, a
 client-specific integration that shouldn't be able to read your personal
 notes.
 
@@ -526,9 +743,6 @@ server's `.env`:
 ```bash
 # One token, registered on every module that supports it:
 cerebro token create claude-desktop --scopes read,write
-
-# Or a token scoped to one module only:
-cerebro memory token create claude-desktop --scopes read,write
 ```
 
 The secret is printed **once** — save it somewhere safe (a password manager),
@@ -536,10 +750,19 @@ because it can't be retrieved again later, only revoked and recreated.
 Day-to-day, you'd use a `read,write` token for your assistant connection, and
 keep `admin`-scoped tokens (and the root token) for actual administration.
 
+### What can a person with the `user` level see?
+
+Signing in with a password, they use memory, documents, flows and the planner, and see what
+they created. If one of their groups names contexts, categories or projects one by one,
+they can also read everything in those, whoever created it: they cannot edit,
+delete or archive it, or run someone else's flow. The exception is the context and category of a
+project they can use, where they have full access. A group that gives a whole
+module without naming any shows them nothing of other people's.
+
 ### What can mine do?
 
 If you're not sure what a token you're using is scoped to, ask whoever set it
-up, or (if you have CLI access) list tokens with `cerebro memory token list`
+up, or (if you are an admin) look at Administration › Tokens in the portal
 (the value itself is never shown again, only its name and scopes). If the
 assistant reports a permission-denied error when trying to do something (e.g.
 save a memory with a `read`-only token), that's this scoping working as

@@ -43,9 +43,10 @@ it", a design problem, not a matter of your discipline.
      irreversible action.
    - Rejecting does not stop the flow: it redirects it to the definition's
      `checkpoint.on_reject` step (e.g. back to review an earlier step).
-5. `status: "completed"` (with `step: null`) marks the successful end. There is
-   no need to recognize any free text like "end of flow" — it is a structured
-   field.
+5. `status: "completed"` marks the successful end. Its `step` is the closing
+   (terminal) step: carry out what it says, then stop — there is no `flow_next`
+   after it. There is no need to recognize any free text like "end of flow" —
+   the status is a structured field.
 6. If the user explicitly decides not to continue with a process that has
    already started, use **`flow_abort(run_id, reason?)`** — it is different
    from a rejected checkpoint (which reroutes, it does not end) and it is
@@ -72,8 +73,10 @@ to define a new process:
    without touching the database. It returns the specific error (which step,
    which field) if something is wrong; iterate on that before committing
    anything.
-4. **Save** with `flow_save(category, yaml_content, code?)` — the `code` is
-   auto-generated if you omit it. To modify an existing flow use
+4. **Save** with `flow_save(category, yaml_content, code?)` — leave `code` out
+   and it is generated; one you give must be `<category code>-<number>` (older
+   flows may have other codes and keep working). `metadata.name` takes up to 500
+   characters and `metadata.description` up to 10,000. To modify an existing flow use
    `flow_update(code, yaml_content)` (replaces the whole YAML, versioned: a run
    already in progress keeps following the version it started with).
 5. `flow_get(code)`/`flow_list(category?)` to inspect what already exists before
@@ -89,8 +92,24 @@ to define a new process:
    Use it to review, explain or document a flow — NEVER to execute one: running a flow is
    `flow_start`/`flow_next`, one step at a time. Omit `version` for the current one; a
    wrong code or version returns `error`.
-6. `flow_delete(code)` is irreversible (it also deletes the run history) —
+6. `flow_archive(code=...)` retires a flow, or `flow_archive(category=...)` a whole
+   category (creator or admin in both cases), only when the user asks; `restore=True` brings it
+   back. Archived flows leave `flow_list` (`include_archived=True` shows them),
+   cannot start or be edited; runs in progress can continue or be aborted. Prefer
+   it to deleting.
+7. `flow_delete(code)` is irreversible (it also deletes the run history) —
    confirm with the user if in doubt.
+
+## Exporting and importing a flow category
+
+`flow_export_category(slug)` and `flow_import_category(...)` work like the
+document ones (see `docs.md`, "Exporting and importing a category"), with one
+YAML file per flow and no runs or older versions. Never open the `.zip` or pass
+its content to a tool; run `dry_run=True` first; `existing="replace"` only if
+the person asks (it saves a new version). A flow keeps its number and takes the
+code prefix of the target category (`OPS-3` imported into a category with code
+`INC` is `INC-3`); `code=` sets the prefix of a category that is created, for
+when the file's is taken. What the report rejects comes with its reason.
 
 ## YAML format
 

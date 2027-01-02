@@ -1,6 +1,6 @@
 # cerebro-auth (`auth_*`)
 
-Unlike memory/docs/flows, `cerebro-auth` is not a source of knowledge about
+Unlike memory/docs/flows/planner/calendar/hooks, `cerebro-auth` is not a source of knowledge about
 the user — it manages **access to the ecosystem itself**: who exists
 (`users`), how they are grouped (`groups`), what each group can see
 (`group_scopes`) and which credentials exist (`api_tokens`). Use these tools
@@ -25,7 +25,7 @@ CLI (`cerebro user create --password`, `cerebro user set-password`).
 | `auth_create_user` | Create a new identity (person or service). It grants no access by itself — that requires adding it to a group. |
 | `auth_list_users` | See existing users and their `access_level`, before `auth_add_group_member` or `auth_create_token(user=...)`. |
 | `auth_create_group` | Create a new group — it is born without permissions, it is just a named bucket. |
-| `auth_set_group_scopes` | Define which modules/contexts a group can see. REPLACES the group's current scopes, it is not additive. |
+| `auth_set_group_scopes` | Define which modules/contexts a group can see. REPLACES the group's current scopes, it is not additive. Every context or category it newly names must already exist: create it first. |
 | `auth_add_group_member` | Add an existing user to a group, so they inherit its scopes. |
 | `auth_create_token` | Issue a real credential. See "Two independent axes" below — it is the most delicate of the eight tools. |
 | `auth_list_tokens` | Audit which tokens exist (metadata, never the secret value) before revoking something obsolete. |
@@ -35,13 +35,19 @@ CLI (`cerebro user create --password`, `cerebro user set-password`).
 
 1. **Level** (`access_level` vs. `user`, only in `auth_create_token`) — exactly
    one of the two, never both: pass `access_level` directly for a service
-   token with no associated user, or pass `user` so the token inherits that
-   user's level. Passing both at once is an error.
+   token with no associated user (`owner` or `admin`; a new service token cannot
+   be `user`), or pass `user` so the token inherits that user's level. Passing
+   both at once is an error.
 2. **Scope** (`allowed_modules`/`module_scopes`, in both tools) — two layers:
    `allowed_modules` is the coarse lock (which modules it touches at all);
    `module_scopes` is the fine lock inside each allowed module (e.g.
    `{"memory": {"contexts": ["project-x"]}}`). A module outside
    `allowed_modules` is unreachable no matter what `module_scopes` says.
+
+**Administrators are never limited by module, context, category or project.** For an
+admin token (or a token of an admin user) omit `allowed_modules` and
+`module_scopes`; a subset or any scope is rejected. Use an `owner` or `user`
+identity when access has to be limited.
 
 For a token tied to an `owner` user, `allowed_modules`/`module_scopes` can be
 omitted entirely to fully inherit what their groups already grant — this is
@@ -50,6 +56,24 @@ explicitly in that case, they can only **narrow** what is inherited, never
 widen it — the server rejects an attempt to widen instead of silently
 trimming it. A restriction on the token applies even when the group grants the
 whole module.
+
+For a token tied to a `user`-level account, omitting `allowed_modules` gives
+every module; the person works with what they created.
+Calendars are personal: a group grants the `calendar` module and never names a
+calendar. A token can be narrowed to some of its own user's calendars
+(`{"calendar": {"calendars": ["<id>"]}}`, ids from `calendar_calendars`).
+`hooks` is the exception: only administrators can use it, whatever a token or a
+group lists.
+
+## What a group gives a `user`-level member
+
+When a group's `module_scopes` names contexts (memory), categories
+(documents, flows) or projects (planner), its `user`-level members can also **read** everything in
+them, whoever created it. A module granted whole, without naming any, shows
+them nothing of other people's. They cannot edit, delete or archive that
+content, nor start or act on someone else's flow (the API answers that only the
+owner can). Before `auth_add_group_member` or `auth_set_group_scopes`, say what
+this will let those members read.
 
 ## The token value is shown only ONCE
 

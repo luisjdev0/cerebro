@@ -21,10 +21,13 @@ import sys
 
 from cerebro_cli import (
     auth_commands,
+    calendar_commands,
     docs_commands,
     flow_commands,
+    hooks_commands,
     interactive,
     memory_commands,
+    planner_commands,
     shared_commands,
     size_commands,
     tokens,
@@ -49,23 +52,52 @@ def _add_memory_subparser(sub: argparse._SubParsersAction) -> None:
     p_mem_update.add_argument("--importance", type=float, default=None, help="0.0-1.0")
     p_mem_update.add_argument("--confidence", type=float, default=None, help="0.0-1.0")
     p_mem_update.add_argument("--occurred-at", default=None, help="ISO 8601 date or datetime")
+    p_expiry = p_mem_update.add_mutually_exclusive_group()
+    p_expiry.add_argument("--expires-in-days", type=int, default=None, help="expire this many days from now")
+    p_expiry.add_argument("--expires-at", default=None, help="expire at this ISO 8601 moment, with time zone")
+    p_expiry.add_argument("--permanent", action="store_true", help="stop it from expiring")
     p_mem_update.set_defaults(func=memory_commands.cmd_update)
+
+    p_compact = memory_sub.add_parser(
+        "compact", help="Replace memories of a context with summaries (preview unless --apply)"
+    )
+    p_compact.add_argument("slug")
+    p_compact.add_argument("--plan", default=None, help="JSON file: [{content, type, replaces: [ids]}]")
+    p_compact.add_argument("--apply", action="store_true", help="write the plan")
+    p_compact.add_argument("--undo", default=None, metavar="COMPACTION_ID", help="revert one compaction")
+    p_compact.add_argument("--after", default=None, help="`next` of the previous batch")
+    p_compact.set_defaults(func=memory_commands.cmd_compact)
 
     p_ctx = memory_sub.add_parser("context", help="Manage contexts")
     ctx_sub = p_ctx.add_subparsers(dest="context_command", required=True)
     p_ctx_list = ctx_sub.add_parser("list", help="List contexts")
+    p_ctx_list.add_argument("--include-archived", action="store_true", help="also list archived contexts")
     p_ctx_list.set_defaults(func=memory_commands.cmd_context_list)
+    for name, func, text in (
+        ("archive", memory_commands.cmd_context_archive, "Archive a context (nothing is deleted)"),
+        ("unarchive", memory_commands.cmd_context_unarchive, "Restore an archived context"),
+    ):
+        p_archive_ctx = ctx_sub.add_parser(name, help=text)
+        p_archive_ctx.add_argument("slug")
+        p_archive_ctx.set_defaults(func=func)
     p_ctx_create = ctx_sub.add_parser("create", help="Create a context")
     p_ctx_create.add_argument("slug")
     p_ctx_create.add_argument("name")
     p_ctx_create.add_argument("kind", help="e.g. project, domain, person, org")
     p_ctx_create.add_argument("--description", default=None)
+    p_create_expiry = p_ctx_create.add_mutually_exclusive_group()
+    p_create_expiry.add_argument("--expires-in-days", type=int, default=None, help="temporary context: days it lasts")
+    p_create_expiry.add_argument("--expires-at", default=None, help="temporary context: ISO 8601 moment, with time zone")
     p_ctx_create.set_defaults(func=memory_commands.cmd_context_create)
-    p_ctx_update = ctx_sub.add_parser("update", help="Edit a context's name, kind or description (the slug is fixed)")
+    p_ctx_update = ctx_sub.add_parser("update", help="Edit a context's name, kind, description or expiry (the slug is fixed)")
     p_ctx_update.add_argument("slug")
     p_ctx_update.add_argument("--name", default=None)
     p_ctx_update.add_argument("--kind", default=None)
     p_ctx_update.add_argument("--description", default=None)
+    p_update_expiry = p_ctx_update.add_mutually_exclusive_group()
+    p_update_expiry.add_argument("--expires-in-days", type=int, default=None, help="expire this many days from now")
+    p_update_expiry.add_argument("--expires-at", default=None, help="expire at this ISO 8601 moment, with time zone")
+    p_update_expiry.add_argument("--permanent", action="store_true", help="stop it from expiring")
     p_ctx_update.set_defaults(func=memory_commands.cmd_context_update)
     p_ctx_delete = ctx_sub.add_parser("delete", help="Delete a context (admin only)")
     p_ctx_delete.add_argument("slug")
@@ -90,22 +122,6 @@ def _add_memory_subparser(sub: argparse._SubParsersAction) -> None:
     p_import.add_argument("--context-description", default=None, help="description of the new context (with --create-context)")
     p_import.set_defaults(func=memory_commands.cmd_import_markdown)
 
-    p_token = memory_sub.add_parser("token", help="Manage tokens SCOPED to cerebro-memory (for a cross-service one, use `cerebro token`)")
-    token_sub = p_token.add_subparsers(dest="token_command", required=True)
-
-    p_token_create = token_sub.add_parser("create", help="Create a new token, valid for cerebro-memory only (printed ONCE)")
-    p_token_create.add_argument("name", help="agent identity, e.g. 'claude-desktop' (unique among active tokens)")
-    p_token_create.add_argument("--scopes", required=True, help="comma-separated list: read,write,admin")
-    p_token_create.add_argument("--contexts", default=None, help="comma-separated list of slugs; if omitted, the token sees every context")
-    p_token_create.set_defaults(func=memory_commands.cmd_token_create)
-
-    p_token_list = token_sub.add_parser("list", help="List cerebro-memory tokens (no hashes or plaintext values)")
-    p_token_list.set_defaults(func=memory_commands.cmd_token_list)
-
-    p_token_revoke = token_sub.add_parser("revoke", help="Revoke a cerebro-memory token by name")
-    p_token_revoke.add_argument("name", help="name of the token to revoke")
-    p_token_revoke.set_defaults(func=memory_commands.cmd_token_revoke)
-
 
 def _add_docs_subparser(sub: argparse._SubParsersAction) -> None:
     p_docs = sub.add_parser("docs", help="cerebro-docs subcommands")
@@ -127,7 +143,15 @@ def _add_docs_subparser(sub: argparse._SubParsersAction) -> None:
     p_cat_create.set_defaults(func=docs_commands.cmd_category_create)
 
     p_cat_list = category_sub.add_parser("list", help="List categories")
+    p_cat_list.add_argument("--include-archived", action="store_true", help="also list archived categories")
     p_cat_list.set_defaults(func=docs_commands.cmd_category_list)
+    for name, func, text in (
+        ("archive", docs_commands.cmd_category_archive, "Archive a category and its documents (nothing is deleted)"),
+        ("unarchive", docs_commands.cmd_category_unarchive, "Restore an archived category"),
+    ):
+        p_archive_cat = category_sub.add_parser(name, help=text)
+        p_archive_cat.add_argument("slug")
+        p_archive_cat.set_defaults(func=func)
 
     p_cat_rename = category_sub.add_parser(
         "rename", help="Rename/edit a category (current slug == new slug to only touch name/description/hidden)"
@@ -147,6 +171,22 @@ def _add_docs_subparser(sub: argparse._SubParsersAction) -> None:
     p_cat_delete.add_argument("slug")
     p_cat_delete.add_argument("--force", action="store_true", help="cascade-delete its documents and version history")
     p_cat_delete.set_defaults(func=docs_commands.cmd_category_delete)
+
+    p_cat_export = category_sub.add_parser("export", help="Export a category and its documents to a .zip")
+    p_cat_export.add_argument("slug")
+    p_cat_export.add_argument("--output", default=None, help="file to write (default: <slug>.zip)")
+    p_cat_export.add_argument("--force", action="store_true", help="overwrite the file if it exists")
+    p_cat_export.set_defaults(func=docs_commands.cmd_category_export)
+
+    p_cat_import = category_sub.add_parser("import", help="Import a category from an exported .zip")
+    p_cat_import.add_argument("file", help=".zip made by 'category export'")
+    p_cat_import.add_argument("--slug", default=None, help="category to import into (default: the file's)")
+    p_cat_import.add_argument("--name", default=None, help="name if the category is created (default: the file's)")
+    p_cat_import.add_argument(
+        "--existing", choices=["skip", "replace"], default="skip", help="what to do with documents it already has (default: skip)"
+    )
+    p_cat_import.add_argument("--dry-run", action="store_true", help="only show what would be imported, write nothing")
+    p_cat_import.set_defaults(func=docs_commands.cmd_category_import)
 
     p_save = docs_sub.add_parser("save", help="Save a new, complete Markdown document")
     p_save.add_argument("category")
@@ -239,7 +279,32 @@ def _add_flows_subparser(sub: argparse._SubParsersAction) -> None:
     p_cat_create.set_defaults(func=flow_commands.cmd_category_create)
 
     p_cat_list = category_sub.add_parser("list", help="List categories")
+    p_cat_list.add_argument("--include-archived", action="store_true", help="also list archived categories")
     p_cat_list.set_defaults(func=flow_commands.cmd_category_list)
+    for name, func, text in (
+        ("archive", flow_commands.cmd_category_archive, "Archive a category and its flows (nothing is deleted)"),
+        ("unarchive", flow_commands.cmd_category_unarchive, "Restore an archived category"),
+    ):
+        p_archive_cat = category_sub.add_parser(name, help=text)
+        p_archive_cat.add_argument("slug")
+        p_archive_cat.set_defaults(func=func)
+
+    p_cat_export = category_sub.add_parser("export", help="Export a category and its flows to a .zip")
+    p_cat_export.add_argument("slug")
+    p_cat_export.add_argument("--output", default=None, help="file to write (default: <slug>.zip)")
+    p_cat_export.add_argument("--force", action="store_true", help="overwrite the file if it exists")
+    p_cat_export.set_defaults(func=flow_commands.cmd_category_export)
+
+    p_cat_import = category_sub.add_parser("import", help="Import a category from an exported .zip")
+    p_cat_import.add_argument("file", help=".zip made by 'category export'")
+    p_cat_import.add_argument("--slug", default=None, help="category to import into (default: the file's)")
+    p_cat_import.add_argument("--name", default=None, help="name if the category is created (default: the file's)")
+    p_cat_import.add_argument("--code", default=None, help="code prefix if the category is created (default: the file's)")
+    p_cat_import.add_argument(
+        "--existing", choices=["skip", "replace"], default="skip", help="what to do with flows it already has (default: skip)"
+    )
+    p_cat_import.add_argument("--dry-run", action="store_true", help="only show what would be imported, write nothing")
+    p_cat_import.set_defaults(func=flow_commands.cmd_category_import)
 
     p_validate = flow_sub.add_parser("validate", help="Validate a flow YAML without saving it")
     p_validate.add_argument("--yaml-file", required=True, help="path to the flow's YAML file")
@@ -264,7 +329,15 @@ def _add_flows_subparser(sub: argparse._SubParsersAction) -> None:
     p_list.add_argument("--category", default=None)
     p_list.add_argument("--limit", type=int, default=20)
     p_list.add_argument("--offset", type=int, default=0)
+    p_list.add_argument("--include-archived", action="store_true", help="also list archived flows")
     p_list.set_defaults(func=flow_commands.cmd_list)
+    for name, func, text in (
+        ("archive", flow_commands.cmd_archive, "Archive a flow (nothing is deleted)"),
+        ("unarchive", flow_commands.cmd_unarchive, "Restore an archived flow"),
+    ):
+        p_archive_flow = flow_sub.add_parser(name, help=text)
+        p_archive_flow.add_argument("code")
+        p_archive_flow.set_defaults(func=func)
 
     p_update = flow_sub.add_parser("update", help="Replace a flow's YAML (new version)")
     p_update.add_argument("code")
@@ -296,7 +369,9 @@ def _add_shared_subparsers(sub: argparse._SubParsersAction) -> None:
     p_token_create = token_sub.add_parser("create", help="Create a new token in cerebro-auth")
     p_token_create.add_argument("name", help="token identity, e.g. 'claude-desktop' (unique among active tokens)")
     p_token_create.add_argument("--scopes", required=True, help="comma-separated list: read,write")
-    p_token_create.add_argument("--modules", default=None, help="comma-separated list: memory,docs,flows")
+    p_token_create.add_argument(
+        "--modules", default=None, help="comma-separated list: memory,docs,flows,planner,hooks,calendar (not for administrators)"
+    )
     p_token_create.add_argument(
         "--user", default=None, help="user that owns the token (do not combine with --access-level)"
     )
@@ -304,11 +379,13 @@ def _add_shared_subparsers(sub: argparse._SubParsersAction) -> None:
         "--access-level",
         choices=["user", "owner", "admin"],
         default=None,
-        help="required only if --user is omitted (service token, no owning user)",
+        help="required only if --user is omitted (service token): owner or admin",
     )
     p_token_create.add_argument("--memory-contexts", default=None, help="comma-separated list of slugs (optional)")
     p_token_create.add_argument("--docs-categories", default=None, help="comma-separated list of slugs (optional)")
     p_token_create.add_argument("--flows-categories", default=None, help="comma-separated list of slugs (optional)")
+    p_token_create.add_argument("--planner-projects", default=None, help="comma-separated list of slugs (optional)")
+    p_token_create.add_argument("--calendars", default=None, help="comma-separated ids of the user's own calendars (optional)")
     p_token_create.set_defaults(func=shared_commands.cmd_token_create)
 
     p_token_revoke = token_sub.add_parser("revoke", help="Revoke a token in cerebro-auth")
@@ -400,10 +477,11 @@ def _add_auth_subparsers(sub: argparse._SubParsersAction) -> None:
 
     p_group_scopes = group_sub.add_parser("set-scopes", help="Set the modules/scopes allowed for a group")
     p_group_scopes.add_argument("slug")
-    p_group_scopes.add_argument("--modules", required=True, help="comma-separated list: memory,docs,flows")
+    p_group_scopes.add_argument("--modules", required=True, help="comma-separated list: memory,docs,flows,planner,hooks,calendar")
     p_group_scopes.add_argument("--memory-contexts", default=None, help="comma-separated list of slugs (optional)")
     p_group_scopes.add_argument("--docs-categories", default=None, help="comma-separated list of slugs (optional)")
     p_group_scopes.add_argument("--flows-categories", default=None, help="comma-separated list of slugs (optional)")
+    p_group_scopes.add_argument("--planner-projects", default=None, help="comma-separated list of slugs (optional)")
     p_group_scopes.set_defaults(func=auth_commands.cmd_group_set_scopes)
 
     p_group_member = group_sub.add_parser("add-member", help="Add a user to a group")
@@ -424,6 +502,9 @@ def build_parser() -> argparse.ArgumentParser:
     _add_memory_subparser(sub)
     _add_docs_subparser(sub)
     _add_flows_subparser(sub)
+    planner_commands.add_subparser(sub)
+    hooks_commands.add_subparser(sub)
+    calendar_commands.add_subparser(sub)
     _add_size_subparser(sub)
     _add_shared_subparsers(sub)
     _add_auth_subparsers(sub)

@@ -54,12 +54,12 @@ def test_category_is_modified_only_by_its_creator_or_an_admin(client, auth_heade
     slug = _make_category(client, creator)
 
     for headers in (mate, stranger):
-        assert slug in [c["slug"] for c in client.get("/categories", headers=headers).json()]
         for body in ({"name": "changed"}, {"description": "changed"}, {"description": ""}):
             resp = client.patch(f"/categories/{slug}", json=body, headers=headers)
             assert resp.status_code == 403, resp.text
             assert resp.json()["detail"] == f"only the user who created category '{slug}', or an admin, can modify it"
         _make_flow(client, headers, slug)  # adding content is not modifying the category
+        assert slug in [c["slug"] for c in client.get("/categories", headers=headers).json()]
 
     for headers in (creator, admin, auth_headers):
         resp = client.patch(f"/categories/{slug}", json={"name": "changed"}, headers=headers)

@@ -4,7 +4,8 @@
 
 
 `packages/cerebro-cli/src/cerebro_cli/main.py` (console entry point `cerebro`,
-installed by `pip install -e packages/cerebro-cli`) is a thin client of both
+installed by
+`pip install ./packages/cerebro-clients ./packages/cerebro-memory ./packages/cerebro-cli`) is a thin client of both
 HTTP APIs via `cerebro_clients` -- same as the MCP server, it has no business
 logic of its own (except for orchestrating the Markdown importer, inherited from
 `cerebro_memory`, and handling partial failure of cross-cutting tokens, see
@@ -27,12 +28,6 @@ cross-cutting commands with no prefix.
 cerebro memory stats                                              # same as GET /stats from cerebro-memory
 cerebro memory export-disambiguations --output disambiguations.jsonl
 cerebro memory export-disambiguations --resolved-only
-
-# tokens SCOPED only to cerebro-memory - requires admin auth
-cerebro memory token create claude-desktop --scopes read,write
-cerebro memory token create agente-trabajo --scopes read --contexts cliente-acme,infraestructura
-cerebro memory token list
-cerebro memory token revoke agente-trabajo
 ```
 
 `export-disambiguations` always prints how many examples exist against the plan's
@@ -151,6 +146,39 @@ cerebro flow list --category incident
 cerebro flow update INC-1 --yaml-file incidencia-v2.yaml
 cerebro flow delete INC-1 --yes
 cerebro flow stats
+```
+
+### `cerebro planner ...`
+
+```bash
+cerebro planner project create web "Website" --stage Design --stage Build
+cerebro planner project list
+cerebro planner board web
+cerebro planner stage add web QA --target-date 2027-03-01
+cerebro planner task add web "Draft the home page" --due-date 2027-01-15
+cerebro planner task list --due overdue
+cerebro planner task update <task-id> --status done
+cerebro planner project archive web
+```
+
+`project show|update|unarchive|delete`, `stage update|delete` and `task show|move|delete` complete the set.
+
+### `cerebro hooks ...`
+
+Administrators only.
+
+```bash
+cerebro hooks list
+cerebro hooks show <name>
+cerebro hooks create --help          # `create`, `update` and `test` take the definition
+cerebro hooks enable|disable <name>
+cerebro hooks run <name> --wait
+cerebro hooks runs <name>
+cerebro hooks log <name> <run-id>
+cerebro hooks preview --cron "*/15 * * * *" --timezone Europe/Madrid
+cerebro hooks status                 # counts, and whether the command runner is available
+cerebro hooks script list|show|upload|delete
+cerebro hooks delete <name>
 ```
 
 ### Cross-cutting commands (no prefix)

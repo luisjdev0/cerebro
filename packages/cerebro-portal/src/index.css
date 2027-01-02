@@ -1,35 +1,103 @@
 @import 'tailwindcss';
-@import '@alquimias/ixchel/styles.css';
-@source "../node_modules/@alquimias/ixchel/src";
 
-/* cerebro palette (Ixchel exposes five brand variables; everything else derives from them). */
+/* The class on <html> (public/theme.js, lib/preferences.ts) picks the theme, not the system query. */
+@custom-variant dark (&:is(.dark *));
+
+/* IBM Plex everywhere, the sheets and dialogs that open outside the shell included. */
+@theme {
+  --font-sans: 'IBM Plex Sans', system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+}
+
+/* Theme tokens as utilities (`bg-card`, `text-muted-foreground`, `rounded-lg`...). `inline` so that each
+   utility reads the variable itself, which changes with the theme. */
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-border: var(--border);
+  --color-ring: var(--ring);
+  --color-destructive-text: var(--destructive-text);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+}
+
+@theme {
+  --color-brand-soft: #2563eb;
+}
+
+/* The cerebro palette: brand colors first, everything else derived from them. */
 :root {
   --color-brand-black: #0f172a;
   --color-brand-lavender: #94a3b8;
-  --color-brand-soft: #2563eb;
   --color-brand-peri: #60a5fa;
   --color-brand-ghost: #f8fafc;
+
+  --radius: 0.625rem;
+  --background: var(--color-brand-ghost);
+  --foreground: var(--color-brand-black);
+  --card: color-mix(in oklab, var(--color-brand-ghost) 12%, white);
+  --popover: var(--card);
+  --popover-foreground: var(--color-brand-black);
+  --muted: color-mix(in oklab, var(--color-brand-ghost) 86%, var(--color-brand-lavender));
+  --muted-foreground: color-mix(in oklab, var(--color-brand-lavender) 62%, var(--color-brand-black));
+  --accent: color-mix(in oklab, var(--color-brand-ghost) 82%, var(--color-brand-peri));
+  --accent-foreground: var(--color-brand-soft);
+  --border: color-mix(in oklab, var(--color-brand-ghost) 70%, var(--color-brand-lavender));
+  --ring: var(--color-brand-soft);
+  --destructive: color-mix(in oklab, #dc3545 88%, var(--color-brand-soft));
+  --destructive-light: color-mix(in oklab, var(--destructive) 18%, transparent);
+  --destructive-text: color-mix(in oklab, var(--destructive) 86%, var(--color-brand-black));
+  --hover: color-mix(in oklab, var(--foreground) 5%, transparent);
 }
 
-/* Dark mode: Ixchel's foreground is near-pure white (#f8fafc, ~17:1 on the background), which glares and
-   also paints the primary buttons and the active tab. A softer slate keeps AA with room to spare (~11:1). */
-.dark,
-.dark [data-ixchel-color-theme] {
+/* The dark foreground is a soft slate: near white glares on this background (this keeps about 11:1). */
+.dark {
+  --background: var(--color-brand-black);
   --foreground: #cdd6e2;
-  --card-foreground: #cdd6e2;
+  --card: color-mix(in oklab, var(--color-brand-black) 88%, var(--color-brand-ghost));
   --popover-foreground: #cdd6e2;
-  --secondary-foreground: #cdd6e2;
-  --sidebar-foreground: #cdd6e2;
+  --muted: color-mix(in oklab, var(--color-brand-black) 82%, var(--color-brand-lavender));
+  --muted-foreground: var(--color-brand-lavender);
+  --accent: color-mix(in oklab, var(--color-brand-black) 78%, var(--color-brand-peri));
+  --accent-foreground: var(--color-brand-peri);
+  --border: color-mix(in srgb, var(--color-brand-lavender) 15%, transparent);
+  --destructive: color-mix(in oklch, oklch(0.704 0.191 22.216) 85%, var(--color-brand-soft));
+  --destructive-light: color-mix(in oklab, var(--destructive) 22%, transparent);
+  --destructive-text: var(--destructive);
+  --hover: color-mix(in oklab, var(--foreground) 7%, transparent);
 }
 
-/* Slim scrollbars in the theme colors (Ixchel hides them everywhere by default; the sidebar
-   keeps its own rule and stays hidden). Unlayered, so they win over Ixchel's base layer. */
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    @apply font-sans;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+}
+
+/* The pages fill the tab, so their footer sits at the bottom of short ones. */
+.td-view__content {
+  min-height: 100%;
+}
+
+/* Slim scrollbars in the theme colors. */
 * {
   scrollbar-width: thin;
   scrollbar-color: color-mix(in oklab, var(--foreground) 28%, transparent) transparent;
 }
 *::-webkit-scrollbar {
-  display: block;
   width: 10px;
   height: 10px;
 }
@@ -67,15 +135,52 @@
 .md hr { border: 0; border-top: 1px solid var(--border); margin: 1.5em 0; }
 .md img { max-width: 100%; border-radius: 0.5rem; }
 
-/* Collapsed sidebar (icon rail): Ixchel hides the accent bar there and paints every icon the same
-   color, so the current page was impossible to tell. Mark it with a tinted tile and a ring. */
-[data-collapsible='icon'] [data-sidebar='menu-button'][data-active='true'] {
-  background: color-mix(in oklab, var(--color-brand-soft) 22%, transparent);
-  box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--color-brand-soft) 80%, transparent);
+/* Theme changes cross-fade (lib/preferences.ts): a view transition where the browser has it,
+   otherwise color transitions while `.theme-fade` is on. Neither runs under reduced motion. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 250ms;
 }
-[data-collapsible='icon'] [data-sidebar='menu-button'][data-active='true'] svg {
-  color: var(--color-brand-peri);
+.theme-fade,
+.theme-fade *,
+.theme-fade *::before,
+.theme-fade *::after {
+  transition: background-color 250ms, border-color 250ms, color 250ms, fill 250ms, stroke 250ms, box-shadow 250ms !important;
 }
-:root:not(.dark) [data-collapsible='icon'] [data-sidebar='menu-button'][data-active='true'] svg {
-  color: var(--color-brand-soft);
+
+/* The sign-in screen's tighter spacing for short windows. Not inside its scaled canvas, which
+   always has the room of a 1600x900 screen. */
+@custom-variant short {
+  @media (min-width: 1024px) and (max-height: 820px) {
+    &:not([data-canvas] *) {
+      @slot;
+    }
+  }
+}
+
+/* The dots of the sign-in wait (components/SigningIn.tsx). */
+.cb-signing { display: grid; grid-template-columns: repeat(5, 7px); gap: 6px; padding: 0.5px; overflow: hidden; transform: scale(1.57625); }
+.cb-signing i {
+  width: 7px;
+  height: 7px;
+  background: var(--foreground);
+  opacity: 0.36;
+  filter: drop-shadow(0 0 0 var(--foreground)) drop-shadow(0 0 0 var(--foreground));
+  will-change: opacity, filter;
+  animation: cb-signing 1.154s linear calc(var(--cb-place) * 46ms) infinite;
+}
+@keyframes cb-signing {
+  0%, 100% { opacity: 0.15; }
+  8% { opacity: 1; filter: drop-shadow(0 0 5px var(--foreground)) drop-shadow(0 0 9px var(--foreground)); }
+  16% { opacity: 0.7; filter: drop-shadow(0 0 0 var(--foreground)) drop-shadow(0 0 0 var(--foreground)); }
+  24% { opacity: 0.53; }
+  32% { opacity: 0.36; }
+  40% { opacity: 0.225; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cb-signing i {
+    animation: none;
+    opacity: var(--cb-still);
+    filter: drop-shadow(0 0 calc(var(--cb-glow) * 5.25px) var(--foreground)) drop-shadow(0 0 calc(var(--cb-glow) * 9.45px) var(--foreground));
+  }
 }

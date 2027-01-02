@@ -1,0 +1,16 @@
+{{- /* The legal pages of an instance, with their text already in the HTML (see ../Caddyfile): the documentation
+     site's own page with the Markdown of the file written into it. The site then draws itself over it. */ -}}
+{{- $page := .Req.URL.Query.Get "page" -}}
+{{- $lang := "en" -}}
+{{- $file := printf "pages/%s.md" $page -}}
+{{- if and (hasPrefix "es" (.Req.Header.Get "Accept-Language")) (fileExists (printf "pages/%s.es.md" $page)) -}}
+{{- $lang = "es" -}}{{- $file = printf "pages/%s.es.md" $page -}}
+{{- end -}}
+{{- $title := "About this instance" -}}
+{{- if eq $page "privacy" -}}{{- $title = "Privacy policy" -}}{{- end -}}
+{{- if eq $lang "es" -}}
+{{- $title = "Acerca de esta instancia" -}}
+{{- if eq $page "privacy" -}}{{- $title = "Política de privacidad" -}}{{- end -}}
+{{- end -}}
+{{- $article := printf "<div id=\"root\"><div class=\"cb-docpage\"><article class=\"cb-docpage__column\"><div class=\"md\">%s</div></article></div></div>" (markdown (readFile $file)) -}}
+{{- httpInclude "/docs" | replace "<html lang=\"en\">" (printf "<html lang=\"%s\">" $lang) | replace "<title>cerebro docs</title>" (printf "<title>%s · cerebro docs</title>" $title) | replace "<div id=\"root\"></div>" $article -}}

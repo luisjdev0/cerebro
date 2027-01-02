@@ -7,6 +7,7 @@ logic, each method makes one request and returns the decoded JSON or lets
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any
 
 import httpx
@@ -46,8 +47,69 @@ class FlowsClient(BaseClient):
             body["description"] = description
         return self._request("POST", "/categories", json=body).json()
 
-    def list_categories(self) -> list[dict[str, Any]]:
-        return self._request("GET", "/categories").json()
+    def list_categories(self, *, include_archived: bool = False) -> list[dict[str, Any]]:
+        params = {"include_archived": True} if include_archived else None
+        return self._request("GET", "/categories", params=params).json()
+
+    def archive_category(self, slug: str) -> dict[str, Any]:
+        return self._request("POST", f"/categories/{slug}/archive").json()
+
+    def unarchive_category(self, slug: str) -> dict[str, Any]:
+        return self._request("POST", f"/categories/{slug}/unarchive").json()
+
+    def archive_flow(self, code: str) -> dict[str, Any]:
+        return self._request("POST", f"/flows/{code}/archive").json()
+
+    def unarchive_flow(self, code: str) -> dict[str, Any]:
+        return self._request("POST", f"/flows/{code}/unarchive").json()
+
+    def create_export_link(self, slug: str) -> dict[str, Any]:
+        """A single-use link that downloads the export without a token: `path`, `expires_at`."""
+        return self._request("POST", f"/categories/{slug}/export-link").json()
+
+    def create_import_link(
+        self,
+        *,
+        slug: str | None = None,
+        name: str | None = None,
+        code: str | None = None,
+        existing: str = "skip",
+        dry_run: bool = False,
+    ) -> dict[str, Any]:
+        """A single-use link that takes the `.zip` with `PUT` and imports it with these options."""
+        body = {"slug": slug, "name": name, "code": code, "existing": existing, "dry_run": dry_run}
+        return self._request("POST", "/categories/import-link", json=body).json()
+
+    def export_category(self, slug: str, dest: Path) -> None:
+        """Saves the category's `.zip` (flows the caller can read) to `dest`."""
+        self._stream_to_file("GET", f"/categories/{slug}/export", dest)
+
+    def import_category(
+        self,
+        data: bytes,
+        *,
+        slug: str | None = None,
+        name: str | None = None,
+        code: str | None = None,
+        existing: str = "skip",
+        dry_run: bool = False,
+    ) -> dict[str, Any]:
+        """`data` is the `.zip` of a category export; `existing` is `skip` or `replace`."""
+        params: dict[str, Any] = {"existing": existing, "dry_run": dry_run}
+        if slug is not None:
+            params["slug"] = slug
+        if name is not None:
+            params["name"] = name
+        if code is not None:
+            params["code"] = code
+        return self._request(
+            "POST",
+            "/categories/import",
+            params=params,
+            content=data,
+            headers={"Content-Type": "application/zip"},
+            timeout=300.0,  # a large category is saved in one request
+        ).json()
 
     # --------------------------------------------------------------------- flow definitions
 
@@ -71,7 +133,13 @@ class FlowsClient(BaseClient):
         return self._request("GET", f"/flows/{code}/diagram", params=params).json()
 
     def list_flows(
-        self, *, category: str | None = None, limit: int = 20, offset: int = 0, view: str = "full"
+        self,
+        *,
+        category: str | None = None,
+        limit: int = 20,
+        offset: int = 0,
+        view: str = "full",
+        include_archived: bool = False,
     ) -> list[dict[str, Any]]:
         """`view="summary"` returns `size_chars` instead of `yaml_content`."""
         params: dict[str, Any] = {"limit": limit, "offset": offset}
@@ -79,6 +147,8 @@ class FlowsClient(BaseClient):
             params["category"] = category
         if view != "full":
             params["view"] = view
+        if include_archived:
+            params["include_archived"] = True
         return self._request("GET", "/flows", params=params).json()
 
     def update_flow(self, code: str, yaml_content: str) -> dict[str, Any]:
@@ -103,6 +173,29 @@ class FlowsClient(BaseClient):
 
     def abort_run(self, run_id: str, *, reason: str | None = None) -> dict[str, Any]:
         return self._request("POST", f"/runs/{run_id}/abort", json={"reason": reason}).json()
+
+    def browse_runs(
+        self,
+        *,
+        q: str | None = None,
+        status: str = "all",
+        awaiting: bool = False,
+        flow: str | None = None,
+        category: str | None = None,
+        sort: str = "started_at",
+        order: str = "desc",
+        limit: int = 20,
+        offset: int = 0,
+    ) -> dict[str, Any]:
+        """`{items, total}` of the visible runs. `q` matches flow code, flow name or run id
+        (case and accent insensitive)."""
+        params: dict[str, Any] = {"status": status, "sort": sort, "order": order, "limit": limit, "offset": offset}
+        if awaiting:
+            params["awaiting"] = True
+        for name, value in (("q", q), ("flow", flow), ("category", category)):
+            if value is not None:
+                params[name] = value
+        return self._request("GET", "/runs", params=params).json()
 
     def get_run(self, run_id: str) -> dict[str, Any]:
         return self._request("GET", f"/runs/{run_id}").json()

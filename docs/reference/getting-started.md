@@ -23,29 +23,24 @@ python -m venv .venv
 .venv\Scripts\activate        # Windows
 # source .venv/bin/activate   # Linux/Mac
 
-# install all 5 packages in a single command (necessary: cerebro-cli and cerebro-mcp
-# depend on cerebro-clients/cerebro-memory by name, they are not on PyPI, so
-# pip only resolves them against each other if they're all passed together)
-pip install -e "packages/cerebro-clients[dev]" -e "packages/cerebro-memory[dev]" ^
-            -e "packages/cerebro-docs[dev]" -e "packages/cerebro-mcp[dev]" ^
-            -e "packages/cerebro-cli[dev]"
-# Linux/Mac: same command but with \ instead of ^ as the line continuator
+# install every package at once, from the repository root (they depend on each other by name and are
+# not on PyPI: installed one by one, pip would fetch whatever is published there under that name)
+pip install -r requirements-dev.txt
 
 # 3. Configuration (shared variables: DATABASE_URL, API_TOKEN, APP_PORT, etc.)
 cp .env.example .env
-# the default values already work against this repo's compose.yaml;
-# change API_TOKEN before exposing any service outside your machine (see "Security").
+# the default values already work against this repo's compose.yaml, except API_TOKEN: set a secret
+# of at least 16 characters (`python -c "import secrets; print(secrets.token_hex(32))"`), or the
+# services refuse to start.
 
 # 4. Start cerebro-memory (applies migrations automatically on startup, port 8000)
 python -m cerebro_memory.main
 # or: uvicorn cerebro_memory.main:app --reload
 
-# 5. Start cerebro-docs in ANOTHER terminal, with its own port/token (shares
-# DATABASE_URL/POSTGRES_PASSWORD via the same .env, but needs its own APP_PORT/
-# API_TOKEN so it doesn't collide with cerebro-memory's - see the "cerebro-docs"
-# section of .env.example):
-$env:APP_PORT=8010; $env:API_TOKEN="change-me-dev-token-docs"; python -m cerebro_docs.main   # PowerShell
-# APP_PORT=8010 API_TOKEN=change-me-dev-token-docs python -m cerebro_docs.main               # bash
+# 5. Start cerebro-docs in ANOTHER terminal, with its own port (it reads the same .env,
+# so it shares DATABASE_URL and API_TOKEN):
+$env:APP_PORT=8010; python -m cerebro_docs.main   # PowerShell
+# APP_PORT=8010 python -m cerebro_docs.main       # bash
 ```
 
 The first time `cerebro-memory` starts, it downloads the embeddings model
@@ -62,7 +57,8 @@ host. Each API is served from its own multi-stage image (`packages/cerebro-memor
 container starts in seconds, not minutes.
 
 ```bash
-cp .env.example .env   # and change API_TOKEN
+cp .env.example .env
+sed -i "s/^API_TOKEN=.*/API_TOKEN=$(openssl rand -hex 32)/" .env   # required
 
 # brings up all three APIs + the gateway (the "full" profile adds all of them; without the
 # flag, `docker compose up -d` still only brings up postgres+redis, the dev mode above)
@@ -91,8 +87,8 @@ Then open `http://localhost:8080/` for the web portal (see "Web portal" below). 
 The `gateway` service (Caddy, `gateway/Caddyfile`) routes by prefix to each internal
 API and exposes everything on a single port (`CEREBRO_GATEWAY_HOST_PORT`, default `8080`):
 `/api/memory` → `cerebro-memory-api`, `/api/docs` → `cerebro-docs-api`, `/api/flows` →
-`cerebro-flows-api`, `/api/auth` → `cerebro-auth-api`. **`/api/` is the API documentation**
-(Swagger UI with a how-to and a token box, no internet needed), **`/mcp` is the MCP server over
+`cerebro-flows-api`, `/api/auth` → `cerebro-auth-api`. **the API reference is at `/docs/api`**
+(part of the documentation site, with a "Try it" panel; `/api/` redirects there), **`/mcp` is the MCP server over
 HTTP** (see "MCP over HTTP" below), and everything else is the web portal. The old prefixes
 without `/api` (`/memory`, `/docs`, `/flows`, `/auth`) remain as aliases, so nothing existing
 breaks. The
@@ -111,11 +107,15 @@ build the final URL by concatenating `base_url` + relative path. See "HTTPS with
 You don't need to clone the backend - just the client layer:
 
 ```bash
-pip install -e "packages/cerebro-clients[dev]" -e "packages/cerebro-mcp[dev]"
+# from the root of a clone
+pip install ./packages/cerebro-clients ./packages/cerebro-mcp
 # or, for the CLI instead of the MCP server (cerebro-cli also needs cerebro-memory
 # installed, only to reuse its Markdown parser - see "CLI" below):
-pip install -e "packages/cerebro-clients[dev]" -e "packages/cerebro-memory[dev]" -e "packages/cerebro-cli[dev]"
+pip install ./packages/cerebro-clients ./packages/cerebro-memory ./packages/cerebro-cli
 ```
+
+The `cerebro-*` packages are not published on PyPI: what is there under those names is not this
+project's. Always pass the local paths shown, together.
 
 Go directly to "Connecting to Claude (MCP server)" below, pointing
 `CEREBRO_MEMORY_URL`/`CEREBRO_DOCS_URL` at the already-deployed APIs (mode A or B, yours or
@@ -131,7 +131,7 @@ require `Authorization: Bearer <token>` (see "Security").
 
 ```bash
 # --- cerebro-memory (mode A, local port 8000) ---
-TOKEN=change-me-dev-token
+TOKEN="<API_TOKEN from .env>"
 
 curl -s -X POST localhost:8000/contexts \
   -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
@@ -145,7 +145,7 @@ curl -s "localhost:8000/memories/search?q=cuanto+gaste+este+mes&context=finanzas
   -H "Authorization: Bearer $TOKEN"
 
 # --- cerebro-docs (mode A, local port 8010) ---
-DOCS_TOKEN=change-me-dev-token-docs
+DOCS_TOKEN=$TOKEN
 
 curl -s -X POST localhost:8010/categories \
   -H "Authorization: Bearer $DOCS_TOKEN" -H "Content-Type: application/json" \

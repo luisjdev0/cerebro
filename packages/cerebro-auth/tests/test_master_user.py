@@ -36,7 +36,7 @@ def master():
     except Exception:
         pytest.skip("Postgres not reachable at DATABASE_URL")
     settings = get_settings().model_copy(update={"admin_user": name, "admin_password": SecretStr(PASSWORD)})
-    passwords._master_failures.clear()
+    passwords.reset_throttle()
     with TestClient(create_app(settings)) as c:
         yield c, name, settings
 
@@ -51,7 +51,7 @@ def test_master_logs_in_without_a_user_row_and_is_admin(master):
     assert r.status_code == 200, r.text
     body = r.json()
     assert body["access_level"] == "admin"
-    assert sorted(body["allowed_modules"]) == ["docs", "flows", "memory"]
+    assert sorted(body["allowed_modules"]) == ["calendar", "docs", "flows", "hooks", "memory", "planner"]
     assert not _sql("SELECT 1 FROM cerebro_auth.users WHERE name = $1", name)
     # The session works as an admin on the management plane...
     h = {"Authorization": f"Bearer {body['token']}"}
