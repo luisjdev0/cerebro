@@ -1,6 +1,6 @@
 # Esquema de documentos {#data-documents}
 
-Pertenece a `cerebro-docs`. Migraciones: `packages/cerebro-docs/db/migrations/` (de `001` a `007`), aplicadas por `cerebro_docs.db.apply_migrations`. `004_search.sql` crea la extensión `unaccent` y la configuración de texto `cerebro_docs.search` (`simple` más eliminación de acentos y raíces del español) que usan el vector de búsqueda y las consultas.
+Pertenece a `cerebro-docs`. Migraciones: `packages/cerebro-docs/db/migrations/` (de `001` a `008`), aplicadas por `cerebro_docs.db.apply_migrations`. `004_search.sql` crea la extensión `unaccent` y la configuración de texto `cerebro_docs.search` (`simple` más eliminación de acentos y raíces del español) que usan el vector de búsqueda y las consultas.
 
 ## Diagrama {#diagram}
 
@@ -50,6 +50,14 @@ erDiagram
     text old_category
     text old_slug
     uuid document_id FK
+    timestamptz created_at
+  }
+  transfer_links {
+    text token_hash PK
+    text caller_hash
+    text action
+    jsonb params
+    timestamptz expires_at
     timestamptz created_at
   }
 ```
@@ -152,6 +160,27 @@ Direcciones antiguas de documentos movidos.
 **Ciclo de vida.** Se hace upsert cuando un documento cambia de slug o categoría. No se toma una redirección que lleva al documento de otra persona. Un documento real en esa dirección gana a la redirección.
 
 **Código.** `replace_document`, `update_category`; la lee `get_document`.
+
+### `cerebro_docs.transfer_links` {#transfer_links}
+
+Enlaces temporales para exportar o importar una categoría sin el token de quien los pide.
+
+| Columna | Tipo | Nulo | Por defecto | Significado |
+|---|---|---|---|---|
+| `token_hash` | `text` | no | ninguno | Hash del secreto del enlace; el secreto no se guarda. Clave primaria. |
+| `caller_hash` | `text` | no | ninguno | Hash del token que pidió el enlace; se vuelve a resolver al usarlo. |
+| `action` | `text` | no | ninguno | `export` o `import`. |
+| `params` | `jsonb` | no | ninguno | Opciones fijadas al crear el enlace. |
+| `expires_at` | `timestamptz` | no | ninguno | Cuándo deja de servir (10 minutos después). |
+| `created_at` | `timestamptz` | no | `now()` | Momento de creación. |
+
+**Restricciones e índices.**
+
+- `PRIMARY KEY (token_hash)`; `CHECK` sobre `action`.
+
+**Ciclo de vida.** La fila se borra al usar el enlace (sirve una vez). Las caducadas se borran al crear otro.
+
+**Código.** `links.py`.
 
 ### `cerebro_docs.api_tokens` {#api_tokens}
 

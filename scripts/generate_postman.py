@@ -158,6 +158,9 @@ def build_request(service: str, path: str, method: str, op: dict[str, Any], spec
             "raw": json.dumps(body, indent=2, ensure_ascii=False),
             "options": {"raw": {"language": "json"}},
         }
+    elif "application/zip" in content:
+        request["header"].append({"key": "Content-Type", "value": "application/zip"})
+        request["body"] = {"mode": "file", "file": {"src": ""}}
     elif "multipart/form-data" in content:
         schema = resolve(content["multipart/form-data"].get("schema", {}), spec)
         fields = []

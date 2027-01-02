@@ -10,6 +10,10 @@ Una categoría nueva tiene un nombre, un identificador que no se puede cambiar d
 
 **Archivar** saca una categoría y sus documentos de las listas y las búsquedas, y deja de admitir documentos nuevos o cambios. **Archivadas**, arriba de la lista, muestra las archivadas con su fecha y **Restaurar**. Solo quien la creó o un administrador puede hacerlo.
 
+## Exportar e importar una categoría {#export-and-import-a-category}
+
+En el panel de una categoría, **Exportar** descarga su `.zip`. **Importar**, junto a **Nueva categoría**, abre un panel: eliges el `.zip`, ves qué documentos son nuevos, cuáles ya están y cuáles no se pueden importar, cambias el nombre o el identificador si quieres (un identificador que ya existe añade a esa categoría), eliges si omitir o reemplazar los que ya están y confirmas. Nada cambia hasta que confirmas. Consulta [qué lleva el archivo y quién puede importarlo](/docs/concepts/categories#export-and-import).
+
 ## La lista de documentos {#the-document-list}
 
 **Documentos › Documentos** tiene un cuadro de búsqueda y filtros por categoría y por estado: activo, archivado o cualquiera. Al seleccionar un documento se abre en su propia pestaña.

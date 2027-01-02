@@ -10,6 +10,10 @@ A new category has a name, an identifier that cannot change later, a description
 
 **Archive** takes a category and its documents out of lists and searches, and it takes no new or changed documents. **Archived**, above the list, shows the archived ones with the date and **Restore**. Only its creator or an administrator can do either.
 
+## Export and import a category
+
+In a category's panel, **Export** downloads its `.zip`. **Import**, next to **New category**, opens a panel: choose the `.zip`, see which documents are new, which are already there and which cannot be imported, change the name or identifier if you want (an identifier that exists adds to that category), choose to skip or replace what is already there, and confirm. Nothing changes until you do. See [what the file holds and who can import it](/docs/concepts/categories#export-and-import).
+
 ## The document list
 
 **Documents › Documents** has a search box and filters by category and by status: active, archived or any. Selecting a document opens it in its own tab.

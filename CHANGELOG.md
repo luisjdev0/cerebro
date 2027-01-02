@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added (category export and import)
+
+- A **document category** or **flow category** can be exported as a `.zip` (`category.json` plus one Markdown
+  file per document, or one YAML file per flow; current versions only, what the caller can read) and imported
+  back, here or in another instance. Existing items are skipped or, when yours, replaced (kept in history);
+  an existing category is never modified, and what cannot be imported is reported with its reason.
+- **API** (`cerebro-docs`, `cerebro-flows`): `GET /categories/{slug}/export`, `POST /categories/import`
+  (raw `.zip` body; `slug`, `name`, `code` for flows, `existing`, `dry_run`).
+- **Temporary links**, for clients that cannot hold the token: `POST /categories/{slug}/export-link`,
+  `POST /categories/import-link`, `GET` and `PUT /transfers/{token}`. Single use, 10 minutes, stored as a
+  hash, permissions checked again when used, left out of logs. Migrations: docs and flows
+  `008_transfer_links.sql`, applied on startup.
+- **CLI:** `cerebro docs|flow category export|import`. **Portal:** **Export** in a category's panel and
+  **Import** next to **New category**.
+- **MCP:** `docs_export_category`, `docs_import_category`, `flow_export_category`, `flow_import_category`.
+  The file's content never passes through the model: the local server reads and writes the `.zip`, the remote
+  one hands out temporary links (set `CEREBRO_PUBLIC_URL`).
+- **The skill `skills/cerebro` changed**: upload it again to claude.ai.
+- Updating: rebuild and recreate the docs and flows APIs, the MCP server and the portal, and recreate the
+  gateway (new routes and log filter).
+
 ### Added (legal pages of an instance)
 
 - **An instance can publish its own "about" and privacy pages** at `/docs/legal/about` and

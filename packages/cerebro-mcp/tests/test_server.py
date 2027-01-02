@@ -188,7 +188,7 @@ class TestToolDefinitions:
         tools = asyncio.run(server.mcp.list_tools())
         assert [t.name for t in tools if t.outputSchema is not None] == []
         assert all(t.description and not t.description.startswith(" ") for t in tools)
-        assert sum(len(t.description) for t in tools) < 25_000
+        assert sum(len(t.description) for t in tools) < 26_500
 
 
 class TestMemoryRemember:
@@ -954,8 +954,8 @@ def test_auth_revoke_token_routes_to_client(fake_clients):
 # =============================================================================== tool registry
 
 
-def test_all_48_tools_are_registered():
-    """content_size + the 12 memory_* + the 13 docs_* + the 14 flow_* (cerebro-flows engine:
+def test_all_60_tools_are_registered():
+    """content_size + the 12 memory_* + category export/import (2 docs, 2 flows) + the 13 docs_* + the 14 flow_* (cerebro-flows engine:
     definition CRUD + execution) + the 8 new auth_* (cerebro-auth: users, groups,
     tokens) -- the exact inventory the user expects (ecosistema-cerebro.md SS10)."""
     tool_names = {
@@ -971,6 +971,10 @@ def test_all_48_tools_are_registered():
         "memory_update_context",
         "memory_delete_context",
         "memory_stats",
+        "docs_export_category",
+        "docs_import_category",
+        "flow_export_category",
+        "flow_import_category",
         "docs_create_category",
         "docs_categories",
         "docs_save",
@@ -1016,7 +1020,7 @@ def test_all_48_tools_are_registered():
         "planner_update_task",
         "planner_delete",
     }
-    assert len(tool_names) == 56
+    assert len(tool_names) == 60
     for name in tool_names:
         assert hasattr(server, name), f"falta la tool {name}"
         assert callable(getattr(server, name))

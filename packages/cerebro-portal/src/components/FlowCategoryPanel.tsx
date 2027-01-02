@@ -1,8 +1,9 @@
 import { useState, type FormEvent } from 'react';
-import { Trash2 } from 'lucide-react';
+import { Download, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Button } from 'tabdeck-ui';
 import { ApiError } from '../lib/api';
+import { exportCategory } from '../lib/categoryTransfer';
 import { dropDraft } from '../lib/drafts';
 import { archiveFlowCategory, countCategoryFlows, createFlowCategory, deleteFlowCategory, updateFlowCategory, type FlowCategory } from '../lib/flows';
 import { slugify } from '../lib/memories';
@@ -138,6 +139,16 @@ export function FlowCategoryPanel({ category, onClose, onCancel, onSaved, onDele
         </label>
       </form>
       {error && <p role="alert" className="cb-error">{error}</p>}
+      {category && (
+        <div className="cb-field">
+          <div>
+            <button type="button" className="cb-outline" disabled={busy} onClick={() => void run(async () => void (await exportCategory('flows', category.slug)))}>
+              <Download size={15} aria-hidden /> {t('transfer.export')}
+            </button>
+          </div>
+          <small>{t('transfer.flows.exportHint')}</small>
+        </div>
+      )}
       {category && (
         <div className="cb-danger-zone">
           <ArchiveButton

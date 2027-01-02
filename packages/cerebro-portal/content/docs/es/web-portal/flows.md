@@ -8,6 +8,10 @@ Define flujos, mira sus diagramas y sigue sus ejecuciones.
 
 **Archivar** saca una categoría y sus flujos de las listas; en ella no se agregan, cambian ni inician flujos, y las ejecuciones en curso siguen. **Archivadas**, arriba de la lista, muestra las archivadas con **Restaurar**. Solo quien la creó o un administrador puede hacerlo.
 
+## Exportar e importar una categoría {#export-and-import-a-category}
+
+En el panel de una categoría, **Exportar** descarga su `.zip`. **Importar**, junto a **Nueva categoría**, abre un panel: eliges el `.zip`, ves qué flujos son nuevos, cuáles ya están y cuáles no se pueden importar, cambias el nombre o el identificador si quieres (un identificador que ya existe añade a esa categoría), eliges si omitir o reemplazar los que ya están y confirmas. Nada cambia hasta que confirmas. Consulta [qué lleva el archivo y quién puede importarlo](/docs/concepts/categories#export-and-import).
+
 ## La lista de flujos {#the-flow-list}
 
 **Flujos › Flujos** se puede buscar por nombre, código o descripción y filtrar por categoría. **Archivados** lista los flujos archivados uno a uno, cada uno con **Restaurar**.

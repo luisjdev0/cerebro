@@ -172,6 +172,22 @@ def _add_docs_subparser(sub: argparse._SubParsersAction) -> None:
     p_cat_delete.add_argument("--force", action="store_true", help="cascade-delete its documents and version history")
     p_cat_delete.set_defaults(func=docs_commands.cmd_category_delete)
 
+    p_cat_export = category_sub.add_parser("export", help="Export a category and its documents to a .zip")
+    p_cat_export.add_argument("slug")
+    p_cat_export.add_argument("--output", default=None, help="file to write (default: <slug>.zip)")
+    p_cat_export.add_argument("--force", action="store_true", help="overwrite the file if it exists")
+    p_cat_export.set_defaults(func=docs_commands.cmd_category_export)
+
+    p_cat_import = category_sub.add_parser("import", help="Import a category from an exported .zip")
+    p_cat_import.add_argument("file", help=".zip made by 'category export'")
+    p_cat_import.add_argument("--slug", default=None, help="category to import into (default: the file's)")
+    p_cat_import.add_argument("--name", default=None, help="name if the category is created (default: the file's)")
+    p_cat_import.add_argument(
+        "--existing", choices=["skip", "replace"], default="skip", help="what to do with documents it already has (default: skip)"
+    )
+    p_cat_import.add_argument("--dry-run", action="store_true", help="only show what would be imported, write nothing")
+    p_cat_import.set_defaults(func=docs_commands.cmd_category_import)
+
     p_save = docs_sub.add_parser("save", help="Save a new, complete Markdown document")
     p_save.add_argument("category")
     p_save.add_argument("title")
@@ -272,6 +288,23 @@ def _add_flows_subparser(sub: argparse._SubParsersAction) -> None:
         p_archive_cat = category_sub.add_parser(name, help=text)
         p_archive_cat.add_argument("slug")
         p_archive_cat.set_defaults(func=func)
+
+    p_cat_export = category_sub.add_parser("export", help="Export a category and its flows to a .zip")
+    p_cat_export.add_argument("slug")
+    p_cat_export.add_argument("--output", default=None, help="file to write (default: <slug>.zip)")
+    p_cat_export.add_argument("--force", action="store_true", help="overwrite the file if it exists")
+    p_cat_export.set_defaults(func=flow_commands.cmd_category_export)
+
+    p_cat_import = category_sub.add_parser("import", help="Import a category from an exported .zip")
+    p_cat_import.add_argument("file", help=".zip made by 'category export'")
+    p_cat_import.add_argument("--slug", default=None, help="category to import into (default: the file's)")
+    p_cat_import.add_argument("--name", default=None, help="name if the category is created (default: the file's)")
+    p_cat_import.add_argument("--code", default=None, help="code prefix if the category is created (default: the file's)")
+    p_cat_import.add_argument(
+        "--existing", choices=["skip", "replace"], default="skip", help="what to do with flows it already has (default: skip)"
+    )
+    p_cat_import.add_argument("--dry-run", action="store_true", help="only show what would be imported, write nothing")
+    p_cat_import.set_defaults(func=flow_commands.cmd_category_import)
 
     p_validate = flow_sub.add_parser("validate", help="Validate a flow YAML without saving it")
     p_validate.add_argument("--yaml-file", required=True, help="path to the flow's YAML file")

@@ -6,6 +6,18 @@ Cada documento vive en una categoría. Las categorías se pueden ocultar y bloqu
 
 Una categoría tiene un slug, un nombre y una descripción. Cualquiera que tenga permiso para usarla puede agregarle documentos. Solo quien la creó o un administrador puede renombrarla o editarla, y solo un administrador puede eliminarla.
 
+## Exportar e importar {#export-and-import}
+
+Una categoría, de documentos o de flujos, se puede sacar como un solo `.zip` y meterlo en esta o en otra instancia. Lleva `category.json` (slug, nombre, descripción y visibilidad de la categoría, y la lista de elementos) y un archivo Markdown por documento, o un YAML por flujo, así que se lee sin cerebro. Solo va la versión actual de cada elemento: sin historial, sin archivados y sin ejecuciones. No se incluyen los documentos de otras categorías que se referencien.
+
+- **Exportar** se lleva lo que puedes leer.
+- **Importar** requiere permiso de escritura en la categoría de destino. Los elementos van a la categoría con el identificador del archivo, o el que indiques; si no existe se crea, y una existente no se modifica. Lo importado es tuyo.
+- Los elementos que la categoría ya tiene se **omiten**, o se **reemplazan** si lo pides y son tuyos (o eres administrador). Un documento reemplazado conserva el contenido anterior en su historial; un flujo reemplazado recibe una versión nueva.
+- Un flujo conserva su número y toma el prefijo de código de la categoría de destino. Un código que pertenece a un flujo de otra categoría se informa y no se importa.
+- Lo que no se puede importar se lista con su motivo, y el resto se guarda junto.
+
+El archivo puede pesar como máximo 15 MB, con hasta 2,000 documentos (4 MB cada uno, 50 MB en total) o 500 flujos (1 MB cada uno, 10 MB en total).
+
 ## Documentos archivados {#archived-documents}
 
 Un documento archivado sale de las listas y las búsquedas, pero se puede abrir por su dirección y desarchivar en cualquier momento.

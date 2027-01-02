@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Archive, ArrowRight, Pencil, Plus, Search } from 'lucide-react';
+import { Archive, ArrowRight, Pencil, Plus, Search, Upload } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Button } from 'tabdeck-ui';
 import { FilterBar, Card, CardGrid, Table, ViewSwitch, type TableColumn } from 'tabdeck-ui/data';
@@ -8,6 +8,7 @@ import { CategoryPanel, categoryDraftKey } from '../components/CategoryPanel';
 import { ArchiveSwitch, RestoreButton, useArchiving } from '../components/archive';
 import { useShortDate } from '../components/dates';
 import { useDataView } from '../components/listParts';
+import { clearCategoryImport, ImportCategoryPanel, importDraftKey } from '../components/ImportCategoryPanel';
 import { emptyDocument, NEW_DOC } from '../components/NewDocumentPanel';
 import { Badge, Bar, useDiscardGuard } from '../components/parts';
 import { focusHeading, SplitView } from '../components/SplitView';
@@ -19,7 +20,7 @@ import { useLocale } from '../lib/i18n';
 import { useIntent } from '../lib/intents';
 
 /** What the side panel shows. `fromDocuments`: opened from the new-document form, to go back to it. */
-export type CategoriesOpen = { slug: string | null; fromDocuments?: boolean };
+export type CategoriesOpen = { slug: string | null; fromDocuments?: boolean; importing?: boolean };
 
 const VISIBILITY: Visibility[] = ['', 'visible', 'hidden'];
 
@@ -70,13 +71,21 @@ export function Categories() {
     setOpen('categories', next);
     setOpenState(next);
   };
-  const draftKey = open ? categoryDraftKey(open.slug) : null;
+  const draftKey = !open ? null : open.importing ? importDraftKey('docs') : categoryDraftKey(open.slug);
   const close = () => guard(draftKey, () => show(null));
   const edit = (slug: string | null) => {
-    if (open && open.slug === slug) return;
+    if (open && !open.importing && open.slug === slug) return;
     guard(draftKey, () => show({ slug }));
   };
   useIntent('categories', () => edit(null));
+  const startImport = () => {
+    if (open?.importing) return;
+    guard(draftKey, () => {
+      clearCategoryImport('docs');
+      show({ slug: null, importing: true });
+    });
+  };
+  useIntent('importDocCategory', startImport);
   // In the list, a second click on what is open closes its panel.
   const toggle = (slug: string) => (open?.slug === slug ? close() : edit(slug));
   const showArchived = (next: boolean) =>
@@ -113,8 +122,29 @@ export function Categories() {
           ? t('docs.cat.noneHidden')
           : t('docs.cat.noMatch');
 
-  const panel =
-    open && (open.slug === null || selected)
+  const panel = open?.importing
+    ? {
+        key: draftKey!,
+        label: t('transfer.title'),
+        form: true,
+        onBack: () => show(null),
+        content: (
+          <ImportCategoryPanel
+            kind="docs"
+            onClose={close}
+            onCancel={() => {
+              if (draftKey) dropDraft(draftKey);
+              clearCategoryImport('docs');
+              show(null);
+            }}
+            onImported={() => {
+              setArchived(false); // what is imported is active
+              void reload();
+            }}
+          />
+        ),
+      }
+    : open && (open.slug === null || selected)
       ? {
           key: draftKey!,
           label: open.slug === null ? t('docs.cat.newTitle') : t('docs.cat.editTitle'),
@@ -223,6 +253,9 @@ export function Categories() {
             activeLabel={t('docs.cat.showActive')}
             archivedLabel={t('docs.cat.showArchived')}
           />
+          <Button variant="secondary" onClick={startImport}>
+            <Upload size={15} aria-hidden /> {t('transfer.import')}
+          </Button>
           <Button variant="primary" onClick={() => edit(null)}>
             <Plus size={15} aria-hidden /> {t('docs.actions.newCategory')}
           </Button>

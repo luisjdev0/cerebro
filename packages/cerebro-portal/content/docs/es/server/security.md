@@ -12,6 +12,7 @@ Qué protege una instancia y de qué tienes que ocuparte.
 - La memoria rechaza contenido que parezca un secreto. Los documentos y los flujos no se filtran.
 - Cambiar una contraseña cierra las sesiones de ese usuario; cambiar `ADMIN_PASSWORD` cierra las del usuario maestro.
 - Ningún servicio arranca si falta el token raíz, es corto o es un valor de ejemplo.
+- [Exportar o importar una categoría](/docs/agents/document-tools#export-and-import) desde un conector remoto usa enlaces que sirven una vez, durante 10 minutos, sin token. De cada enlace solo se guarda un hash, y el gateway y los servicios lo dejan fuera de sus logs. Si pones tu propio proxy delante, excluye también de sus logs las rutas bajo `/api/docs/transfers/` y `/api/flows/transfers/`.
 - El portal y este sitio no cargan nada de otros orígenes (`Content-Security-Policy`).
 
 Esta documentación en `/docs`, incluida su referencia de la API, y el documento OpenAPI de cada servicio son públicos. Los datos que hay detrás no.

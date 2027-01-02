@@ -97,7 +97,7 @@ export type Endpoint = {
 };
 
 /** Endpoints whose answer is a file, which the document cannot tell. */
-const DOWNLOADS = new Set(['auth POST /backup']);
+const DOWNLOADS = new Set(['auth POST /backup', 'docs GET /categories/{slug}/export', 'flows GET /categories/{slug}/export', 'docs GET /transfers/{token}', 'flows GET /transfers/{token}']);
 
 /** Calls that destroy or cut off something without being a DELETE. */
 const DESTRUCTIVE = new Set([
@@ -108,6 +108,10 @@ const DESTRUCTIVE = new Set([
   'auth POST /groups/{slug}/scopes',
   'calendar POST /feed/rotate',
   'calendar POST /integrations/microsoft/certificate/activate',
+  'docs POST /categories/import',
+  'docs PUT /transfers/{token}',
+  'flows POST /categories/import',
+  'flows PUT /transfers/{token}',
   'flows POST /runs/{run_id}/abort',
   'hooks POST /hooks/test',
   'hooks POST /hooks/{hook}/run',

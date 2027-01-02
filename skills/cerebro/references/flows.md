@@ -100,6 +100,17 @@ to define a new process:
 7. `flow_delete(code)` is irreversible (it also deletes the run history) —
    confirm with the user if in doubt.
 
+## Exporting and importing a flow category
+
+`flow_export_category(slug)` and `flow_import_category(...)` work like the
+document ones (see `docs.md`, "Exporting and importing a category"), with one
+YAML file per flow and no runs or older versions. Never open the `.zip` or pass
+its content to a tool; run `dry_run=True` first; `existing="replace"` only if
+the person asks (it saves a new version). A flow keeps its number and takes the
+code prefix of the target category (`OPS-3` imported into a category with code
+`INC` is `INC-3`); `code=` sets the prefix of a category that is created, for
+when the file's is taken. What the report rejects comes with its reason.
+
 ## YAML format
 
 ```yaml

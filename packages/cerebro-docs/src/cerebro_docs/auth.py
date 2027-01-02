@@ -298,6 +298,14 @@ async def _resolve_project_spaces(
 # --------------------------------------------------------------------------- auth dependency
 
 
+def _unauthorized() -> HTTPException:
+    return HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="missing or invalid Authorization: Bearer <token>",
+        headers={"WWW-Authenticate": "Bearer"},
+    )
+
+
 async def get_principal(
     request: Request,
     authorization: Annotated[str | None, Header(description="`Bearer <token>`: an API token or a session token.")] = None,
@@ -308,17 +316,18 @@ async def get_principal(
     in `cerebro_auth.api_tokens`; 403 if the token resolves but doesn't carry
     the 'docs' module. Does not check `scopes` -- see `require_scope`.
     """
-    settings = request.app.state.settings
-    unauthorized = HTTPException(
-        status_code=status.HTTP_401_UNAUTHORIZED,
-        detail="missing or invalid Authorization: Bearer <token>",
-        headers={"WWW-Authenticate": "Bearer"},
-    )
     if not authorization or not authorization.startswith("Bearer "):
-        raise unauthorized
+        raise _unauthorized()
+    return await principal_for(request, hash_token(authorization[len("Bearer ") :]))
 
-    root_expected = f"Bearer {settings.api_token}"
-    if secrets.compare_digest(authorization, root_expected):
+
+async def principal_for(request: Request, token_hash: str) -> Principal:
+    """The caller whose bearer token hashes to `token_hash`, resolved as of now: what
+    `get_principal` does with a header, and what a temporary link does with the token that
+    made it (links.py)."""
+    settings = request.app.state.settings
+    unauthorized = _unauthorized()
+    if secrets.compare_digest(token_hash, hash_token(settings.api_token)):
         return Principal(
             name=ROOT_TOKEN_NAME,
             scopes=frozenset(VALID_SCOPES),
@@ -329,7 +338,6 @@ async def get_principal(
             is_root=True,
         )
 
-    token = authorization[len("Bearer ") :]
     pool: asyncpg.Pool = request.app.state.pool
     row = await pool.fetchrow(
         """
@@ -344,7 +352,7 @@ async def get_principal(
           AND u.revoked_at IS NULL
           AND (t.expires_at IS NULL OR t.expires_at > now())
         """,
-        hash_token(token),
+        token_hash,
     )
     if row is None:
         raise unauthorized

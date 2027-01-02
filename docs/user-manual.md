@@ -279,6 +279,14 @@ the document.
   again. This is rare and deliberate — if the assistant is about to lock a
   category, it should be sure, since there's no tool to undo it.
 
+### Taking a category somewhere else
+
+A category of documents or of flows can be **exported** as a `.zip` of plain files (Markdown or YAML) and
+**imported** here or in another instance: **Export** in the category's panel and **Import** next to **New
+category** in the portal, `cerebro docs|flow category export|import` in the terminal, or by asking your
+assistant, which hands you the file or a temporary link without reading it. Before importing you see what is
+new and what already exists; existing items are skipped unless you ask to replace yours.
+
 ### When a document moved: redirects
 
 If a document's category or slug is renamed, the old path doesn't just break.
@@ -436,6 +444,8 @@ often edited directly as files.
 | `cerebro docs category archive <slug>` / `unarchive <slug>` | Archives or restores a whole category. |
 | `cerebro docs category rename <slug> <new_slug> [--name] [--description] [--hidden \| --visible]` | Renames/edits a category (pass the same slug twice to only change name/description/visibility). |
 | `cerebro docs category delete <slug> [--force]` | Deletes a category; fails if it has documents unless `--force` (cascades). |
+| `cerebro docs category export <slug> [--output FILE] [--force]` | Writes the category and its documents to a `.zip`. |
+| `cerebro docs category import <file> [--slug] [--name] [--existing skip\|replace] [--dry-run]` | Imports such a `.zip`. |
 | `cerebro docs save <category> <title> [--content-file FILE] [--slug SLUG]` | Saves a brand-new document (reads content from stdin if no `--content-file`). Fails if the slug already exists in that category. |
 | `cerebro docs get <category> <slug>` | Reads a document by its exact path. |
 | `cerebro docs list [--category SLUG] [--archived] [--limit N] [--offset N]` | Lists documents (most recent first). |
@@ -455,6 +465,8 @@ often edited directly as files.
 | `cerebro flow category create <slug> <CODE> [--name] [--description]` | Creates a flow category; `CODE` is the short uppercase prefix used in flow ids (e.g. `INC` → `INC-1`, `INC-2`...). |
 | `cerebro flow category list [--include-archived]` | Lists flow categories. |
 | `cerebro flow category archive <slug>` / `unarchive <slug>` | Archives or restores a flow category. |
+| `cerebro flow category export <slug> [--output FILE] [--force]` | Writes the category and its flows to a `.zip`. |
+| `cerebro flow category import <file> [--slug] [--name] [--code] [--existing skip\|replace] [--dry-run]` | Imports such a `.zip`. |
 | `cerebro flow archive <code>` / `unarchive <code>` | Archives or restores one flow (its creator or an admin). |
 | `cerebro flow validate --yaml-file FILE` | Validates a flow YAML definition without saving it. |
 | `cerebro flow save <category> --yaml-file FILE [--code CODE]` | Saves a new flow definition. A `CODE` you give must be `<category code>-<number>`; without it the next one is assigned. |

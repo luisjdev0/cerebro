@@ -12,6 +12,7 @@ import sys
 from pathlib import Path
 
 from cerebro_clients import CerebroAPIError, CerebroConnectionError, DocsClient
+from cerebro_cli import transfer_commands
 from cerebro_memory.markdown_importer import iter_markdown_files
 
 _TITLE_RE = re.compile(r"^#\s+(.+?)\s*$", re.MULTILINE)
@@ -145,6 +146,14 @@ def cmd_category_delete(args: argparse.Namespace, *, client: DocsClient | None =
         print(f"The API returned {exc.status_code}: {exc.detail}", file=sys.stderr)
         sys.exit(1)
     print(f"Category '{args.slug}' deleted (documents deleted: {result['documents_deleted']}).")
+
+
+def cmd_category_export(args: argparse.Namespace, *, client: DocsClient | None = None) -> None:
+    transfer_commands.export_category(args, client or _client(), "cerebro-docs")
+
+
+def cmd_category_import(args: argparse.Namespace, *, client: DocsClient | None = None) -> None:
+    transfer_commands.import_category(args, client or _client(), "cerebro-docs")
 
 
 # --------------------------------------------------------------------------- documents

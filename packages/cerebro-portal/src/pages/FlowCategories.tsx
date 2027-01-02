@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Archive, ArrowRight, Pencil, Plus, Search } from 'lucide-react';
+import { Archive, ArrowRight, Pencil, Plus, Search, Upload } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Button } from 'tabdeck-ui';
 import { Card, CardGrid, Table, ViewSwitch, type TableColumn } from 'tabdeck-ui/data';
 import { ArchiveSwitch, RestoreButton, useArchiving } from '../components/archive';
 import { useShortDate } from '../components/dates';
 import { FlowCategoryPanel, flowCategoryDraftKey } from '../components/FlowCategoryPanel';
+import { clearCategoryImport, ImportCategoryPanel, importDraftKey } from '../components/ImportCategoryPanel';
 import { useDataView } from '../components/listParts';
 import { emptyFlow, NEW_FLOW } from '../components/NewFlowPanel';
 import { Badge, Bar, useDiscardGuard } from '../components/parts';
@@ -19,7 +20,7 @@ import { useLocale } from '../lib/i18n';
 import { useIntent } from '../lib/intents';
 
 /** What the side panel shows. `fromFlows`: opened from the new-flow form, to go back to it. */
-export type FlowCategoriesOpen = { slug: string | null; fromFlows?: boolean };
+export type FlowCategoriesOpen = { slug: string | null; fromFlows?: boolean; importing?: boolean };
 
 type Row = FlowCategory & { flows: number; updated: string | null };
 
@@ -69,13 +70,21 @@ export function FlowCategories() {
     setOpen('flowCategories', next);
     setOpenState(next);
   };
-  const draftKey = open ? flowCategoryDraftKey(open.slug) : null;
+  const draftKey = !open ? null : open.importing ? importDraftKey('flows') : flowCategoryDraftKey(open.slug);
   const close = () => guard(draftKey, () => show(null));
   const edit = (slug: string | null) => {
-    if (open && open.slug === slug) return;
+    if (open && !open.importing && open.slug === slug) return;
     guard(draftKey, () => show({ slug }));
   };
   useIntent('flowCategories', () => edit(null));
+  const startImport = () => {
+    if (open?.importing) return;
+    guard(draftKey, () => {
+      clearCategoryImport('flows');
+      show({ slug: null, importing: true });
+    });
+  };
+  useIntent('importFlowCategory', startImport);
   // In the list, a second click on what is open closes its panel.
   const toggle = (slug: string) => (open?.slug === slug ? close() : edit(slug));
   const showArchived = (next: boolean) =>
@@ -103,8 +112,29 @@ export function FlowCategories() {
   const selected = open?.slug ? rows?.find((c) => c.slug === open.slug) : undefined;
   const emptyText = error ? t('flows.cat.loadError') : rows === null ? '\u2026' : rows.length === 0 ? t(archived ? 'docs.cat.noArchived' : 'flows.cat.none') : t('flows.cat.noMatch');
 
-  const panel =
-    open && (open.slug === null || selected)
+  const panel = open?.importing
+    ? {
+        key: draftKey!,
+        label: t('transfer.title'),
+        form: true,
+        onBack: () => show(null),
+        content: (
+          <ImportCategoryPanel
+            kind="flows"
+            onClose={close}
+            onCancel={() => {
+              if (draftKey) dropDraft(draftKey);
+              clearCategoryImport('flows');
+              show(null);
+            }}
+            onImported={() => {
+              setArchived(false); // what is imported is active
+              void reload();
+            }}
+          />
+        ),
+      }
+    : open && (open.slug === null || selected)
       ? {
           key: draftKey!,
           label: open.slug === null ? t('flows.cat.newTitle') : t('flows.cat.editTitle'),
@@ -211,6 +241,9 @@ export function FlowCategories() {
             activeLabel={t('docs.cat.showActive')}
             archivedLabel={t('docs.cat.showArchived')}
           />
+          <Button variant="secondary" onClick={startImport}>
+            <Upload size={15} aria-hidden /> {t('transfer.import')}
+          </Button>
           <Button variant="primary" onClick={() => edit(null)}>
             <Plus size={15} aria-hidden /> {t('docs.actions.newCategory')}
           </Button>

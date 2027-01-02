@@ -8,7 +8,7 @@ const ids = (panels: ReturnType<typeof allowedPanels>, master = false) => allowe
 describe('search actions', () => {
   it('offers only what the session may do', () => {
     const user = ids(allowedPanels((module) => module === 'docs', false));
-    expect(user).toEqual(['newDocument', 'newDocCategory', 'changePassword']);
+    expect(user).toEqual(['newDocument', 'newDocCategory', 'importDocCategory', 'changePassword']);
     expect(ids(allowedPanels(() => true, true))).toContain('newUser');
     expect(ids(allowedPanels(() => true, true), true)).not.toContain('changePassword');
   });
