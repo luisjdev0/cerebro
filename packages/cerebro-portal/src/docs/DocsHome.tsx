@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { Credits } from '../components/Credits';
 import { useLocale } from '../lib/i18n';
 import { useContent } from './content';
-import { pageUrl, SECTIONS } from './manifest';
+import { LEGAL, pageUrl, SECTIONS } from './manifest';
 
 export function DocsHome({ missing }: { missing: boolean }) {
   const { t } = useTranslation();
@@ -18,7 +18,7 @@ export function DocsHome({ missing }: { missing: boolean }) {
         <h1>{t('site.title')}</h1>
         <p>{t('site.intro')}</p>
       </header>
-      {SECTIONS.map((section) => (
+      {[...SECTIONS, ...(LEGAL.groups[0]!.slugs.some((slug) => titles[`legal/${slug}`]) ? [LEGAL] : [])].map((section) => (
         <section key={section.id} className="cb-dochome__section">
           <h2>{t(`site.section.${section.id}`)}</h2>
           <div className="cb-dochome__groups">
@@ -26,7 +26,7 @@ export function DocsHome({ missing }: { missing: boolean }) {
               <div key={group.id ?? section.id}>
                 {group.id && <h3>{t(`site.group.${group.id}`)}</h3>}
                 <ul>
-                  {group.slugs.map((slug) => {
+                  {group.slugs.filter((slug) => section !== LEGAL || titles[`legal/${slug}`]).map((slug) => {
                     const id = `${section.id}/${slug}`;
                     return (
                       <li key={slug}>

@@ -41,6 +41,8 @@ In the portal, administrators set the integrations up under **Administration ›
 
 > While an external app is in **Testing**, Google only lets the listed test users in and ends their access after 7 days. Publish the app to avoid it. An app that is published and not verified by Google shows a warning when connecting and is limited in users.
 
+> To publish the app, Google asks for a home page and a privacy policy: this site can serve your own, see [legal pages](/docs/server/configuration#legal).
+
 ## Microsoft (Outlook) {#microsoft}
 
 1. In the [Microsoft Entra admin center](https://entra.microsoft.com/), register an application. Choose which accounts may use it.

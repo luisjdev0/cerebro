@@ -41,6 +41,8 @@ En el portal, los administradores configuran las integraciones en **Administraci
 
 > Mientras una aplicación externa está en **Testing** (pruebas), Google solo deja entrar a los usuarios de prueba indicados y su acceso termina a los 7 días. Publica la aplicación para evitarlo. Una aplicación publicada y no verificada por Google muestra un aviso al conectar y tiene un número limitado de usuarios.
 
+> Para publicar la app, Google pide una página principal y una política de privacidad: este sitio puede servir las tuyas, ver [páginas legales](/docs/server/configuration#legal).
+
 ## Microsoft (Outlook) {#microsoft}
 
 1. En el [centro de administración de Microsoft Entra](https://entra.microsoft.com/), registra una aplicación. Elige qué cuentas pueden usarla.

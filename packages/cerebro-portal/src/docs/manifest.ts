@@ -5,7 +5,7 @@
 
 // A section id is a path segment under /docs, where the gateway also has the legacy alias of the docs
 // API: none may be one of that API's top-level routes (health, stats, documents…).
-export type SectionId = 'getting-started' | 'concepts' | 'web-portal' | 'agents' | 'cli' | 'api' | 'architecture' | 'server';
+export type SectionId = 'getting-started' | 'concepts' | 'web-portal' | 'agents' | 'cli' | 'api' | 'architecture' | 'server' | 'legal';
 export type GroupId = 'memory' | 'documents' | 'flows' | 'planner' | 'hooks' | 'calendar' | 'access' | 'connecting' | 'tools' | 'system' | 'data' | 'modules' | 'project';
 
 export type Section = {
@@ -52,6 +52,13 @@ export const SECTIONS: Section[] = [
 
 export type Page = { id: string; section: SectionId; group?: GroupId };
 
+/**
+ * The legal pages of one instance. They are not part of the site's build: whoever runs the instance writes
+ * them (legal.ts), and the site lists only those that exist. Not in SECTIONS or PAGES for that reason.
+ */
+export const LEGAL: Section = { id: 'legal', groups: [{ slugs: ['about', 'privacy'] }] };
+export const LEGAL_PAGES: Page[] = LEGAL.groups[0]!.slugs.map((slug) => ({ id: `legal/${slug}`, section: LEGAL.id }));
+
 /** Every page, in reading order: what "previous" and "next" walk. Its id is `<section>/<slug>`. */
 export const PAGES: Page[] = SECTIONS.flatMap((section) =>
   section.groups.flatMap((group) => group.slugs.map((slug) => ({ id: `${section.id}/${slug}`, section: section.id, group: group.id }))),
@@ -63,8 +70,8 @@ const ENDPOINT = /^api\/(memory|docs|flows|planner|hooks|calendar|auth)\/[A-Za-z
 export const isEndpoint = (id: string): boolean => ENDPOINT.test(id);
 
 export const pageById = (id: string): Page | undefined =>
-  PAGES.find((page) => page.id === id) ?? (isEndpoint(id) ? { id, section: 'api' } : undefined);
-export const sectionById = (id: string): Section | undefined => SECTIONS.find((section) => section.id === id);
+  PAGES.find((page) => page.id === id) ?? LEGAL_PAGES.find((page) => page.id === id) ?? (isEndpoint(id) ? { id, section: 'api' } : undefined);
+export const sectionById = (id: string): Section | undefined => (id === LEGAL.id ? LEGAL : SECTIONS.find((section) => section.id === id));
 
 export const HOME_URL = '/docs';
 export const pageUrl = (id: string) => `${HOME_URL}/${id}`;

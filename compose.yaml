@@ -422,6 +422,9 @@ services:
     container_name: cerebro-portal
     restart: unless-stopped
     profiles: ["full"]
+    # This instance's own legal pages (see legal/README.md): public at /docs/legal/*.
+    volumes:
+      - ${CEREBRO_LEGAL_DIR:-./legal}:/srv/legal:ro
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1/healthz"]
       interval: 10s

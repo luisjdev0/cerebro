@@ -81,6 +81,10 @@ Genera la clave con `openssl rand -hex 32` y guarda una copia: la copia de la ba
 
 Si pones otro proxy delante, ten en cuenta que el secreto del enlace va en la ruta: no la registres.
 
+## Páginas legales de tu instancia {#legal}
+
+Escribe `about.md` y `privacy.md` en la carpeta `legal/` del despliegue (o en la carpeta que indique `CEREBRO_LEGAL_DIR`) y este sitio las muestra, sin iniciar sesión, en `/docs/legal/about` y `/docs/legal/privacy`. `about.es.md` y `privacy.es.md` agregan el texto en español. Una página sin su archivo no existe, y los cambios se ven al recargar. En `legal/` hay plantillas para empezar. Google pide ambas direcciones para publicar una app OAuth.
+
 ## Embeddings {#embeddings}
 
 | Variable | Valor por defecto |

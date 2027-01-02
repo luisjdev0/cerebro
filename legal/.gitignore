@@ -1,0 +1,5 @@
+# The pages of an instance are its own: only the instructions and the templates are committed.
+*
+!.gitignore
+!README.md
+!*.example.md
