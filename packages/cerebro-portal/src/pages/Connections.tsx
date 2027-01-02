@@ -1,5 +1,5 @@
-// The connected calendars as a table (a row opens its panel at the side), the accounts they come from,
-// the devices that reach cerebro over CalDAV and the subscription link.
+// The connected calendars as a table (a row opens its panel at the side), the accounts they come from
+// and the subscription link.
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Plus } from 'lucide-react';
@@ -9,17 +9,13 @@ import { Table, type TableColumn } from 'tabdeck-ui/data';
 import { AccountPanel } from '../components/AccountPanel';
 import { Dot } from '../components/calendarParts';
 import { ConnectionPanel } from '../components/ConnectionPanel';
-import { DevicePanel, NewDevicePanel } from '../components/DevicePanels';
-import { useShortDate } from '../components/dates';
 import { FeedSection } from '../components/FeedSection';
 import { Skeleton } from '../components/listParts';
 import { focusHeading, SplitView, type Panel } from '../components/SplitView';
 import { useColumnLayout } from '../components/useColumnLayout';
 import { useSheetParam } from '../components/useSheetParam';
-import { ApiError } from '../lib/api';
 import { ago, connectUrl, listCalendars, syncState, type CalendarRow } from '../lib/calendar';
 import { listConnections, type Connection } from '../lib/calendarSync';
-import { listDevices, type Device, type DeviceList } from '../lib/devices';
 import { useLocale } from '../lib/i18n';
 import { useIntent } from '../lib/intents';
 
@@ -33,24 +29,6 @@ export function Connections() {
   const layout = useColumnLayout('cerebro.connections.columns');
   const accountLayout = useColumnLayout('cerebro.accounts.columns');
   const [accounts, setAccounts] = useState<Connection[]>([]);
-  const deviceLayout = useColumnLayout('cerebro.devices.columns');
-  const shortDate = useShortDate();
-  const [devices, setDevices] = useState<DeviceList | null>(null);
-  /** The master user and limited sign-ins cannot have app passwords; anything else is a failed load. */
-  const [devicesProblem, setDevicesProblem] = useState<'refused' | 'failed'>();
-
-  const reloadDevices = useCallback(
-    () =>
-      listDevices().then(
-        (list) => {
-          setDevices(list);
-          setDevicesProblem(undefined);
-        },
-        (e) => setDevicesProblem(e instanceof ApiError && e.status === 403 ? 'refused' : 'failed'),
-      ),
-    [],
-  );
-  useEffect(() => void reloadDevices(), [reloadDevices]);
 
   const reload = useCallback(async () => {
     // The master user and limited tokens hold no accounts: that list is just not there for them.
@@ -71,41 +49,13 @@ export function Connections() {
   useIntent('connections', () => setTimeout(() => connect()));
   const selected = rows?.find((c) => c.id === openId);
   const account = accounts.find((a) => `account:${a.id}` === openId);
-  const device = devices?.items.find((d) => `device:${d.id}` === openId);
-  const toggleDevice = (id: string) => setOpenId(openId === id ? null : id);
   const failing = rows?.filter((c) => c.sync_error || c.needs_reconnect).length ?? 0;
   const removed = () => {
     setOpenId(null);
     void reload().then(focusHeading);
   };
 
-  const panel: Panel | null = openId === 'device:new'
-    ? {
-        key: 'device:new',
-        label: t('calendar.devices.connect'),
-        url: true,
-        form: true,
-        content: <NewDevicePanel onClose={() => setOpenId(null)} onCreated={() => void reloadDevices()} />,
-      }
-    : device
-    ? {
-        key: `device:${device.id}`,
-        label: device.name,
-        url: true,
-        content: (
-          <DevicePanel
-            key={device.id}
-            device={device}
-            username={devices!.username}
-            onClose={() => setOpenId(null)}
-            onRevoked={() => {
-              setOpenId(null);
-              void reloadDevices().then(focusHeading);
-            }}
-          />
-        ),
-      }
-    : account
+  const panel: Panel | null = account
     ? {
         key: `account:${account.id}`,
         label: account.account,
@@ -187,12 +137,6 @@ export function Connections() {
     },
   ];
 
-  const deviceColumns: TableColumn<Device>[] = [
-    { key: 'name', header: t('calendar.devices.device'), flexible: true, minWidth: 180, card: 'title', render: (d) => <span className="cb-clip">{d.name}</span> },
-    { key: 'created', header: t('calendar.devices.created'), minWidth: 120, render: (d) => shortDate(d.created_at) },
-    { key: 'used', header: t('calendar.devices.lastUsed'), minWidth: 120, render: (d) => (d.last_used_at ? ago(d.last_used_at, lang) : t('calendar.devices.never')) },
-  ];
-
   return (
     <SplitView panel={panel} onClose={() => setOpenId(null)}>
       <header className="cb-head">
@@ -244,37 +188,6 @@ export function Connections() {
           />
         </section>
       )}
-
-      <section className="cb-accounts" aria-label={t('calendar.devices.title')}>
-        <div className="cb-head">
-          <h2>{t('calendar.devices.title')}</h2>
-          {devicesProblem !== 'refused' && (
-            <div className="cb-head__end">
-              {deviceLayout.resetButton}
-              <Button onClick={() => toggleDevice('device:new')}>
-                <Plus size={15} aria-hidden /> {t('calendar.devices.connect')}
-              </Button>
-            </div>
-          )}
-        </div>
-        <p className="cb-muted">{t('calendar.devices.lead')}</p>
-        {devicesProblem === 'refused' ? (
-          <p className="cb-note">{t('calendar.devices.noAccount')}</p>
-        ) : (
-          <Table
-            className="cb-table"
-            label={t('calendar.devices.title')}
-            rows={devices?.items ?? []}
-            getRowKey={(d) => d.id}
-            rowLabel={(d) => d.name}
-            selectedKey={device?.id}
-            onRowSelect={(d) => toggleDevice(`device:${d.id}`)}
-            empty={devices === null && !devicesProblem ? <Skeleton rows={2} /> : t(devicesProblem ? 'calendar.devices.loadError' : 'calendar.devices.empty')}
-            columns={deviceColumns}
-            {...deviceLayout.tableProps(deviceColumns.map((column) => column.key))}
-          />
-        )}
-      </section>
 
       <FeedSection />
     </SplitView>

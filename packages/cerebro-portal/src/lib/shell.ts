@@ -10,7 +10,7 @@ import { scheduleUrl } from './schedules';
 
 // `memory` is the Records panel: the id predates Contexts and is what browsers have stored.
 // `workflows` is the Flows list: the id predates the three flows panels and is what browsers have stored.
-export const PANELS = ['contexts', 'memory', 'categories', 'documents', 'flowCategories', 'workflows', 'runs', 'projects', 'myTasks', 'timeline', 'calendar', 'connections', 'schedules', 'scripts', 'users', 'groups', 'tokens', 'logs', 'integrations', 'backup', 'account', 'newDocument'] as const;
+export const PANELS = ['contexts', 'memory', 'categories', 'documents', 'flowCategories', 'workflows', 'runs', 'projects', 'myTasks', 'timeline', 'calendar', 'connections', 'devices', 'schedules', 'scripts', 'users', 'groups', 'tokens', 'logs', 'integrations', 'backup', 'account', 'newDocument'] as const;
 export type PanelId = (typeof PANELS)[number];
 export const CATEGORIES = ['memory', 'documents', 'flows', 'planner', 'calendar', 'schedules', 'admin'] as const;
 export type CategoryId = (typeof CATEGORIES)[number];
@@ -30,6 +30,7 @@ export const PANEL_PATHS: Record<PanelId, string> = {
   timeline: '/timeline',
   calendar: '/calendar',
   connections: '/calendar/connections',
+  devices: '/calendar/devices',
   schedules: '/schedules',
   scripts: '/scripts',
   users: '/admin',
@@ -42,7 +43,7 @@ export const PANEL_PATHS: Record<PanelId, string> = {
   newDocument: '/documents/new',
 };
 
-const MODULE_OF: Partial<Record<PanelId, Module>> = { contexts: 'memory', memory: 'memory', categories: 'docs', documents: 'docs', newDocument: 'docs', flowCategories: 'flows', workflows: 'flows', runs: 'flows', projects: 'planner', myTasks: 'planner', timeline: 'planner', calendar: 'calendar', connections: 'calendar' };
+const MODULE_OF: Partial<Record<PanelId, Module>> = { contexts: 'memory', memory: 'memory', categories: 'docs', documents: 'docs', newDocument: 'docs', flowCategories: 'flows', workflows: 'flows', runs: 'flows', projects: 'planner', myTasks: 'planner', timeline: 'planner', calendar: 'calendar', connections: 'calendar', devices: 'calendar' };
 const CATEGORY_OF_MODULE: Record<Module, CategoryId> = { memory: 'memory', docs: 'documents', flows: 'flows', planner: 'planner', calendar: 'calendar' };
 
 /** Screens with a tab but no entry in the sidebar or the search: opened from somewhere else. */

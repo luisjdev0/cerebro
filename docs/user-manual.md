@@ -401,7 +401,7 @@ read-only. Your accounts are yours alone. Details, including what an administrat
 ## 5e. Calendars on your phone and computer
 
 The calendar app of your phone or computer can read and change your calendars over CalDAV. In the portal, open
-**Calendar › Connections › Your devices**, **Connect device**, and type the server, your user name and the app
+**Calendar › Devices**, **Connect device**, and type the server, your user name and the app
 password it shows (once) into the app (iPhone: a CalDAV account; Android: DAVx5; Thunderbird). Each device has
 its own password, which works for nothing else and can be revoked there. The server needs HTTPS. Details:
 `/docs/server/calendar-sync#devices` on your server.

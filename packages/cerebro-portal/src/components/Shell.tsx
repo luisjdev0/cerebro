@@ -17,6 +17,7 @@ import { ApiTokens } from '../pages/ApiTokens';
 import { Backup } from '../pages/Backup';
 import { Calendar } from '../pages/Calendar';
 import { Connections } from '../pages/Connections';
+import { Devices } from '../pages/Devices';
 import { Categories } from '../pages/Categories';
 import { Contexts } from '../pages/Contexts';
 import { Dashboard } from '../pages/Dashboard';
@@ -64,6 +65,7 @@ const PANEL_UI: Record<Exclude<PanelId, UnlistedPanel>, { label: string; icon: L
   timeline: { label: 'nav.timeline', icon: ChartNoAxesGantt, page: Timeline, flush: true },
   calendar: { label: 'nav.calendar', icon: CalendarDays, page: Calendar, flush: true },
   connections: { label: 'nav.connections', icon: Link2, page: Connections, flush: true },
+  devices: { label: 'nav.devices', icon: MonitorSmartphone, page: Devices, flush: true },
   schedules: { label: 'nav.schedules', icon: AlarmClock, page: Schedules, flush: true },
   scripts: { label: 'nav.scripts', icon: FileTerminal, page: Scripts, flush: true },
   users: { label: 'nav.users', icon: User, page: Users, flush: true },

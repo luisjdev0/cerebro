@@ -1,4 +1,4 @@
-// The side panels of "Your devices": connect one (which shows its app password, once) and one that is
+// The side panels of the Devices screen: connect one (which shows its app password, once) and one that is
 // connected, to revoke it.
 import { useState, type FormEvent } from 'react';
 import { Trash2 } from 'lucide-react';

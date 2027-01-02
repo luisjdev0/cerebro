@@ -5,7 +5,7 @@ export const en = {
   themes: { light: 'Light theme', dark: 'Dark theme', system: 'System theme' },
   systemLanguage: 'System language',
   languages: { en: 'English', es: 'Spanish' },
-  nav: { calendar: 'Calendar', connections: 'Connections', schedules: 'Schedules', scripts: 'Scripts', memory: 'Memory', contexts: 'Contexts', records: 'Records', documents: 'Documents', categories: 'Categories', flows: 'Flows', workflows: 'Flows', runs: 'Runs', users: 'Users', groups: 'Groups', tokens: 'Tokens', logs: 'Logs', integrations: 'Integrations', backup: 'Backup', administration: 'Administration', planner: 'Planner', projects: 'Projects', myTasks: 'My tasks', timeline: 'Timeline' },
+  nav: { calendar: 'Calendar', connections: 'Connections', devices: 'Devices', schedules: 'Schedules', scripts: 'Scripts', memory: 'Memory', contexts: 'Contexts', records: 'Records', documents: 'Documents', categories: 'Categories', flows: 'Flows', workflows: 'Flows', runs: 'Runs', users: 'Users', groups: 'Groups', tokens: 'Tokens', logs: 'Logs', integrations: 'Integrations', backup: 'Backup', administration: 'Administration', planner: 'Planner', projects: 'Projects', myTasks: 'My tasks', timeline: 'Timeline' },
   login: {
     docs: 'Documentation',
     passwordChanged: 'Password changed. Every session was closed: sign in with the new password.',
@@ -444,7 +444,7 @@ export const en = {
     },
   },
   commands: {
-    newEvent: 'New event', connectCalendar: 'Connect calendar',
+    newEvent: 'New event', connectCalendar: 'Connect calendar', connectDevice: 'Connect device',
     newProject: 'New project', newSchedule: 'New schedule',
     newTask: 'New task',
     newMemory: 'New record',
@@ -856,7 +856,7 @@ export const en = {
       empty: 'No calendar is connected yet.', loadError: 'The calendars could not be loaded.',
     },
     devices: {
-      title: 'Your devices', lead: 'Read and change your calendars from the calendar application of your phone or computer (CalDAV).',
+      lead: 'Read and change your calendars from the calendar application of your phone or computer (CalDAV).',
       connect: 'Connect device', device: 'Device', created: 'Created', lastUsed: 'Last used', never: 'Never', dates: 'Tasks and project dates', yes: 'Yes', no: 'No',
       name: 'Name of the device', nameHint: 'So that you recognise it later, such as "My phone".', includeDates: 'Include tasks and project dates (read-only)', creating: 'Creating…',
       once: 'This password is shown only now. Copy it to the device before closing.',

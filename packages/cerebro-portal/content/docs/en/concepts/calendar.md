@@ -24,7 +24,7 @@ Google Calendar, Outlook and CalDAV accounts (such as iCloud) can be connected t
 
 The calendar application of your phone or computer can read **and change** your calendars: cerebro is a CalDAV server. Each calendar appears as its own calendar in the application; those you may write in cerebro can be written there, two-way connected ones included (the change then reaches the provider), and the rest are read-only. A device can also show your tasks and project dates, read-only. Scheduled hooks are never sent.
 
-Each device signs in with its own **app password**, made in [Connections](/docs/web-portal/calendar#devices). It opens the calendars over CalDAV and nothing else, is shown once and is stored only as a hash. Revoking it cuts that device off; changing or resetting your password, or deactivating your account, revokes them all. Closing your sessions does not.
+Each device signs in with its own **app password**, made in [Devices](/docs/web-portal/calendar#devices). It opens the calendars over CalDAV and nothing else, is shown once and is stored only as a hash. Revoking it cuts that device off; changing or resetting your password, or deactivating your account, revokes them all. Closing your sessions does not.
 
 ## Imported calendars {#imports}
 
