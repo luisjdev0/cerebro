@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- A table cell whose text is cut shows it whole when the pointer is over it (`tabdeck-ui`).
+
 ### Added (category export and import)
 
 - A **document category** or **flow category** can be exported as a `.zip` (`category.json` plus one Markdown
