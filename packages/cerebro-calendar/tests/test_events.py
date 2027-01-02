@@ -73,9 +73,9 @@ def test_all_day_events_and_search(client):
 
 def test_search_ignores_case_and_accents(client):
     me, _ = person()
-    make_event(client, me, "Reunión", "2027-03-03T10:00", description="Descripción del año", location="BOGOTÁ")
-    for q in ("reunion", "REUNIÓN", "descripcion", "ano", "bogota", "Bogotá"):
-        assert titles(items(client, me, q=q)) == ["Reunión"], q
+    make_event(client, me, "Reuni\u00f3n", "2027-03-03T10:00", description="Descripci\u00f3n del a\u00f1o", location="BOGOT\u00c1")
+    for q in ("reunion", "REUNI\u00d3N", "descripcion", "ano", "bogota", "Bogot\u00e1"):
+        assert titles(items(client, me, q=q)) == ["Reuni\u00f3n"], q
     assert items(client, me, q="reunions") == []
 
 
