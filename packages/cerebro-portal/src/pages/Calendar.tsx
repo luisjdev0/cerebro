@@ -50,7 +50,8 @@ export function Calendar() {
   const [hidden, toggle] = useHiddenCalendars();
   const [params, setParams] = useSearchParams();
   const now = today();
-  const view: View = params.get('view') === 'week' ? 'week' : 'month';
+  const askedView = params.get('view');
+  const view: View = askedView === 'week' || askedView === 'day' ? askedView : 'month';
   const asked = params.get('date');
   const date = isDay(asked) ? asked : now;
   const firstWeekday = useFirstWeekday();
@@ -105,7 +106,7 @@ export function Calendar() {
         const n = new URLSearchParams(p);
         const v = next.view ?? view;
         const d = next.date ?? date;
-        if (v === 'week') n.set('view', v);
+        if (v !== 'month') n.set('view', v);
         else n.delete('view');
         if (d === now) n.delete('date');
         else n.set('date', d);
@@ -190,8 +191,8 @@ export function Calendar() {
           <h1 tabIndex={-1}>{rangeTitle(view, date, lang, firstWeekday)}</h1>
           <div className="cb-cal__end">
             <div className="cb-seg" role="group" aria-label={t('calendar.view')}>
-              {(['month', 'week'] as const).map((v) => (
-                <button key={v} type="button" aria-pressed={view === v} onClick={() => patch({ view: v })}>
+              {(['month', 'week', 'day'] as const).map((v) => (
+                <button key={v} type="button" aria-pressed={view === v} onClick={() => patch({ view: v, date: v === 'day' ? selected?.day : undefined })}>
                   {t(`calendar.views.${v}`)}
                 </button>
               ))}

@@ -689,8 +689,9 @@ select[data-status='cancelled'], select[data-status] option[value='cancelled'] {
 
 .cb-week { flex: 1; min-height: 0; overflow: auto; }
 .cb-week__inner { min-width: 640px; }
+.cb-week[data-single] .cb-week__inner { min-width: 0; }
 .cb-week__top { position: sticky; top: 0; z-index: 3; background: var(--td-background); }
-.cb-week__row { display: grid; grid-template-columns: 58px repeat(7, minmax(0, 1fr)); }
+.cb-week__row { display: grid; grid-template-columns: 58px repeat(var(--cb-days, 7), minmax(0, 1fr)); }
 .cb-week__row > b { padding: 6px 8px; border-bottom: 1px solid var(--td-line); font-size: 12px; font-weight: 600; }
 .cb-week__row > b[data-today] { color: var(--td-accent); }
 .cb-week__row > span:first-child { border-bottom: 1px solid var(--td-line); }

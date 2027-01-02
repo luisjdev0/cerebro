@@ -2,9 +2,9 @@
 
 Tu [calendario](/docs/concepts/calendar) en el portal. La sección **Calendario** tiene dos pantallas, **Calendario** y **Conexiones**. Cada persona ve solo sus calendarios; las tareas, las fechas de proyectos y etapas y las programaciones son las que alcanza su cuenta.
 
-## Mes y semana {#views}
+## Mes, semana y día {#views}
 
-**Calendario › Calendario** muestra un mes o, con **Semana**, siete días por horas. Las flechas pasan al anterior o al siguiente y **Hoy** vuelve. Las semanas empiezan en lunes, o el domingo si así lo eliges en [tus preferencias](/docs/web-portal/account).
+**Calendario › Calendario** muestra un mes, siete días por horas con **Semana**, o uno solo con **Día**, que se abre en el día que tenías seleccionado. Las flechas pasan al anterior o al siguiente y **Hoy** vuelve. Las semanas empiezan en lunes, o el domingo si así lo eliges en [tus preferencias](/docs/web-portal/account).
 
 A la derecha, una casilla muestra u oculta cada origen: tus calendarios, **Tareas**, **Proyectos y etapas**, **Programaciones** (solo administradores, ocultas hasta que las pidas) y los calendarios que conectaste. La elección se guarda en este navegador.
 

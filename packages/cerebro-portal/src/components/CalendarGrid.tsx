@@ -117,7 +117,7 @@ export function WeekView({ days, entries, today, selected, capped, onSelect }: C
   }, [first]);
 
   return (
-    <div ref={scroller} className="cb-week">
+    <div ref={scroller} className="cb-week" data-single={days.length === 1 || undefined} style={{ '--cb-days': days.length } as CSSProperties}>
       <div className="cb-week__inner">
         <div className="cb-week__top">
           <div className="cb-week__row">

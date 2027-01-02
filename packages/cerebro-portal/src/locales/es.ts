@@ -757,8 +757,8 @@ export const es = {
   },
   calendar: {
     myEvents: 'Mis eventos', goalTitle: 'Meta: {{title}}', stageTitle: 'Etapa: {{title}}',
-    newEvent: 'Nuevo evento', editEvent: 'Editar evento', today: 'Hoy', view: 'Vista', views: { month: 'Mes', week: 'Semana' },
-    previous: { month: 'Mes anterior', week: 'Semana anterior' }, next: { month: 'Mes siguiente', week: 'Semana siguiente' },
+    newEvent: 'Nuevo evento', editEvent: 'Editar evento', today: 'Hoy', view: 'Vista', views: { month: 'Mes', week: 'Semana', day: 'Día' },
+    previous: { month: 'Mes anterior', week: 'Semana anterior', day: 'Día anterior' }, next: { month: 'Mes siguiente', week: 'Semana siguiente', day: 'Día siguiente' },
     allDay: 'Todo el día', count_one: '{{count}} elemento', count_other: '{{count}} elementos', more_one: '+{{count}} más', more_other: '+{{count}} más',
     calendars: 'Calendarios', details: 'Detalle', emptyDay: 'No hay nada este día.',
     sources: { task: 'Tareas', project: 'Proyectos y etapas', hook: 'Programaciones' },
