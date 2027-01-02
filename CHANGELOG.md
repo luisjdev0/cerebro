@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed (connect calendar)
+
+- For an administrator, a provider that is not set up says so and its card opens it in Integrations.
+
 ### Added (connected calendars)
 
 - Two-way synchronization of events with Google Calendar, Microsoft (Outlook) and CalDAV (Apple and others),

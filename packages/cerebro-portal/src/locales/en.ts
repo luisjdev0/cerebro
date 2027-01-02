@@ -804,7 +804,7 @@ export const en = {
         google: { name: 'Google', hint: 'Two-way or read-only' }, microsoft: { name: 'Outlook / Microsoft 365', hint: 'Two-way or read-only' },
         caldav: { name: 'Apple, Nextcloud or other (CalDAV)', hint: 'Two-way, with an app password' }, ics: { name: 'Calendar link (.ics)', hint: 'Read-only, by pasting the link' },
       },
-      needsSetup: 'An administrator has to set it up first', needsAccount: 'It needs a user account', setUp: 'Set up the integrations',
+      needsSetup: 'An administrator has to set it up first', needsSetupAdmin: 'Set it up in Integrations', needsAccount: 'It needs a user account',
       noAccount: 'A connected account belongs to a person. The master user, the root token and limited sign-ins cannot connect one: sign in with your own account.',
       providersError: 'What can be connected could not be loaded.',
       paste: {
