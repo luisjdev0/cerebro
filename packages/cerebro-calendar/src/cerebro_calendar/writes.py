@@ -19,7 +19,7 @@ DEFAULT_NAME = "My events"
 DEFAULT_COLOR = "#3b82f6"
 
 
-async def ensure_default(pool: asyncpg.Pool, principal: Principal) -> UUID | None:
+async def ensure_default(pool: asyncpg.Pool, principal: Principal) -> uuid.UUID | None:
     """The caller's "My events", created the first time it is needed. None for a caller who cannot
     own one (no write scope, a token limited to some calendars, no identity of their own)."""
     if not principal.has_scope("write") or principal.allowed_calendars is not None:
