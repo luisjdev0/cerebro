@@ -1,6 +1,6 @@
 # Pantallas del planner {#planner-screens}
 
-Sigue [proyectos, etapas y tareas](/docs/concepts/planner) en un tablero. La sección **Planificador** tiene dos pantallas, **Proyectos** y **Mis tareas**.
+Sigue [proyectos, etapas y tareas](/docs/concepts/planner) en un tablero. La sección **Planificador** tiene tres pantallas, **Proyectos**, **Mis tareas** y **Cronograma**.
 
 ## Proyectos {#projects}
 
@@ -41,3 +41,14 @@ Un proyecto tiene la vista **Lista** junto a su tablero, **Mis tareas** cambia e
 En una lista de tareas, el estado se cambia en la misma fila y una fila se mueve con el asa de la izquierda, o con Espacio y las flechas. Dentro de un proyecto ese orden es el del proyecto, el mismo que siguen las columnas del tablero; en **Mis tareas** es solo tuyo. El encabezado de una columna ordena la tabla; un tercer clic, o **Volver al orden manual**, regresa a tu orden. En el celular las filas se ven como tarjetas, sin el asa.
 
 **Planificador › Mis tareas** es el mismo tablero con las tareas de todos los proyectos que ves, cada tarjeta etiquetada con su proyecto. Filtra por **Proyecto** y por **Fecha**: **Vencidas**, **Esta semana** o **Sin fecha**. Las tarjetas se mueven entre columnas y dentro de una. Una columna empieza ordenada por fecha límite; cuando mueves una tarjeta en ella, conserva tu orden, y las tareas nuevas van después. Ese orden es solo tuyo: no cambia el tablero de un proyecto ni lo que ven los demás.
+
+## Cronograma {#timeline}
+
+**Planificador › Cronograma** dibuja las fechas en un mismo eje de tiempo, con una línea roja en el día de hoy. **Proyecto**, **Estado** y **Responsable** lo filtran y **Limpiar filtros** los quita; quedan en la dirección, así que al recargar se conservan. El responsable de una tarea es quien la creó. **Semanas** y **Meses** cambian la escala, y **Hoy** vuelve al día de hoy.
+
+- Con **Todos** los proyectos hay una fila por cada uno: una barra desde su primera etapa o tarea con fecha hasta su última fecha o su meta, rellena según el avance, y un rombo en la fecha meta. Un proyecto atrasado lleva el borde rojo. Despliega una fila para ver sus etapas.
+- Con un solo proyecto, sus etapas se despliegan en sus tareas, coloreadas por estado, y la última fila es la meta del proyecto. Una etapa sin fechas propias se dibuja punteada, sobre lo que cubren sus tareas.
+
+**Estado** y **Responsable** deciden qué filas se ven; la barra de un proyecto o de una etapa sigue cubriendo todas sus tareas. Al seleccionar una barra, un nombre o **Sin fechas · poner**, la tarea, etapa o proyecto se abre en el panel lateral, y al volver a seleccionarlo se cierra.
+
+Donde puedes editar, las fechas se cambian arrastrando: la barra mueve las dos, y sus extremos cambian la fecha de inicio o la límite (en una etapa, su inicio y su meta). El rombo de la meta también se mueve. Se guarda al soltar; `Escape` cancela. Con el dedo, mantén pulsada la barra un momento antes, para que deslizar siga desplazando. Con el teclado, abre el elemento y cambia sus fechas en el panel. Los proyectos archivados no se arrastran, y la meta y las etapas de un proyecto solo las mueve quien lo creó o un administrador.

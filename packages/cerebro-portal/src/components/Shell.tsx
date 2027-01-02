@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentType } from 'react';
-import { AlarmClock, Brain, CalendarDays, Link2, FileTerminal, MonitorSmartphone, DatabaseBackup, FileText, Folder, FolderOpen, History, KeyRound, List, ScrollText, ShieldCheck, Plug, ChartGantt, ListTodo, User, Users as UsersIcon, Workflow, type LucideIcon } from 'lucide-react';
+import { AlarmClock, Brain, CalendarDays, Link2, FileTerminal, MonitorSmartphone, DatabaseBackup, FileText, Folder, FolderOpen, History, KeyRound, List, ScrollText, ShieldCheck, Plug, ChartGantt, ChartNoAxesGantt, ListTodo, User, Users as UsersIcon, Workflow, type LucideIcon } from 'lucide-react';
 import { LogOut, Undo2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
@@ -32,6 +32,7 @@ import { Records } from '../pages/Records';
 import { Runs } from '../pages/Runs';
 import { Schedules } from '../pages/Schedules';
 import { Scripts } from '../pages/Scripts';
+import { Timeline } from '../pages/Timeline';
 import { Users } from '../pages/Users';
 import { ConnectTab } from './ConnectTab';
 import { Credits } from './Credits';
@@ -60,6 +61,7 @@ const PANEL_UI: Record<Exclude<PanelId, UnlistedPanel>, { label: string; icon: L
   runs: { label: 'nav.runs', icon: History, page: Runs, flush: true },
   projects: { label: 'nav.projects', icon: Folder, page: Projects, flush: true },
   myTasks: { label: 'nav.myTasks', icon: ListTodo, page: MyTasks, flush: true },
+  timeline: { label: 'nav.timeline', icon: ChartNoAxesGantt, page: Timeline, flush: true },
   calendar: { label: 'nav.calendar', icon: CalendarDays, page: Calendar, flush: true },
   connections: { label: 'nav.connections', icon: Link2, page: Connections, flush: true },
   schedules: { label: 'nav.schedules', icon: AlarmClock, page: Schedules, flush: true },

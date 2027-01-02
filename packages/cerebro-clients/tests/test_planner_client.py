@@ -36,6 +36,8 @@ CALLS = [
     (lambda c: c.delete_stage("web", "s1"), "DELETE", "/projects/web/stages/s1", {}, None),
     (lambda c: c.get_board("web", stage="A"), "GET", "/projects/web/board", {"limit": "100", "stage": "A"}, None),
     (lambda c: c.get_stage_view("web"), "GET", "/projects/web/stages", {"limit": "100"}, None),
+    (lambda c: c.get_timeline(), "GET", "/timeline", {}, None),
+    (lambda c: c.get_timeline(project="web"), "GET", "/timeline", {"project": "web"}, None),
     (lambda c: c.create_task("web", "T", status="done"), "POST", "/projects/web/tasks", {}, {"title": "T", "status": "done"}),
     (lambda c: c.list_tasks(due="overdue"), "GET", "/tasks", {"limit": "50", "offset": "0", "due": "overdue"}, None),
     (lambda c: c.get_task("t1"), "GET", "/tasks/t1", {}, None),

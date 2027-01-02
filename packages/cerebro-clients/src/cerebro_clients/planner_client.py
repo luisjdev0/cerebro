@@ -90,6 +90,9 @@ class PlannerClient(BaseClient):
     def get_stage_view(self, slug: str, *, limit: int = 100) -> dict[str, Any]:
         return self._request("GET", f"/projects/{slug}/stages", params={"limit": limit}).json()
 
+    def get_timeline(self, *, project: str | None = None) -> dict[str, Any]:
+        return self._request("GET", "/timeline", params=_given(project=project)).json()
+
     # --------------------------------------------------------------------- tasks
 
     def create_task(self, slug: str, title: str, **fields: Any) -> dict[str, Any]:

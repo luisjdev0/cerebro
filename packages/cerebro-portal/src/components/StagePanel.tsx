@@ -11,10 +11,12 @@ import { PanelFrame } from './SplitView';
 
 export const stageDraftKey = (project: string, id: string | null) => (id === null ? `stage-new:${project}` : `stage-edit:${id}`);
 
-export function StagePanel({ project, stage, onClose, onCancel, onSaved }: {
+export function StagePanel({ project, stage, readOnly, onClose, onCancel, onSaved }: {
   project: string;
   /** `null` to add one. */
   stage: Stage | null;
+  /** A stage the session may read but not change. */
+  readOnly?: boolean;
   onClose: () => void;
   onCancel: () => void;
   onSaved: () => void;
@@ -28,7 +30,7 @@ export function StagePanel({ project, stage, onClose, onCancel, onSaved }: {
   const [error, setError] = useState<string>();
   const backwards = !!form.start && !!form.target && form.start > form.target;
   const unchanged = stage !== null && form.name === initial.name && form.start === initial.start && form.target === initial.target;
-  const canSave = !busy && !backwards && !unchanged && !!form.name.trim();
+  const canSave = !readOnly && !busy && !backwards && !unchanged && !!form.name.trim();
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -52,7 +54,7 @@ export function StagePanel({ project, stage, onClose, onCancel, onSaved }: {
       title={stage ? t('planner.stage.editTitle') : t('planner.stage.newTitle')}
       onClose={onClose}
       footer={
-        <>
+        readOnly ? undefined : <>
           <Button variant="secondary" disabled={busy} onClick={onCancel}>{t('memory.actions.cancel')}</Button>
           <Button variant="primary" type="submit" form="stage-form" disabled={!canSave}>
             {busy ? t('memory.actions.saving') : stage ? t('memory.actions.save') : t('memory.actions.create')}
@@ -63,10 +65,10 @@ export function StagePanel({ project, stage, onClose, onCancel, onSaved }: {
       <form id="stage-form" className="cb-form" onSubmit={(e) => void submit(e)}>
         <label className="cb-field">
           <span>{t('planner.stage.name')}</span>
-          <input data-autofocus={stage ? undefined : true} required maxLength={200} className="cb-input" value={form.name} onChange={(e) => update({ name: e.target.value })} />
+          <input data-autofocus={stage ? undefined : true} required maxLength={200} readOnly={readOnly} className="cb-input" value={form.name} onChange={(e) => update({ name: e.target.value })} />
         </label>
-        <DateField label={t('planner.stage.start')} value={form.start} onChange={(start) => update({ start })} />
-        <DateField label={t('planner.stage.target')} value={form.target} onChange={(target) => update({ target })} />
+        <DateField label={t('planner.stage.start')} value={form.start} disabled={readOnly} onChange={(start) => update({ start })} />
+        <DateField label={t('planner.stage.target')} value={form.target} disabled={readOnly} onChange={(target) => update({ target })} />
         {backwards && <p role="alert" className="cb-error">{t('planner.errors.dates')}</p>}
       </form>
       {error && <p role="alert" className="cb-error">{error}</p>}

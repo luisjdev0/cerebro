@@ -22,6 +22,12 @@ export function saveDraft<T extends object>(key: string, value: T, initial: T) {
   else drafts.delete(key);
 }
 
+/** Brings a kept form up to date with a change made to its record from outside it. */
+export function patchDraft(key: string, patch: object) {
+  const kept = drafts.get(key);
+  if (kept) drafts.set(key, { ...(kept as object), ...patch });
+}
+
 export const getOpen = <T>(screen: string) => (open.get(screen) as T | undefined) ?? null;
 export const setOpen = (screen: string, value: unknown) => void (value === null ? open.delete(screen) : open.set(screen, value));
 

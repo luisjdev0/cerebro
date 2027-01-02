@@ -5,7 +5,7 @@ export const en = {
   themes: { light: 'Light theme', dark: 'Dark theme', system: 'System theme' },
   systemLanguage: 'System language',
   languages: { en: 'English', es: 'Spanish' },
-  nav: { calendar: 'Calendar', connections: 'Connections', schedules: 'Schedules', scripts: 'Scripts', memory: 'Memory', contexts: 'Contexts', records: 'Records', documents: 'Documents', categories: 'Categories', flows: 'Flows', workflows: 'Flows', runs: 'Runs', users: 'Users', groups: 'Groups', tokens: 'Tokens', logs: 'Logs', integrations: 'Integrations', backup: 'Backup', administration: 'Administration', planner: 'Planner', projects: 'Projects', myTasks: 'My tasks' },
+  nav: { calendar: 'Calendar', connections: 'Connections', schedules: 'Schedules', scripts: 'Scripts', memory: 'Memory', contexts: 'Contexts', records: 'Records', documents: 'Documents', categories: 'Categories', flows: 'Flows', workflows: 'Flows', runs: 'Runs', users: 'Users', groups: 'Groups', tokens: 'Tokens', logs: 'Logs', integrations: 'Integrations', backup: 'Backup', administration: 'Administration', planner: 'Planner', projects: 'Projects', myTasks: 'My tasks', timeline: 'Timeline' },
   login: {
     docs: 'Documentation',
     passwordChanged: 'Password changed. Every session was closed: sign in with the new password.',
@@ -732,6 +732,19 @@ export const en = {
       noStages: 'The project has no stages: add one in the Stages view to create tasks.',
       list: 'Tasks', statusOf: 'Status of {{name}}', shownOf: 'Showing {{shown}} of {{total}}', ownOrder: 'Back to my order', none: 'No tasks.',
       delete: 'Delete task', deleteTitle: 'Delete “{{name}}”?', deleteDesc: 'This cannot be undone.',
+    },
+    timeline: {
+      project: 'Project', status: 'Status', assignee: 'Assignee', all: 'All', clear: 'Clear filters', archived: '{{name}} (archived)',
+      currentProjects_one: '{{count}} current project', currentProjects_other: '{{count}} current projects',
+      lateProjects_one: '{{count}} late', lateProjects_other: '{{count}} late',
+      stages_one: '{{count}} stage', stages_other: '{{count}} stages',
+      lateTasks_one: '{{count}} overdue task', lateTasks_other: '{{count}} overdue tasks',
+      target: 'Target', projectTarget: 'Project target', today: 'Today', zoom: 'Zoom', weeks: 'Weeks', months: 'Months',
+      projectStage: 'Project / stage', stageTask: 'Stage / task', noDates: 'No dates · set', late: 'late',
+      overdueBy_one: 'overdue by {{count}} day', overdueBy_other: 'overdue by {{count}} days',
+      expand: 'Expand {{name}}', collapse: 'Collapse {{name}}', chart: 'Timeline',
+      empty: 'No projects yet.', noMatch: 'No task matches the filters.',
+      truncated: 'There are more tasks than a timeline can show: choose a project.',
     },
     mine: {
       project: 'Project', allProjects: 'All', date: 'Date', anyDate: 'Any',
