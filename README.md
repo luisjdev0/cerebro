@@ -9,7 +9,8 @@ organize work, used through [MCP](https://modelcontextprotocol.io), a CLI or a w
 - **Memory** — facts, decisions, events and procedures that survive across sessions, found by
   meaning (vector + full-text search) and scoped automatically to the right project.
 - **Documents** — complete Markdown documents (guides, specs, long notes) with categories,
-  versioning, partial edits and search; never distilled into fragments.
+  versioning, partial edits and search; never distilled into fragments. A category of documents or of flows
+  can be exported as a `.zip` of plain files and imported back.
 - **Flows** — processes written in YAML and revealed to the model one step at a time
   ("traffic light"), with decisions, approval checkpoints and parallel delegation, so it cannot
   skip steps.

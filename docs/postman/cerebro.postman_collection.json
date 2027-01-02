@@ -1283,6 +1283,107 @@
               }
             },
             {
+              "name": "Import a category",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "x-agent-name",
+                    "value": "string",
+                    "disabled": true
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/zip"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/docs/categories/import",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "docs",
+                    "categories",
+                    "import"
+                  ],
+                  "query": [
+                    {
+                      "key": "dry_run",
+                      "value": "false",
+                      "disabled": true,
+                      "description": "Change nothing; answer what the import would do."
+                    },
+                    {
+                      "key": "slug",
+                      "value": "string",
+                      "disabled": true,
+                      "description": "Category to import into. The file's own slug when missing."
+                    },
+                    {
+                      "key": "name",
+                      "value": "string",
+                      "disabled": true,
+                      "description": "Name of the category if it is created. The file's own name when missing."
+                    },
+                    {
+                      "key": "existing",
+                      "value": "skip",
+                      "disabled": true,
+                      "description": "What to do with documents the category already has."
+                    }
+                  ]
+                },
+                "description": "Imports the .zip of a category export, sent as the request body (`application/zip`). The documents go to the category with the file's slug, or `slug`; it is created if it does not exist, and an existing one is not changed. Imported documents belong to you. With `existing=replace`, yours are replaced and their previous content is kept as a version. Use `dry_run=true` to see what would happen. What cannot be imported is listed with its reason; the rest is saved in one transaction.",
+                "body": {
+                  "mode": "file",
+                  "file": {
+                    "src": ""
+                  }
+                }
+              }
+            },
+            {
+              "name": "Make an import link",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "x-agent-name",
+                    "value": "string",
+                    "disabled": true
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/docs/categories/import-link",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "docs",
+                    "categories",
+                    "import-link"
+                  ]
+                },
+                "description": "Makes a temporary link that takes the .zip of an export with `PUT`, without a token, and imports it with these options. It works once, for 10 minutes, and only while the token that made it does.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"slug\": \"string\",\n  \"name\": \"string\",\n  \"existing\": \"skip\",\n  \"dry_run\": false\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
               "name": "Edit a category",
               "request": {
                 "method": "PATCH",
@@ -1384,6 +1485,62 @@
                   ]
                 },
                 "description": "Takes a category and its documents out of listings and search, and refuses new or edited documents in it. Nothing is deleted: its documents are still read by path, and naming it lists and searches them. Only its creator or an admin can."
+              }
+            },
+            {
+              "name": "Export a category",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/docs/categories/:slug/export",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "docs",
+                    "categories",
+                    ":slug",
+                    "export"
+                  ],
+                  "variable": [
+                    {
+                      "key": "slug",
+                      "value": "",
+                      "description": "path parameter"
+                    }
+                  ]
+                },
+                "description": "Downloads a .zip with `category.json` and one Markdown file per document you can read. Only current contents: no history and no archived documents."
+              }
+            },
+            {
+              "name": "Make an export link",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/docs/categories/:slug/export-link",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "docs",
+                    "categories",
+                    ":slug",
+                    "export-link"
+                  ],
+                  "variable": [
+                    {
+                      "key": "slug",
+                      "value": "",
+                      "description": "path parameter"
+                    }
+                  ]
+                },
+                "description": "Makes a temporary link that downloads the category's export without a token. It works once, for 10 minutes, and only while the token that made it does."
               }
             },
             {
@@ -1992,6 +2149,76 @@
               }
             }
           ]
+        },
+        {
+          "name": "transfers",
+          "item": [
+            {
+              "name": "Download through a link",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/docs/transfers/:token",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "docs",
+                    "transfers",
+                    ":token"
+                  ],
+                  "variable": [
+                    {
+                      "key": "token",
+                      "value": "",
+                      "description": "path parameter"
+                    }
+                  ]
+                },
+                "description": "Downloads the export a link was made for. Needs no token: the link is the credential."
+              }
+            },
+            {
+              "name": "Upload through a link",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/zip"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/docs/transfers/:token",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "docs",
+                    "transfers",
+                    ":token"
+                  ],
+                  "variable": [
+                    {
+                      "key": "token",
+                      "value": "",
+                      "description": "path parameter"
+                    }
+                  ]
+                },
+                "description": "Imports the .zip sent as the request body, with the options the link was made with, and answers what was done. Needs no token: the link is the credential.",
+                "body": {
+                  "mode": "file",
+                  "file": {
+                    "src": ""
+                  }
+                }
+              }
+            }
+          ]
         }
       ]
     },
@@ -2092,6 +2319,113 @@
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"slug\": \"string\",\n  \"code\": \"string\",\n  \"name\": \"string\",\n  \"description\": \"string\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Import a category",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "x-agent-name",
+                    "value": "string",
+                    "disabled": true
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/zip"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/flows/categories/import",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "flows",
+                    "categories",
+                    "import"
+                  ],
+                  "query": [
+                    {
+                      "key": "dry_run",
+                      "value": "false",
+                      "disabled": true,
+                      "description": "Change nothing; answer what the import would do."
+                    },
+                    {
+                      "key": "slug",
+                      "value": "string",
+                      "disabled": true,
+                      "description": "Category to import into. The file's own slug when missing."
+                    },
+                    {
+                      "key": "name",
+                      "value": "string",
+                      "disabled": true,
+                      "description": "Name of the category if it is created. The file's own name when missing."
+                    },
+                    {
+                      "key": "code",
+                      "value": "string",
+                      "disabled": true,
+                      "description": "Code prefix of the category if it is created. The file's own when missing."
+                    },
+                    {
+                      "key": "existing",
+                      "value": "skip",
+                      "disabled": true,
+                      "description": "What to do with flows the category already has."
+                    }
+                  ]
+                },
+                "description": "Imports the .zip of a category export, sent as the request body (`application/zip`). The flows go to the category with the file's slug, or `slug`; it is created if it does not exist, and an existing one is not changed. Flows keep their number, with the code prefix of that category. Imported flows belong to you. With `existing=replace`, yours get the file's definition as a new version. Use `dry_run=true` to see what would happen. What cannot be imported is listed with its reason; the rest is saved in one transaction.",
+                "body": {
+                  "mode": "file",
+                  "file": {
+                    "src": ""
+                  }
+                }
+              }
+            },
+            {
+              "name": "Make an import link",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "x-agent-name",
+                    "value": "string",
+                    "disabled": true
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/flows/categories/import-link",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "flows",
+                    "categories",
+                    "import-link"
+                  ]
+                },
+                "description": "Makes a temporary link that takes the .zip of an export with `PUT`, without a token, and imports it with these options. It works once, for 10 minutes, and only while the token that made it does.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"slug\": \"string\",\n  \"name\": \"string\",\n  \"code\": \"string\",\n  \"existing\": \"skip\",\n  \"dry_run\": false\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -2202,6 +2536,62 @@
                   ]
                 },
                 "description": "Takes a category and its flows out of listings, and refuses new, edited or started flows in it. Nothing is deleted and runs in progress go on. Only its creator or an admin can."
+              }
+            },
+            {
+              "name": "Export a category",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/flows/categories/:slug/export",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "flows",
+                    "categories",
+                    ":slug",
+                    "export"
+                  ],
+                  "variable": [
+                    {
+                      "key": "slug",
+                      "value": "",
+                      "description": "path parameter"
+                    }
+                  ]
+                },
+                "description": "Downloads a .zip with `category.json` and one YAML file per flow you can read. Only current versions: no history, no runs and no archived flows."
+              }
+            },
+            {
+              "name": "Make an export link",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/flows/categories/:slug/export-link",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "flows",
+                    "categories",
+                    ":slug",
+                    "export-link"
+                  ],
+                  "variable": [
+                    {
+                      "key": "slug",
+                      "value": "",
+                      "description": "path parameter"
+                    }
+                  ]
+                },
+                "description": "Makes a temporary link that downloads the category's export without a token. It works once, for 10 minutes, and only while the token that made it does."
               }
             },
             {
@@ -3164,6 +3554,76 @@
                   ]
                 },
                 "description": "Counts of categories, flows and runs visible to the token."
+              }
+            }
+          ]
+        },
+        {
+          "name": "transfers",
+          "item": [
+            {
+              "name": "Download through a link",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/flows/transfers/:token",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "flows",
+                    "transfers",
+                    ":token"
+                  ],
+                  "variable": [
+                    {
+                      "key": "token",
+                      "value": "",
+                      "description": "path parameter"
+                    }
+                  ]
+                },
+                "description": "Downloads the export a link was made for. Needs no token: the link is the credential."
+              }
+            },
+            {
+              "name": "Upload through a link",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/zip"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/flows/transfers/:token",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "flows",
+                    "transfers",
+                    ":token"
+                  ],
+                  "variable": [
+                    {
+                      "key": "token",
+                      "value": "",
+                      "description": "path parameter"
+                    }
+                  ]
+                },
+                "description": "Imports the .zip sent as the request body, with the options the link was made with, and answers what was done. Needs no token: the link is the credential.",
+                "body": {
+                  "mode": "file",
+                  "file": {
+                    "src": ""
+                  }
+                }
               }
             }
           ]

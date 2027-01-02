@@ -1,6 +1,6 @@
 # Esquema de flujos {#data-flows}
 
-Pertenece a `cerebro-flows`. Migraciones: `packages/cerebro-flows/db/migrations/` (de `001` a `006`), aplicadas por `cerebro_flows.db.apply_migrations`. El paso actual de una ejecución no está aquí sino en [Redis](/docs/architecture/data-model#redis).
+Pertenece a `cerebro-flows`. Migraciones: `packages/cerebro-flows/db/migrations/` (de `001` a `008`), aplicadas por `cerebro_flows.db.apply_migrations`. El paso actual de una ejecución no está aquí sino en [Redis](/docs/architecture/data-model#redis).
 
 ## Diagrama {#diagram}
 
@@ -58,6 +58,14 @@ erDiagram
     jsonb payload
     timestamptz created_at
     bigint seq
+  }
+  transfer_links {
+    text token_hash PK
+    text caller_hash
+    text action
+    jsonb params
+    timestamptz expires_at
+    timestamptz created_at
   }
 ```
 
@@ -177,6 +185,27 @@ El historial de una ejecución.
 **Ciclo de vida.** Solo se añade.
 
 **Código.** `engine._log_event`; `api.py` (`run_events`, `get_logs`).
+
+### `cerebro_flows.transfer_links` {#transfer_links}
+
+Enlaces temporales para exportar o importar una categoría sin el token de quien los pide.
+
+| Columna | Tipo | Nulo | Por defecto | Significado |
+|---|---|---|---|---|
+| `token_hash` | `text` | no | ninguno | Hash del secreto del enlace; el secreto no se guarda. Clave primaria. |
+| `caller_hash` | `text` | no | ninguno | Hash del token que pidió el enlace; se vuelve a resolver al usarlo. |
+| `action` | `text` | no | ninguno | `export` o `import`. |
+| `params` | `jsonb` | no | ninguno | Opciones fijadas al crear el enlace. |
+| `expires_at` | `timestamptz` | no | ninguno | Cuándo deja de servir (10 minutos después). |
+| `created_at` | `timestamptz` | no | `now()` | Momento de creación. |
+
+**Restricciones e índices.**
+
+- `PRIMARY KEY (token_hash)`; `CHECK` sobre `action`.
+
+**Ciclo de vida.** La fila se borra al usar el enlace (sirve una vez). Las caducadas se borran al crear otro.
+
+**Código.** `links.py`.
 
 ### `cerebro_flows.api_tokens` {#api_tokens}
 

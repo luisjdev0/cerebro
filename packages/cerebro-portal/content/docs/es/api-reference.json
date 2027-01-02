@@ -501,6 +501,56 @@
           "slug": "Slug de la categoría.",
           "authorization": "`Bearer <token>`: un token de API o de sesión."
         }
+      },
+      "export_category_categories__slug__export_get": {
+        "summary": "Exportar una categoría",
+        "description": "Descarga un .zip con `category.json` y un fichero Markdown por documento que puedas leer. Solo los contenidos actuales: sin historial ni documentos archivados.",
+        "params": {
+          "slug": "Slug de la categoría.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "import_category_categories_import_post": {
+        "summary": "Importar una categoría",
+        "description": "Importa el .zip de una categoría exportada, enviado como cuerpo de la petición (`application/zip`). Los documentos van a la categoría con el slug del fichero, o `slug`; se crea si no existe, y una existente no se modifica. Los documentos importados son tuyos. Con `existing=replace` se sustituyen los tuyos y su contenido anterior se guarda como versión. Usa `dry_run=true` para ver qué pasaría. Lo que no se puede importar se lista con su motivo; el resto se guarda en una sola transacción.",
+        "params": {
+          "dry_run": "No cambia nada; responde qué haría la importación.",
+          "slug": "Categoría a la que importar. Si falta, el slug del fichero.",
+          "name": "Nombre de la categoría si se crea. Si falta, el del fichero.",
+          "existing": "Qué hacer con los documentos que la categoría ya tiene.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión.",
+          "x-agent-name": "Nombre del agente que llama, para registrarlo como autor. Solo se usa con el token raíz; cualquier otro token queda registrado con su propio nombre."
+        }
+      },
+      "create_export_link_categories__slug__export_link_post": {
+        "summary": "Crear un enlace de exportación",
+        "description": "Crea un enlace temporal que descarga la exportación de la categoría sin token. Sirve una vez, durante 10 minutos, y solo mientras siga sirviendo el token que lo creó.",
+        "params": {
+          "slug": "Slug de la categoría.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "create_import_link_categories_import_link_post": {
+        "summary": "Crear un enlace de importación",
+        "description": "Crea un enlace temporal que recibe con `PUT`, sin token, el .zip de una exportación y lo importa con estas opciones. Sirve una vez, durante 10 minutos, y solo mientras siga sirviendo el token que lo creó.",
+        "params": {
+          "x-agent-name": "Nombre del agente que llama, para registrarlo como autor. Solo se usa con el token raíz; cualquier otro token queda registrado con su propio nombre.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "download_through_link_transfers__token__get": {
+        "summary": "Descargar con un enlace",
+        "description": "Descarga la exportación para la que se creó el enlace. No lleva token: el enlace es la credencial.",
+        "params": {
+          "token": "El secreto del enlace."
+        }
+      },
+      "upload_through_link_transfers__token__put": {
+        "summary": "Subir con un enlace",
+        "description": "Importa el .zip enviado como cuerpo de la petición, con las opciones con las que se creó el enlace, y responde qué se hizo. No lleva token: el enlace es la credencial.",
+        "params": {
+          "token": "El secreto del enlace."
+        }
       }
     },
     "fields": {
@@ -525,7 +575,11 @@
       "SectionPatchIn.operation": "Qué hacer con la sección.",
       "SectionPatchIn.body": "Markdown a colocar. `delete` no lo usa.",
       "SectionPatchIn.create_if_missing": "Agregar la sección al final si el título no existe.",
-      "SectionPatchIn.new_heading_level": "Nivel del título de una sección creada así."
+      "SectionPatchIn.new_heading_level": "Nivel del título de una sección creada así.",
+      "ImportLinkIn.slug": "Categoría a la que importar. Si falta, el slug del fichero.",
+      "ImportLinkIn.name": "Nombre de la categoría si se crea. Si falta, el del fichero.",
+      "ImportLinkIn.existing": "Qué hacer con los documentos que la categoría ya tiene.",
+      "ImportLinkIn.dry_run": "No cambia nada; la subida responde qué haría la importación."
     }
   },
   "flows": {
@@ -810,6 +864,57 @@
           "code": "Código del flujo, por ejemplo `OPS-1`.",
           "authorization": "`Bearer <token>`: un token de API o de sesión."
         }
+      },
+      "export_category_categories__slug__export_get": {
+        "summary": "Exportar una categoría",
+        "description": "Descarga un .zip con `category.json` y un fichero YAML por flujo que puedas leer. Solo las versiones actuales: sin historial, ejecuciones ni flujos archivados.",
+        "params": {
+          "slug": "Slug de la categoría.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "import_category_categories_import_post": {
+        "summary": "Importar una categoría",
+        "description": "Importa el .zip de una categoría exportada, enviado como cuerpo de la petición (`application/zip`). Los flujos van a la categoría con el slug del fichero, o `slug`; se crea si no existe, y una existente no se modifica. Los flujos conservan su número, con el prefijo de código de esa categoría. Los flujos importados son tuyos. Con `existing=replace`, los tuyos reciben la definición del fichero como nueva versión. Usa `dry_run=true` para ver qué pasaría. Lo que no se puede importar se lista con su motivo; el resto se guarda en una sola transacción.",
+        "params": {
+          "dry_run": "No cambia nada; responde qué haría la importación.",
+          "slug": "Categoría a la que importar. Si falta, el slug del fichero.",
+          "name": "Nombre de la categoría si se crea. Si falta, el del fichero.",
+          "existing": "Qué hacer con los flujos que la categoría ya tiene.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión.",
+          "x-agent-name": "Nombre del agente que llama, para registrarlo como autor. Solo se usa con el token raíz; cualquier otro token queda registrado con su propio nombre.",
+          "code": "Prefijo de código de la categoría si se crea. Si falta, el del fichero."
+        }
+      },
+      "create_export_link_categories__slug__export_link_post": {
+        "summary": "Crear un enlace de exportación",
+        "description": "Crea un enlace temporal que descarga la exportación de la categoría sin token. Sirve una vez, durante 10 minutos, y solo mientras siga sirviendo el token que lo creó.",
+        "params": {
+          "slug": "Slug de la categoría.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "create_import_link_categories_import_link_post": {
+        "summary": "Crear un enlace de importación",
+        "description": "Crea un enlace temporal que recibe con `PUT`, sin token, el .zip de una exportación y lo importa con estas opciones. Sirve una vez, durante 10 minutos, y solo mientras siga sirviendo el token que lo creó.",
+        "params": {
+          "x-agent-name": "Nombre del agente que llama, para registrarlo como autor. Solo se usa con el token raíz; cualquier otro token queda registrado con su propio nombre.",
+          "authorization": "`Bearer <token>`: un token de API o de sesión."
+        }
+      },
+      "download_through_link_transfers__token__get": {
+        "summary": "Descargar con un enlace",
+        "description": "Descarga la exportación para la que se creó el enlace. No lleva token: el enlace es la credencial.",
+        "params": {
+          "token": "El secreto del enlace."
+        }
+      },
+      "upload_through_link_transfers__token__put": {
+        "summary": "Subir con un enlace",
+        "description": "Importa el .zip enviado como cuerpo de la petición, con las opciones con las que se creó el enlace, y responde qué se hizo. No lleva token: el enlace es la credencial.",
+        "params": {
+          "token": "El secreto del enlace."
+        }
       }
     },
     "fields": {
@@ -826,7 +931,12 @@
       "FlowUpdate.yaml_content": "Nueva definición en YAML, guardada como la siguiente versión. Hasta 256 KB, sin anclas ni alias.",
       "DecisionIn.decision": "Rama a seguir. Obligatorio en un paso de decisión.",
       "ReasonIn.reason": "Por qué se rechaza el punto de control.",
-      "OptionalReasonIn.reason": "Por qué se aborta la ejecución."
+      "OptionalReasonIn.reason": "Por qué se aborta la ejecución.",
+      "ImportLinkIn.slug": "Categoría a la que importar. Si falta, el slug del fichero.",
+      "ImportLinkIn.name": "Nombre de la categoría si se crea. Si falta, el del fichero.",
+      "ImportLinkIn.code": "Prefijo de código de la categoría si se crea. Si falta, el del fichero.",
+      "ImportLinkIn.existing": "Qué hacer con los flujos que la categoría ya tiene.",
+      "ImportLinkIn.dry_run": "No cambia nada; la subida responde qué haría la importación."
     }
   },
   "planner": {

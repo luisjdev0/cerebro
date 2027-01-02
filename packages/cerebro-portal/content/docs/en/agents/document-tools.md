@@ -26,5 +26,16 @@ For a long document, over 12,000 characters, `docs_get` returns the list of head
 | `docs_unarchive` | Brings it back |
 | `docs_delete` | Deletes it with its history. Cannot be undone |
 | `docs_create_category` | Creates a category, optionally `hidden` or `locked` |
+| `docs_export_category` | Exports a category as a `.zip` and hands over the file or a link |
+| `docs_import_category` | Imports that `.zip`, with `dry_run` to see first what would happen |
 
 Renaming or deleting a category has no tool: use the portal or the command line.
+
+## Export and import
+
+The content of the `.zip` never passes through the model. What the tools answer depends on how you connect:
+
+- **Local MCP server:** export writes the file on your computer and returns its path; import reads the `.zip` at the path it is given.
+- **Remote connector (`/mcp`):** export returns a temporary download link, and import a temporary link to send the file to with `PUT`, for example with `curl`. The answer to the upload is the import report.
+
+Each link works once, for 10 minutes, and does only what whoever asked for it could do: this is checked again when it is used, so it stops working if that token is revoked or the account deactivated. With a connector that signs in with OAuth, it also stops working if that session expires first. The link is the credential: do not share it. The rules are in [Export and import](/docs/concepts/categories#export-and-import).

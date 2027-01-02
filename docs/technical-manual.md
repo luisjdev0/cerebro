@@ -630,9 +630,9 @@ MCP server — no parallel implementation of any API call.
   saved session is reported before running any command.
 - **`main.py`** wires an `argparse` tree: `memory` → `stats`/
   `export-disambiguations`/`import-markdown`/`token {create,list,revoke}`;
-  `docs` → `category {create,list,rename,delete}`/`save`/`get`/`list`/
+  `docs` → `category {create,list,rename,delete,export,import}`/`save`/`get`/`list`/
   `search`/`update`/`patch-section`/`delete`/`archive`/`unarchive`/`history`/
-  `import-markdown`/`stats`; `size` (`--module`, `--scope`, `--top`; tables, one `GET /size` per module); `flow` → `category {create,list}`/`validate`/
+  `import-markdown`/`stats`; `size` (`--module`, `--scope`, `--top`; tables, one `GET /size` per module); `flow` → `category {create,list,export,import}`/`validate`/
   `save`/`get`/`list`/`update`/`delete`/`stats` (note: **running** a flow is
   not a CLI concern — only a model does that, via `flow_*` MCP tools; the CLI
   only manages flow *definitions*). Shared, module-less subcommands: `backup`,
@@ -732,6 +732,10 @@ the route; `admin` does **not** imply `read`/`write`.
 | PATCH | `/categories/{slug}` | write | creator or admin only (403); rename/edit (incl. `hidden`); registers slug redirects for its documents if the slug changes; 409 if `locked` and trying `hidden=false` |
 | DELETE | `/categories/{slug}` | admin | 409 if it has documents unless `?force=true` (cascades documents + their versions) |
 | POST | `/categories/{slug}/archive`, `/unarchive` | write | creator or admin; no document can be created or edited in it (409); naming it still lists its documents |
+| GET | `/categories/{slug}/export` | read | `.zip` of the category: `category.json` and one file per document the caller can read (current versions, nothing archived); 404 for a category the caller is not told about, 413 over the limits |
+| POST | `/categories/import` | write | raw `.zip` body; `slug?`, `name?`, `existing` (`skip` default, `replace` only what the caller owns), `dry_run`; one transaction, per-item report; never modifies an existing category; `transfer.py` caps and validates the file |
+| POST | `/categories/{slug}/export-link`, `/categories/import-link` | read, write | temporary link (`links.py`): single use, 10 minutes, only the secret's hash is stored with the caller's token hash |
+| GET, PUT | `/transfers/{token}` | none | download or upload through such a link; the caller is resolved and authorized again; paths are redacted from Caddy and uvicorn logs |
 | POST | `/documents` | write | create a document (`title`, `content`, `category`, `slug?`); 409 on slug collision in that category |
 | GET | `/documents/{id}/versions` | read | full version history, most recent first, read-only; `view?` (`summary`: `size_chars` instead of `content`), `version?` (only that one) (registered before the `{category}/{slug}` route to avoid ambiguity) |
 | GET | `/documents/{category}/{slug}` | read | read by exact route; falls back to `slug_redirects` if no direct match; `view?=outline` (headings and sizes, no `content`) or `section?` (only that section; 404 missing, 409 duplicated) |
@@ -758,6 +762,10 @@ the route; `admin` does **not** imply `read`/`write`.
 | PATCH | `/categories/{slug}` | write | creator or admin only (403); portal-only: edit `name`/`description` (slug and code are immutable; empty description clears it) |
 | DELETE | `/categories/{slug}` | admin | portal-only: 409 while the category has flows unless `?force=true`, which cascades to its flows, versions and runs |
 | POST | `/categories/{slug}/archive`, `/unarchive` | write | creator or admin; archives a flow category (409 on new or changed flows and new runs) |
+| GET | `/categories/{slug}/export` | read | `.zip` of the category: `category.json` and one file per flow the caller can read (current versions, nothing archived); 404 for a category the caller is not told about, 413 over the limits |
+| POST | `/categories/import` | write | raw `.zip` body; `slug?`, `name?`, `code?`, `existing` (`skip` default, `replace` only what the caller owns), `dry_run`; one transaction, per-item report; never modifies an existing category; `transfer.py` caps and validates the file |
+| POST | `/categories/{slug}/export-link`, `/categories/import-link` | read, write | temporary link (`links.py`): single use, 10 minutes, only the secret's hash is stored with the caller's token hash |
+| GET, PUT | `/transfers/{token}` | none | download or upload through such a link; the caller is resolved and authorized again; paths are redacted from Caddy and uvicorn logs |
 | POST | `/flows/{code}/archive`, `/unarchive` | write | creator or admin; archive or restore one flow (`flow_definitions.status`); runs in progress continue or abort |
 | POST | `/flows/validate` | write | validate YAML without saving it — returns the specific error |
 | POST | `/flows` | write | create a definition (`category`, `yaml_content`, `code?`, auto-generated if omitted) |

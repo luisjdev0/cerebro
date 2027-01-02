@@ -11,6 +11,15 @@ cerebro flow category unarchive <slug>
 cerebro flow category create <slug> <code> [--name TEXT] [--description TEXT]
 ```
 
+## Exportar e importar una categoría {#export-and-import-a-category}
+
+```bash
+cerebro flow category export <slug> [--output FILE] [--force]
+cerebro flow category import <file> [--slug SLUG] [--name TEXT] [--code CODE] [--existing skip|replace] [--dry-run]
+```
+
+`export` escribe `<slug>.zip`, o `--output`, y no sobrescribe un archivo sin `--force`. `import` usa el identificador y el nombre del archivo salvo que des otros, y omite lo que ya existe salvo `--existing replace`. Con `--dry-run` solo dice qué haría. Consulta [las reglas](/docs/concepts/categories#export-and-import).
+
 ## Flujos {#flows}
 
 ```bash

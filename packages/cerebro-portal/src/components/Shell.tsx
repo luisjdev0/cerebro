@@ -298,7 +298,7 @@ export function Shell() {
       path: where(action.panel),
       keywords: words(action.words),
       run: () => {
-        requestIntent(action.panel);
+        requestIntent('intent' in action ? action.intent : action.panel);
         navigate(urlFor(latest.current.shell, action.panel));
       },
     })),

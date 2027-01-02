@@ -16,6 +16,8 @@ Las herramientas `flow_*`, para definir flujos y ejecutarlos.
 | `flow_delete` | Elimina un flujo con sus versiones y ejecuciones |
 | `flow_categories` | Lista las categorías |
 | `flow_create_category` | Crea una: `slug`, `code`, `name` y, opcionalmente, `description` |
+| `flow_export_category` | Exporta una categoría como `.zip` y entrega el archivo o un enlace |
+| `flow_import_category` | Importa ese `.zip`, con `dry_run` para ver antes qué pasaría |
 
 ## Ejecutar un flujo {#running-a-flow}
 
@@ -28,3 +30,7 @@ Las herramientas `flow_*`, para definir flujos y ejecutarlos.
 | `flow_abort` | Termina la ejecución definitivamente |
 
 El asistente guarda el `run_id` para retomar una ejecución más tarde. Debe seguirla con `flow_next` y no leyendo la definición por adelantado.
+
+## Exportar e importar {#export-and-import}
+
+`flow_export_category` y `flow_import_category` funcionan como [las de documentos](/docs/agents/document-tools#export-and-import).

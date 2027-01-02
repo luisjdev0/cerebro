@@ -12,6 +12,7 @@ import sys
 from pathlib import Path
 
 from cerebro_clients import CerebroAPIError, CerebroConnectionError, FlowsClient
+from cerebro_cli import transfer_commands
 
 
 def _client() -> FlowsClient:
@@ -216,6 +217,14 @@ def cmd_delete(args: argparse.Namespace, *, client: FlowsClient | None = None) -
         print(f"The API returned {exc.status_code}: {exc.detail}", file=sys.stderr)
         sys.exit(1)
     print(f"Flow {args.code} deleted.")
+
+
+def cmd_category_export(args: argparse.Namespace, *, client: FlowsClient | None = None) -> None:
+    transfer_commands.export_category(args, client or _client(), "cerebro-flows")
+
+
+def cmd_category_import(args: argparse.Namespace, *, client: FlowsClient | None = None) -> None:
+    transfer_commands.import_category(args, client or _client(), "cerebro-flows", code=args.code)
 
 
 # --------------------------------------------------------------------------- stats

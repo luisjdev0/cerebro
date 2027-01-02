@@ -4,7 +4,7 @@ import { useEffect, useRef } from 'react';
 import type { PanelId } from './shell';
 
 /** A screen's action, or a part of a screen to go to. */
-export type Intent = PanelId | 'sessions';
+export type Intent = PanelId | 'sessions' | 'importDocCategory' | 'importFlowCategory';
 
 const pending = new Set<Intent>();
 const listeners = new Set<() => void>();

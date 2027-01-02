@@ -6,6 +6,18 @@ Every document lives in one category. Categories can be hidden and locked; docum
 
 A category has a slug, a name and a description. Anyone allowed to use it can add documents. Only its creator or an administrator can rename or edit it, and only an administrator can delete it.
 
+## Export and import
+
+A category, of documents or of flows, can be taken out as one `.zip` and put into this or another instance. It holds `category.json` (the category's slug, name, description and visibility, and the list of items) and one Markdown file per document, or one YAML file per flow, so it can be read without cerebro. Only the current version of each item is there: no history, no archived items and no runs. A document the category refers to in another category is not included.
+
+- **Export** takes what you can read.
+- **Import** needs permission to write in the target category. The items go to the category with the identifier in the file, or the one you give; if it does not exist it is created, and an existing one is not changed. What is imported belongs to you.
+- Items the category already has are **skipped**, or **replaced** if you ask for it and they are yours (or you are an administrator). A replaced document keeps its previous content in the history; a replaced flow gets a new version.
+- A flow keeps its number and takes the code prefix of the target category. A code that belongs to a flow in another category is reported and not imported.
+- What cannot be imported is listed with its reason, and the rest is saved together.
+
+The file can be at most 15 MB, with up to 2,000 documents (4 MB each, 50 MB in all) or 500 flows (1 MB each, 10 MB in all).
+
 ## Archived documents
 
 An archived document leaves lists and searches but can still be opened by its address, and unarchived at any time.

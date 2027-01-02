@@ -7,6 +7,7 @@ Tokens are resolved against the shared `cerebro_auth` schema (owned by the
 management itself (create/list/revoke) no longer lives in this service.
 """
 
+import asyncio
 import json
 import logging
 import re
@@ -17,16 +18,18 @@ from uuid import UUID
 
 import asyncpg
 from fastapi import Depends, FastAPI, Header, HTTPException, Path, Query, Request, status
-from fastapi.responses import JSONResponse
-from pydantic import BaseModel, ConfigDict, Field
+from fastapi.responses import JSONResponse, Response
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from cerebro_flows import engine
+from cerebro_flows import engine, links, transfer
 from cerebro_flows.diagram import flow_references, flow_to_mermaid
 from cerebro_flows.auth import (
     Principal,
     get_principal,
+    hash_token,
     require_admin,
     require_scope,
+    principal_for,
 )
 from cerebro_flows.config import Settings, get_settings, require_api_token
 from cerebro_flows.db import apply_migrations, check_health, create_pool, create_redis
@@ -133,6 +136,60 @@ class FlowOut(BaseModel):
     created_by: str | None
     created_at: datetime
     updated_at: datetime
+
+
+class ImportItemOut(BaseModel):
+    identifier: str  # as the file names it
+    code: str | None = None  # the code it has in the category
+    title: str
+    # What the import does with it (in a dry run, what it would do).
+    action: Literal["create", "replace", "skip", "reject"]
+    exists: bool  # the category already has it
+    existing_title: str | None = None  # only of an item the caller can read
+    reason: str | None = None  # why it is skipped or rejected
+
+
+class ImportSource(BaseModel):
+    """The category as the file describes it."""
+
+    slug: str
+    name: str
+    code: str
+
+
+class ImportCategoryOut(BaseModel):
+    """The category the items go to."""
+
+    slug: str
+    code: str
+    name: str | None  # null when the caller is not told about an existing category
+    exists: bool
+    problem: str | None = None  # why nothing can be imported there (dry run only)
+
+
+class CategoryImportOut(BaseModel):
+    dry_run: bool
+    source: ImportSource
+    category: ImportCategoryOut
+    items: list[ImportItemOut]
+    create: int
+    replace: int
+    skip: int
+    reject: int
+
+
+class ImportLinkIn(StrictIn):
+    slug: str | None = Field(default=None, max_length=100, description="Category to import into. The file's own slug when missing.")
+    name: str | None = Field(default=None, max_length=500, description="Name of the category if it is created. The file's own name when missing.")
+    code: str | None = Field(default=None, max_length=20, description="Code prefix of the category if it is created. The file's own when missing.")
+    existing: Literal["skip", "replace"] = Field(default="skip", description="What to do with flows the category already has.")
+    dry_run: bool = Field(default=False, description="Change nothing; the upload answers what the import would do.")
+
+
+class TransferLinkOut(BaseModel):
+    path: str  # relative to this API; holds the link's secret
+    method: str
+    expires_at: datetime
 
 
 class ActivityDay(BaseModel):
@@ -298,12 +355,45 @@ class FlowsSizeOut(BaseModel):
 _CURRENT = ["f.status = 'active'", "c.archived_at IS NULL"]
 
 
+def first_error(exc: ValidationError) -> str:
+    error = exc.errors()[0]
+    field = ".".join(str(p) for p in error["loc"])
+    return f"{field}: {error['msg']}" if field else error["msg"]
+
+
+# The body of an import, which FastAPI cannot tell from the signature.
+ZIP_BODY = {
+    "requestBody": {
+        "required": True,
+        "content": {"application/zip": {"schema": {"type": "string", "format": "binary"}}},
+    }
+}
+
+
+async def read_zip_body(request: Request) -> transfer.Package:
+    data = bytearray()
+    async for chunk in request.stream():
+        data += chunk
+        if len(data) > transfer.MAX_ZIP_BYTES:
+            raise HTTPException(
+                status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                detail=f"the file is larger than {transfer.MAX_ZIP_BYTES // (1024 * 1024)} MB",
+            )
+    try:
+        return await asyncio.to_thread(transfer.read_zip, bytes(data))
+    except transfer.TooLargeError as exc:
+        raise HTTPException(status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, detail=str(exc)) from exc
+    except transfer.TransferError as exc:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)) from exc
+
+
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         require_api_token(settings.api_token)
+        links.install_redaction()
         pool = await create_pool(settings)
         redis_client = create_redis(settings)
         applied = await apply_migrations(pool, settings)
@@ -882,6 +972,416 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             *params,
         )
         return [dict(r) for r in rows if principal.category_allowed(r["slug"])]
+
+    # ---------------------------------------------------------------- category export / import
+
+    async def find_exportable(pool: asyncpg.Pool, principal: Principal, slug: str) -> asyncpg.Record:
+        require_category_allowed(principal, slug)
+        params: list[Any] = []
+        listed = listed_condition(principal, params)
+        params.append(slug)
+        category = await pool.fetchrow(
+            f"SELECT c.id, c.slug, c.code, c.name, c.description FROM flow_categories c "
+            f"WHERE c.slug = ${len(params)}{f' AND {listed}' if listed else ''}",
+            *params,
+        )
+        if category is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"category '{slug}' not found")
+        return category
+
+    @app.get(
+        "/categories/{slug}/export",
+        response_class=Response,
+        responses={200: {"content": {"application/zip": {}}, "description": "The .zip file."}},
+        tags=["Categories"],
+        summary="Export a category",
+        description=(
+            "Downloads a .zip with `category.json` and one YAML file per flow you can read. "
+            "Only current versions: no history, no runs and no archived flows."
+        ),
+    )
+    async def export_category(
+        slug: Annotated[str, Path(description="Slug of the category.")],
+        pool: Annotated[asyncpg.Pool, Depends(get_pool)],
+        principal: Annotated[Principal, Depends(require_scope("read"))],
+    ):
+        category = await find_exportable(pool, principal, slug)
+        params = [category["id"]]
+        filters = ["c.id = $1", "f.status = 'active'"]
+        owned = read_condition(principal, params)
+        if owned:
+            filters.append(owned)
+        source = (
+            "FROM flow_definitions f JOIN flow_categories c ON c.id = f.category_id "
+            "JOIN flow_definition_versions v ON v.definition_id = f.id AND v.version_number = f.current_version "
+            f"WHERE {' AND '.join(filters)}"
+        )
+        size = await pool.fetchrow(f"SELECT count(*) AS n, coalesce(sum(char_length(v.yaml_content)), 0) AS chars {source}", *params)
+        try:
+            if size["n"] > transfer.MAX_ITEMS or size["chars"] > transfer.MAX_TOTAL_BYTES:
+                raise transfer.too_large(f"{size['n']} flows and {size['chars']} characters")
+            rows = await pool.fetch(
+                f"SELECT f.code, f.name, v.yaml_content {source} ORDER BY length(f.code), f.code", *params
+            )
+            manifest = {key: category[key] for key in ("slug", "code", "name", "description")}
+            data = await asyncio.to_thread(
+                transfer.build_zip, manifest, [(r["code"], r["name"], r["yaml_content"]) for r in rows]
+            )
+        except transfer.TooLargeError as exc:
+            raise HTTPException(status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, detail=str(exc)) from exc
+        return Response(
+            data,
+            media_type="application/zip",
+            headers={"Content-Disposition": f'attachment; filename="{transfer.download_name(slug)}"'},
+        )
+
+    async def plan_flow(
+        conn: asyncpg.Connection,
+        principal: Principal,
+        category: asyncpg.Record | None,
+        slug: str,
+        source_code: str,
+        code_prefix: str,
+        item: transfer.Item,
+        taken: set[str],
+        existing: str,
+        *,
+        lock: bool,
+    ) -> tuple[dict[str, Any], UUID | None, Any]:
+        """What importing `item` does, the id of the flow it replaces and its parsed YAML. A
+        flow keeps its number; its prefix becomes that of the category it goes to."""
+        out: dict[str, Any] = {"identifier": item.identifier, "title": item.title, "exists": False}
+
+        def reject(reason: str) -> tuple[dict[str, Any], None, None]:
+            return {**out, "action": "reject", "reason": reason}, None, None
+
+        if item.error is not None:
+            return reject(item.error)
+        try:
+            parsed = await asyncio.to_thread(validate_submitted_flow_yaml, item.text)
+        except InvalidFlowSchemaError as exc:
+            # without the lines of the file a YAML error quotes
+            return reject(" ".join(line.strip() for line in str(exc).splitlines() if not line.startswith("    "))[:300])
+        except Exception:  # a hostile file must not take the whole import down
+            return reject("invalid YAML")
+        out["title"] = parsed.metadata.name
+
+        def numbered(prefix: str) -> re.Match[str] | None:
+            return re.fullmatch(rf"{re.escape(prefix)}-([0-9]{{1,9}})", item.identifier)
+
+        recoded = False
+        if source_code and (match := numbered(source_code)):
+            code = f"{code_prefix}-{match.group(1)}"
+            recoded = code != item.identifier
+            valid = True
+        else:
+            code = item.identifier
+            valid = numbered(code_prefix) is not None
+        out["code"] = code
+        if code in taken:
+            return reject(f"two items of the file would get the code '{code}'")
+        taken.add(code)
+
+        found = await conn.fetchrow(
+            f"SELECT id, category_id FROM flow_definitions WHERE code = $1{' FOR UPDATE' if lock else ''}", code
+        )
+        if found is None:
+            # A new flow only takes a code of its own category's prefix (as when one is created).
+            if not valid:
+                return reject(f"its code is not '{code_prefix}-<number>'")
+            return {**out, "action": "create"}, None, parsed
+        out["exists"] = True
+        if category is None or found["category_id"] != category["id"]:
+            return reject(f"a flow with code '{code}' already exists in another category")
+        params: list[Any] = [found["id"]]
+        filters = ["f.id = $1"]
+        owned = read_condition(principal, params)
+        if owned:
+            filters.append(owned)
+        visible = await conn.fetchrow(
+            "SELECT f.name, f.status, f.owner_user_id FROM flow_definitions f "
+            f"JOIN flow_categories c ON c.id = f.category_id WHERE {' AND '.join(filters)}",
+            *params,
+        )
+        if visible is None:
+            return reject(f"the code '{code}' is already taken in the category")
+        out["existing_title"] = visible["name"]
+        if recoded and visible["name"] != parsed.metadata.name:
+            return reject(f"'{code}' is a different flow in this category")
+        if existing == "skip":
+            return {**out, "action": "skip", "reason": "already exists"}, None, None
+        try:
+            require_writable(principal, visible["owner_user_id"], slug)
+        except HTTPException:
+            return reject("only its owner can replace it")
+        if visible["status"] == "archived":
+            return reject("the existing flow is archived - restore it first")
+        return {**out, "action": "replace"}, found["id"], parsed
+
+    @app.post(
+        "/categories/import",
+        response_model=CategoryImportOut,
+        openapi_extra=ZIP_BODY,
+        tags=["Categories"],
+        summary="Import a category",
+        description=(
+            "Imports the .zip of a category export, sent as the request body (`application/zip`). "
+            "The flows go to the category with the file's slug, or `slug`; it is created if it does "
+            "not exist, and an existing one is not changed. Flows keep their number, with the code "
+            "prefix of that category. Imported flows belong to you. With `existing=replace`, yours "
+            "get the file's definition as a new version. Use `dry_run=true` to see what would happen. "
+            "What cannot be imported is listed with its reason; the rest is saved in one transaction."
+        ),
+    )
+    async def import_category(
+        request: Request,
+        pool: Annotated[asyncpg.Pool, Depends(get_pool)],
+        creator: Annotated[str, Depends(created_by_name)],
+        principal: Annotated[Principal, Depends(require_scope("write"))],
+        dry_run: Annotated[bool, Query(description="Change nothing; answer what the import would do.")] = False,
+        slug: Annotated[str | None, Query(max_length=100, description="Category to import into. The file's own slug when missing.")] = None,
+        name: Annotated[str | None, Query(max_length=500, description="Name of the category if it is created. The file's own name when missing.")] = None,
+        code: Annotated[str | None, Query(max_length=20, description="Code prefix of the category if it is created. The file's own when missing.")] = None,
+        existing: Annotated[Literal["skip", "replace"], Query(description="What to do with flows the category already has.")] = "skip",
+    ):
+        package = await read_zip_body(request)
+        meta = package.category
+        source = {key: str(meta.get(key) or "")[:500] for key in ("slug", "code", "name")}
+        target = slug if slug is not None else source["slug"]
+
+        async with pool.acquire() as conn:
+            async with conn.transaction():
+                problem: tuple[int, str] | None = None
+                category: asyncpg.Record | None = None
+                shown_name: str | None = None
+                prefix = (code if code is not None else source["code"]).upper()
+                new: CategoryCreate | None = None
+                if not principal.category_allowed(target):
+                    problem = (403, f"token '{principal.name}' is not allowed to access category '{target}'")
+                elif not all(transfer.storable(v) for v in (target, name or "", prefix)):
+                    problem = (422, "the slug, name or code has characters that cannot be stored")
+                else:
+                    category = await conn.fetchrow(
+                        "SELECT id, slug, code, name, archived_at FROM flow_categories WHERE slug = $1"
+                        f"{'' if dry_run else ' FOR UPDATE'}",
+                        target,
+                    )
+                    if category is None:
+                        try:
+                            new = CategoryCreate(
+                                slug=target,
+                                code=prefix,
+                                name=name if name is not None else meta.get("name"),
+                                description=meta.get("description"),
+                            )
+                            shown_name = new.name
+                            if "/" in target or "/" in prefix:
+                                problem = (422, "the slug and the code cannot contain '/'")
+                            else:
+                                await require_unreserved(conn, principal, target)
+                                if await conn.fetchval("SELECT EXISTS (SELECT 1 FROM flow_categories WHERE code = $1)", prefix):
+                                    problem = (409, f"the code '{prefix}' belongs to another category - choose another one")
+                        except ValidationError as exc:
+                            problem = (422, first_error(exc))
+                        except HTTPException as exc:
+                            problem = (exc.status_code, exc.detail)
+                    else:
+                        prefix = category["code"]
+                        params: list[Any] = [category["id"]]
+                        listed = listed_condition(principal, params)
+                        if not listed or await conn.fetchval(
+                            f"SELECT EXISTS (SELECT 1 FROM flow_categories c WHERE c.id = $1 AND {listed})", *params
+                        ):
+                            shown_name = category["name"]
+                        if category["archived_at"] is not None:
+                            problem = (409, f"category '{target}' is archived - restore it before importing into it")
+
+                if problem and not dry_run:
+                    raise HTTPException(status_code=problem[0], detail=problem[1])
+
+                category_id = category["id"] if category else None
+                if new is not None and not dry_run:
+                    category_id = await conn.fetchval(
+                        "INSERT INTO flow_categories (slug, code, name, description, created_by_user_id) "
+                        "VALUES ($1, $2, $3, $4, $5) ON CONFLICT DO NOTHING RETURNING id",
+                        new.slug,
+                        new.code,
+                        new.name,
+                        new.description,
+                        principal.user_id,
+                    )
+                    if category_id is None:
+                        raise HTTPException(status_code=409, detail=f"category slug '{target}' or code '{prefix}' already exists")
+
+                items: list[dict[str, Any]] = []
+                taken: set[str] = set()
+                for item in [] if problem else package.items:
+                    out, replaced, parsed = await plan_flow(
+                        conn, principal, category, target, source["code"], prefix, item, taken, existing,
+                        lock=not dry_run,
+                    )
+                    if not dry_run and out["action"] == "create":
+                        definition_id = await conn.fetchval(
+                            "INSERT INTO flow_definitions (category_id, code, name, description, created_by, owner_user_id) "
+                            "VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT (code) DO NOTHING RETURNING id",
+                            category_id,
+                            out["code"],
+                            parsed.metadata.name,
+                            parsed.metadata.description,
+                            creator,
+                            principal.user_id,
+                        )
+                        if definition_id is None:  # saved by someone else meanwhile
+                            out |= {"action": "reject", "exists": True, "reason": f"the code '{out['code']}' is already taken"}
+                        else:
+                            await conn.execute(
+                                "INSERT INTO flow_definition_versions (definition_id, version_number, yaml_content) "
+                                "VALUES ($1, 1, $2)",
+                                definition_id,
+                                item.text,
+                            )
+                    elif not dry_run and out["action"] == "replace":
+                        version = await conn.fetchval(
+                            "UPDATE flow_definitions SET current_version = current_version + 1, name = $1, "
+                            "description = $2, updated_at = now() WHERE id = $3 RETURNING current_version",
+                            parsed.metadata.name,
+                            parsed.metadata.description,
+                            replaced,
+                        )
+                        await conn.execute(
+                            "INSERT INTO flow_definition_versions (definition_id, version_number, yaml_content) "
+                            "VALUES ($1, $2, $3)",
+                            replaced,
+                            version,
+                            item.text,
+                        )
+                    items.append(out)
+
+        return {
+            "dry_run": dry_run,
+            "source": source,
+            "category": {
+                "slug": target,
+                "code": prefix,
+                "name": shown_name,
+                "exists": category is not None,
+                "problem": problem[1] if problem else None,
+            },
+            "items": items,
+            **{action: sum(i["action"] == action for i in items) for action in ("create", "replace", "skip", "reject")},
+        }
+
+    # ---------------------------------------------------------------- temporary export / import links
+
+    def caller_hash(request: Request) -> str:
+        return hash_token(request.headers["authorization"][len("Bearer ") :])
+
+    async def use_link(
+        request: Request, pool: asyncpg.Pool, secret: str, action: str, scope: str
+    ) -> tuple[Principal, dict[str, Any]]:
+        """Who made the link, checked as of now, and what it was made for."""
+        dead = HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="this link does not work: it was used, has expired or never existed",
+        )
+        link = await links.consume(pool, secret, action)
+        if link is None:
+            raise dead
+        try:
+            principal = await principal_for(request, link[0])
+        except HTTPException as exc:
+            if exc.status_code == status.HTTP_401_UNAUTHORIZED:
+                raise dead from exc
+            raise
+        if not principal.has_scope(scope):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=f"token '{principal.name}' is missing required scope '{scope}'",
+            )
+        return principal, link[1]
+
+    @app.post(
+        "/categories/{slug}/export-link",
+        response_model=TransferLinkOut,
+        tags=["Categories"],
+        summary="Make an export link",
+        description=(
+            "Makes a temporary link that downloads the category's export without a token. It works "
+            "once, for 10 minutes, and only while the token that made it does."
+        ),
+    )
+    async def create_export_link(
+        slug: Annotated[str, Path(description="Slug of the category.")],
+        request: Request,
+        pool: Annotated[asyncpg.Pool, Depends(get_pool)],
+        principal: Annotated[Principal, Depends(require_scope("read"))],
+    ):
+        await find_exportable(pool, principal, slug)
+        secret, expires = await links.create(pool, caller_hash(request), "export", {"slug": slug})
+        return {"path": f"/transfers/{secret}", "method": "GET", "expires_at": expires}
+
+    @app.post(
+        "/categories/import-link",
+        response_model=TransferLinkOut,
+        tags=["Categories"],
+        summary="Make an import link",
+        description=(
+            "Makes a temporary link that takes the .zip of an export with `PUT`, without a token, and "
+            "imports it with these options. It works once, for 10 minutes, and only while the token "
+            "that made it does."
+        ),
+    )
+    async def create_import_link(
+        body: ImportLinkIn,
+        request: Request,
+        pool: Annotated[asyncpg.Pool, Depends(get_pool)],
+        creator: Annotated[str, Depends(created_by_name)],
+        principal: Annotated[Principal, Depends(require_scope("write"))],
+    ):
+        if body.slug is not None:
+            require_category_allowed(principal, body.slug)
+        params = {**body.model_dump(), "creator": creator}
+        secret, expires = await links.create(pool, caller_hash(request), "import", params)
+        return {"path": f"/transfers/{secret}", "method": "PUT", "expires_at": expires}
+
+    @app.get(
+        "/transfers/{token}",
+        response_class=Response,
+        responses={200: {"content": {"application/zip": {}}, "description": "The .zip file."}},
+        tags=["Categories"],
+        summary="Download through a link",
+        description="Downloads the export a link was made for. Needs no token: the link is the credential.",
+    )
+    async def download_through_link(
+        token: Annotated[str, Path(description="Secret of the link.")],
+        request: Request,
+        pool: Annotated[asyncpg.Pool, Depends(get_pool)],
+    ):
+        principal, params = await use_link(request, pool, token, "export", "read")
+        response = await export_category(params["slug"], pool, principal)
+        response.headers["Cache-Control"] = "no-store"
+        return response
+
+    @app.put(
+        "/transfers/{token}",
+        response_model=CategoryImportOut,
+        openapi_extra=ZIP_BODY,
+        tags=["Categories"],
+        summary="Upload through a link",
+        description=(
+            "Imports the .zip sent as the request body, with the options the link was made with, and "
+            "answers what was done. Needs no token: the link is the credential."
+        ),
+    )
+    async def upload_through_link(
+        token: Annotated[str, Path(description="Secret of the link.")],
+        request: Request,
+        pool: Annotated[asyncpg.Pool, Depends(get_pool)],
+    ):
+        principal, params = await use_link(request, pool, token, "import", "write")
+        return await import_category(
+            request, pool, params["creator"], principal, dry_run=params["dry_run"], slug=params["slug"], name=params["name"], code=params["code"], existing=params["existing"]
+        )
 
     # ---------------------------------------------------------------- flow definitions: validate/create/read/list
 

@@ -16,6 +16,8 @@ The `flow_*` tools, to define flows and to run them.
 | `flow_delete` | Deletes a flow with its versions and runs |
 | `flow_categories` | Lists the categories |
 | `flow_create_category` | Creates one: `slug`, `code`, `name` and optionally `description` |
+| `flow_export_category` | Exports a category as a `.zip` and hands over the file or a link |
+| `flow_import_category` | Imports that `.zip`, with `dry_run` to see first what would happen |
 
 ## Running a flow
 
@@ -28,3 +30,7 @@ The `flow_*` tools, to define flows and to run them.
 | `flow_abort` | Ends the run for good |
 
 The assistant keeps the `run_id` to resume a run later. It should follow a run with `flow_next` and not by reading the definition ahead.
+
+## Export and import
+
+`flow_export_category` and `flow_import_category` work like [the document ones](/docs/agents/document-tools#export-and-import).

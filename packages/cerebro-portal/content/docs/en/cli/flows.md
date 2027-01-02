@@ -11,6 +11,15 @@ cerebro flow category unarchive <slug>
 cerebro flow category create <slug> <code> [--name TEXT] [--description TEXT]
 ```
 
+## Export and import a category
+
+```bash
+cerebro flow category export <slug> [--output FILE] [--force]
+cerebro flow category import <file> [--slug SLUG] [--name TEXT] [--code CODE] [--existing skip|replace] [--dry-run]
+```
+
+`export` writes `<slug>.zip`, or `--output`, and does not overwrite a file without `--force`. `import` uses the identifier and name in the file unless you give others, and skips what already exists unless you add `--existing replace`. With `--dry-run` it only says what it would do. See [the rules](/docs/concepts/categories#export-and-import).
+
 ## Flows
 
 ```bash

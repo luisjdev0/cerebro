@@ -46,13 +46,13 @@
 # cerebro-mcp, so that OAuth discovery announces https behind a TLS proxy without any setting.
 # It only shapes the URLs in the answer to whoever sent it.
 {
-	# A calendar feed carries its only credential in the path, and the return of a provider sign-in its
+	# A calendar feed and a temporary export or import link carry their only credential in the path, and the return of a provider sign-in its
 	# code in the query: both kept out of anything Caddy logs.
 	log {
 		format filter {
 			wrap console
 			fields {
-				request>uri regexp "(/feed/)[A-Za-z0-9_%-]+|(/oauth/callback\?).*" "$1$2[redacted]"
+				request>uri regexp "(/feed/|/transfers/)[A-Za-z0-9_%-]+|(/oauth/callback\?).*" "$1$2[redacted]"
 			}
 		}
 	}
@@ -212,7 +212,7 @@
 	# /docs is two things: the documentation site (cerebro-portal, the catch-all below) and the
 	# legacy alias of the docs API. Only the API's own top-level routes go to the API, so a new
 	# one must be added here, and no section of the site may take one of these names.
-	@docs_api path /docs/health /docs/stats /docs/size /docs/activity /docs/categories /docs/categories/* /docs/documents /docs/documents/* /docs/openapi.json
+	@docs_api path /docs/health /docs/stats /docs/size /docs/activity /docs/categories /docs/categories/* /docs/documents /docs/documents/* /docs/transfers /docs/transfers/* /docs/openapi.json
 	handle @docs_api {
 		import content_body
 		uri strip_prefix /docs

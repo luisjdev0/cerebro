@@ -13,6 +13,15 @@ cerebro docs category unarchive <slug>
 cerebro docs category delete <slug> [--force]
 ```
 
+## Exportar e importar una categoría {#export-and-import-a-category}
+
+```bash
+cerebro docs category export <slug> [--output FILE] [--force]
+cerebro docs category import <file> [--slug SLUG] [--name TEXT] [--existing skip|replace] [--dry-run]
+```
+
+`export` escribe `<slug>.zip`, o `--output`, y no sobrescribe un archivo sin `--force`. `import` usa el identificador y el nombre del archivo salvo que des otros, y omite lo que ya existe salvo `--existing replace`. Con `--dry-run` solo dice qué haría. Consulta [las reglas](/docs/concepts/categories#export-and-import).
+
 ## Leer {#read}
 
 ```bash

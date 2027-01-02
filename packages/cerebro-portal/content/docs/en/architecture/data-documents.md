@@ -1,6 +1,6 @@
 # Documents schema {#data-documents}
 
-Owned by `cerebro-docs`. Migrations: `packages/cerebro-docs/db/migrations/` (`001` to `007`), applied by `cerebro_docs.db.apply_migrations`. `004_search.sql` creates the `unaccent` extension and the text search configuration `cerebro_docs.search` (`simple` plus accent folding and Spanish stemming) that the search vector and the queries use.
+Owned by `cerebro-docs`. Migrations: `packages/cerebro-docs/db/migrations/` (`001` to `008`), applied by `cerebro_docs.db.apply_migrations`. `004_search.sql` creates the `unaccent` extension and the text search configuration `cerebro_docs.search` (`simple` plus accent folding and Spanish stemming) that the search vector and the queries use.
 
 ## Diagram {#diagram}
 
@@ -50,6 +50,14 @@ erDiagram
     text old_category
     text old_slug
     uuid document_id FK
+    timestamptz created_at
+  }
+  transfer_links {
+    text token_hash PK
+    text caller_hash
+    text action
+    jsonb params
+    timestamptz expires_at
     timestamptz created_at
   }
 ```
@@ -152,6 +160,27 @@ Old addresses of moved documents.
 **Lifecycle.** Upserted when a document changes slug or category. A redirect that leads to someone else's document is not taken over. A real document at that address wins over the redirect.
 
 **Code.** `replace_document`, `update_category`; read by `get_document`.
+
+### `cerebro_docs.transfer_links` {#transfer_links}
+
+Temporary links to export or import a category without the token of whoever asks for them.
+
+| Column | Type | Null | Default | Meaning |
+|---|---|---|---|---|
+| `token_hash` | `text` | no | none | Hash of the link's secret; the secret is not stored. Primary key. |
+| `caller_hash` | `text` | no | none | Hash of the token that asked for the link; resolved again when it is used. |
+| `action` | `text` | no | none | `export` or `import`. |
+| `params` | `jsonb` | no | none | Options fixed when the link was made. |
+| `expires_at` | `timestamptz` | no | none | When it stops working (10 minutes later). |
+| `created_at` | `timestamptz` | no | `now()` | Creation time. |
+
+**Constraints and indexes.**
+
+- `PRIMARY KEY (token_hash)`; `CHECK` on `action`.
+
+**Lifecycle.** The row is deleted when the link is used (it works once). Expired ones are deleted when another is made.
+
+**Code.** `links.py`.
 
 ### `cerebro_docs.api_tokens` {#api_tokens}
 

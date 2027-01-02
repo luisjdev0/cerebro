@@ -48,6 +48,8 @@ def described(service: str) -> tuple[dict[str, str], dict[str, str], dict[str, s
                 if not parameter.get("description"):
                     undocumented[f"{key}.{parameter['name']}"] = where
             for content in operation.get("requestBody", {}).get("content", {}).values():
+                if "$ref" not in content["schema"]:  # a file as the whole body: no fields
+                    continue
                 name = content["schema"]["$ref"].rsplit("/", 1)[-1]
                 for field, schema in spec["components"]["schemas"][name]["properties"].items():
                     fields[f"fields.{name}.{field}"] = where

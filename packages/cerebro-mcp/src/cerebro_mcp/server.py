@@ -31,9 +31,12 @@ Startup:
 
 from __future__ import annotations
 
+import os
+import re
 import time
 from collections.abc import Callable
 from inspect import cleandoc
+from pathlib import Path
 from typing import Any, Literal
 
 from cerebro_clients import (
@@ -331,6 +334,174 @@ def content_size(module: str | None = None, scope: str | None = None, top: int =
             return {"error": error}
         result[name] = {"error": error}
     return result
+
+
+# =============================================================================== category export / import
+
+# The .zip never goes through the model: over stdio these tools read and write a file on the
+# person's machine; over HTTP, where the server has none of their files, they make a single-use
+# link that the person (or the agent, with curl) downloads from or uploads to.
+
+_MAX_ZIP_BYTES = 15 * 1024 * 1024  # what the API takes
+_REPORTED_ITEMS = 100
+_NO_FILES = "This server cannot reach your files: leave `path` out to get a temporary link."
+
+
+def _link_url(module: str, path: str) -> str:
+    """The link as seen from outside: CEREBRO_PUBLIC_URL, else what the request came through."""
+    base = os.environ.get("CEREBRO_PUBLIC_URL", "").strip()
+    if not base:
+        headers = _request_headers()
+        headers = headers if headers is not None else {}
+        host = (headers.get("x-forwarded-host") or headers.get("host") or "").split(",")[0].strip()
+        proto = (headers.get("x-forwarded-proto") or "http").split(",")[0].strip()
+        base = f"{proto}://{host}"
+    return f"{base.rstrip('/')}/api/{module}{path}"
+
+
+def _category_call(service: str, call: Callable[[], dict[str, Any]]) -> dict[str, Any]:
+    try:
+        return call()
+    except CerebroConnectionError as exc:
+        return {"error": _connection_error_message(service, exc)}
+    except CerebroAPIError as exc:
+        if exc.status_code == 401:
+            return {"error": _auth_error_message(service, exc)}
+        return {"error": _http_error_message(service, exc)}
+    except OSError as exc:
+        return {"error": f"Could not use the file: {exc}"}
+
+
+def _export_category(client: Any, module: str, slug: str, path: str | None, overwrite: bool) -> dict[str, Any]:
+    file_name = (re.sub(r"[^A-Za-z0-9._-]+", "-", slug).strip("-.") or "category")[:100] + ".zip"
+
+    def link() -> dict[str, Any]:
+        made = client.create_export_link(slug)
+        url = _link_url(module, made["path"])
+        return {
+            "download_url": url,
+            "expires_at": made["expires_at"],
+            "command": f"curl -fsS -o '{file_name}' '{url}'",
+            "note": "Works once, for 10 minutes. Give the person the link, or download it for them.",
+        }
+
+    def write() -> dict[str, Any]:
+        if path:
+            dest = Path(path).expanduser()
+        else:
+            downloads = Path.home() / "Downloads"
+            dest = (downloads if downloads.is_dir() else Path.home()) / file_name
+        dest = dest.absolute()
+        if dest.suffix.lower() != ".zip":
+            return {"error": "`path` must end in .zip"}
+        if dest.exists() and not overwrite:
+            return {"error": f"'{dest}' already exists: choose another `path` or pass overwrite=true"}
+        client.export_category(slug, dest)
+        return {"path": str(dest), "size_bytes": dest.stat().st_size}
+
+    if HTTP_MODE:
+        return {"error": _NO_FILES} if path else _category_call(f"cerebro-{module}", link)
+    return _category_call(f"cerebro-{module}", write)
+
+
+def _import_report(result: dict[str, Any]) -> dict[str, Any]:
+    """The import's answer, bounded: what was rejected first."""
+    items = sorted(result["items"], key=lambda i: i["action"] != "reject")
+    report = {key: result[key] for key in ("dry_run", "category", "create", "replace", "skip", "reject")}
+    report["items"] = [
+        {key: item[key] for key in ("identifier", "code", "action", "reason") if item.get(key)}
+        for item in items[:_REPORTED_ITEMS]
+    ]
+    if len(items) > _REPORTED_ITEMS:
+        report["more_items"] = len(items) - _REPORTED_ITEMS
+    return report
+
+
+def _import_category(client: Any, module: str, path: str | None, options: dict[str, Any]) -> dict[str, Any]:
+    def link() -> dict[str, Any]:
+        made = client.create_import_link(**options)
+        url = _link_url(module, made["path"])
+        return {
+            "upload_url": url,
+            "method": "PUT",
+            "expires_at": made["expires_at"],
+            "command": f"curl -sS -X PUT -H 'Content-Type: application/zip' --data-binary @FILE.zip '{url}'",
+            "note": "Works once, for 10 minutes. The answer to the upload is the import report.",
+        }
+
+    def read() -> dict[str, Any]:
+        if not path:
+            return {"error": "`path` of the .zip is required"}
+        source = Path(path).expanduser()
+        if source.suffix.lower() != ".zip" or not source.is_file():
+            return {"error": "`path` must be an existing .zip file"}
+        if source.stat().st_size > _MAX_ZIP_BYTES:
+            return {"error": f"the file is larger than {_MAX_ZIP_BYTES // (1024 * 1024)} MB"}
+        with source.open("rb") as handle:
+            data = handle.read(_MAX_ZIP_BYTES + 1)
+        if not data.startswith(b"PK"):
+            return {"error": "that file is not a .zip"}
+        return _import_report(client.import_category(data, **options))
+
+    if HTTP_MODE:
+        return {"error": _NO_FILES} if path else _category_call(f"cerebro-{module}", link)
+    return _category_call(f"cerebro-{module}", read)
+
+
+@_tool
+def docs_export_category(slug: str, path: str | None = None, overwrite: bool = False) -> dict[str, Any]:
+    """Exports a document category (what you can read) to a .zip for the person, without its
+    content passing through you: returns a file path (local server) or a single-use download link.
+
+    Args:
+        path: .zip to write (local server only; default: Downloads or home).
+    """
+    return _export_category(_docs, "docs", slug, path, overwrite)
+
+
+@_tool
+def docs_import_category(
+    path: str | None = None,
+    slug: str | None = None,
+    name: str | None = None,
+    existing: Literal["skip", "replace"] = "skip",
+    dry_run: bool = False,
+) -> dict[str, Any]:
+    """Imports a category export (.zip; do not open it yourself). Local server: reads `path`.
+    Remote: returns a single-use upload link, whose answer is the report. Try dry_run first.
+
+    Args:
+        path: the .zip (local server only).
+        slug: target category (default: the file's; created if missing).
+        existing: `replace` overwrites yours (history kept); only if the person asks.
+    """
+    options = {"slug": slug, "name": name, "existing": existing, "dry_run": dry_run}
+    return _import_category(_docs, "docs", path, options)
+
+
+@_tool
+def flow_export_category(slug: str, path: str | None = None, overwrite: bool = False) -> dict[str, Any]:
+    """Exports a flow category to a .zip, as docs_export_category does."""
+    return _export_category(_flows, "flows", slug, path, overwrite)
+
+
+@_tool
+def flow_import_category(
+    path: str | None = None,
+    slug: str | None = None,
+    name: str | None = None,
+    code: str | None = None,
+    existing: Literal["skip", "replace"] = "skip",
+    dry_run: bool = False,
+) -> dict[str, Any]:
+    """Imports a flow category export (.zip), as docs_import_category does. Flows keep their
+    number under the target's code.
+
+    Args:
+        code: code prefix of a new category (if the file's is taken).
+    """
+    options = {"slug": slug, "name": name, "code": code, "existing": existing, "dry_run": dry_run}
+    return _import_category(_flows, "flows", path, options)
 
 
 # =============================================================================== planner_*

@@ -8,6 +8,10 @@ Define flows, see their diagrams and follow their runs.
 
 **Archive** takes a category and its flows out of lists; no flow is added, changed or started in it, and runs in progress go on. **Archived**, above the list, shows the archived ones with **Restore**. Only its creator or an administrator can do either.
 
+## Export and import a category
+
+In a category's panel, **Export** downloads its `.zip`. **Import**, next to **New category**, opens a panel: choose the `.zip`, see which flows are new, which are already there and which cannot be imported, change the name or identifier if you want (an identifier that exists adds to that category), choose to skip or replace what is already there, and confirm. Nothing changes until you do. See [what the file holds and who can import it](/docs/concepts/categories#export-and-import).
+
 ## The flow list
 
 **Flows › Flows** can be searched by name, code or description and filtered by category. **Archived** lists the flows archived one by one, each with **Restore**.

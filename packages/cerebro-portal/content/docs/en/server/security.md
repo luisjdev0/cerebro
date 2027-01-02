@@ -12,6 +12,7 @@ What protects an instance and what you have to take care of.
 - Memory rejects content that looks like a secret. Documents and flows are not filtered.
 - Changing a password closes the sessions of that user; changing `ADMIN_PASSWORD` closes those of the master user.
 - No service starts when the root token is missing, short or a placeholder.
+- [Exporting or importing a category](/docs/agents/document-tools#export-and-import) from a remote connector uses links that work once, for 10 minutes, without a token. Only a hash of each link is stored, and the gateway and the services leave it out of their logs. If your own proxy sits in front, leave the paths under `/api/docs/transfers/` and `/api/flows/transfers/` out of its logs too.
 - The portal and this site load nothing from other origins (`Content-Security-Policy`).
 
 This documentation at `/docs`, its API reference included, and the OpenAPI document of each service are public. The data behind them is not.

@@ -1,6 +1,6 @@
 # Flows schema {#data-flows}
 
-Owned by `cerebro-flows`. Migrations: `packages/cerebro-flows/db/migrations/` (`001` to `006`), applied by `cerebro_flows.db.apply_migrations`. The current step of a run is not here but in [Redis](/docs/architecture/data-model#redis).
+Owned by `cerebro-flows`. Migrations: `packages/cerebro-flows/db/migrations/` (`001` to `008`), applied by `cerebro_flows.db.apply_migrations`. The current step of a run is not here but in [Redis](/docs/architecture/data-model#redis).
 
 ## Diagram {#diagram}
 
@@ -58,6 +58,14 @@ erDiagram
     jsonb payload
     timestamptz created_at
     bigint seq
+  }
+  transfer_links {
+    text token_hash PK
+    text caller_hash
+    text action
+    jsonb params
+    timestamptz expires_at
+    timestamptz created_at
   }
 ```
 
@@ -177,6 +185,27 @@ The audit trail of a run.
 **Lifecycle.** Append only.
 
 **Code.** `engine._log_event`; `api.py` (`run_events`, `get_logs`).
+
+### `cerebro_flows.transfer_links` {#transfer_links}
+
+Temporary links to export or import a category without the token of whoever asks for them.
+
+| Column | Type | Null | Default | Meaning |
+|---|---|---|---|---|
+| `token_hash` | `text` | no | none | Hash of the link's secret; the secret is not stored. Primary key. |
+| `caller_hash` | `text` | no | none | Hash of the token that asked for the link; resolved again when it is used. |
+| `action` | `text` | no | none | `export` or `import`. |
+| `params` | `jsonb` | no | none | Options fixed when the link was made. |
+| `expires_at` | `timestamptz` | no | none | When it stops working (10 minutes later). |
+| `created_at` | `timestamptz` | no | `now()` | Creation time. |
+
+**Constraints and indexes.**
+
+- `PRIMARY KEY (token_hash)`; `CHECK` on `action`.
+
+**Lifecycle.** The row is deleted when the link is used (it works once). Expired ones are deleted when another is made.
+
+**Code.** `links.py`.
 
 ### `cerebro_flows.api_tokens` {#api_tokens}
 

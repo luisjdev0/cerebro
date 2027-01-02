@@ -10,6 +10,7 @@ optional `q`, instead of two separate methods.
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any
 
 import httpx
@@ -86,6 +87,50 @@ class DocsClient(BaseClient):
         if hidden is not None:
             body["hidden"] = hidden
         return self._request("PATCH", f"/categories/{slug}", json=body).json()
+
+    def create_export_link(self, slug: str) -> dict[str, Any]:
+        """A single-use link that downloads the export without a token: `path`, `expires_at`."""
+        return self._request("POST", f"/categories/{slug}/export-link").json()
+
+    def create_import_link(
+        self,
+        *,
+        slug: str | None = None,
+        name: str | None = None,
+        existing: str = "skip",
+        dry_run: bool = False,
+    ) -> dict[str, Any]:
+        """A single-use link that takes the `.zip` with `PUT` and imports it with these options."""
+        body = {"slug": slug, "name": name, "existing": existing, "dry_run": dry_run}
+        return self._request("POST", "/categories/import-link", json=body).json()
+
+    def export_category(self, slug: str, dest: Path) -> None:
+        """Saves the category's `.zip` (documents the caller can read) to `dest`."""
+        self._stream_to_file("GET", f"/categories/{slug}/export", dest)
+
+    def import_category(
+        self,
+        data: bytes,
+        *,
+        slug: str | None = None,
+        name: str | None = None,
+        existing: str = "skip",
+        dry_run: bool = False,
+    ) -> dict[str, Any]:
+        """`data` is the `.zip` of a category export; `existing` is `skip` or `replace`."""
+        params: dict[str, Any] = {"existing": existing, "dry_run": dry_run}
+        if slug is not None:
+            params["slug"] = slug
+        if name is not None:
+            params["name"] = name
+        return self._request(
+            "POST",
+            "/categories/import",
+            params=params,
+            content=data,
+            headers={"Content-Type": "application/zip"},
+            timeout=300.0,  # a large category is saved in one request
+        ).json()
 
     def delete_category(self, slug: str, *, force: bool = False) -> dict[str, Any]:
         return self._request("DELETE", f"/categories/{slug}", params={"force": force}).json()

@@ -180,6 +180,7 @@ textarea.cb-input { line-height: 1.55; resize: vertical; }
 .cb-batch li { display: flex; align-items: center; gap: 10px; padding-block: 4px; }
 .cb-batch li + li { border-top: 1px solid var(--td-line); }
 .cb-batch span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.cb-batch .cb-batch__why { display: block; color: var(--td-muted-text); font-weight: 400; white-space: normal; }
 .cb-batch code { min-width: 0; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* The reader: one scroll for the whole tab, with the bar and the sidebar stuck to it. */
