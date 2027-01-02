@@ -1,6 +1,6 @@
 # Portal y sitio de documentación {#portal}
 
-`packages/cerebro-portal` es una sola compilación de Vite con dos páginas: el portal web y este sitio. React, TypeScript, Tailwind, componentes Ixchel y el armazón Tabdeck UI (empaquetado en `vendor/`). No tiene servidor propio.
+`packages/cerebro-portal` es una sola compilación de Vite con dos páginas: el portal web y este sitio. React, TypeScript, Tailwind y el armazón y los componentes de Tabdeck UI (empaquetado en `vendor/`). No tiene servidor propio.
 
 ## Compilación y entrega {#build}
 

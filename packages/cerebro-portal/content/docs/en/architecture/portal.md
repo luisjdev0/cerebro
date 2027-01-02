@@ -1,6 +1,6 @@
 # Portal and documentation site {#portal}
 
-`packages/cerebro-portal` is one Vite build with two pages: the web portal and this site. React, TypeScript, Tailwind, Ixchel components and the Tabdeck UI shell (packaged in `vendor/`). There is no server of its own.
+`packages/cerebro-portal` is one Vite build with two pages: the web portal and this site. React, TypeScript, Tailwind and the Tabdeck UI shell and components (packaged in `vendor/`). There is no server of its own.
 
 ## Build and delivery {#build}
 

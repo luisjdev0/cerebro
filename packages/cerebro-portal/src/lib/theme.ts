@@ -2,7 +2,7 @@
 import { flushSync } from 'react-dom';
 import { subscribePaint } from './preferences';
 
-// Page backgrounds and text of Ixchel, so the pages blend into the shell.
+// The page backgrounds and text of index.css, so the pages blend into the shell.
 export const THEME = {
   // The series are shades of the brand blue, ending on slate.
   light: { background: '#f8fafc', text: '#0f172a', accent: '#2563eb', series1: '#2563eb', series2: '#60a5fa', series3: '#1e3a8a', series4: '#93c5fd', series5: '#94a3b8' },
